@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Lightbulb, Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -24,11 +24,6 @@ import { StaticRowActions } from '@/components/data-table/static/static-row-acti
 import { ReactIconByName } from '@/components/react-icon-by-name'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover'
 
 import { safeJsonParseWithValidation } from '../utils/json-parser'
 import { isArray } from '../utils/json-validators'
@@ -62,50 +57,6 @@ export function PaymentMethodsVisualEditor({
   onChange,
 }: PaymentMethodsVisualEditorProps) {
   const { t } = useTranslation()
-  const paymentTemplates = [
-    {
-      name: t('Epay Alipay'),
-      template: {
-        icon: getDefaultIconName('alipay'),
-        name: '支付宝',
-        type: 'alipay',
-      },
-    },
-    {
-      name: t('Epay WeChat Pay'),
-      template: {
-        icon: getDefaultIconName('wxpay'),
-        name: '微信',
-        type: 'wxpay',
-      },
-    },
-    {
-      name: t('Stripe'),
-      template: {
-        icon: getDefaultIconName('stripe'),
-        min_topup: '10',
-        name: 'Stripe',
-        type: 'stripe',
-      },
-    },
-    {
-      name: 'Waffo Pancake',
-      template: {
-        icon: getDefaultIconName('waffo_pancake'),
-        name: 'Waffo Pancake',
-        type: 'waffo_pancake',
-      },
-    },
-    {
-      name: t('Custom Epay method'),
-      template: {
-        icon: 'LuCreditCard',
-        min_topup: '50',
-        name: '自定义1',
-        type: 'custom1',
-      },
-    },
-  ]
   const [searchText, setSearchText] = useState('')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editData, setEditData] = useState<PaymentMethodData | null>(null)
@@ -206,30 +157,6 @@ export function PaymentMethodsVisualEditor({
     setDialogOpen(true)
   }
 
-  const handleInsertTemplate = (template: PaymentMethodData) => {
-    const parsed = safeJsonParseWithValidation<unknown[]>(value, {
-      fallback: [],
-      validator: isArray,
-      silent: true,
-    })
-
-    // Check if template already exists
-    const exists = parsed.some(
-      (item) =>
-        typeof item === 'object' &&
-        item !== null &&
-        'type' in item &&
-        'name' in item &&
-        item.type === template.type &&
-        item.name === template.name
-    )
-
-    if (!exists) {
-      parsed.push(template)
-      onChange(JSON.stringify(parsed, null, 2))
-    }
-  }
-
   return (
     <div className='space-y-4'>
       <div className='flex flex-col gap-3 sm:flex-row sm:items-center'>
@@ -243,41 +170,6 @@ export function PaymentMethodsVisualEditor({
           />
         </div>
         <div className='flex gap-2'>
-          <Popover>
-            <PopoverTrigger
-              render={
-                <Button variant='outline' className='flex-1 sm:flex-none' />
-              }
-            >
-              <Lightbulb className='h-4 w-4 sm:mr-2' />
-              <span className='sm:inline'>{t('Templates')}</span>
-            </PopoverTrigger>
-            <PopoverContent className='w-60'>
-              <div className='space-y-2'>
-                <p className='text-muted-foreground text-xs'>
-                  {t('Quick insert payment entries')}
-                </p>
-                <div className='space-y-1'>
-                  {paymentTemplates.map((item) => (
-                    <Button
-                      key={item.name}
-                      type='button'
-                      variant='ghost'
-                      className='w-full justify-start text-sm'
-                      onClick={(e) => {
-                        e.preventDefault()
-                        e.stopPropagation()
-                        handleInsertTemplate(item.template)
-                      }}
-                    >
-                      <Plus className='mr-2 h-3 w-3' />
-                      {item.name}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            </PopoverContent>
-          </Popover>
           <Button
             type='button'
             onClick={(e) => {
