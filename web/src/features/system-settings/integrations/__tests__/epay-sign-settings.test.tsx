@@ -83,12 +83,6 @@ function PaymentFixture(props: { values: PaymentValues }) {
           WaffoPancakePrivateKey: '',
           WaffoPancakeReturnURL: '',
         }}
-        complianceDefaults={{
-          confirmed: true,
-          termsVersion: 'v1',
-          confirmedAt: 1,
-          confirmedBy: 1,
-        }}
       />
     </SettingsPageProvider>
   )
@@ -113,6 +107,9 @@ afterEach(() => vi.restoreAllMocks())
 describe('Epay signature type', () => {
   it('shows only the MD5 secret by default and only the RSA keys after choosing RSA', async () => {
     const user = await openEpayTab()
+    expect(
+      screen.queryByText('Compliance confirmation required')
+    ).not.toBeInTheDocument()
     expect(
       screen.getByRole('combobox', { name: 'Signature type' })
     ).toHaveTextContent('MD5')
