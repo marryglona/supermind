@@ -190,7 +190,7 @@ export function PaymentMethodsVisualEditor({
           {searchText
             ? t('No payment methods match your search')
             : t(
-                'No payment methods configured. Click "Add method" or use templates to get started.'
+                'No payment methods configured. Click "Add method" to get started.'
               )}
         </div>
       ) : (

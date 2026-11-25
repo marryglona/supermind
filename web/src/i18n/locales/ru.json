@@ -2186,7 +2186,6 @@
     "e.g., preview": "например, preview",
     "e.g., prod_xxx": "напр., prod_xxx",
     "e.g., Recommended for China Mainland Users": "например, Рекомендуется для пользователей материкового Китая",
-    "e.g., SiAlipay": "например, SiAlipay",
     "e.g., us-central1 or JSON format for model-specific regions": "например, us-central1 или формат JSON для регионов, специфичных для модели",
     "e.g., v2.1": "например, v2.1",
     "Each backup code can only be used once.": "Каждый код восстановления можно использовать только один раз.",
@@ -4099,7 +4098,6 @@
     "No available channels": "Нет доступных каналов",
     "No available groups in the global Auto order.": "В глобальном порядке Auto нет доступных групп.",
     "No available models": "Нет доступных моделей",
-    "No available Web chat links": "Нет доступных веб-ссылок для чата",
     "No backup": "Нет резервной копии",
     "No base input price": "Нет базовой цены входа",
     "No billing parameters declared": "Параметры тарификации не объявлены",
@@ -4140,7 +4138,6 @@
     "No duplicate keys found": "Дубликаты ключей не найдены",
     "No enabled channel key": "Нет активного ключа канала",
     "No enabled groups": "Нет включённых групп",
-    "No enabled tokens available": "Нет доступных активных токенов",
     "No encryption": "Без шифрования",
     "No endpoints configured. Switch to JSON mode or add rows to define endpoints.": "Конечные точки не настроены. Переключитесь в режим JSON или добавьте строки для определения конечных точек.",
     "No endpoints inferred from channels": "Конечные точки не определены по каналам",
@@ -4225,7 +4222,6 @@
     "No Passkey is registered.": "Passkey не зарегистрирован.",
     "No payment methods available. Please contact administrator.": "Нет доступных способов оплаты. Пожалуйста, свяжитесь с администратором.",
     "No payment methods configured": "Способы оплаты не настроены",
-    "No payment methods configured. Click \"Add method\" or use templates to get started.": "Способы оплаты не настроены. Нажмите \"Добавить способ\" или используйте шаблоны, чтобы начать.",
     "No payment methods match your search": "Нет способов оплаты, соответствующих вашему поиску",
     "No performance data available": "Нет доступных данных о производительности",
     "No permission to access users of same or higher level": "Нет прав на просмотр пользователей того же или более высокого уровня",
@@ -5238,7 +5234,6 @@
     "Redirect fetched upstream names to the names your users call.": "Перенаправьте полученные имена провайдера на имена, которые вызывают пользователи.",
     "Redirect panel": "Панель перенаправлений",
     "Redirect URL": "URL перенаправления",
-    "Redirecting to chat page...": "Перенаправление на страницу чата...",
     "Redirecting to Creem checkout...": "Перенаправление на кассу Creem...",
     "Redirecting to GitHub...": "Перенаправление на GitHub...",
     "Redirecting to payment page...": "Перенаправление на страницу оплаты...",
@@ -7629,6 +7624,7 @@
     "Keys, quotas and channel routing in one console.": "Ключи, квоты и маршрутизация каналов в одной консоли.",
     "Fast routing": "Быстрая маршрутизация",
     "Retries and failover keep requests flowing.": "Повторы и отказоустойчивость держат запросы в потоке.",
-    "Encrypted session": "Защищённая сессия"
+    "Encrypted session": "Защищённая сессия",
+    "No payment methods configured. Click \"Add method\" to get started.": "Способы оплаты не настроены. Нажмите \"Добавить способ\", чтобы начать."
   }
 }
