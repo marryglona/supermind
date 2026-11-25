@@ -1,0 +1,36 @@
+package service
+
+import (
+	"fmt"
+	"html"
+
+	"github.com/SuperMind/supermind/common"
+	"github.com/SuperMind/supermind/i18n"
+	"github.com/SuperMind/supermind/model"
+	"github.com/gin-gonic/gin"
+)
+
+// AccountMailLanguage is the language of mail about a user's account: the
+// language the user saved, else the one the request stated.
+func AccountMailLanguage(c *gin.Context, userId int) string {
+	if lang := model.GetUserLanguage(userId); lang != "" {
+		return lang
+	}
+	return i18n.StatedLang(c)
+}
+
+// NotifyAccountSecurityChange never includes credentials or tokens. The caller
+// records delivery failure independently from the already-committed change.
+// eventKey names the change; the notice is written in lang (see
+// AccountMailLanguage).
+func NotifyAccountSecurityChange(lang, email, eventKey string, eventArgs ...map[string]any) error {
+	if email == "" {
+		return nil
+	}
+	event := html.EscapeString(i18n.Translate(lang, eventKey, eventArgs...))
+	subject := i18n.Translate(lang, i18n.MsgEmailSecurityNoticeSubject, map[string]any{"SystemName": common.SystemName})
+	content := fmt.Sprintf("<p>%s</p><p>%s</p>",
+		i18n.Translate(lang, i18n.MsgEmailSecurityNoticeChanged, map[string]any{"Event": event}),
+		i18n.Translate(lang, i18n.MsgEmailSecurityNoticeAdvice))
+	return common.SendEmail(subject, email, content)
+}

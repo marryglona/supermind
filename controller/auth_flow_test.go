@@ -1,0 +1,433 @@
+package controller
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/SuperMind/supermind/common"
+	"github.com/SuperMind/supermind/model"
+	"github.com/SuperMind/supermind/oauth"
+	"github.com/SuperMind/supermind/service"
+	"github.com/gin-gonic/gin"
+	"github.com/glebarez/sqlite"
+	"github.com/pquerna/otp/totp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
+)
+
+func TestSecurityLoginCodeCompletesOnce(t *testing.T) {
+	for _, test := range []struct {
+		path   string
+		backup bool
+	}{{"/api/user/login/verify", false}, {"/api/user/login/2fa", false}, {"/api/user/login/verify", true}} {
+		t.Run(fmt.Sprintf("%s/backup=%t", test.path, test.backup), func(t *testing.T) {
+			user, _ := setupSecurityEnrollmentTest(t)
+			factor := &model.TwoFA{UserId: user.Id, Secret: "JBSWY3DPEHPK3PXP", IsEnabled: true}
+			require.NoError(t, model.DB.Create(factor).Error)
+			challenge, err := service.StartLoginVerification(user, "password")
+			require.NoError(t, err)
+			require.NotNil(t, challenge)
+			code, err := totp.GenerateCode(factor.Secret, time.Now())
+			require.NoError(t, err)
+			if test.backup {
+				code = "ABCD-1234"
+				hash, err := common.HashBackupCode(code)
+				require.NoError(t, err)
+				require.NoError(t, model.DB.Create(&model.TwoFABackupCode{UserId: user.Id, CodeHash: hash}).Error)
+			}
+			body, err := common.Marshal(map[string]string{"flow_token": challenge.FlowToken, "code": code})
+			require.NoError(t, err)
+			router := gin.New()
+			router.POST("/api/user/login/verify", VerifyLogin)
+			router.POST("/api/user/login/2fa", Verify2FALogin)
+			for attempt := range 2 {
+				response := httptest.NewRecorder()
+				router.ServeHTTP(response, httptest.NewRequest("POST", test.path, strings.NewReader(string(body))))
+				var result securityEnrollmentResponse
+				require.NoError(t, common.Unmarshal(response.Body.Bytes(), &result))
+				assert.Equal(t, attempt == 0, result.Success, response.Body.String())
+				if attempt == 0 {
+					var bundle service.AuthBundle
+					require.NoError(t, common.Unmarshal(result.Data, &bundle))
+					assert.NotEmpty(t, bundle.AccessToken)
+					assert.Equal(t, "password", bundle.Session.LoginMethod)
+					assert.NotEmpty(t, response.Header().Values("Set-Cookie"))
+				} else {
+					assert.Empty(t, response.Header().Values("Set-Cookie"))
+				}
+			}
+			count, err := model.CountActiveUserSessions(user.Id, time.Now().Unix())
+			require.NoError(t, err)
+			assert.EqualValues(t, 2, count)
+		})
+	}
+}
+
+func TestSecurityLoginRejectsChangedOrExpiredAuthorization(t *testing.T) {
+	for _, change := range []string{"expired", "disabled user", "auth version", "factor removed", "factor locked", "legacy flow", "wrong method", "other purpose"} {
+		t.Run(change, func(t *testing.T) {
+			user, _ := setupSecurityEnrollmentTest(t)
+			factor := &model.TwoFA{UserId: user.Id, Secret: "JBSWY3DPEHPK3PXP", IsEnabled: true}
+			require.NoError(t, model.DB.Create(factor).Error)
+			challenge, err := service.StartLoginVerification(user, "password")
+			require.NoError(t, err)
+			method := "2fa"
+			switch change {
+			case "expired":
+				require.NoError(t, model.DB.Model(&model.AuthFlow{}).Where("purpose = ?", model.AuthFlowPurposeLoginVerification).Update("expires_at", time.Now().Add(-time.Minute)).Error)
+			case "disabled user":
+				require.NoError(t, model.DB.Model(user).Update("status", common.UserStatusDisabled).Error)
+			case "auth version":
+				require.NoError(t, model.DB.Model(user).Update("auth_version", user.AuthVersion+1).Error)
+			case "factor removed":
+				require.NoError(t, model.DB.Delete(factor).Error)
+			case "factor locked":
+				require.NoError(t, model.DB.Model(factor).Update("locked_until", time.Now().Add(time.Minute)).Error)
+			case "legacy flow":
+				require.NoError(t, model.DB.Model(&model.AuthFlow{}).Where("purpose = ?", model.AuthFlowPurposeLoginVerification).Update("purpose", model.AuthFlowPurposeTwoFALogin).Error)
+			case "wrong method":
+				method = "password"
+			case "other purpose":
+				require.NoError(t, model.DB.Model(&model.AuthFlow{}).Where("purpose = ?", model.AuthFlowPurposeLoginVerification).Update("purpose", model.AuthFlowPurposeSecurityProof).Error)
+			}
+			code, err := totp.GenerateCode(factor.Secret, time.Now())
+			require.NoError(t, err)
+			body, err := common.Marshal(map[string]string{"flow_token": challenge.FlowToken, "code": code, "method": method})
+			require.NoError(t, err)
+			response := securityEnrollmentRequest("POST", "/api/user/login/verify", string(body), "", service.AuthIdentity{}, VerifyLogin)
+			var result securityEnrollmentResponse
+			require.NoError(t, common.Unmarshal(response.Body.Bytes(), &result))
+			assert.False(t, result.Success, change)
+			assert.Empty(t, response.Header().Values("Set-Cookie"))
+			count, err := model.CountActiveUserSessions(user.Id, time.Now().Unix())
+			require.NoError(t, err)
+			assert.EqualValues(t, 1, count)
+		})
+	}
+}
+
+func TestSecurityLoginSessionFailureRollsBackChallengeConsumption(t *testing.T) {
+	user, _ := setupSecurityEnrollmentTest(t)
+	factor := &model.TwoFA{UserId: user.Id, Secret: "JBSWY3DPEHPK3PXP", IsEnabled: true}
+	require.NoError(t, model.DB.Create(factor).Error)
+	pending, err := service.StartLoginVerification(user, "password")
+	require.NoError(t, err)
+	require.NoError(t, model.DB.Callback().Create().Before("gorm:create").Register("login_session_failure", func(tx *gorm.DB) {
+		if tx.Statement.Table == "user_sessions" {
+			tx.AddError(errors.New("private session creation failure"))
+		}
+	}))
+	t.Cleanup(func() { _ = model.DB.Callback().Create().Remove("login_session_failure") })
+	for _, fail := range []bool{true, false} {
+		code, err := totp.GenerateCode(factor.Secret, time.Now())
+		require.NoError(t, err)
+		body, err := common.Marshal(map[string]string{"flow_token": pending.FlowToken, "code": code, "method": "2fa"})
+		require.NoError(t, err)
+		response := securityEnrollmentRequest("POST", "/api/user/login/verify", string(body), "", service.AuthIdentity{}, VerifyLogin)
+		var result securityEnrollmentResponse
+		require.NoError(t, common.Unmarshal(response.Body.Bytes(), &result))
+		assert.Equal(t, !fail, result.Success, response.Body.String())
+		if fail {
+			assert.Empty(t, response.Header().Values("Set-Cookie"))
+			assert.NotContains(t, response.Body.String(), "private")
+			_, err = model.GetAuthFlow(pending.FlowToken, model.AuthFlowMatch{Purpose: model.AuthFlowPurposeLoginVerification})
+			require.NoError(t, err, "a failed session transaction must leave the parent challenge usable")
+			require.NoError(t, model.DB.Callback().Create().Remove("login_session_failure"))
+		}
+	}
+	count, err := model.CountActiveUserSessions(user.Id, time.Now().Unix())
+	require.NoError(t, err)
+	assert.EqualValues(t, 2, count)
+}
+
+func TestSecurityLoginFactorStateDoesNotAddPasswordLoginQueries(t *testing.T) {
+	user, _ := setupSecurityEnrollmentTest(t)
+	require.NoError(t, model.DB.Create(&model.TwoFA{UserId: user.Id, Secret: "JBSWY3DPEHPK3PXP", IsEnabled: true}).Error)
+	previousPasswordLogin := common.PasswordLoginEnabled
+	common.PasswordLoginEnabled = true
+	t.Cleanup(func() { common.PasswordLoginEnabled = previousPasswordLogin })
+	queries := 0
+	require.NoError(t, model.DB.Callback().Query().After("gorm:query").Register("login_query_count", func(tx *gorm.DB) {
+		if !tx.DryRun {
+			queries++
+		}
+	}))
+	t.Cleanup(func() { _ = model.DB.Callback().Query().Remove("login_query_count") })
+	state, err := model.GetUserVerificationState(user.Id)
+	require.NoError(t, err)
+	assert.True(t, state.HasPassword)
+	assert.True(t, state.HasTwoFA)
+	assert.Equal(t, 1, queries, "factor availability must be one database round trip")
+	queries = 0
+	response := securityEnrollmentRequest("POST", "/api/user/login", `{"username":"enrollment-user","password":"enrollment-password"}`, "", service.AuthIdentity{}, Login)
+	assert.Contains(t, response.Body.String(), `"require_verification":true`)
+	assert.Equal(t, 2, queries, "only the existing credential lookup and the replacement factor-state lookup run before the challenge")
+}
+
+func TestSecurityLoginRequiresConfiguredFactors(t *testing.T) {
+	for _, test := range []struct {
+		name        string
+		twoFA       bool
+		locked      bool
+		methods     []service.VerificationMethodOption
+		unavailable bool
+	}{
+		{name: "password without additional factors"},
+		{name: "twofa requires verification", twoFA: true, methods: []service.VerificationMethodOption{{Method: "2fa", Available: true}}},
+		{name: "locked twofa blocks password", twoFA: true, locked: true, unavailable: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			user, _ := setupSecurityEnrollmentTest(t)
+			previousPasswordLogin := common.PasswordLoginEnabled
+			common.PasswordLoginEnabled = true
+			t.Cleanup(func() { common.PasswordLoginEnabled = previousPasswordLogin })
+			if test.twoFA {
+				factor := &model.TwoFA{UserId: user.Id, Secret: "JBSWY3DPEHPK3PXP", IsEnabled: true}
+				if test.locked {
+					until := time.Now().Add(time.Minute)
+					factor.LockedUntil = &until
+				}
+				require.NoError(t, model.DB.Create(factor).Error)
+			}
+			before, err := model.CountActiveUserSessions(user.Id, time.Now().Unix())
+			require.NoError(t, err)
+			response := securityEnrollmentRequest(http.MethodPost, "/api/user/login", `{"username":"enrollment-user","password":"enrollment-password"}`, "", service.AuthIdentity{}, Login)
+			var result struct {
+				Success bool `json:"success"`
+				Data    struct {
+					RequireVerification bool                               `json:"require_verification"`
+					FlowToken           string                             `json:"flow_token"`
+					ExpiresAt           int64                              `json:"expires_at"`
+					AccessToken         string                             `json:"access_token"`
+					Methods             []service.VerificationMethodOption `json:"methods"`
+				} `json:"data"`
+			}
+			require.NoError(t, common.Unmarshal(response.Body.Bytes(), &result))
+			after, err := model.CountActiveUserSessions(user.Id, time.Now().Unix())
+			require.NoError(t, err)
+			if test.unavailable {
+				assert.False(t, result.Success)
+				assert.Equal(t, before, after)
+				assert.Empty(t, response.Header().Values("Set-Cookie"))
+				return
+			}
+			require.True(t, result.Success, response.Body.String())
+			if len(test.methods) == 0 {
+				assert.False(t, result.Data.RequireVerification)
+				assert.NotEmpty(t, result.Data.AccessToken)
+				assert.Equal(t, before+1, after)
+				return
+			}
+			assert.True(t, result.Data.RequireVerification)
+			assert.NotEmpty(t, result.Data.FlowToken)
+			assert.Greater(t, result.Data.ExpiresAt, time.Now().Unix())
+			assert.LessOrEqual(t, result.Data.ExpiresAt, time.Now().Add(5*time.Minute).Unix())
+			assert.Equal(t, test.methods, result.Data.Methods)
+			assert.Empty(t, result.Data.AccessToken)
+			assert.Empty(t, response.Header().Values("Set-Cookie"))
+			assert.Equal(t, before, after, "a pending challenge must not create a session")
+		})
+	}
+}
+
+type authFlowTestOAuthProvider struct {
+	exchangeErr   error
+	userInfoErr   error
+	exchangeCalls int
+	userInfoCalls int
+}
+
+func (*authFlowTestOAuthProvider) GetName() string { return "Auth Flow Test" }
+func (*authFlowTestOAuthProvider) IsEnabled() bool { return true }
+func (provider *authFlowTestOAuthProvider) ExchangeToken(context.Context, string, *gin.Context) (*oauth.OAuthToken, error) {
+	provider.exchangeCalls++
+	if provider.exchangeErr != nil {
+		return nil, provider.exchangeErr
+	}
+	return &oauth.OAuthToken{}, nil
+}
+func (provider *authFlowTestOAuthProvider) GetUserInfo(context.Context, *oauth.OAuthToken) (*oauth.OAuthUser, error) {
+	provider.userInfoCalls++
+	if provider.userInfoErr != nil {
+		return nil, provider.userInfoErr
+	}
+	return &oauth.OAuthUser{ProviderUserID: "external-user"}, nil
+}
+func (*authFlowTestOAuthProvider) IsUserIDTaken(string) bool                      { return false }
+func (*authFlowTestOAuthProvider) FillUserByProviderID(*model.User, string) error { return nil }
+func (*authFlowTestOAuthProvider) SetProviderUserID(*model.User, string)          {}
+func (*authFlowTestOAuthProvider) GetProviderPrefix() string                      { return "flow_" }
+func (*authFlowTestOAuthProvider) ProviderUserIDColumn() string                   { return "" }
+
+func setupAuthFlowControllerTest(t *testing.T) *authFlowTestOAuthProvider {
+	t.Helper()
+	previousDB, previousLogDB := model.DB, model.LOG_DB
+	previousRedis := common.RedisEnabled
+	common.RedisEnabled = false
+	previousType := common.MainDatabaseType()
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(&model.AuthFlow{}, &model.User{}, &model.UserSession{}, &model.AuditLog{}))
+	model.DB, model.LOG_DB = db, db
+	common.SetMainDatabaseType(common.DatabaseTypeSQLite)
+	provider := &authFlowTestOAuthProvider{}
+	oauth.Register("auth-flow-test", provider)
+	t.Cleanup(func() {
+		oauth.Unregister("auth-flow-test")
+		model.DB, model.LOG_DB = previousDB, previousLogDB
+		common.RedisEnabled = previousRedis
+		common.SetMainDatabaseType(previousType)
+	})
+	return provider
+}
+
+func TestGenerateOAuthCodeCarriesAffiliateInLoginFlow(t *testing.T) {
+	setupAuthFlowControllerTest(t)
+	recorder := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(recorder)
+	c.Request = httptest.NewRequest(http.MethodPost, "/api/oauth/state", strings.NewReader(`{"provider":"auth-flow-test","intent":"login","aff":"invite-code"}`))
+	c.Request.Header.Set("Content-Type", "application/json")
+
+	GenerateOAuthCode(c)
+
+	require.Equal(t, http.StatusOK, recorder.Code)
+	var response struct {
+		Success bool `json:"success"`
+		Data    struct {
+			FlowToken string `json:"flow_token"`
+		} `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
+	require.True(t, response.Success)
+	flow, err := model.GetAuthFlow(response.Data.FlowToken, model.AuthFlowMatch{
+		Purpose: model.AuthFlowPurposeOAuth, Provider: "auth-flow-test", Intent: model.AuthFlowIntentLogin,
+	})
+	require.NoError(t, err)
+	var payload oauthFlowPayload
+	require.NoError(t, common.UnmarshalJsonStr(flow.Payload, &payload))
+	assert.Equal(t, "invite-code", payload.AffiliateCode)
+	assert.Zero(t, flow.UserId)
+	assert.Empty(t, flow.SessionId)
+}
+
+func TestGenerateOAuthCodeBindsFlowToAuthenticatedSession(t *testing.T) {
+	_, identity := setupSecurityEnrollmentTest(t)
+	oauth.Register("auth-flow-test", &authFlowTestOAuthProvider{})
+	t.Cleanup(func() { oauth.Unregister("auth-flow-test") })
+	proof := issueSecurityEnrollmentProof(t, identity, service.VerificationOperation{Scope: service.VerificationScopeAccountBind, Context: []byte(`{"provider":"auth-flow-test"}`)}, service.VerificationMethodPassword)
+	response := securityEnrollmentRequest(http.MethodPost, "/api/oauth/state", `{"provider":"auth-flow-test","intent":"bind"}`, proof, identity, GenerateOAuthCode)
+	var result struct {
+		Success bool `json:"success"`
+		Data    struct {
+			FlowToken string `json:"flow_token"`
+		} `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(response.Body.Bytes(), &result))
+	require.True(t, result.Success, response.Body.String())
+	flow, err := model.GetAuthFlow(result.Data.FlowToken, model.AuthFlowMatch{Purpose: model.AuthFlowPurposeOAuth, Provider: "auth-flow-test", Intent: model.AuthFlowIntentBind, UserId: identity.UserID, SessionId: identity.SessionID})
+	require.NoError(t, err)
+	assert.Equal(t, identity.UserID, flow.UserId)
+	assert.Equal(t, identity.SessionID, flow.SessionId)
+}
+
+func TestOAuthLoginConsumesFlowOnlyAfterProviderIdentity(t *testing.T) {
+	provider := setupAuthFlowControllerTest(t)
+
+	tests := []struct {
+		name        string
+		exchangeErr error
+		userInfoErr error
+	}{
+		{name: "exchange failure", exchangeErr: errors.New("exchange failed")},
+		{name: "user info failure", userInfoErr: errors.New("user info failed")},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			provider.exchangeErr = test.exchangeErr
+			provider.userInfoErr = test.userInfoErr
+			token, _, err := model.CreateAuthFlow(model.AuthFlowCreate{
+				Purpose: model.AuthFlowPurposeOAuth, Provider: "auth-flow-test", Intent: model.AuthFlowIntentLogin,
+				Payload: `{}`, ExpiresAt: time.Now().Add(time.Minute),
+			})
+			require.NoError(t, err)
+
+			router := gin.New()
+			router.GET("/api/oauth/:provider", HandleOAuth)
+			request := httptest.NewRequest(http.MethodGet, "/api/oauth/auth-flow-test?state="+token+"&code=test", nil)
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, request)
+
+			flow, err := model.GetAuthFlow(token, model.AuthFlowMatch{
+				Purpose: model.AuthFlowPurposeOAuth, Provider: "auth-flow-test", Intent: model.AuthFlowIntentLogin,
+			})
+			require.NoError(t, err)
+			assert.Nil(t, flow.ConsumedAt)
+		})
+	}
+}
+
+func TestOAuthLoginConsumesFlowAfterProviderIdentityAndOnProviderError(t *testing.T) {
+	provider := setupAuthFlowControllerTest(t)
+
+	provider.exchangeErr = nil
+	provider.userInfoErr = nil
+	successToken, _, err := model.CreateAuthFlow(model.AuthFlowCreate{
+		Purpose: model.AuthFlowPurposeOAuth, Provider: "auth-flow-test", Intent: model.AuthFlowIntentLogin,
+		Payload: `{invalid`, ExpiresAt: time.Now().Add(time.Minute),
+	})
+	require.NoError(t, err)
+	router := gin.New()
+	router.GET("/api/oauth/:provider", HandleOAuth)
+	request := httptest.NewRequest(http.MethodGet, "/api/oauth/auth-flow-test?state="+successToken+"&code=test", nil)
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	_, err = model.GetAuthFlow(successToken, model.AuthFlowMatch{Purpose: model.AuthFlowPurposeOAuth})
+	assert.ErrorIs(t, err, model.ErrAuthFlowConsumed)
+	assert.Equal(t, 1, provider.exchangeCalls)
+	assert.Equal(t, 1, provider.userInfoCalls)
+
+	providerErrorToken, _, err := model.CreateAuthFlow(model.AuthFlowCreate{
+		Purpose: model.AuthFlowPurposeOAuth, Provider: "auth-flow-test", Intent: model.AuthFlowIntentLogin,
+		Payload: `{}`, ExpiresAt: time.Now().Add(time.Minute),
+	})
+	require.NoError(t, err)
+	request = httptest.NewRequest(http.MethodGet, "/api/oauth/auth-flow-test?state="+providerErrorToken+"&error=access_denied", nil)
+	response = httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	_, err = model.GetAuthFlow(providerErrorToken, model.AuthFlowMatch{Purpose: model.AuthFlowPurposeOAuth})
+	assert.ErrorIs(t, err, model.ErrAuthFlowConsumed)
+	assert.Equal(t, 1, provider.exchangeCalls)
+	assert.Equal(t, 1, provider.userInfoCalls)
+}
+
+func TestOAuthBindProviderErrorConsumesSessionBoundFlow(t *testing.T) {
+	_, identity := setupSecurityEnrollmentTest(t)
+	provider := &authFlowTestOAuthProvider{}
+	oauth.Register("auth-flow-test", provider)
+	t.Cleanup(func() { oauth.Unregister("auth-flow-test") })
+	proof := issueSecurityEnrollmentProof(t, identity, service.VerificationOperation{Scope: service.VerificationScopeAccountBind, Context: []byte(`{"provider":"auth-flow-test"}`)}, service.VerificationMethodPassword)
+	started := securityEnrollmentRequest(http.MethodPost, "/api/oauth/state", `{"provider":"auth-flow-test","intent":"bind"}`, proof, identity, GenerateOAuthCode)
+	var result struct {
+		Data struct {
+			FlowToken string `json:"flow_token"`
+		} `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(started.Body.Bytes(), &result))
+	require.NotEmpty(t, result.Data.FlowToken)
+	response := securityEnrollmentRequest(http.MethodGet, "/api/oauth/auth-flow-test?state="+result.Data.FlowToken+"&error=access_denied&error_description=cancelled", "", "", identity, func(c *gin.Context) {
+		c.Params = gin.Params{{Key: "provider", Value: "auth-flow-test"}}
+		HandleOAuth(c)
+	})
+	assert.Equal(t, http.StatusOK, response.Code)
+	_, err := model.GetAuthFlow(result.Data.FlowToken, model.AuthFlowMatch{Purpose: model.AuthFlowPurposeOAuth})
+	assert.ErrorIs(t, err, model.ErrAuthFlowConsumed)
+	assert.Zero(t, provider.exchangeCalls)
+	assert.Zero(t, provider.userInfoCalls)
+}

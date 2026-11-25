@@ -1,0 +1,35 @@
+/*
+Copyright (C) 2023-2026 SuperMind
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+*/
+import { createFileRoute, redirect } from '@tanstack/react-router'
+
+import { resolveAuthentication } from '@/lib/auth-session'
+import { useAuthStore } from '@/stores/auth-store'
+
+export const Route = createFileRoute('/')({
+  beforeLoad: async () => {
+    // Resolve the session before choosing a destination: bouncing an anonymous
+    // visitor through the protected layout leaves a ?redirect= query behind and
+    // makes the first paint wait for a refused navigation.
+    await resolveAuthentication()
+    const { auth } = useAuthStore.getState()
+    throw redirect({
+      to: auth.user && auth.accessToken ? '/dashboard' : '/sign-in',
+      replace: true,
+    })
+  },
+})

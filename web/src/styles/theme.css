@@ -1,0 +1,251 @@
+/*
+Copyright (C) 2023-2026 SuperMind
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+*/
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: var(--font-ui-sans);
+  /* Machine voice: keys, ids, metrics and code read in mono while prose stays
+   * in the UI sans. JetBrains Mono when the OS has it, otherwise the system
+   * mono stack — no extra font payload. */
+  --font-mono:
+    'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas,
+    'Liberation Mono', monospace;
+  --font-inter:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu',
+    'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+  --font-manrope:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu',
+    'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-neutral: var(--neutral);
+  --color-neutral-foreground: var(--neutral-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-overview-accent-1: var(--overview-accent-1);
+  --color-overview-accent-2: var(--overview-accent-2);
+  --color-overview-accent-3: var(--overview-accent-3);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --radius: 0.5rem;
+  --app-header-height: 3rem;
+  /* Larger type and looser spacing, taken from the former Simple Large preset. */
+  --text-xs: 0.9rem;
+  --text-sm: 1rem;
+  --text-base: 1.125rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.45rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.15rem;
+  --spacing: 0.3rem;
+  /* Static build-channel fallback consumed when JS hasn't booted yet. */
+  --app-rev: '2k6e8r7p';
+  --font-ui-sans: sans-serif;
+  --font-body: var(--font-ui-sans);
+  --background: oklch(0.985 0.002 60);
+  --foreground: oklch(0.16 0.006 270);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.16 0.006 270);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.16 0.006 270);
+  /* One operational accent: coral. It marks actions, active state and the
+   * single number that matters per view — never decoration. */
+  --primary: oklch(0.585 0.215 22);
+  --primary-foreground: oklch(0.995 0 0);
+  --secondary: oklch(0.955 0.004 270);
+  --secondary-foreground: oklch(0.24 0.01 270);
+  --muted: oklch(0.962 0.003 270);
+  --muted-foreground: oklch(0.5 0.012 270);
+  --accent: color-mix(in oklch, var(--primary) 9%, var(--background));
+  --accent-foreground: oklch(0.16 0.006 270);
+  --destructive: oklch(0.53 0.22 27);
+  --destructive-foreground: oklch(0.995 0 0);
+  --success: oklch(0.6 0.15 155);
+  --success-foreground: oklch(0.995 0 0);
+  --warning: oklch(0.72 0.16 70);
+  --warning-foreground: oklch(0.18 0.02 70);
+  --info: oklch(0.6 0.15 240);
+  --info-foreground: oklch(0.995 0 0);
+  --neutral: oklch(0.7 0.005 270);
+  --neutral-foreground: oklch(0.16 0.006 270);
+  --border: oklch(0.912 0.004 270);
+  --input: oklch(0.925 0.004 270);
+  --ring: oklch(0.585 0.215 22);
+  --chart-1: oklch(0.62 0.21 22);
+  --chart-2: oklch(0.75 0.15 72);
+  --chart-3: oklch(0.62 0.15 240);
+  --chart-4: oklch(0.66 0.15 155);
+  --chart-5: oklch(0.62 0.15 300);
+  --overview-accent-1: oklch(0.62 0.21 22);
+  --overview-accent-2: oklch(0.75 0.15 72);
+  --overview-accent-3: oklch(0.62 0.15 240);
+  /* Sidebar shares the canvas: navigation is structure, not a separate world. */
+  --sidebar: var(--background);
+  --sidebar-foreground: oklch(0.16 0.006 270);
+  --sidebar-primary: oklch(0.585 0.215 22);
+  --sidebar-primary-foreground: oklch(0.995 0 0);
+  --sidebar-accent: color-mix(in oklch, var(--primary) 9%, var(--background));
+  --sidebar-accent-foreground: oklch(0.16 0.006 270);
+  --sidebar-border: oklch(0.912 0.004 270);
+  --sidebar-ring: oklch(0.585 0.215 22);
+  --skeleton-base: oklch(0.97 0 0);
+  --skeleton-highlight: oklch(0.985 0 0);
+  --table-row: var(--background);
+  --table-header: color-mix(
+    in oklch,
+    var(--foreground) 1.5%,
+    var(--background)
+  );
+  --table-header-hover: color-mix(
+    in oklch,
+    var(--foreground) 3%,
+    var(--background)
+  );
+  /* Disabled rows: kept subtle so they read as "quiet", not as a colored
+     alert state. */
+  --table-disabled: color-mix(
+    in oklch,
+    var(--foreground) 3%,
+    var(--background)
+  );
+  --table-disabled-hover: color-mix(
+    in oklch,
+    var(--foreground) 4.5%,
+    var(--background)
+  );
+  --table-disabled-border: color-mix(
+    in oklch,
+    var(--foreground) 16%,
+    var(--background)
+  );
+}
+
+.dark {
+  /* Native controls follow the theme; Dark Reader also reads this to detect
+     the built-in dark theme. */
+  color-scheme: dark;
+  /* Near-black operator console: one neutral hue, lightness carries depth. */
+  --background: oklch(0.145 0.004 265);
+  --foreground: oklch(0.965 0.002 265);
+  --card: oklch(0.185 0.004 265);
+  --card-foreground: oklch(0.965 0.002 265);
+  --popover: oklch(0.215 0.005 265);
+  --popover-foreground: oklch(0.97 0.002 265);
+  --primary: oklch(0.6 0.22 22);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.25 0.005 265);
+  --secondary-foreground: oklch(0.93 0.004 265);
+  --muted: oklch(0.24 0.004 265);
+  --muted-foreground: oklch(0.68 0.01 270);
+  --accent: color-mix(in oklch, var(--primary) 16%, var(--background));
+  --accent-foreground: oklch(0.98 0 0);
+  --destructive: oklch(0.66 0.2 25);
+  --destructive-foreground: oklch(0.99 0 0);
+  --success: oklch(0.72 0.16 158);
+  --success-foreground: oklch(0.16 0.02 158);
+  --warning: oklch(0.79 0.16 75);
+  --warning-foreground: oklch(0.18 0.03 75);
+  --info: oklch(0.7 0.14 240);
+  --info-foreground: oklch(0.16 0.02 240);
+  --neutral: oklch(0.7 0.004 265);
+  --neutral-foreground: oklch(0.16 0 0);
+  --border: oklch(1 0 0 / 9%);
+  --input: oklch(1 0 0 / 13%);
+  --ring: oklch(0.6 0.22 22);
+  --chart-1: oklch(0.72 0.19 22);
+  --chart-2: oklch(0.82 0.15 78);
+  --chart-3: oklch(0.72 0.15 240);
+  --chart-4: oklch(0.74 0.15 158);
+  --chart-5: oklch(0.74 0.14 300);
+  --sidebar: var(--background);
+  --sidebar-foreground: oklch(0.95 0.002 265);
+  --sidebar-primary: oklch(0.6 0.22 22);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: color-mix(in oklch, var(--primary) 16%, var(--background));
+  --sidebar-accent-foreground: oklch(0.98 0 0);
+  --sidebar-border: oklch(1 0 0 / 9%);
+  --sidebar-ring: oklch(0.6 0.22 22);
+  --skeleton-base: oklch(0.335 0 0);
+  --skeleton-highlight: oklch(0.44 0 0);
+  --table-row: var(--background);
+  --table-header: color-mix(in oklch, var(--foreground) 6%, var(--background));
+  --table-header-hover: color-mix(
+    in oklch,
+    var(--foreground) 9%,
+    var(--background)
+  );
+  --table-disabled: color-mix(
+    in oklch,
+    var(--foreground) 7%,
+    var(--background)
+  );
+  --table-disabled-hover: color-mix(
+    in oklch,
+    var(--foreground) 9.5%,
+    var(--background)
+  );
+  --table-disabled-border: color-mix(
+    in oklch,
+    var(--foreground) 24%,
+    var(--background)
+  );
+}
