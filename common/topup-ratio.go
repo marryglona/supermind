@@ -5,11 +5,7 @@ import (
 	"sync"
 )
 
-var topupGroupRatio = map[string]float64{
-	"default": 1,
-	"vip":     1,
-	"svip":    1,
-}
+var topupGroupRatio = map[string]float64{}
 var topupGroupRatioMutex sync.RWMutex
 
 func TopupGroupRatio2JSONString() string {

@@ -2,7 +2,6 @@ package setting
 
 import (
 	"fmt"
-	"slices"
 	"strconv"
 	"sync/atomic"
 
@@ -11,9 +10,7 @@ import (
 
 const DefaultMaxTokenAutoGroups = 5
 
-var autoGroups = []string{
-	"default",
-}
+var autoGroups = []string{}
 
 var DefaultUseAutoGroup = false
 
@@ -21,10 +18,6 @@ var maxTokenAutoGroups atomic.Int64
 
 func init() {
 	maxTokenAutoGroups.Store(DefaultMaxTokenAutoGroups)
-}
-
-func ContainsAutoGroup(group string) bool {
-	return slices.Contains(autoGroups, group)
 }
 
 func UpdateAutoGroupsByJsonString(jsonString string) error {
