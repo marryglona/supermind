@@ -302,9 +302,6 @@ export function DynamicPricingBreakdown({
   const currency = useSystemConfigStore((s) => s.config.currency)
 
   const { symbol, rate } = useMemo(() => {
-    if (currency.quotaDisplayType === 'CNY') {
-      return { symbol: '¥', rate: currency.usdExchangeRate || 7 }
-    }
     if (currency.quotaDisplayType === 'CUSTOM') {
       return {
         symbol: currency.customCurrencySymbol || '¤',

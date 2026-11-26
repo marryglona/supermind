@@ -33,9 +33,6 @@ export const USD_PRICING_CURRENCY: PricingCurrency = {
 export function getSitePricingCurrency(
   config: CurrencyConfig
 ): PricingCurrency | null {
-  if (config.quotaDisplayType === 'CNY') {
-    return { label: 'CNY', symbol: '¥', exchangeRate: config.usdExchangeRate }
-  }
   if (config.quotaDisplayType === 'CUSTOM') {
     const symbol = config.customCurrencySymbol?.trim() || '¤'
     return {

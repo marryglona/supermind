@@ -20,7 +20,7 @@ import { persist } from 'zustand/middleware'
 
 import { DEFAULT_SYSTEM_NAME, DEFAULT_LOGO } from '@/lib/constants'
 
-export type CurrencyDisplayType = 'USD' | 'CNY' | 'TOKENS' | 'CUSTOM'
+export type CurrencyDisplayType = 'USD' | 'TOKENS' | 'CUSTOM'
 
 export interface CurrencyConfig {
   /** Whether to render quota values as currency instead of raw units */

@@ -735,7 +735,7 @@ async function renderAdjustmentSync(
   useSystemConfigStore.getState().setConfig({
     currency: {
       ...DEFAULT_CURRENCY_CONFIG,
-      quotaDisplayType: 'CNY',
+      quotaDisplayType: 'CUSTOM',
       usdExchangeRate: 7,
     },
   })
@@ -869,7 +869,7 @@ it('applies bulk changes only to existing selections, allows row overrides and s
     useSystemConfigStore.getState().setConfig({
       currency: {
         ...DEFAULT_CURRENCY_CONFIG,
-        quotaDisplayType: 'CNY',
+        quotaDisplayType: 'CUSTOM',
         usdExchangeRate: 8,
       },
     })
@@ -1046,7 +1046,7 @@ it('blocks unsupported expressions until restored and disables conversion for in
     useSystemConfigStore.getState().setConfig({
       currency: {
         ...DEFAULT_CURRENCY_CONFIG,
-        quotaDisplayType: 'CNY',
+        quotaDisplayType: 'CUSTOM',
         usdExchangeRate: 0,
       },
     })
@@ -1248,15 +1248,13 @@ it('disables both batch shortcuts when the configured exchange rate becomes inva
     })
   )
   await act(async () =>
-    useSystemConfigStore
-      .getState()
-      .setConfig({
-        currency: {
-          ...DEFAULT_CURRENCY_CONFIG,
-          quotaDisplayType: 'CNY',
-          usdExchangeRate: 0,
-        },
-      })
+    useSystemConfigStore.getState().setConfig({
+      currency: {
+        ...DEFAULT_CURRENCY_CONFIG,
+        quotaDisplayType: 'CUSTOM',
+        usdExchangeRate: 0,
+      },
+    })
   )
   expect(
     screen.getByRole('button', { name: /Multiply by exchange rate/ })

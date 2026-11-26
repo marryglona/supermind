@@ -88,7 +88,10 @@ const model: PricingModel = {
     clips: {
       type: 'number',
       unit: 'count',
-      description: { en: 'Song generation unit price', ru: 'Цена генерации песни' },
+      description: {
+        en: 'Song generation unit price',
+        ru: 'Цена генерации песни',
+      },
     },
     action: {
       enum: ['music'],
@@ -182,7 +185,10 @@ const imageModel: PricingModel = {
       type: 'number',
       unit: 'count',
       unitLabel: { en: 'image', ru: 'изображение' },
-      description: { en: 'Image generation unit price', ru: 'Цена генерации изображения' },
+      description: {
+        en: 'Image generation unit price',
+        ru: 'Цена генерации изображения',
+      },
     },
   },
 }
@@ -295,7 +301,7 @@ it('refreshes memoized provider prices when the group or display currency change
       useSystemConfigStore.getState().setConfig({
         currency: {
           ...DEFAULT_CURRENCY_CONFIG,
-          quotaDisplayType: 'CNY',
+          quotaDisplayType: 'CUSTOM',
           usdExchangeRate: 2,
         },
       })

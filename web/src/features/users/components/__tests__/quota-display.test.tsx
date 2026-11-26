@@ -403,7 +403,7 @@ it('updates the header unit and converted amounts together when currency setting
     useSystemConfigStore.getState().setConfig({
       currency: {
         ...DEFAULT_CURRENCY_CONFIG,
-        quotaDisplayType: 'CNY',
+        quotaDisplayType: 'CUSTOM',
         usdExchangeRate: 7,
       },
     })

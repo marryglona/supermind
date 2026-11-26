@@ -55,7 +55,7 @@ beforeEach(() => {
   useSystemConfigStore.getState().setConfig({
     currency: {
       ...DEFAULT_CURRENCY_CONFIG,
-      quotaDisplayType: 'CNY',
+      quotaDisplayType: 'CUSTOM',
       usdExchangeRate: 7,
     },
   })
@@ -659,7 +659,7 @@ it('switches currencies and refreshes exchange rates without changing stored pri
     useSystemConfigStore.getState().setConfig({
       currency: {
         ...DEFAULT_CURRENCY_CONFIG,
-        quotaDisplayType: 'CNY',
+        quotaDisplayType: 'CUSTOM',
         usdExchangeRate: 3,
       },
     })
@@ -732,7 +732,7 @@ it.each([0, -1, Infinity, Number.NaN, undefined])(
     useSystemConfigStore.getState().setConfig({
       currency: {
         ...DEFAULT_CURRENCY_CONFIG,
-        quotaDisplayType: 'CNY',
+        quotaDisplayType: 'CUSTOM',
         usdExchangeRate: rate as number,
       },
     })
@@ -776,7 +776,7 @@ it('blocks a non-finite conversion and allows saving after the amount is correct
   useSystemConfigStore.getState().setConfig({
     currency: {
       ...DEFAULT_CURRENCY_CONFIG,
-      quotaDisplayType: 'CNY',
+      quotaDisplayType: 'CUSTOM',
       usdExchangeRate: 1e-308,
     },
   })

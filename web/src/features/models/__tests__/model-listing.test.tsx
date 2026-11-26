@@ -632,7 +632,7 @@ it('shows task tier ranges in the schema unit and converts site currency only on
   useSystemConfigStore.getState().setConfig({
     currency: {
       ...DEFAULT_CURRENCY_CONFIG,
-      quotaDisplayType: 'CNY',
+      quotaDisplayType: 'CUSTOM',
       usdExchangeRate: 7,
     },
   })
