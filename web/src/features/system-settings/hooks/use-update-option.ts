@@ -54,6 +54,9 @@ export function useUpdateOption() {
       if (data.success) {
         // Always refresh system-options
         queryClient.invalidateQueries({ queryKey: ['system-options'] })
+        // Pricing reads ratios and groups from its own query, so a settings
+        // change must not wait for its staleTime to expire.
+        queryClient.invalidateQueries({ queryKey: ['pricing'] })
 
         // If updating frontend-display-related config, also refresh status
         if (STATUS_RELATED_KEYS.has(variables.key)) {

@@ -29,7 +29,10 @@ export function usePricingData(enabled = true) {
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['pricing'],
     queryFn: async () => requireServerSuccess(await getPricing()),
-    staleTime: 5 * 60 * 1000,
+    // Prices and selectable groups change on the server the moment settings
+    // are saved, so every visit to the page fetches them instead of trusting
+    // a cached snapshot.
+    refetchOnMount: 'always',
     enabled,
   })
 

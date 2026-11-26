@@ -1,10 +1,13 @@
 package controller
 
 import (
+	"maps"
+
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/constant"
 	"github.com/SuperMind/supermind/model"
 	"github.com/SuperMind/supermind/service"
+	"github.com/SuperMind/supermind/setting"
 	"github.com/SuperMind/supermind/setting/ratio_setting"
 
 	"github.com/gin-gonic/gin"
@@ -39,6 +42,13 @@ func GetPricing(c *gin.Context) {
 	userGroup := common.GetContextKeyString(c, constant.ContextKeyUserGroup)
 	usableGroup := service.GetUserUsableGroups(userGroup)
 	pricing := filterPricingByUsableGroups(model.GetPricing(), usableGroup)
+	// GetUserUsableGroups adds the viewer's own group as a routing fallback.
+	// It stays in the filter above, but the group picker offers configured
+	// groups only, so an unconfigured fallback group is not selectable.
+	displayGroups := maps.Clone(usableGroup)
+	if _, configured := setting.GetUserUsableGroupsCopy()[userGroup]; !configured {
+		delete(displayGroups, userGroup)
+	}
 	groupRatio := ratio_setting.GetGroupRatioCopy()
 	for group := range groupRatio {
 		if _, ok := usableGroup[group]; !ok {
@@ -57,7 +67,7 @@ func GetPricing(c *gin.Context) {
 		"data":               pricing,
 		"vendors":            model.GetVendors(),
 		"group_ratio":        groupRatio,
-		"usable_group":       usableGroup,
+		"usable_group":       displayGroups,
 		"supported_endpoint": model.GetSupportedEndpointMap(),
 		"auto_groups":        service.GetUserAutoGroup(userGroup),
 		"pricing_version":    "a42d372ccf0b5dd13ecf71203521f9d2",
