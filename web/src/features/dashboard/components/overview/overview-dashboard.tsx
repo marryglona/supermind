@@ -23,7 +23,6 @@ import {
   CardStaggerItem,
 } from '@/components/page-transition'
 import { ROLE } from '@/lib/roles'
-import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { useDashboardContentVisibility } from '../../hooks/use-status-data'
@@ -57,24 +56,9 @@ export function OverviewDashboard() {
           <SummaryCards />
 
           {showContentPanels && (
-            <CardStaggerContainer
-              className={cn(
-                'grid grid-cols-1 gap-4',
-                showLeftContentPanels &&
-                  showUptimePanel &&
-                  'xl:grid-cols-[minmax(0,1fr)_22rem]'
-              )}
-            >
+            <CardStaggerContainer className='grid grid-cols-1 gap-4 lg:grid-cols-2'>
               {showLeftContentPanels && (
-                <div
-                  className={cn(
-                    'grid min-w-0 grid-cols-1 gap-4',
-                    (showApiInfoPanel ||
-                      showAnnouncementsPanel ||
-                      showFAQPanel) &&
-                      'lg:grid-cols-2'
-                  )}
-                >
+                <div className='contents'>
                   {isAdmin && (
                     <CardStaggerItem className='lg:col-span-2'>
                       <PerformanceHealthPanel />
@@ -98,7 +82,7 @@ export function OverviewDashboard() {
                 </div>
               )}
               {showUptimePanel && (
-                <CardStaggerItem>
+                <CardStaggerItem className='lg:col-span-1'>
                   <UptimePanel />
                 </CardStaggerItem>
               )}
