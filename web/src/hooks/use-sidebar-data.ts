@@ -59,7 +59,7 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
         items: [
           {
             title: t('Chat'),
-            url: '/playground',
+            url: '/chat',
             icon: MessageSquare,
           },
         ],

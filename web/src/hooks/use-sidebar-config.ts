@@ -99,7 +99,7 @@ const mergeWithDefaultSidebarModules = (
 const URL_TO_CONFIG_MAP: Record<string, { section: string; module: string }> = {
   '/pricing': { section: 'console', module: 'pricing' },
   '/rankings': { section: 'console', module: 'rankings' },
-  '/playground': { section: 'chat', module: 'playground' },
+  '/chat': { section: 'chat', module: 'playground' },
   '/dashboard': { section: 'console', module: 'detail' },
   '/dashboard/overview': { section: 'console', module: 'detail' },
   '/dashboard/models': { section: 'console', module: 'detail' },
