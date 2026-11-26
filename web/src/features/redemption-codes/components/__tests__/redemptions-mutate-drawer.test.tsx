@@ -57,7 +57,7 @@ type RenderedDrawer = {
   result: RenderResult
 }
 type CurrencyFixture = {
-  quotaDisplayType: 'USD' | 'CNY'
+  quotaDisplayType: 'USD' | 'CUSTOM'
   usdExchangeRate: number
 }
 
@@ -194,7 +194,7 @@ describe('redemption drawer', () => {
     apiClient.get = async () => ({ data: { success: true, data: original } })
 
     await renderDrawer(original, {
-      quotaDisplayType: 'CNY',
+      quotaDisplayType: 'CUSTOM',
       usdExchangeRate: 7.2,
     })
     await waitForLoadedForm()
