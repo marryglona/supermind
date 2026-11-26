@@ -41,37 +41,6 @@ func getHeaderNavAccess(module string) headerNavAccess {
 	return fallback
 }
 
-func parseHeaderNavAccess(raw any, fallback headerNavAccess) headerNavAccess {
-	switch value := raw.(type) {
-	case bool:
-		return headerNavAccess{
-			Enabled:     value,
-			RequireAuth: fallback.RequireAuth,
-		}
-	case string:
-		return headerNavAccess{
-			Enabled:     parseHeaderNavBool(value, fallback.Enabled),
-			RequireAuth: fallback.RequireAuth,
-		}
-	case float64:
-		return headerNavAccess{
-			Enabled:     parseHeaderNavBool(value, fallback.Enabled),
-			RequireAuth: fallback.RequireAuth,
-		}
-	case map[string]any:
-		access := fallback
-		if enabled, ok := value["enabled"]; ok {
-			access.Enabled = parseHeaderNavBool(enabled, fallback.Enabled)
-		}
-		if requireAuth, ok := value["requireAuth"]; ok {
-			access.RequireAuth = parseHeaderNavBool(requireAuth, fallback.RequireAuth)
-		}
-		return access
-	default:
-		return fallback
-	}
-}
-
 func parseHeaderNavBool(value any, fallback bool) bool {
 	switch v := value.(type) {
 	case bool:

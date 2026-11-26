@@ -49,19 +49,6 @@ func BumpSyncTopic(topic string) {
 	}
 }
 
-// bumpSyncTopic adds the sync task on tx, inside the transaction of a write:
-// the write and its task commit or fail together. It first locks the newest
-// task of the topic, so concurrent writers add their tasks in commit order. A
-// node that loaded the topic after seeing a task then also has every write
-// whose task is older.
-func bumpSyncTopic(tx *gorm.DB, topic string) error {
-	var newest SystemTask
-	if err := lockForUpdate(tx).Select("id").Where("type = ?", SyncTaskType(topic)).Order("id desc").Limit(1).Find(&newest).Error; err != nil {
-		return err
-	}
-	return addSyncTask(tx, topic)
-}
-
 // addSyncTask inserts a pending sync task. Every write gets its own row, so
 // no write is lost; the master marks the rows done once the nodes applied them.
 func addSyncTask(db *gorm.DB, topic string) error {

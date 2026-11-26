@@ -252,10 +252,6 @@ func GetContextKeyBool(c *gin.Context, key constant.ContextKey) bool {
 	return c.GetBool(string(key))
 }
 
-func GetContextKeyStringSlice(c *gin.Context, key constant.ContextKey) []string {
-	return c.GetStringSlice(string(key))
-}
-
 func GetContextKeyStringMap(c *gin.Context, key constant.ContextKey) map[string]any {
 	return c.GetStringMap(string(key))
 }
@@ -337,16 +333,6 @@ func ApiErrorI18n(c *gin.Context, key string, args ...map[string]any) {
 	c.JSON(http.StatusOK, gin.H{
 		"success": false,
 		"message": msg,
-	})
-}
-
-// ApiSuccessI18n returns a translated success message based on the user's language preference
-func ApiSuccessI18n(c *gin.Context, key string, data any, args ...map[string]any) {
-	msg := TranslateMessage(c, key, args...)
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": msg,
-		"data":    data,
 	})
 }
 

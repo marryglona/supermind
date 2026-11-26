@@ -475,7 +475,7 @@ var streamSupportedChannels = map[int]bool{
 	constant.ChannelTypeSiliconFlow:    true,
 	constant.ChannelTypeAdvancedCustom: true,
 	constant.ChannelTypeSub2API:        true,
-	constant.ChannelTypeSuperMind:         true,
+	constant.ChannelTypeSuperMind:      true,
 	constant.ChannelTypeVLLM:           true,
 	constant.ChannelTypeSGLang:         true,
 	constant.ChannelTypeTencent:        true,
@@ -1287,43 +1287,4 @@ func hasRemovableDisabledField(jsonData []byte, channelOtherSettings dto.Channel
 		(channelOtherSettings.DisableStore && values[3].Exists()) ||
 		(!channelOtherSettings.AllowSafetyIdentifier && values[4].Exists()) ||
 		(!channelOtherSettings.AllowIncludeObfuscation && values[5].Exists())
-}
-
-// RemoveGeminiDisabledFields removes disabled fields from Gemini request JSON data
-// Currently supports removing functionResponse.id field which Vertex AI does not support
-func RemoveGeminiDisabledFields(jsonData []byte) ([]byte, error) {
-	if !model_setting.GetGeminiSettings().RemoveFunctionResponseIdEnabled {
-		return jsonData, nil
-	}
-
-	if !ojson.ValidBytes(jsonData) {
-		common.SysError(common.LogText("RemoveGeminiDisabledFields Unmarshal error: %s", "invalid JSON"))
-		return jsonData, nil
-	}
-
-	// Process contents array; only the removed ids change, so inline data
-	// is never decoded or re-encoded.
-	// Handle both camelCase (functionResponse) and snake_case (function_response)
-	contents := ojson.GetBytesNoCopy(jsonData, "contents")
-	if !contents.IsArray() {
-		return jsonData, nil
-	}
-	doc := ojson.NewDoc(jsonData)
-	for i, content := range contents.Array() {
-		parts := content.Get("parts")
-		if !parts.IsArray() {
-			continue
-		}
-		for j, part := range parts.Array() {
-			for _, field := range []string{"functionResponse", "function_response"} {
-				if !part.Get(field + ".id").Exists() {
-					continue
-				}
-				if err := DeleteJSONMember(doc, fmt.Sprintf("contents.%d.parts.%d.%s.id", i, j, field)); err != nil {
-					return nil, err
-				}
-			}
-		}
-	}
-	return doc.Bytes(), nil
 }

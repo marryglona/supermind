@@ -161,12 +161,6 @@ func QuotaFromDecimalChecked(d decimal.Decimal) (int, *QuotaClamp) {
 	return saturateQuota(f, "QuotaFromDecimal")
 }
 
-// QuotaFromDecimalStrict converts an in-range single-request quota and rejects
-// a value that would otherwise be saturated at the int32 boundary.
-func QuotaFromDecimalStrict(d decimal.Decimal) (int, error) {
-	return strictQuota(QuotaFromDecimalChecked(d))
-}
-
 // WalletQuotaFromDecimalStrict converts wallet and top-up values within the
 // JavaScript-safe integer range, which is also exactly representable by float64.
 func WalletQuotaFromDecimalStrict(d decimal.Decimal) (int, error) {

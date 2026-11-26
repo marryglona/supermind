@@ -39,11 +39,3 @@ func GetAllProviders() map[string]Provider {
 	maps.Copy(result, providers)
 	return result
 }
-
-// IsProviderRegistered checks if a provider is registered
-func IsProviderRegistered(name string) bool {
-	mu.RLock()
-	defer mu.RUnlock()
-	_, ok := providers[name]
-	return ok
-}

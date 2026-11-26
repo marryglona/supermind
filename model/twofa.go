@@ -53,15 +53,6 @@ func GetTwoFAByUserId(userId int) (*TwoFA, error) {
 	return &twoFA, nil
 }
 
-// IsTwoFAEnabled 检查用户是否启用了2FA
-func IsTwoFAEnabled(userId int) (bool, error) {
-	twoFA, err := GetTwoFAByUserId(userId)
-	if err != nil {
-		return false, err
-	}
-	return twoFA != nil && twoFA.IsEnabled, nil
-}
-
 func (t *TwoFA) updateUsageState() error {
 	if t.Id == 0 {
 		return errors.New("2FA record ID is empty")

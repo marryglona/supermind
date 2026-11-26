@@ -364,12 +364,6 @@ func lockNormalizedEmail(tx *gorm.DB, email string) error {
 	return nil
 }
 
-func GetMaxUserId() int {
-	var user User
-	DB.Unscoped().Last(&user)
-	return user.Id
-}
-
 func GetAllUsers(pageInfo *common.PageInfo, sortOptions ...UserSortOptions) (users []*User, total int64, err error) {
 	// Start transaction
 	tx := DB.Begin()
@@ -602,25 +596,6 @@ func (user *User) prepareForInsert(tx *gorm.DB) error {
 	var err error
 	user.Password, err = common.HashAccountPassword(user.Password)
 	return err
-}
-
-// BindEmailToUser atomically checks email availability and assigns it to the
-// user, serializing concurrent binds of the same email so two accounts cannot
-// end up sharing one address. The email is normalized before check and store.
-func BindEmailToUser(user *User, email string) error {
-	email = NormalizeEmail(email)
-	if err := DB.Transaction(func(tx *gorm.DB) error {
-		return withNormalizedEmailLock(tx, email, func(tx *gorm.DB) error {
-			if err := ensureEmailAvailableWithTx(tx, email, user.Id); err != nil {
-				return err
-			}
-			user.Email = email
-			return user.UpdateWithTx(tx, false)
-		})
-	}); err != nil {
-		return err
-	}
-	return updateUserCache(*user)
 }
 
 func ensureEmailAvailableWithTx(tx *gorm.DB, email string, excludeUserID int) error {
@@ -1182,11 +1157,6 @@ func GetUserUsedQuota(id int) (quota int, err error) {
 	return quota, err
 }
 
-func GetUserEmail(id int) (email string, err error) {
-	err = DB.Model(&User{}).Where("id = ?", id).Select("email").Find(&email).Error
-	return email, err
-}
-
 // GetUserGroup gets group from Redis first, falls back to DB if needed
 func GetUserGroup(id int, fromDB bool) (group string, err error) {
 	defer func() {
@@ -1323,17 +1293,6 @@ func decreaseUserQuota(id int, quota int) (err error) {
 		return err
 	}
 	return err
-}
-
-func DeltaUpdateUserQuota(id int, delta int) (err error) {
-	if delta == 0 {
-		return nil
-	}
-	if delta > 0 {
-		return IncreaseUserQuota(id, delta, false)
-	} else {
-		return DecreaseUserQuota(id, -delta, false)
-	}
 }
 
 //func GetRootUserEmail() (email string) {
