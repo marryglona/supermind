@@ -249,7 +249,7 @@ func TestHostJSONCodecConformance(t *testing.T) {
 			Content string `json:"content"`
 			Count   *int   `json:"count,omitempty"`
 		}
-		want := request{Content: strings.Repeat("图片<&>", 32<<10), Count: &zero}
+		want := request{Content: strings.Repeat("\u56fe\u7247<&>", 32<<10), Count: &zero}
 		body, err := Marshal(want)
 		require.NoError(t, err)
 		file, err := os.CreateTemp(t.TempDir(), "request-*.json")

@@ -242,7 +242,7 @@ test.each([
   ['en', 'Monday'],
   ['fr', 'lundi'],
   ['ru', 'понедельник'],
-  ['ja', '月曜日'],
+  ['ja', '\u6708\u66dc\u65e5'],
   ['vi', 'Thứ Hai'],
   [
     'invalid_locale',
@@ -526,7 +526,7 @@ test('builds weekday peak pricing with two time ranges from an empty visual form
   )
   const user = userEvent.setup()
   fireEvent.change(screen.getByRole('textbox', { name: 'Tier name' }), {
-    target: { value: '空闲' },
+    target: { value: 'Off-peak' },
   })
   fireEvent.change(screen.getByRole('textbox', { name: 'Input price' }), {
     target: { value: '1.5' },
@@ -542,9 +542,9 @@ test('builds weekday peak pricing with two time ranges from an empty visual form
   })
   await user.click(screen.getByRole('button', { name: 'Add pricing branch' }))
   fireEvent.change(screen.getAllByRole('textbox', { name: 'Tier name' })[0], {
-    target: { value: '高峰' },
+    target: { value: 'Peak' },
   })
-  const peak = within(screen.getByRole('group', { name: 'Pricing tier 高峰' }))
+  const peak = within(screen.getByRole('group', { name: 'Pricing tier Peak' }))
   fireEvent.change(peak.getByRole('textbox', { name: 'Input price' }), {
     target: { value: '3' },
   })
@@ -615,14 +615,14 @@ test('builds weekday peak pricing with two time ranges from an empty visual form
   const generated = onBillingExprChange.mock.lastCall?.[0]
   assert(generated)
   for (const [localTime, matchedTier, cost] of [
-    ['2026-09-07T08:59:00', '空闲', 600.5],
-    ['2026-09-07T09:00:00', '高峰', 1201],
-    ['2026-09-07T12:00:00', '空闲', 600.5],
-    ['2026-09-07T14:00:00', '高峰', 1201],
-    ['2026-09-07T18:00:00', '空闲', 600.5],
-    ['2026-09-11T10:00:00', '高峰', 1201],
-    ['2026-09-12T10:00:00', '空闲', 600.5],
-    ['2026-09-13T15:00:00', '空闲', 600.5],
+    ['2026-09-07T08:59:00', 'Off-peak', 600.5],
+    ['2026-09-07T09:00:00', 'Peak', 1201],
+    ['2026-09-07T12:00:00', 'Off-peak', 600.5],
+    ['2026-09-07T14:00:00', 'Peak', 1201],
+    ['2026-09-07T18:00:00', 'Off-peak', 600.5],
+    ['2026-09-11T10:00:00', 'Peak', 1201],
+    ['2026-09-12T10:00:00', 'Off-peak', 600.5],
+    ['2026-09-13T15:00:00', 'Off-peak', 600.5],
   ] as const) {
     expect(
       evaluateBillingExpression(generated, {

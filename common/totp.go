@@ -12,16 +12,16 @@ import (
 )
 
 const (
-	// 备用码配置
-	BackupCodeLength = 8 // 备用码长度
-	BackupCodeCount  = 4 // 生成备用码数量
+	// Backup code settings.
+	BackupCodeLength = 8 // Characters per backup code.
+	BackupCodeCount  = 4 // Number of backup codes to generate.
 
-	// 限制配置
-	MaxFailAttempts = 5   // 最大失败尝试次数
-	LockoutDuration = 300 // 锁定时间（秒）
+	// Lockout settings.
+	MaxFailAttempts = 5   // Maximum number of failed attempts.
+	LockoutDuration = 300 // Lockout duration in seconds.
 )
 
-// GenerateTOTPSecret 生成TOTP密钥和配置
+// GenerateTOTPSecret generates a TOTP secret and configuration.
 func GenerateTOTPSecret(accountName string) (*otp.Key, error) {
 	issuer := Get2FAIssuer()
 	return totp.Generate(totp.GenerateOpts{
@@ -33,19 +33,19 @@ func GenerateTOTPSecret(accountName string) (*otp.Key, error) {
 	})
 }
 
-// ValidateTOTPCode 验证TOTP验证码
+// ValidateTOTPCode verifies a TOTP code.
 func ValidateTOTPCode(secret, code string) bool {
-	// 清理验证码格式
+	// Normalize the code.
 	cleanCode := strings.ReplaceAll(code, " ", "")
 	if len(cleanCode) != 6 {
 		return false
 	}
 
-	// 验证验证码
+	// Verify the code.
 	return totp.Validate(cleanCode, secret)
 }
 
-// GenerateBackupCodes 生成备用恢复码
+// GenerateBackupCodes generates recovery codes.
 func GenerateBackupCodes() ([]string, error) {
 	codes := make([]string, BackupCodeCount)
 
@@ -60,7 +60,7 @@ func GenerateBackupCodes() ([]string, error) {
 	return codes, nil
 }
 
-// generateRandomBackupCode 生成单个备用码
+// generateRandomBackupCode generates one backup code.
 func generateRandomBackupCode() (string, error) {
 	const charset = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 	code := make([]byte, BackupCodeLength)
@@ -74,19 +74,19 @@ func generateRandomBackupCode() (string, error) {
 		code[i] = charset[int(randomBytes[0])%len(charset)]
 	}
 
-	// 格式化为 XXXX-XXXX 格式
+	// Format the code as XXXX-XXXX.
 	return fmt.Sprintf("%s-%s", string(code[:4]), string(code[4:])), nil
 }
 
-// ValidateBackupCode 验证备用码格式
+// ValidateBackupCode checks the backup code format.
 func ValidateBackupCode(code string) bool {
-	// 移除所有分隔符并转为大写
+	// Remove separators and convert to uppercase.
 	cleanCode := strings.ToUpper(strings.ReplaceAll(code, "-", ""))
 	if len(cleanCode) != BackupCodeLength {
 		return false
 	}
 
-	// 检查字符是否合法
+	// Check the character set.
 	for _, char := range cleanCode {
 		if (char < 'A' || char > 'Z') && (char < '0' || char > '9') {
 			return false
@@ -96,7 +96,7 @@ func ValidateBackupCode(code string) bool {
 	return true
 }
 
-// NormalizeBackupCode 标准化备用码格式
+// NormalizeBackupCode normalizes the backup code format.
 func NormalizeBackupCode(code string) string {
 	cleanCode := strings.ToUpper(strings.ReplaceAll(code, "-", ""))
 	if len(cleanCode) == BackupCodeLength {
@@ -105,27 +105,27 @@ func NormalizeBackupCode(code string) string {
 	return code
 }
 
-// HashBackupCode 对备用码进行哈希
+// HashBackupCode hashes a backup code.
 func HashBackupCode(code string) (string, error) {
 	normalizedCode := NormalizeBackupCode(code)
 	return Password2Hash(normalizedCode)
 }
 
-// Get2FAIssuer 获取2FA发行者名称
+// Get2FAIssuer returns the two-factor authentication issuer name.
 func Get2FAIssuer() string {
 	return SystemName
 }
 
-// ValidateNumericCode 验证数字验证码格式
+// ValidateNumericCode checks the format of a numeric verification code.
 func ValidateNumericCode(code string) (string, error) {
-	// 移除空格
+	// Remove spaces.
 	code = strings.ReplaceAll(code, " ", "")
 
 	if len(code) != 6 {
 		return "", errors.New("the verification code must be 6 digits")
 	}
 
-	// 检查是否为纯数字
+	// Require digits only.
 	if _, err := strconv.Atoi(code); err != nil {
 		return "", errors.New("the verification code must contain only digits")
 	}
@@ -133,7 +133,7 @@ func ValidateNumericCode(code string) (string, error) {
 	return code, nil
 }
 
-// GenerateQRCodeData 生成二维码数据
+// GenerateQRCodeData generates the data for a QR code.
 func GenerateQRCodeData(secret, username string) string {
 	issuer := Get2FAIssuer()
 	accountName := fmt.Sprintf("%s (%s)", username, issuer)

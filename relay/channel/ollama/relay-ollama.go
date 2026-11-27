@@ -348,7 +348,7 @@ func FetchOllamaModels(baseURL, apiKey string) ([]OllamaModel, error) {
 		return nil, fmt.Errorf("failed to create request: %v", err)
 	}
 
-	// Ollama 通常不需要 Bearer token，但为了兼容性保留
+	// Ollama usually needs no bearer token; keep it for compatibility.
 	if apiKey != "" {
 		request.Header.Set("Authorization", "Bearer "+apiKey)
 	}
@@ -378,13 +378,13 @@ func FetchOllamaModels(baseURL, apiKey string) ([]OllamaModel, error) {
 	return tagsResponse.Models, nil
 }
 
-// 拉取 Ollama 模型 (非流式)
+// Pull an Ollama model without streaming.
 func PullOllamaModel(baseURL, apiKey, modelName string) error {
 	url := fmt.Sprintf("%s/api/pull", baseURL)
 
 	pullRequest := OllamaPullRequest{
 		Name:   modelName,
-		Stream: false, // 非流式，简化处理
+		Stream: false, // Use a single response for simplicity.
 	}
 
 	requestBody, err := common.Marshal(pullRequest)
@@ -393,7 +393,7 @@ func PullOllamaModel(baseURL, apiKey, modelName string) error {
 	}
 
 	client := &http.Client{
-		Timeout: 30 * 60 * 1000 * time.Millisecond, // 30分钟超时，支持大模型
+		Timeout: 30 * 60 * 1000 * time.Millisecond, // Allow up to 30 minutes for large models.
 	}
 	request, err := http.NewRequest("POST", url, strings.NewReader(string(requestBody)))
 	if err != nil {
@@ -419,13 +419,13 @@ func PullOllamaModel(baseURL, apiKey, modelName string) error {
 	return nil
 }
 
-// 流式拉取 Ollama 模型 (支持进度回调)
+// Pull an Ollama model and report progress via a callback.
 func PullOllamaModelStream(baseURL, apiKey, modelName string, progressCallback func(OllamaPullResponse)) error {
 	url := fmt.Sprintf("%s/api/pull", baseURL)
 
 	pullRequest := OllamaPullRequest{
 		Name:   modelName,
-		Stream: true, // 启用流式
+		Stream: true, // Stream progress updates.
 	}
 
 	requestBody, err := common.Marshal(pullRequest)
@@ -434,7 +434,7 @@ func PullOllamaModelStream(baseURL, apiKey, modelName string, progressCallback f
 	}
 
 	client := &http.Client{
-		Timeout: 60 * 60 * 1000 * time.Millisecond, // 1小时超时，支持超大模型
+		Timeout: 60 * 60 * 1000 * time.Millisecond, // Allow up to an hour for very large models.
 	}
 	request, err := http.NewRequest("POST", url, strings.NewReader(string(requestBody)))
 	if err != nil {
@@ -457,7 +457,7 @@ func PullOllamaModelStream(baseURL, apiKey, modelName string, progressCallback f
 		return fmt.Errorf("failed to pull model, status %d: %s", response.StatusCode, string(body))
 	}
 
-	// 读取流式响应
+	// Read the response stream.
 	scanner := helper.NewStreamScanner(response.Body)
 	successful := false
 	for scanner.Scan() {
@@ -468,14 +468,14 @@ func PullOllamaModelStream(baseURL, apiKey, modelName string, progressCallback f
 
 		var pullResponse OllamaPullResponse
 		if err := common.Unmarshal([]byte(line), &pullResponse); err != nil {
-			continue // 忽略解析失败的行
+			continue // Ignore malformed lines.
 		}
 
 		if progressCallback != nil {
 			progressCallback(pullResponse)
 		}
 
-		// 检查是否出现错误或完成
+		// Check for failure or completion.
 		if strings.EqualFold(pullResponse.Status, "error") {
 			return fmt.Errorf("failed to pull model: %s", strings.TrimSpace(line))
 		}
@@ -496,7 +496,7 @@ func PullOllamaModelStream(baseURL, apiKey, modelName string, progressCallback f
 	return nil
 }
 
-// 删除 Ollama 模型
+// Delete an Ollama model.
 func DeleteOllamaModel(baseURL, apiKey, modelName string) error {
 	url := fmt.Sprintf("%s/api/delete", baseURL)
 

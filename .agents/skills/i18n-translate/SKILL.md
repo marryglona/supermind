@@ -210,10 +210,10 @@ function stableStringify(obj) {
 
 const newKeys = {
   en: { /* "key": "English value" */ },
-  zh: { /* "key": "中文翻译" */ },
-  'zh-TW': { /* "key": "繁體中文翻譯" */ },
+  zh: { /* "key": "Simplified Chinese translation" */ },
+  'zh-TW': { /* "key": "Traditional Chinese translation" */ },
   fr: { /* "key": "Traduction française" */ },
-  ja: { /* "key": "日本語翻訳" */ },
+  ja: { /* "key": "Japanese translation" */ },
   ru: { /* "key": "Русский перевод" */ },
   vi: { /* "key": "Bản dịch tiếng Việt" */ },
 }

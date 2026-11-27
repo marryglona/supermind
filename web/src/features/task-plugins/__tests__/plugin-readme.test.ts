@@ -46,7 +46,7 @@ locale: zh-CN
 ---
 # Demo
 
-生成视频。
+Generate videos.
 `
 
 afterEach(() => {
@@ -205,7 +205,7 @@ describe('usage guide downloads', () => {
   test.each([
     ['missing', () => new Response(null, { status: 404 })],
     ['unavailable', () => new Response(null, { status: 500 })],
-    ['invalid', () => new Response('<p>中文</p>')],
+    ['invalid', () => new Response('<p>Translated text</p>')],
   ])('an %s translation falls back to English', async (_label, reply) => {
     vi.stubGlobal(
       'fetch',

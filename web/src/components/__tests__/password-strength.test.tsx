@@ -56,7 +56,7 @@ describe('password length requirement', () => {
     ['8 emoji', '🔒'.repeat(8), true],
     ['128 emoji', '🔒'.repeat(128), true],
     ['129 emoji', '🔒'.repeat(129), false],
-    ['128 CJK characters', '界'.repeat(128), true],
+    ['128 CJK characters', '\u754c'.repeat(128), true],
   ])(
     '%s: meter and submit validation agree on acceptance (%s)',
     (_name, password, accepted) => {
@@ -177,7 +177,7 @@ describe('password strength score', () => {
 
   test('does not treat Unicode letters as symbols', () => {
     expect(ruleMet('Abcdef1é', 'symbol')).toBe(false)
-    expect(ruleMet('密码Abcdef1', 'symbol')).toBe(false)
+    expect(ruleMet('\u5bc6\u7801Abcdef1', 'symbol')).toBe(false)
   })
 })
 

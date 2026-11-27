@@ -21,12 +21,12 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// LogTaskConsumption 记录任务消费日志和统计信息（仅记录，不涉及实际扣费）。
-// 实际扣费已由 BillingSession（PreConsumeBilling + SettleBilling）完成。
+// LogTaskConsumption records task usage and statistics without charging the user.
+// BillingSession handles the charge through PreConsumeBilling and SettleBilling.
 func LogTaskConsumption(c *gin.Context, info *relaycommon.RelayInfo, task *model.Task) {
 	tokenName := c.GetString("token_name")
 	logContent := []*common.Message{common.NewMessage("Action {{action}}", map[string]any{"action": info.Action})}
-	// 支持任务仅按次计费
+	// Some tasks are billed per request.
 	if common.StringsContains(constant.TaskPricePatches, info.OriginModelName) {
 		logContent = append(logContent, common.NewMessage("Billed per request"))
 	} else {
@@ -97,11 +97,11 @@ func LogTaskConsumption(c *gin.Context, info *relaycommon.RelayInfo, task *model
 }
 
 // ---------------------------------------------------------------------------
-// 异步任务计费辅助函数
+// Asynchronous task billing helpers
 // ---------------------------------------------------------------------------
 
-// resolveTokenKey 通过 TokenId 运行时获取令牌 Key（用于 Redis 缓存操作）。
-// 如果令牌已被删除或查询失败，返回空字符串。
+// resolveTokenKey looks up the token key by TokenId for Redis operations.
+// It returns an empty string if the token was deleted or the lookup fails.
 func resolveTokenKey(ctx context.Context, tokenId int, taskID string) string {
 	token, err := model.GetTokenById(tokenId)
 	if err != nil {
@@ -111,12 +111,12 @@ func resolveTokenKey(ctx context.Context, tokenId int, taskID string) string {
 	return token.Key
 }
 
-// taskIsSubscription 判断任务是否通过订阅计费。
+// taskIsSubscription reports whether the task uses subscription funding.
 func taskIsSubscription(task *model.Task) bool {
 	return task.PrivateData.BillingSource == BillingSourceSubscription && task.PrivateData.SubscriptionId > 0
 }
 
-// taskAdjustFunding 调整任务的资金来源（钱包或订阅），delta > 0 表示扣费，delta < 0 表示退还。
+// taskAdjustFunding charges a positive delta or refunds a negative delta to the task's wallet or subscription.
 func taskAdjustFunding(task *model.Task, delta int) error {
 	if taskIsSubscription(task) {
 		return model.PostConsumeUserSubscriptionDelta(task.PrivateData.SubscriptionId, int64(delta))
@@ -127,8 +127,8 @@ func taskAdjustFunding(task *model.Task, delta int) error {
 	return model.IncreaseUserQuota(task.UserId, -delta, false)
 }
 
-// taskAdjustTokenQuota 调整任务的令牌额度，delta > 0 表示扣费，delta < 0 表示退还。
-// 需要通过 resolveTokenKey 运行时获取 key（不从 PrivateData 中读取）。
+// taskAdjustTokenQuota deducts a positive delta from the token or restores a negative delta.
+// Look up the key with resolveTokenKey rather than reading it from PrivateData.
 func taskAdjustTokenQuota(ctx context.Context, task *model.Task, delta int) {
 	if task.PrivateData.TokenId <= 0 || delta == 0 {
 		return
@@ -148,10 +148,10 @@ func taskAdjustTokenQuota(ctx context.Context, task *model.Task, delta int) {
 	}
 }
 
-// taskBillingOther 从 task 的 BillingContext 构建日志 Other 字段。
+// taskBillingOther builds the log's Other field from the task's BillingContext.
 func taskBillingOther(task *model.Task) *model.LogOther {
 	other := model.NewLogOther()
-	// 前端列表按 is_task 选择任务档位渲染分支,缺失会把差额/退款日志误判成普通 relay 动态计费
+	// The console needs is_task to render task pricing tiers; otherwise it shows adjustments and refunds as ordinary relay charges.
 	other.SetPublic("is_task", true)
 	if bc := task.PrivateData.BillingContext; bc != nil {
 		other.SetPublic("model_price", bc.ModelPrice)
@@ -253,7 +253,7 @@ func taskBillingContextPriceData(bc *model.TaskBillingContext) *types.PriceData 
 	return priceData
 }
 
-// taskModelName 从 BillingContext 或 Properties 中获取模型名称。
+// taskModelName gets the model name from BillingContext or Properties.
 func taskModelName(task *model.Task) string {
 	if bc := task.PrivateData.BillingContext; bc != nil && bc.OriginModelName != "" {
 		return bc.OriginModelName
@@ -261,29 +261,29 @@ func taskModelName(task *model.Task) string {
 	return task.Properties.OriginModelName
 }
 
-// RefundTaskQuota 统一的任务失败退款逻辑。
-// 当异步任务失败时，退还资金与令牌额度，并回减用户和渠道用量。
-// 返回资金来源是否已成功退还；失败时保留 quota，供显式重试或人工对账。
+// RefundTaskQuota handles refunds for failed asynchronous tasks.
+// It restores funding and token quota and reverses usage on the user and channel.
+// It reports whether the funding refund succeeded. On failure, it retains the quota for an explicit retry or manual reconciliation.
 func RefundTaskQuota(ctx context.Context, task *model.Task, reason string) bool {
 	quota := task.Quota
 	if quota == 0 {
 		return true
 	}
 
-	// 1. 退还资金来源（钱包或订阅）
+	// 1. Refund the wallet or subscription.
 	if err := taskAdjustFunding(task, -quota); err != nil {
 		logger.LogWarn(ctx, common.LogText("failed to refund the funding source, task %s: %s", task.TaskID, err.Error()))
 		return false
 	}
 
-	// 2. 退还令牌额度
+	// 2. Restore the token quota.
 	taskAdjustTokenQuota(ctx, task, -quota)
 
-	// 3. 回减预扣时累计的用户和渠道用量，请求次数保持不变
+	// 3. Reverse the user and channel usage recorded at reservation time; keep the request count.
 	model.UpdateUserUsedQuota(task.UserId, -quota)
 	model.UpdateChannelUsedQuota(task.ChannelId, -quota)
 
-	// 4. 记录日志
+	// 4. Log the refund.
 	other := taskBillingOther(task)
 	other.SetPublic("task_id", task.TaskID)
 	other.SetPublic("reason", reason)
@@ -298,8 +298,8 @@ func RefundTaskQuota(ctx context.Context, task *model.Task, reason string) bool 
 		Other:     other,
 	})
 
-	// 5. 资金退款完成后再清除持久化标记。
-	// 回写失败必须显式告警，避免漏掉潜在的重复退款风险。
+	// 5. Clear the persisted marker only after refunding the funding source.
+	// Warn if the update fails, since the marker could allow a duplicate refund.
 	task.Quota = 0
 	if err := task.UpdateQuota(); err != nil {
 		logger.LogError(ctx, common.LogText("refund succeeded but clearing the task quota failed, task %s: %s", task.TaskID, err.Error()))
@@ -307,10 +307,10 @@ func RefundTaskQuota(ctx context.Context, task *model.Task, reason string) bool 
 	return true
 }
 
-// RecalculateTaskQuota 通用的异步差额结算。
-// actualQuota 是任务完成后的实际应扣额度，与预扣额度 (task.Quota) 做差额结算。
-// reason 写入日志内容（例如按 token 重算或 adaptor 调整）。
-// clamps 可选：若计算 actualQuota 时发生额度饱和，将其记入日志 admin_info（仅管理员可见）。
+// RecalculateTaskQuota settles an asynchronous task against its reservation.
+// actualQuota is the final charge; the adjustment is the difference from task.Quota.
+// The log includes the reason, such as a token-based recalculation or adaptor adjustment.
+// Optional clamps record quota saturation in the admin-only admin_info log field.
 func RecalculateTaskQuota(ctx context.Context, task *model.Task, actualQuota int, reason *common.Message, clamps ...*common.QuotaClamp) {
 	if actualQuota < 0 {
 		return
@@ -332,13 +332,13 @@ func RecalculateTaskQuota(ctx context.Context, task *model.Task, actualQuota int
 		reason.Error(),
 	))
 
-	// 调整资金来源
+	// Adjust the funding source.
 	if err := taskAdjustFunding(task, quotaDelta); err != nil {
 		logger.LogError(ctx, common.LogText("failed to adjust funding for the difference, task %s: %s", task.TaskID, err.Error()))
 		return
 	}
 
-	// 调整令牌额度
+	// Adjust the token quota.
 	taskAdjustTokenQuota(ctx, task, quotaDelta)
 
 	task.Quota = actualQuota
@@ -346,7 +346,7 @@ func RecalculateTaskQuota(ctx context.Context, task *model.Task, actualQuota int
 		logger.LogError(ctx, common.LogText("failed to write back the settled task quota, task %s: %s", task.TaskID, err.Error()))
 	}
 
-	// 提交阶段已经累计过一次请求；结算阶段只调整最终用量。
+	// Submission already counted this request. Settlement adjusts only the final usage.
 	model.UpdateUserUsedQuota(task.UserId, quotaDelta)
 	model.UpdateChannelUsedQuota(task.ChannelId, quotaDelta)
 
@@ -380,9 +380,9 @@ func RecalculateTaskQuota(ctx context.Context, task *model.Task, actualQuota int
 	})
 }
 
-// RecalculateTaskQuotaByTokens 根据实际 token 消耗重新计费（异步差额结算）。
-// 当任务成功且返回了 totalTokens 时，根据模型倍率和分组倍率重新计算实际扣费额度，
-// 与预扣费的差额进行补扣或退还。支持钱包和订阅计费来源。
+// RecalculateTaskQuotaByTokens settles an asynchronous task using actual token usage.
+// For a successful task with totalTokens, it applies the model and group ratios,
+// then charges or refunds the difference against the wallet or subscription.
 func RecalculateTaskQuotaByTokens(ctx context.Context, task *model.Task, totalTokens int) bool {
 	if totalTokens <= 0 {
 		return false
@@ -390,14 +390,14 @@ func RecalculateTaskQuotaByTokens(ctx context.Context, task *model.Task, totalTo
 
 	modelName := taskModelName(task)
 
-	// 获取模型价格和倍率
+	// Look up the model price and ratio.
 	modelRatio, hasRatioSetting, _ := ratio_setting.GetModelRatio(modelName)
-	// 只有配置了倍率(非固定价格)时才按 token 重新计费
+	// Only models with ratio-based pricing are recalculated by token count.
 	if !hasRatioSetting || modelRatio <= 0 {
 		return false
 	}
 
-	// 获取用户和组的倍率信息
+	// Look up the applicable user and group ratios.
 	group := task.Group
 	if group == "" {
 		user, err := model.GetUserById(task.UserId, false)
@@ -419,13 +419,13 @@ func RecalculateTaskQuotaByTokens(ctx context.Context, task *model.Task, totalTo
 		finalGroupRatio = groupRatio
 	}
 
-	// 计算 OtherRatios 乘积（视频折扣、时长等）
+	// Multiply the OtherRatios factors, such as video discounts and duration.
 	otherMultiplier := 1.0
 	if priceData := taskBillingContextPriceData(task.PrivateData.BillingContext); priceData != nil {
 		otherMultiplier = priceData.OtherRatioMultiplier()
 	}
 
-	// 计算实际应扣费额度: totalTokens * modelRatio * groupRatio * otherMultiplier（饱和转换，防止溢出成负数）
+	// Compute totalTokens * modelRatio * groupRatio * otherMultiplier with saturation so the charge cannot wrap below zero.
 	actualQuota, clamp := common.QuotaFromFloatChecked(float64(totalTokens) * modelRatio * finalGroupRatio * otherMultiplier)
 
 	reason := common.NewMessage("Recalculated from tokens: tokens {{tokens}}, model ratio {{model_ratio}}, group ratio {{group_ratio}}, other multiplier {{other_multiplier}}", map[string]any{

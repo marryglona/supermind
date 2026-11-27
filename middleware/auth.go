@@ -82,9 +82,9 @@ func authHelper(c *gin.Context, minRole int) {
 		setAccessTokenContext(c, lookup)
 	}
 
-	// 管理/root 写操作审计兜底：内聚在鉴权链路里，保证任何经过 AdminAuth/RootAuth
-	// 的写接口都会自动留痕（无需在路由上单独挂审计中间件，避免漏挂）。
-	// handler 内手动埋点者会设置 ContextKeyAuditLogged，finishAdminAudit 据此跳过。
+	// Keep a fallback audit entry for AdminAuth/RootAuth write operations in the authentication chain.
+	// Every write route passing through AdminAuth/RootAuth is then audited without a separate route middleware.
+	// Handlers that log their own event set ContextKeyAuditLogged, so finishAdminAudit skips the fallback.
 	var auditWriter *auditResponseWriter
 	if minRole >= common.RoleAdminUser {
 		auditWriter = beginAdminAudit(c)
@@ -419,10 +419,10 @@ func RequirePermission(permission authz.Permission) func(c *gin.Context) {
 	}
 }
 
-// TokenAuthReadOnly 宽松版本的令牌认证中间件，用于只读查询接口。
-// 只验证令牌 key 是否存在，不检查过期时间和额度。
-// 即使令牌已过期或已耗尽，也允许访问；已禁用的令牌会被拒绝。
-// 仍然检查令牌 IP 白名单和用户是否被封禁。
+// TokenAuthReadOnly is the permissive token-authentication middleware for read-only routes.
+// It verifies only that the token key exists; expiration and quota are not checked.
+// Expired or exhausted tokens may still read these routes, but disabled tokens are rejected.
+// The token IP allowlist and user ban status are still checked.
 func TokenAuthReadOnly() func(c *gin.Context) {
 	return func(c *gin.Context) {
 		key := c.Request.Header.Get("Authorization")
@@ -500,16 +500,16 @@ func TokenAuthReadOnly() func(c *gin.Context) {
 
 func TokenAuth() func(c *gin.Context) {
 	return func(c *gin.Context) {
-		// 先检测是否为ws
+		// Check for a WebSocket request first.
 		applyWebSocketSubprotocolAuthorization(c.Request.Header)
-		// 检查path包含/v1/messages 或 /v1/models
+		// Check whether the path contains /v1/messages or /v1/models.
 		if strings.Contains(c.Request.URL.Path, "/v1/messages") || strings.Contains(c.Request.URL.Path, "/v1/models") {
 			anthropicKey := c.Request.Header.Get("x-api-key")
 			if anthropicKey != "" {
 				c.Request.Header.Set("Authorization", "Bearer "+anthropicKey)
 			}
 		}
-		// gemini api 从query中获取key
+		// Read the Gemini API key from the query.
 		if c.Request.URL.Path == "/v1/models" ||
 			strings.HasPrefix(c.Request.URL.Path, "/v1beta/models") ||
 			strings.HasPrefix(c.Request.URL.Path, "/v1beta/openai/models") ||
@@ -518,7 +518,7 @@ func TokenAuth() func(c *gin.Context) {
 			if skKey != "" {
 				c.Request.Header.Set("Authorization", "Bearer "+skKey)
 			}
-			// 从x-goog-api-key header中获取key
+			// Read the key from the x-goog-api-key header.
 			xGoogKey := c.Request.Header.Get("x-goog-api-key")
 			if xGoogKey != "" {
 				c.Request.Header.Set("Authorization", "Bearer "+xGoogKey)

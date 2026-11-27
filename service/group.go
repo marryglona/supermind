@@ -16,24 +16,24 @@ func GetUserUsableGroups(userGroup string) map[string]string {
 	if userGroup != "" {
 		specialSettings, b := ratio_setting.GetGroupRatioSetting().GroupSpecialUsableGroup.Get(userGroup)
 		if b {
-			// 处理特殊可用分组
+			// Apply special rules for usable groups.
 			for specialGroup, desc := range specialSettings {
 				if after, ok := strings.CutPrefix(specialGroup, "-:"); ok {
-					// 移除分组
+					// Remove the group.
 					groupToRemove := after
 					delete(groupsCopy, groupToRemove)
 				} else if after, ok := strings.CutPrefix(specialGroup, "+:"); ok {
-					// 添加分组
+					// Add the group.
 					groupToAdd := after
 					groupsCopy[groupToAdd] = desc
 				} else {
-					// 直接添加分组
+					// Add the group as named.
 					groupsCopy[specialGroup] = desc
 				}
 			}
 		}
-		// 如果userGroup不在UserUsableGroups中，返回UserUsableGroups + userGroup。
-		// 描述是英文源文本，由 web 控制台翻译；管理员配置的描述原样显示。
+		// Include the user's own group even if it is absent from UserUsableGroups.
+		// The web console translates the English default description and displays administrator-provided descriptions verbatim.
 		if _, ok := groupsCopy[userGroup]; !ok {
 			groupsCopy[userGroup] = "User group"
 		}
@@ -53,7 +53,7 @@ func IsUserSelectableGroup(userGroup, groupName string) bool {
 	return GroupInUserUsableGroups(userGroup, groupName) && ratio_setting.ContainsGroupRatio(groupName)
 }
 
-// GetUserAutoGroup 根据用户分组获取自动分组设置
+// GetUserAutoGroup returns the automatic groups available to the user's group.
 func GetUserAutoGroup(userGroup string) []string {
 	autoGroups := make([]string, 0)
 	seen := make(map[string]struct{})
@@ -107,7 +107,7 @@ func GetRequestAutoGroups(c *gin.Context, userGroup string) []string {
 	return FilterUserTokenAutoGroups(userGroup, groups)
 }
 
-// GetGroupsEnabledModels 按 groups 顺序获取各分组启用的模型并去重
+// GetGroupsEnabledModels returns the enabled models in group order, without duplicates.
 func GetGroupsEnabledModels(groups []string) []string {
 	seen := make(map[string]struct{})
 	models := make([]string, 0)
@@ -122,9 +122,9 @@ func GetGroupsEnabledModels(groups []string) []string {
 	return models
 }
 
-// GetUserGroupRatio 获取用户使用某个分组的倍率
-// userGroup 用户分组
-// group 需要获取倍率的分组
+// GetUserGroupRatio returns the multiplier for a user accessing a particular group.
+// userGroup is the user's own group.
+// group is the group whose multiplier is requested.
 func GetUserGroupRatio(userGroup, group string) float64 {
 	ratio, ok := ratio_setting.GetGroupGroupRatio(userGroup, group)
 	if ok {

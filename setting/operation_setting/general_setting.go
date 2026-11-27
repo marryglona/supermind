@@ -2,7 +2,7 @@ package operation_setting
 
 import "github.com/SuperMind/supermind/setting/config"
 
-// 额度展示类型
+// Quota display modes.
 const (
 	QuotaDisplayTypeUSD    = "USD"
 	QuotaDisplayTypeTokens = "TOKENS"
@@ -16,13 +16,13 @@ type GeneralSetting struct {
 	PingIntervalSeconds int    `json:"ping_interval_seconds"`
 	// Current site quota display type: USD, TOKENS, or CUSTOM.
 	QuotaDisplayType string `json:"quota_display_type"`
-	// 自定义货币符号，用于 CUSTOM 展示类型
+	// Currency symbol used in CUSTOM mode.
 	CustomCurrencySymbol string `json:"custom_currency_symbol"`
-	// 自定义货币与美元汇率（1 USD = X Custom）
+	// Custom currency units per US dollar.
 	CustomCurrencyExchangeRate float64 `json:"custom_currency_exchange_rate"`
 }
 
-// 默认配置
+// Default configuration.
 var generalSetting = GeneralSetting{
 	DocsLink:                   "",
 	ShowWalletReferrals:        true,
@@ -34,7 +34,7 @@ var generalSetting = GeneralSetting{
 }
 
 func init() {
-	// 注册到全局配置管理器
+	// Register with the global configuration manager.
 	config.GlobalConfig.Register("general_setting", &generalSetting)
 }
 
@@ -42,12 +42,12 @@ func GetGeneralSetting() *GeneralSetting {
 	return &generalSetting
 }
 
-// IsCurrencyDisplay 是否以货币形式展示（美元或人民币）
+// IsCurrencyDisplay reports whether quota is displayed as currency.
 func IsCurrencyDisplay() bool {
 	return generalSetting.QuotaDisplayType != QuotaDisplayTypeTokens
 }
 
-// GetQuotaDisplayType 返回额度展示类型
+// GetQuotaDisplayType returns the quota display mode.
 func GetQuotaDisplayType() string {
 	return generalSetting.QuotaDisplayType
 }

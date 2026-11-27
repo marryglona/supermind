@@ -138,14 +138,14 @@ func main() {
 	}
 	service.StartNodeSync()
 
-	// 热更新配置
+	// Reload configuration while the server is running.
 	go model.SyncOptions(common.SyncFrequency)
 	go controller.SyncTaskPlugins()
 
-	// 周期性重载授权策略，保证多节点/多 master 部署下权限变更能传播到每个实例
+	// Reload authorization policies periodically so permission changes reach every instance.
 	go authz.StartPolicySync(common.SyncFrequency)
 
-	// 数据看板
+	// Update dashboard data.
 	go model.UpdateQuotaData()
 
 	// CHANNEL_UPDATE_FREQUENCY schedules the update of all balances, a system
@@ -226,7 +226,7 @@ func main() {
 	InjectUmamiAnalytics()
 	InjectGoogleAnalytics()
 
-	// 设置路由
+	// Register routes.
 	router.SetRouter(server, router.WebAssets{
 		BuildFS:   buildFS,
 		IndexPage: indexPage,
@@ -268,7 +268,7 @@ func main() {
 	if err := srv.Shutdown(ctx); err != nil {
 		common.SysError(common.LogText("server forced to shutdown: %v", err))
 	}
-	// 内存中的看板数据保存入库，避免重启丢失未落库数据 (issue #5679)
+	// Flush dashboard data to the database so a restart does not lose pending updates (issue #5679).
 	if common.DataExportEnabled {
 		model.SaveQuotaDataCache()
 	}
@@ -326,7 +326,7 @@ func InitResources() error {
 		}
 	}
 
-	// 加载环境变量
+	// Load environment variables.
 	common.InitEnv()
 
 	logger.SetupLogger()
@@ -372,7 +372,7 @@ func InitResources() error {
 	}
 	model.InitOptionMap()
 
-	// 清理旧的磁盘缓存文件
+	// Remove stale files from the disk cache.
 	common.CleanupOldCacheFiles()
 
 	// Initialize SQL Database
@@ -389,7 +389,7 @@ func InitResources() error {
 
 	perfmetrics.Init()
 
-	// 启动系统监控
+	// Start system monitoring.
 	common.StartSystemMonitor()
 
 	// Initialize i18n

@@ -41,20 +41,20 @@ export function MaskedValueTrigger(props: ComponentProps<typeof Button>) {
 }
 
 interface MaskedValueDisplayProps {
-  /** 弹层内标题，如 "Full API Key" / "Full Code" */
+  /** Popover title, e.g. "Full API Key" or "Full Code". */
   label: string
-  /** 完整值，在 Popover 内完整展示 */
+  /** Full value shown in the popover. */
   fullValue: string
-  /** 表格内显示的脱敏值 */
+  /** Masked value shown in the table. */
   maskedValue: string
-  /** 复制按钮的 tooltip */
+  /** Copy button tooltip. */
   copyTooltip: string
-  /** 复制按钮的 aria-label */
+  /** Copy button aria-label. */
   copyAriaLabel: string
 }
 
 /**
- * 用于在表格中展示脱敏密钥/兑换码：点击显示完整内容（文本块完整显示，非 Input），支持一键复制。
+ * Display masked keys or redemption codes in a table. Click to reveal the full text and copy it.
  */
 export function MaskedValueDisplay(props: MaskedValueDisplayProps) {
   return (

@@ -11,7 +11,7 @@ let serverErrorLogs = [];
 const PORT = 3000;
 const DEV_FRONTEND_PORT = 5173; // Rsbuild dev server port
 
-// 保存日志到文件并打开
+// Save the log to a file and open it.
 function saveAndOpenErrorLog() {
   try {
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -19,35 +19,35 @@ function saveAndOpenErrorLog() {
     const logDir = app.getPath('logs');
     const logFilePath = path.join(logDir, logFileName);
     
-    // 确保日志目录存在
+    // Make sure the log directory exists.
     if (!fs.existsSync(logDir)) {
       fs.mkdirSync(logDir, { recursive: true });
     }
     
-    // 写入日志
-    const logContent = `SuperMind 崩溃日志
-生成时间: ${new Date().toLocaleString('zh-CN')}
-平台: ${process.platform}
-架构: ${process.arch}
+    // Write the crash log.
+    const logContent = `SuperMind crash log
+Generated at: ${new Date().toLocaleString('en-US')}
+Platform: ${process.platform}
+Architecture: ${process.arch}
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-完整错误日志:
+Full error log:
 
 ${serverErrorLogs.join('\n')}
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-日志文件位置: ${logFilePath}
+Log file location: ${logFilePath}
 `;
     
     fs.writeFileSync(logFilePath, logContent, 'utf8');
     
-    // 打开日志文件
+    // Open the log file.
     shell.openPath(logFilePath).then((error) => {
       if (error) {
         console.error('Failed to open log file:', error);
-        // 如果打开文件失败，至少显示文件位置
+        // If the file cannot be opened, show its location instead.
         shell.showItemInFolder(logFilePath);
       }
     });
@@ -59,87 +59,87 @@ ${serverErrorLogs.join('\n')}
   }
 }
 
-// 分析错误日志，识别常见错误并提供解决方案
+// Identify common errors in the logs and suggest possible solutions.
 function analyzeError(errorLogs) {
   const allLogs = errorLogs.join('\n');
   
-  // 检测端口占用错误
+  // Check for a port conflict.
   if (allLogs.includes('failed to start HTTP server') || 
       allLogs.includes('bind: address already in use') ||
       allLogs.includes('listen tcp') && allLogs.includes('bind: address already in use')) {
     return {
-      type: '端口被占用',
-      title: '端口 ' + PORT + ' 被占用',
-      message: '无法启动服务器，端口已被其他程序占用',
-      solution: `可能的解决方案：\n\n1. 关闭占用端口 ${PORT} 的其他程序\n2. 检查是否已经运行了另一个 SuperMind 实例\n3. 使用以下命令查找占用端口的进程：\n   Mac/Linux: lsof -i :${PORT}\n   Windows: netstat -ano | findstr :${PORT}\n4. 重启电脑以释放端口`
+      type: 'Port in use',
+      title: `Port ${PORT} is in use`,
+      message: 'The server could not start because another program is using the port.',
+      solution: `Possible solutions:\n\n1. Close the other program using port ${PORT}.\n2. Check whether another instance of SuperMind is already running.\n3. To find the process using the port, run:\n   Mac/Linux: lsof -i :${PORT}\n   Windows: netstat -ano | findstr :${PORT}\n4. Restart your computer to free the port.`
     };
   }
   
-  // 检测数据库错误
+  // Check for database access errors.
   if (allLogs.includes('database is locked') || 
       allLogs.includes('unable to open database')) {
     return {
-      type: '数据文件被占用',
-      title: '无法访问数据文件',
-      message: '应用的数据文件正被其他程序占用',
-      solution: '可能的解决方案：\n\n1. 检查是否已经打开了另一个 SuperMind 窗口\n   - 查看任务栏/Dock 中是否有其他 SuperMind 图标\n   - 查看系统托盘（Windows）或菜单栏（Mac）中是否有 SuperMind 图标\n\n2. 如果刚刚关闭过应用，请等待 10 秒后再试\n\n3. 重启电脑以释放被占用的文件\n\n4. 如果问题持续，可以尝试：\n   - 退出所有 SuperMind 实例\n   - 删除数据目录中的临时文件（.db-shm 和 .db-wal）\n   - 重新启动应用'
+      type: 'Data file in use',
+      title: 'Cannot access the data file',
+      message: 'Another program may be using the application’s data file.',
+      solution: 'Possible solutions:\n\n1. Check whether another SuperMind window is already open.\n   - Look for another SuperMind icon in the taskbar or Dock.\n   - Check the system tray (Windows) or menu bar (Mac) for the SuperMind icon.\n\n2. If you just quit the app, wait 10 seconds and try again.\n\n3. Restart your computer to release the file.\n\n4. If the problem persists, quit all SuperMind instances, leave the database and its .db-shm and .db-wal files in place, and restart the app.'
     };
   }
   
-  // 检测权限错误
+  // Check for permission errors.
   if (allLogs.includes('permission denied') || 
       allLogs.includes('access denied')) {
     return {
-      type: '权限错误',
-      title: '权限不足',
-      message: '程序没有足够的权限执行操作',
-      solution: '可能的解决方案：\n\n1. 以管理员/root权限运行程序\n2. 检查数据目录的读写权限\n3. 检查可执行文件的权限\n4. 在 Mac 上，检查安全性与隐私设置'
+      type: 'Permission error',
+      title: 'Insufficient permissions',
+      message: 'The app does not have permission to perform this operation.',
+      solution: 'Possible solutions:\n\n1. Check that your account can read and write to the data directory.\n2. Check that your account has permission to run the executable.\n3. On a Mac, check the Privacy & Security settings.\n4. If you need additional permissions, ask your system administrator.'
     };
   }
   
-  // 检测网络错误
+  // Check for network errors.
   if (allLogs.includes('network is unreachable') || 
       allLogs.includes('no such host') ||
       allLogs.includes('connection refused')) {
     return {
-      type: '网络错误',
-      title: '网络连接失败',
-      message: '无法建立网络连接',
-      solution: '可能的解决方案：\n\n1. 检查网络连接是否正常\n2. 检查防火墙设置\n3. 检查代理配置\n4. 确认目标服务器地址正确'
+      type: 'Network error',
+      title: 'Network connection failed',
+      message: 'The app could not establish a network connection.',
+      solution: 'Possible solutions:\n\n1. Check your network connection.\n2. Check your firewall settings.\n3. Check your proxy configuration.\n4. Verify the address of the server you are trying to reach.'
     };
   }
   
-  // 检测配置文件错误
+  // Check for configuration file errors.
   if (allLogs.includes('invalid configuration') || 
       allLogs.includes('failed to parse config') ||
       allLogs.includes('yaml') || allLogs.includes('json') && allLogs.includes('parse')) {
     return {
-      type: '配置错误',
-      title: '配置文件错误',
-      message: '配置文件格式不正确或包含无效配置',
-      solution: '可能的解决方案：\n\n1. 检查配置文件格式是否正确\n2. 恢复默认配置\n3. 删除配置文件让程序重新生成\n4. 查看文档了解正确的配置格式'
+      type: 'Configuration error',
+      title: 'Configuration file error',
+      message: 'The configuration file is incorrectly formatted or contains invalid settings.',
+      solution: 'Possible solutions:\n\n1. Check the configuration file format.\n2. Restore the default settings.\n3. Move the configuration file aside so the app can generate a new one.\n4. Consult the documentation for the correct file format.'
     };
   }
   
-  // 检测内存不足
+  // Check for insufficient memory.
   if (allLogs.includes('out of memory') || 
       allLogs.includes('cannot allocate memory')) {
     return {
-      type: '内存不足',
-      title: '系统内存不足',
-      message: '程序运行时内存不足',
-      solution: '可能的解决方案：\n\n1. 关闭其他占用内存的程序\n2. 增加系统可用内存\n3. 重启电脑释放内存\n4. 检查是否存在内存泄漏'
+      type: 'Out of memory',
+      title: 'Not enough system memory',
+      message: 'The app ran out of memory.',
+      solution: 'Possible solutions:\n\n1. Close other programs that are using memory.\n2. Increase the memory available to the system.\n3. Restart your computer to free up memory.\n4. Check for a memory leak.'
     };
   }
   
-  // 检测文件不存在错误
+  // Check for missing files.
   if (allLogs.includes('no such file or directory') || 
       allLogs.includes('cannot find the file')) {
     return {
-      type: '文件缺失',
-      title: '找不到必需的文件',
-      message: '缺少程序运行所需的文件',
-      solution: '可能的解决方案：\n\n1. 重新安装应用程序\n2. 检查安装目录是否完整\n3. 确保所有依赖文件都存在\n4. 检查文件路径是否正确'
+      type: 'Missing file',
+      title: 'Required file not found',
+      message: 'A file required to run the app is missing.',
+      solution: 'Possible solutions:\n\n1. Reinstall the app.\n2. Check that the installation directory is complete.\n3. Make sure all dependency files are present.\n4. Verify the file path.'
     };
   }
   
@@ -225,12 +225,12 @@ function startServer() {
     const userDataPath = app.getPath('userData');
     const dataDir = path.join(userDataPath, 'data');
     
-    // 设置环境变量供 preload.js 使用
+    // Pass the data directory to preload.js through the environment.
     process.env.ELECTRON_DATA_DIR = dataDir;
     
     if (isDev) {
-      // 开发模式：假设开发者手动启动了 Go 后端和前端开发服务器
-      // 只需要等待前端开发服务器就绪
+      // In development, the developer starts the Go backend and frontend dev server manually.
+      // Only the frontend dev server needs to be ready here.
       console.log('Development mode: skipping server startup');
       console.log('Please make sure you have started:');
       console.log('  1. Go backend: make dev-api (port 3000)');
@@ -253,7 +253,7 @@ function startServer() {
       return;
     }
 
-    // 生产模式：启动二进制服务器
+    // In production, start the bundled server executable.
     const env = { ...process.env, HOST: '127.0.0.1', PORT: PORT.toString() };
 
     if (!fs.existsSync(dataDir)) {
@@ -263,9 +263,9 @@ function startServer() {
     env.SQLITE_PATH = path.join(dataDir, 'supermind.db');
     
     console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-    console.log('📁 您的数据存储位置：');
+    console.log('📁 Your data is stored in:');
     console.log('   ' + dataDir);
-    console.log('   💡 备份提示：复制此目录即可备份所有数据');
+    console.log('   💡 Backup tip: quit SuperMind, then copy this entire directory to back up your data.');
     console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
 
     const binaryPath = getBinaryPath();
@@ -286,7 +286,7 @@ function startServer() {
       const errorMsg = data.toString();
       console.error(`Server Error: ${errorMsg}`);
       serverErrorLogs.push(errorMsg);
-      // 只保留最近的100条错误日志
+      // Keep only the 100 most recent error log entries.
       if (serverErrorLogs.length > 100) {
         serverErrorLogs.shift();
       }
@@ -300,35 +300,35 @@ function startServer() {
     serverProcess.on('close', (code) => {
       console.log(`Server process exited with code ${code}`);
       
-      // 如果退出代码不是0，说明服务器异常退出
+      // A nonzero exit code means the server exited abnormally.
       if (code !== 0 && code !== null) {
         const errorDetails = serverErrorLogs.length > 0 
           ? serverErrorLogs.slice(-20).join('\n') 
-          : '没有捕获到错误日志';
+          : 'No error logs were captured.';
         
-        // 分析错误类型
+        // Identify the type of error.
         const knownError = analyzeError(serverErrorLogs);
         
         let dialogOptions;
         if (knownError) {
-          // 识别到已知错误，显示友好的错误信息和解决方案
+          // For a known error, explain the problem and suggest solutions.
           dialogOptions = {
             type: 'error',
             title: knownError.title,
             message: knownError.message,
-            detail: `${knownError.solution}\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n退出代码: ${code}\n\n错误类型: ${knownError.type}\n\n最近的错误日志:\n${errorDetails}`,
-            buttons: ['退出应用', '查看完整日志'],
+            detail: `${knownError.solution}\n\n━━━━━━━━━━━━━━━━━━━━━━\n\nExit code: ${code}\n\nError type: ${knownError.type}\n\nRecent error logs:\n${errorDetails}`,
+            buttons: ['Quit App', 'View Full Log'],
             defaultId: 0,
             cancelId: 0
           };
         } else {
-          // 未识别的错误，显示通用错误信息
+          // For an unrecognized error, show a generic message.
           dialogOptions = {
             type: 'error',
-            title: '服务器崩溃',
-            message: '服务器进程异常退出',
-            detail: `退出代码: ${code}\n\n最近的错误信息:\n${errorDetails}`,
-            buttons: ['退出应用', '查看完整日志'],
+            title: 'Server crash',
+            message: 'The server process exited unexpectedly.',
+            detail: `Exit code: ${code}\n\nRecent error messages:\n${errorDetails}`,
+            buttons: ['Quit App', 'View Full Log'],
             defaultId: 0,
             cancelId: 0
           };
@@ -336,36 +336,36 @@ function startServer() {
         
         dialog.showMessageBox(dialogOptions).then((result) => {
           if (result.response === 1) {
-            // 用户选择查看详情，保存并打开日志文件
+            // The user requested details; save and open the log file.
             const logPath = saveAndOpenErrorLog();
             
-            // 显示确认对话框
+            // Show the log file confirmation.
             const confirmMessage = logPath 
-              ? `日志已保存到:\n${logPath}\n\n日志文件已在默认文本编辑器中打开。\n\n点击"退出"关闭应用程序。`
-              : '日志保存失败，但已在控制台输出。\n\n点击"退出"关闭应用程序。';
+              ? `Log saved to:\n${logPath}\n\nOpening the log in your default text editor.\n\nClick Quit to close the app.`
+              : 'The log could not be saved. You can find it in the console.\n\nClick Quit to close the app.';
             
             dialog.showMessageBox({
               type: 'info',
-              title: '日志已保存',
+              title: 'Crash log',
               message: confirmMessage,
-              buttons: ['退出'],
+              buttons: ['Quit'],
               defaultId: 0
             }).then(() => {
               app.isQuitting = true;
               app.quit();
             });
             
-            // 同时在控制台输出
-            console.log('=== 完整错误日志 ===');
+            // Also print the log to the console.
+            console.log('=== Full error log ===');
             console.log(serverErrorLogs.join('\n'));
           } else {
-            // 用户选择直接退出
+            // The user chose to quit immediately.
             app.isQuitting = true;
             app.quit();
           }
         });
       } else {
-        // 正常退出（code为0或null），直接关闭窗口
+        // For a normal exit (code 0 or null), just close the window.
         if (mainWindow && !mainWindow.isDestroyed()) {
           mainWindow.close();
         }
@@ -481,38 +481,38 @@ app.whenReady().then(async () => {
   } catch (err) {
     console.error('Failed to start application:', err);
     
-    // 分析启动失败的错误
+    // Identify the cause of the startup failure.
     const knownError = analyzeError(serverErrorLogs);
     
     if (knownError) {
       dialog.showMessageBox({
         type: 'error',
         title: knownError.title,
-        message: `启动失败: ${knownError.message}`,
-        detail: `${knownError.solution}\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n错误信息: ${err.message}\n\n错误类型: ${knownError.type}`,
-        buttons: ['退出', '查看完整日志'],
+        message: `Startup failed: ${knownError.message}`,
+        detail: `${knownError.solution}\n\n━━━━━━━━━━━━━━━━━━━━━━\n\nError message: ${err.message}\n\nError type: ${knownError.type}`,
+        buttons: ['Quit', 'View Full Log'],
         defaultId: 0,
         cancelId: 0
       }).then((result) => {
         if (result.response === 1) {
-          // 用户选择查看日志
+          // The user chose to view the log.
           const logPath = saveAndOpenErrorLog();
           
           const confirmMessage = logPath 
-            ? `日志已保存到:\n${logPath}\n\n日志文件已在默认文本编辑器中打开。\n\n点击"退出"关闭应用程序。`
-            : '日志保存失败，但已在控制台输出。\n\n点击"退出"关闭应用程序。';
+            ? `Log saved to:\n${logPath}\n\nOpening the log in your default text editor.\n\nClick Quit to close the app.`
+            : 'The log could not be saved. You can find it in the console.\n\nClick Quit to close the app.';
           
           dialog.showMessageBox({
             type: 'info',
-            title: '日志已保存',
+            title: 'Crash log',
             message: confirmMessage,
-            buttons: ['退出'],
+            buttons: ['Quit'],
             defaultId: 0
           }).then(() => {
             app.quit();
           });
           
-          console.log('=== 完整错误日志 ===');
+          console.log('=== Full error log ===');
           console.log(serverErrorLogs.join('\n'));
         } else {
           app.quit();
@@ -521,32 +521,32 @@ app.whenReady().then(async () => {
     } else {
       dialog.showMessageBox({
         type: 'error',
-        title: '启动失败',
-        message: '无法启动服务器',
-        detail: `错误信息: ${err.message}\n\n请检查日志获取更多信息。`,
-        buttons: ['退出', '查看完整日志'],
+        title: 'Startup failed',
+        message: 'The server could not start.',
+        detail: `Error message: ${err.message}\n\nCheck the log for more information.`,
+        buttons: ['Quit', 'View Full Log'],
         defaultId: 0,
         cancelId: 0
       }).then((result) => {
         if (result.response === 1) {
-          // 用户选择查看日志
+          // The user chose to view the log.
           const logPath = saveAndOpenErrorLog();
           
           const confirmMessage = logPath 
-            ? `日志已保存到:\n${logPath}\n\n日志文件已在默认文本编辑器中打开。\n\n点击"退出"关闭应用程序。`
-            : '日志保存失败，但已在控制台输出。\n\n点击"退出"关闭应用程序。';
+            ? `Log saved to:\n${logPath}\n\nOpening the log in your default text editor.\n\nClick Quit to close the app.`
+            : 'The log could not be saved. You can find it in the console.\n\nClick Quit to close the app.';
           
           dialog.showMessageBox({
             type: 'info',
-            title: '日志已保存',
+            title: 'Crash log',
             message: confirmMessage,
-            buttons: ['退出'],
+            buttons: ['Quit'],
             defaultId: 0
           }).then(() => {
             app.quit();
           });
           
-          console.log('=== 完整错误日志 ===');
+          console.log('=== Full error log ===');
           console.log(serverErrorLogs.join('\n'));
         } else {
           app.quit();

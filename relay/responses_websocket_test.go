@@ -705,7 +705,7 @@ func TestResponsesWSStreamIdentity(t *testing.T) {
 		{name: "empty", fields: `"stream_id":""`, invalid: true},
 		{name: "null", fields: `"stream_id":null`, invalid: true},
 		{name: "number", fields: `"stream_id":123`, invalid: true},
-		{name: "unicode", fields: `"stream_id":"计划"`, invalid: true},
+		{name: "unicode", fields: `"stream_id":"résumé"`, invalid: true},
 		{name: "spaces", fields: `"stream_id":"a b"`, invalid: true},
 		{name: "invalid-top-level", fields: `"stream_id":"","response":{"stream_id":"inner"}`, invalid: true},
 	} {

@@ -184,7 +184,7 @@ describe('email delivery settings', () => {
     await user.type(from, 'notify@another.example')
     await user.type(
       screen.getByRole('textbox', { name: 'Sender name' }),
-      'SuperMind 通知'
+      'SuperMind Notifications'
     )
     await user.click(screen.getByRole('radio', { name: 'SMTP' }))
     expect(
@@ -195,7 +195,7 @@ describe('email delivery settings', () => {
       screen.getByRole('textbox', { name: 'Sender email address' })
     ).toHaveValue('notify@another.example')
     expect(screen.getByRole('textbox', { name: 'Sender name' })).toHaveValue(
-      'SuperMind 通知'
+      'SuperMind Notifications'
     )
   })
 

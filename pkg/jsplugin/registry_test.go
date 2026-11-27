@@ -332,19 +332,19 @@ func TestRegistryDecodesAndValidatesUsageSchema(t *testing.T) {
 
 func TestUsageUnitLabelContract(t *testing.T) {
 	source := routingTestPluginSource("unit-label", 0, `["model"]`, `usageSchema: {
-		images: {type: "number", unit: "count", unitLabel: {EN: " image ", zh: "张"}},
+		images: {type: "number", unit: "count", unitLabel: {EN: " image ", "en-GB": "picture"}},
 		items: {type: "number", unit: "count", unitLabel: "item"},
 		legacy: {type: "number", unit: "count"}
 	},`, "")
 	registry := NewRegistry()
 	plugin, err := registry.Register(source, Options{})
 	require.NoError(t, err)
-	assert.Equal(t, LocalizedText{"en": "image", "zh": "张"}, plugin.Meta.UsageSchema["images"].UnitLabel)
+	assert.Equal(t, LocalizedText{"en": "image", "en-GB": "picture"}, plugin.Meta.UsageSchema["images"].UnitLabel)
 	assert.Equal(t, LocalizedText{"en": "item"}, plugin.Meta.UsageSchema["items"].UnitLabel)
 	assert.Nil(t, plugin.Meta.UsageSchema["legacy"].UnitLabel)
 	wire, err := common.Marshal(plugin.Meta.UsageSchema)
 	require.NoError(t, err)
-	assert.JSONEq(t, `{"images":{"type":"number","unit":"count","unitLabel":{"en":"image","zh":"张"}},"items":{"type":"number","unit":"count","unitLabel":{"en":"item"}},"legacy":{"type":"number","unit":"count"}}`, string(wire))
+	assert.JSONEq(t, `{"images":{"type":"number","unit":"count","unitLabel":{"en":"image","en-GB":"picture"}},"items":{"type":"number","unit":"count","unitLabel":{"en":"item"}},"legacy":{"type":"number","unit":"count"}}`, string(wire))
 	snapshot := registry.Snapshot()
 	snapshot.Override[0].UsageSchema["images"].UnitLabel["en"] = "Changed"
 	assert.Equal(t, "image", registry.Snapshot().Override[0].UsageSchema["images"].UnitLabel["en"])
@@ -355,10 +355,10 @@ func TestUsageUnitLabelContract(t *testing.T) {
 		{"credits", `{type:"number",unit:"credit",unitLabel:"image"}`, "unitLabel requires a number field with count unit"},
 		{"boolean", `{type:"boolean",unitLabel:"image"}`, "unitLabel requires a number field with count unit"},
 		{"enum", `{enum:["a"],unitLabel:"image"}`, "unitLabel requires a number field with count unit"},
-		{"missing English", `{type:"number",unit:"count",unitLabel:{zh:"张"}}`, `must include a non-empty "en"`},
+		{"missing English", `{type:"number",unit:"count",unitLabel:{"en-GB":"picture"}}`, `must include a non-empty "en"`},
 		{"null", `{type:"number",unit:"count",unitLabel:null}`, "must be a string or object"},
 		{"empty", `{type:"number",unit:"count",unitLabel:" "}`, "non-empty string"},
-		{"invalid locale", `{type:"number",unit:"count",unitLabel:{en:"image",zh_CN:"张"}}`, "invalid locale"},
+		{"invalid locale", `{type:"number",unit:"count",unitLabel:{en:"image",en_GB:"picture"}}`, "invalid locale"},
 		{"too long", `{type:"number",unit:"count",unitLabel:"` + strings.Repeat("x", 257) + `"}`, "must not exceed 256 characters"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -370,19 +370,19 @@ func TestUsageUnitLabelContract(t *testing.T) {
 
 func TestUsageEnumLabelsContract(t *testing.T) {
 	source := routingTestPluginSource("enum-labels", 0, `["model"]`, `usageSchema: {
-		mode: {enum: ["none", "video", "other"], enumLabels: {none: "No video", video: {EN: " With video ", zh: "有参考视频"}}}
+		mode: {enum: ["none", "video", "other"], enumLabels: {none: "No video", video: {EN: " With video ", "en-GB": "With a reference video"}}}
 	},`, "")
 	registry := NewRegistry()
 	plugin, err := registry.Register(source, Options{})
 	require.NoError(t, err)
 	labels := plugin.Meta.UsageSchema["mode"].EnumLabels
 	assert.Equal(t, LocalizedText{"en": "No video"}, labels["none"])
-	assert.Equal(t, LocalizedText{"en": "With video", "zh": "有参考视频"}, labels["video"])
+	assert.Equal(t, LocalizedText{"en": "With video", "en-GB": "With a reference video"}, labels["video"])
 	assert.NotContains(t, labels, "other")
 
 	wire, err := common.Marshal(plugin.Meta.UsageSchema)
 	require.NoError(t, err)
-	assert.JSONEq(t, `{"mode":{"enum":["none","video","other"],"enumLabels":{"none":{"en":"No video"},"video":{"en":"With video","zh":"有参考视频"}}}}`, string(wire))
+	assert.JSONEq(t, `{"mode":{"enum":["none","video","other"],"enumLabels":{"none":{"en":"No video"},"video":{"en":"With video","en-GB":"With a reference video"}}}}`, string(wire))
 	snapshot := registry.Snapshot()
 	require.Len(t, snapshot.Override, 1)
 	snapshot.Override[0].UsageSchema["mode"].EnumLabels["video"]["en"] = "Changed"
@@ -395,11 +395,11 @@ func TestUsageEnumLabelsContract(t *testing.T) {
 		{"unknown enum value", `{enum:["a"],enumLabels:{b:"B"}}`, "undeclared enum value"},
 		{"numeric field", `{type:"number",unit:"count",enumLabels:{}}`, "enumLabels requires enum"},
 		{"boolean field", `{type:"boolean",enumLabels:{true:"Yes"}}`, "enumLabels requires enum"},
-		{"missing English", `{enum:["a"],enumLabels:{a:{zh:"中文"}}}`, `must include a non-empty "en"`},
+		{"missing English", `{enum:["a"],enumLabels:{a:{"en-GB":"Label"}}}`, `must include a non-empty "en"`},
 		{"null map", `{enum:["a"],enumLabels:null}`, "enumLabels must be an object"},
 		{"null label", `{enum:["a"],enumLabels:{a:null}}`, "must be a string or object"},
 		{"empty label", `{enum:["a"],enumLabels:{a:" "}}`, "non-empty string"},
-		{"invalid locale", `{enum:["a"],enumLabels:{a:{en:"A",zh_CN:"甲"}}}`, "invalid locale"},
+		{"invalid locale", `{enum:["a"],enumLabels:{a:{en:"A",en_GB:"Option A"}}}`, "invalid locale"},
 		{"too long", `{enum:["a"],enumLabels:{a:"` + strings.Repeat("x", 257) + `"}}`, "must not exceed 256 characters"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -682,28 +682,28 @@ func TestLocalizedTextContract(t *testing.T) {
 				"localized-text",
 				0,
 				`["model"]`,
-				`description: {en: "Video generation via the vendor API", zh: "通过厂商接口生成视频"},
-				usageSchema: {seconds: {type: "number", unit: "second", description: {en: "Generated media duration.", "zh-TW": "產生的媒體時長"}}},`,
+				`description: {en: "Video generation via the vendor API", "en-GB": "Generate video using the vendor API"},
+				usageSchema: {seconds: {type: "number", unit: "second", description: {en: "Generated media duration.", "en-GB": "Generated media duration"}}},`,
 				"",
 			),
 			Options{},
 		)
 		require.NoError(t, err)
-		assert.Equal(t, LocalizedText{"en": "Video generation via the vendor API", "zh": "通过厂商接口生成视频"}, plugin.Meta.Description)
-		assert.Equal(t, LocalizedText{"en": "Generated media duration.", "zh-TW": "產生的媒體時長"}, plugin.Meta.UsageSchema["seconds"].Description)
+		assert.Equal(t, LocalizedText{"en": "Video generation via the vendor API", "en-GB": "Generate video using the vendor API"}, plugin.Meta.Description)
+		assert.Equal(t, LocalizedText{"en": "Generated media duration.", "en-GB": "Generated media duration"}, plugin.Meta.UsageSchema["seconds"].Description)
 	})
 
 	t.Run("object name keeps its locales and reads en as the name", func(t *testing.T) {
 		plugin, err := CompilePlugin(
-			routingTestPluginSource("localized-text", 0, `["model"]`, `name: {en: " Localized Text ", "zh-cn": "多语言名称"},`, ""),
+			routingTestPluginSource("localized-text", 0, `["model"]`, `name: {en: " Localized Text ", "en-gb": "Localised name"},`, ""),
 			Options{},
 		)
 		require.NoError(t, err)
 		assert.Equal(t, "Localized Text", plugin.Meta.Name)
-		assert.Equal(t, LocalizedText{"en": "Localized Text", "zh-CN": "多语言名称"}, plugin.Meta.NameI18n)
+		assert.Equal(t, LocalizedText{"en": "Localized Text", "en-GB": "Localised name"}, plugin.Meta.NameI18n)
 		encoded, err := common.Marshal(plugin.Meta)
 		require.NoError(t, err)
-		assert.Contains(t, string(encoded), `"name":"Localized Text","name_i18n":{"en":"Localized Text","zh-CN":"多语言名称"}`)
+		assert.Contains(t, string(encoded), `"name":"Localized Text","name_i18n":{"en":"Localized Text","en-GB":"Localised name"}`)
 	})
 
 	t.Run("string name has no name_i18n", func(t *testing.T) {
@@ -731,7 +731,7 @@ func TestLocalizedTextContract(t *testing.T) {
 				"localized-text",
 				0,
 				`["model"]`,
-				`description: {EN: "Video generation via the vendor API", "zh-tw": "透過廠商介面產生影片", "zh-hans": "通过厂商接口生成视频"},`,
+				`description: {EN: "Video generation via the vendor API", "en-gb": "Generate videos using the vendor API", "en-latn": "Generate video using the vendor API"},`,
 				"",
 			),
 			Options{},
@@ -739,8 +739,8 @@ func TestLocalizedTextContract(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, LocalizedText{
 			"en":      "Video generation via the vendor API",
-			"zh-TW":   "透過廠商介面產生影片",
-			"zh-Hans": "通过厂商接口生成视频",
+			"en-GB":   "Generate videos using the vendor API",
+			"en-Latn": "Generate video using the vendor API",
 		}, plugin.Meta.Description)
 	})
 
@@ -751,12 +751,12 @@ func TestLocalizedTextContract(t *testing.T) {
 	}{
 		{
 			name:          "map missing en",
-			metaFields:    `description: {zh: "通过厂商接口生成视频"},`,
+			metaFields:    `description: {"en-GB": "Generate video using the vendor API"},`,
 			expectedError: `must include a non-empty "en" value`,
 		},
 		{
 			name:          "name map missing en",
-			metaFields:    `name: {zh: "多语言名称"},`,
+			metaFields:    `name: {"en-GB": "Localised name"},`,
 			expectedError: `plugin meta name must include a non-empty "en" value`,
 		},
 		{
@@ -766,13 +766,13 @@ func TestLocalizedTextContract(t *testing.T) {
 		},
 		{
 			name:          "en is whitespace",
-			metaFields:    `description: {en: "   ", zh: "通过厂商接口生成视频"},`,
+			metaFields:    `description: {en: "   ", "en-GB": "Generate video using the vendor API"},`,
 			expectedError: `value for "en" must be a non-empty string`,
 		},
 		{
-			name:          "chinese locale key",
-			metaFields:    `description: {en: "Video generation via the vendor API", "英文": "通过厂商接口生成视频"},`,
-			expectedError: `invalid locale "英文"`,
+			name:          "non-ASCII locale key",
+			metaFields:    `description: {en: "Video generation via the vendor API", "éng": "Generate video using the vendor API"},`,
+			expectedError: `invalid locale "éng"`,
 		},
 		{
 			name:          "empty locale key",
@@ -866,7 +866,7 @@ func TestLocalizedTextContract(t *testing.T) {
 		{
 			name: "ValidateV1Meta map missing en",
 			mutate: func(meta *Meta) {
-				meta.Description = LocalizedText{"zh": "通过厂商接口生成视频"}
+				meta.Description = LocalizedText{"en-GB": "Generate video using the vendor API"}
 			},
 			expectedError: `must include a non-empty "en" value`,
 		},
@@ -880,9 +880,9 @@ func TestLocalizedTextContract(t *testing.T) {
 		{
 			name: "ValidateV1Meta invalid locale",
 			mutate: func(meta *Meta) {
-				meta.Description = LocalizedText{"en": "Video generation via the vendor API", "英文": "通过厂商接口生成视频"}
+				meta.Description = LocalizedText{"en": "Video generation via the vendor API", "éng": "Generate video using the vendor API"}
 			},
-			expectedError: `invalid locale "英文"`,
+			expectedError: `invalid locale "éng"`,
 		},
 		{
 			name: "ValidateV1Meta usage field too long",
@@ -896,7 +896,7 @@ func TestLocalizedTextContract(t *testing.T) {
 		{
 			name: "ValidateV1Meta name map missing en",
 			mutate: func(meta *Meta) {
-				meta.NameI18n = LocalizedText{"zh": "多语言名称"}
+				meta.NameI18n = LocalizedText{"en-GB": "Localised name"}
 			},
 			expectedError: `plugin meta name must include a non-empty "en" value`,
 		},
@@ -917,7 +917,7 @@ func TestLocalizedTextContract(t *testing.T) {
 
 	t.Run("MarshalJSON of Meta description is an object", func(t *testing.T) {
 		meta := validMeta()
-		meta.Description = LocalizedText{"en": "Video generation via the vendor API", "zh": "通过厂商接口生成视频"}
+		meta.Description = LocalizedText{"en": "Video generation via the vendor API", "en-GB": "Generate video using the vendor API"}
 		encoded, err := common.Marshal(meta)
 		require.NoError(t, err)
 		var raw map[string]any
@@ -925,7 +925,7 @@ func TestLocalizedTextContract(t *testing.T) {
 		object, ok := raw["description"].(map[string]any)
 		require.True(t, ok, "API description must be an object, got %T", raw["description"])
 		assert.Equal(t, "Video generation via the vendor API", object["en"])
-		assert.Equal(t, "通过厂商接口生成视频", object["zh"])
+		assert.Equal(t, "Generate video using the vendor API", object["en-GB"])
 	})
 
 	t.Run("UnmarshalJSON accepts string and object", func(t *testing.T) {
@@ -934,8 +934,8 @@ func TestLocalizedTextContract(t *testing.T) {
 		assert.Equal(t, LocalizedText{"en": "Video generation via the vendor API"}, fromString)
 
 		var fromObject LocalizedText
-		require.NoError(t, common.Unmarshal([]byte(`{"en":"Video generation via the vendor API","zh":"通过厂商接口生成视频"}`), &fromObject))
-		assert.Equal(t, LocalizedText{"en": "Video generation via the vendor API", "zh": "通过厂商接口生成视频"}, fromObject)
+		require.NoError(t, common.Unmarshal([]byte(`{"en":"Video generation via the vendor API","en-GB":"Generate video using the vendor API"}`), &fromObject))
+		assert.Equal(t, LocalizedText{"en": "Video generation via the vendor API", "en-GB": "Generate video using the vendor API"}, fromObject)
 
 		encoded, err := common.Marshal(fromString)
 		require.NoError(t, err)
@@ -949,7 +949,7 @@ func TestLocalizedTextContract(t *testing.T) {
 				"localized-text",
 				0,
 				`["model"]`,
-				`description: {en: "Video generation via the vendor API", zh: "通过厂商接口生成视频"},
+				`description: {en: "Video generation via the vendor API", "en-GB": "Generate video using the vendor API"},
 				usageSchema: {seconds: {type: "number", unit: "second", description: {en: "Generated media duration."}}},`,
 				"",
 			),
@@ -992,7 +992,7 @@ func TestRegistryNormalizesBaseURL(t *testing.T) {
 		{name: "fragment rejected", input: "https://api.example.com/#x", wantError: "query or fragment"},
 		{name: "non-http scheme rejected", input: "ftp://api.example.com", wantError: "http or https"},
 		{name: "relative value rejected", input: "/v1", wantError: "absolute"},
-		{name: "non-ascii host rejected", input: "https://例子.com", wantError: "ASCII"},
+		{name: "non-ascii host rejected", input: "https://café.com", wantError: "ASCII"},
 		{name: "embedded whitespace rejected", input: "https://api.example.com/a b", wantError: "whitespace"},
 		{name: "192 characters rejected", input: "https://api.example.com/" + strings.Repeat("a", 168), wantError: "191"},
 	}
@@ -1145,7 +1145,7 @@ func TestRegistryUsageProfilesReplaceDefaultsAndIsolateSnapshots(t *testing.T) {
 usageSchema: {seconds: {type: "number", unit: "second"}},
 usageExamples: [{label: "default", facts: {seconds: 1}}],
 usageProfiles: [
-  {models: ["image"], schema: {image_count: {type: "number", unit: "count", unitLabel: {en: "image", zh: "张"}}}},
+  {models: ["image"], schema: {image_count: {type: "number", unit: "count", unitLabel: {en: "image", "en-GB": "picture"}}}},
   {models: ["video"], schema: {
     seconds: {type: "number", unit: "second", description: {en: "Duration"}},
     resolution: {enum: ["720P", "1080P"], enumLabels: {"720P": {en: "HD"}}}
@@ -1158,7 +1158,7 @@ usageProfiles: [
 
 	for _, model := range []string{"image", "IMAGE"} {
 		schema, examples := plugin.Meta.UsageForModel(model)
-		assert.Equal(t, map[string]UsageFieldSchema{"image_count": {Type: "number", Unit: "count", UnitLabel: LocalizedText{"en": "image", "zh": "张"}}}, schema)
+		assert.Equal(t, map[string]UsageFieldSchema{"image_count": {Type: "number", Unit: "count", UnitLabel: LocalizedText{"en": "image", "en-GB": "picture"}}}, schema)
 		assert.Nil(t, examples, "profiles must not inherit unrelated default examples")
 	}
 	for _, model := range []string{"default", "unknown", ""} {
@@ -1324,8 +1324,8 @@ func TestConfigSchemaContract(t *testing.T) {
 	// every LocalizedText as an object.
 	plugin, err := compileConfigPlugin(`{type: "object", required: ["rules"], properties: {
   rules: {type: "array", title: "Rules", items: {type: "object", title: "Rule", properties: {
-    pattern: {type: "string", title: {en: "Pattern", zh: "规则"}, format: "regex", minLength: 1},
-    mode: {type: "string", title: "Mode", enum: ["keyword", "regex"], enumTitles: ["Keyword", {en: "Regex", "ZH-cn": "正则"}], default: "keyword"},
+    pattern: {type: "string", title: {en: "Pattern", "en-GB": "Rule"}, format: "regex", minLength: 1},
+    mode: {type: "string", title: "Mode", enum: ["keyword", "regex"], enumTitles: ["Keyword", {en: "Regex", "EN-gb": "Regular expression"}], default: "keyword"},
   }, required: ["pattern"]}},
   message: {type: "string", title: "Message", format: "textarea", examples: ["Blocked"]},
   extra: {type: "object", title: "Extra", format: "json"},
@@ -1333,8 +1333,8 @@ func TestConfigSchemaContract(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, `{"type":"object","properties":{`+
 		`"rules":{"type":"array","title":{"en":"Rules"},"items":{"type":"object","title":{"en":"Rule"},"properties":{`+
-		`"pattern":{"type":"string","title":{"en":"Pattern","zh":"规则"},"minLength":1,"format":"regex"},`+
-		`"mode":{"type":"string","title":{"en":"Mode"},"default":"keyword","enum":["keyword","regex"],"enumTitles":[{"en":"Keyword"},{"en":"Regex","zh-CN":"正则"}]}},`+
+		`"pattern":{"type":"string","title":{"en":"Pattern","en-GB":"Rule"},"minLength":1,"format":"regex"},`+
+		`"mode":{"type":"string","title":{"en":"Mode"},"default":"keyword","enum":["keyword","regex"],"enumTitles":[{"en":"Keyword"},{"en":"Regex","en-GB":"Regular expression"}]}},`+
 		`"required":["pattern"]}},`+
 		`"message":{"type":"string","title":{"en":"Message"},"examples":["Blocked"],"format":"textarea"},`+
 		`"extra":{"type":"object","title":{"en":"Extra"},"format":"json"}},"required":["rules"]}`, string(plugin.Meta.ConfigSchemaJSON()))
@@ -1377,7 +1377,7 @@ func TestConfigSchemaContract(t *testing.T) {
 		"unknown schema member":              {`{type: "object", properties: {}, title: "Config"}`, `configSchema has unknown member "title"`},
 		"member of another type":             {`{type: "object", properties: {a: {type: "number", title: "A", pattern: "x"}}}`, "pattern does not apply to a field of type number"},
 		"missing title":                      {`{type: "object", properties: {a: {type: "string"}}}`, "properties.a.title is required"},
-		"title without en":                   {`{type: "object", properties: {a: {type: "string", title: {zh: "甲"}}}}`, `must include a non-empty "en" value`},
+		"title without en":                   {`{type: "object", properties: {a: {type: "string", title: {"en-GB": "Option A"}}}}`, `must include a non-empty "en" value`},
 		"too deep":                           {`{type: "object", properties: {a: {type: "array", title: "A", items: {type: "object", title: "B", properties: {c: {type: "array", title: "C", items: {type: "array", title: "D", items: {type: "string", title: "E"}}}}}}}}`, "nests deeper than 4 levels"},
 		"enumTitles length":                  {`{type: "object", properties: {a: {type: "string", title: "A", enum: ["x", "y"], enumTitles: ["X"]}}}`, "enumTitles must be an array as long as enum"},
 		"enumTitles without enum":            {`{type: "object", properties: {a: {type: "string", title: "A", enumTitles: ["X"]}}}`, "enumTitles must be an array as long as enum"},

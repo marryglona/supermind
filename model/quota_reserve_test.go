@@ -459,7 +459,7 @@ func TestTokenCacheInitPreservesLiveQuotaAndFenceBlocksStaleSnapshot(t *testing.
 
 	require.NoError(t, common.RDB.HSet(t.Context(), getTokenCacheKey(token.Key), "RemainQuota", 30, "UsedQuota", 70).Err())
 
-	// 已存在的哈希只刷新 TTL：数据库快照不得覆盖已被原子预扣的余额。
+	// Only refresh the TTL on an existing hash; a database snapshot must not overwrite a balance reduced by an atomic reservation.
 	code, err := cacheInitToken(stale)
 	require.NoError(t, err)
 	assert.Equal(t, 2, code)
@@ -467,7 +467,7 @@ func TestTokenCacheInitPreservesLiveQuotaAndFenceBlocksStaleSnapshot(t *testing.
 	require.NoError(t, err)
 	assert.Equal(t, 30, cached.RemainQuota)
 
-	// 变更期间：fence 删除缓存并拦截并发读者手中的过期快照。
+	// During an update, the fence evicts the cache entry and blocks stale snapshots held by concurrent readers.
 	require.NoError(t, invalidateTokenCacheForMutation(token.Key))
 	code, err = cacheInitToken(stale)
 	require.NoError(t, err)
@@ -475,7 +475,7 @@ func TestTokenCacheInitPreservesLiveQuotaAndFenceBlocksStaleSnapshot(t *testing.
 	_, err = cacheGetTokenByKey(token.Key)
 	assert.Error(t, err)
 
-	// fence 过期后可重新从数据库水合。
+	// Once the fence expires, the cache can be populated from the database again.
 	server.FastForward(time.Duration(tokenCacheFenceSeconds+1) * time.Second)
 	fresh, err := GetTokenByKey(token.Key, false)
 	require.NoError(t, err)

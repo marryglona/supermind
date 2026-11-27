@@ -148,7 +148,7 @@ export function useTableUrlState(
   const [columnFilters, setColumnFilters] =
     useState<ColumnFiltersState>(initialColumnFilters)
 
-  // URL 为单一数据源：仅当 search（URL）变化时同步，避免依赖 initialColumnFilters 造成死循环（config 常为内联引用）
+  // Sync only when URL search changes. Depending on initialColumnFilters can loop when config is inline.
   useEffect(() => {
     setColumnFilters(initialColumnFilters)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -220,9 +220,7 @@ export function useTableUrlState(
         patch[cfg.searchKey] =
           value.trim() !== '' ? serialize(value) : undefined
       } else {
-        const value = Array.isArray(found?.value)
-          ? (found!.value as unknown[])
-          : []
+        const value = Array.isArray(found?.value) ? found.value : []
         patch[cfg.searchKey] = value.length > 0 ? serialize(value) : undefined
       }
     }

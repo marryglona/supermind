@@ -209,9 +209,9 @@ func RecordLogWithAdminInfo(userId int, logType int, content string, adminInfo *
 }
 
 // RecordLoginLog writes new login events to the independent audit table.
-// username 由调用方传入（登录流程已持有用户对象），避免额外的数据库查询。
-// content 为英文兜底文本（用于导出）；action+params 供前端本地化渲染。
-// other 包含 login_method、user_agent 等结构化信息。
+// The login flow already has the user object, so the caller supplies username to avoid another query.
+// content is the English fallback for exports; the frontend localizes the action and params.
+// other carries structured details such as login_method and user_agent.
 func RecordLoginLog(userId, actorRole int, username string, content string, ip string, action string, params map[string]any, other AuditOther, request ...*gin.Context) {
 	other.Op = &AuditOperation{Action: action, Params: params}
 	var c *gin.Context
@@ -222,11 +222,11 @@ func RecordLoginLog(userId, actorRole int, username string, content string, ip s
 }
 
 // RecordOperationAuditLog writes new operation/security events to the audit table.
-// logUserId 为日志归属者，管理审计日志应归属实际操作者；目标资源/用户放入
-// action params。username 内部按 logUserId 查询。content 为英文兜底文本（供导出使用）。
-// action+params 写入 Other.op，供前端本地化渲染（普通用户可见，不含敏感信息）。
-// adminInfo 存放操作者身份（写入 Other.admin_info，普通用户查询时剥离）；
-// auditInfo 存放路由/方法/结果等中间件兜底信息（写入 Other.audit_info，普通用户查询时剥离）。
+// logUserId owns the log entry. Attribute admin actions to the actor and put the target resource
+// or user in the action params. Look up username by logUserId. Use English content for exports.
+// Other.op holds the action and params for localized display. These are visible to users and must not contain sensitive data.
+// Other.admin_info holds the actor's identity; Other.audit_info holds middleware fallback details such as
+// route, method, and outcome. Both fields are stripped from non-admin queries.
 func RecordOperationAuditLog(logUserId, actorRole int, content string, ip string, action string, params map[string]any, adminInfo *AuditAdminInfo, auditInfo *AuditRequestInfo, request ...*gin.Context) {
 	username, _ := GetUsernameById(logUserId, false)
 	other := AuditOther{
@@ -399,7 +399,7 @@ type RecordTaskBillingLogParams struct {
 	TokenId   int
 	Group     string
 	Other     *LogOther
-	NodeName  string // 任务发起节点；为空时回退当前节点
+	NodeName  string // Node that started the task; defaults to the current node.
 }
 
 func RecordTaskBillingLog(params RecordTaskBillingLogParams) {
@@ -668,7 +668,7 @@ type Stat struct {
 func SumUsedQuota(logType int, startTimestamp int64, endTimestamp int64, modelName string, username string, tokenName string, channel int, group string) (stat Stat, err error) {
 	tx := LOG_DB.Table("logs").Select("COALESCE(sum(quota), 0) quota")
 
-	// 为rpm和tpm创建单独的查询
+	// Use a separate query for RPM and TPM.
 	rpmTpmQuery := LOG_DB.Table("logs").Select("count(*) rpm, COALESCE(sum(prompt_tokens), 0) + COALESCE(sum(completion_tokens), 0) tpm")
 
 	if tx, err = applyExplicitLogTextFilter(tx, "username", username); err != nil {
@@ -705,10 +705,10 @@ func SumUsedQuota(logType int, startTimestamp int64, endTimestamp int64, modelNa
 	tx = tx.Where("type = ?", LogTypeConsume)
 	rpmTpmQuery = rpmTpmQuery.Where("type = ?", LogTypeConsume)
 
-	// 只统计最近60秒的rpm和tpm
+	// Only count requests and tokens from the last 60 seconds.
 	rpmTpmQuery = rpmTpmQuery.Where("created_at >= ?", time.Now().Add(-60*time.Second).Unix())
 
-	// 执行查询
+	// Run the query.
 	if err := tx.Scan(&stat).Error; err != nil {
 		common.SysError(common.LogText("failed to query log stat: %s", err.Error()))
 		return stat, common.NewMessage("Failed to query statistics")

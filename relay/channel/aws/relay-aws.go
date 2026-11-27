@@ -101,7 +101,7 @@ func doAwsClientRequest(c *gin.Context, info *relaycommon.RelayInfo, a *Adaptor,
 	}
 	a.AwsClient = awsCli
 
-	// 获取对应的AWS模型ID
+	// Look up the corresponding AWS model ID.
 	awsModelId := getAwsModelID(info.UpstreamModelName)
 
 	awsRegionPrefix := getAwsRegionPrefix(awsCli.Options().Region)
@@ -130,7 +130,7 @@ func doAwsClientRequest(c *gin.Context, info *relaycommon.RelayInfo, a *Adaptor,
 			return nil, types.NewError(errors.Wrap(err, "decode nova request fail"), types.ErrorCodeBadRequestBody)
 		}
 
-		// 使用InvokeModel API，但使用Nova格式的请求体
+		// Call InvokeModel with a Nova request body.
 		awsReq := &bedrockruntime.InvokeModelInput{
 			ModelId:     aws.String(awsModelId),
 			Accept:      aws.String("application/json"),
@@ -253,7 +253,7 @@ func awsHandler(c *gin.Context, info *relaycommon.RelayInfo, a *Adaptor) (*types
 		Usage:        &dto.Usage{},
 	}
 
-	// 复制上游 Content-Type 到客户端响应头
+	// Forward the upstream Content-Type to the client.
 	if awsResp.ContentType != nil && *awsResp.ContentType != "" {
 		c.Writer.Header().Set("Content-Type", *awsResp.ContentType)
 	}
@@ -321,7 +321,7 @@ streamLoop:
 	return nil, claudeInfo.Usage
 }
 
-// Nova模型处理函数
+// Handle a Nova model response.
 func handleNovaRequest(c *gin.Context, info *relaycommon.RelayInfo, a *Adaptor) (*types.SuperMindError, *dto.Usage) {
 
 	requestContext := c.Request.Context()
@@ -333,7 +333,7 @@ func handleNovaRequest(c *gin.Context, info *relaycommon.RelayInfo, a *Adaptor) 
 		return newAwsInvokeError(requestContext, err, "InvokeModel"), nil
 	}
 
-	// 解析Nova响应
+	// Decode the Nova response.
 	var novaResp struct {
 		Output struct {
 			Message struct {
@@ -353,7 +353,7 @@ func handleNovaRequest(c *gin.Context, info *relaycommon.RelayInfo, a *Adaptor) 
 		return types.NewError(errors.Wrap(err, "unmarshal nova response"), types.ErrorCodeBadResponseBody), nil
 	}
 
-	// 构造OpenAI格式响应
+	// Build the OpenAI response.
 	response := dto.OpenAITextResponse{
 		Id:      helper.GetResponseID(c),
 		Object:  "chat.completion",

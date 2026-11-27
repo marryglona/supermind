@@ -44,13 +44,13 @@ func GetSubscription(c *gin.Context) {
 	}
 	quota := remainQuota + usedQuota
 	amount := float64(quota)
-	// OpenAI 兼容接口中的 *_USD 字段含义保持“额度单位”对应值：
-	// 我们将其解释为以“站点展示类型”为准：
-	// - USD: 直接除以 QuotaPerUnit
-	// - TOKENS: 直接使用 tokens 数量
+	// The OpenAI-compatible *_USD fields report the quota in the site's display units.
+	// Interpret the value according to the configured display type:
+	// - USD: divide by QuotaPerUnit.
+	// - TOKENS: use the token count directly.
 	switch operation_setting.GetQuotaDisplayType() {
 	case operation_setting.QuotaDisplayTypeTokens:
-		// amount 保持 tokens 数值
+		// Keep the token count.
 	default:
 		amount = amount / common.QuotaPerUnit
 	}
@@ -95,7 +95,7 @@ func GetUsage(c *gin.Context) {
 	amount := float64(quota)
 	switch operation_setting.GetQuotaDisplayType() {
 	case operation_setting.QuotaDisplayTypeTokens:
-		// tokens 保持原值
+		// Keep the token count.
 	default:
 		amount = amount / common.QuotaPerUnit
 	}

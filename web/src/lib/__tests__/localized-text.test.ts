@@ -31,8 +31,8 @@ type ResolveCase = {
 
 const KLING = {
   en: 'Video generation via Kling API',
-  zh: '可灵视频生成',
-  'zh-TW': '可靈影片生成',
+  zh: 'Kling video generation (Simplified)',
+  'zh-TW': 'Kling video generation (Traditional)',
 } as const
 
 describe('resolveLocalizedText', () => {
@@ -47,31 +47,31 @@ describe('resolveLocalizedText', () => {
       name: 'returns the exact BCP-47 tag when the map contains zh-TW',
       value: KLING,
       language: 'zh-TW',
-      expected: '可靈影片生成',
+      expected: 'Kling video generation (Traditional)',
     },
     {
       name: 'matches zh-TW case-insensitively when i18next language is zh-tw',
       value: KLING,
       language: 'zh-tw',
-      expected: '可靈影片生成',
+      expected: 'Kling video generation (Traditional)',
     },
     {
       name: 'maps the project i18next code zhTW onto the zh-TW map key',
       value: KLING,
       language: 'zhTW',
-      expected: '可靈影片生成',
+      expected: 'Kling video generation (Traditional)',
     },
     {
       name: 'falls back from zh-TW to the zh primary subtag when zh-TW is absent',
       value: { en: KLING.en, zh: KLING.zh },
       language: 'zh-TW',
-      expected: '可灵视频生成',
+      expected: 'Kling video generation (Simplified)',
     },
     {
       name: 'maps the project i18next code zhCN onto the zh primary subtag',
       value: { en: KLING.en, zh: KLING.zh },
       language: 'zhCN',
-      expected: '可灵视频生成',
+      expected: 'Kling video generation (Simplified)',
     },
     {
       name: 'falls back from en-US to en when only the primary tag exists',
@@ -81,13 +81,13 @@ describe('resolveLocalizedText', () => {
     },
     {
       name: 'falls back to en when the requested language and its primary tag are absent',
-      value: { en: KLING.en, ja: 'Kling で動画生成' },
+      value: { en: KLING.en, ja: 'Kling video generation (Japanese)' },
       language: 'fr',
       expected: 'Video generation via Kling API',
     },
     {
       name: 'uses the first sorted key when en and the requested language are both absent',
-      value: { ja: 'Kling で動画生成', fr: 'Génération vidéo Kling' },
+      value: { ja: 'Kling video generation (Japanese)', fr: 'Génération vidéo Kling' },
       language: 'ru',
       expected: 'Génération vidéo Kling',
     },

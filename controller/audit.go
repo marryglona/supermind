@@ -11,10 +11,10 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// auditContentTemplates 将稳定的操作标识 action 映射为英文兜底模板，渲染后写入
-// Log.Content（供导出等非本地化消费者使用）。占位符为 ${name}，由该
-// action 的 params 填充。本地化展示文案在前端 i18n 模板中维护，本表是语言中立的
-// 英文基线——调用方因此无需在每个埋点处手写句子（避免与 params 重复书写同一份值）。
+// auditContentTemplates maps stable action IDs to English fallback templates for Log.Content.
+// Exports and other consumers without localization use this text. Each ${name} placeholder
+// comes from the action's params. The frontend maintains its own localized templates;
+// callers only need to supply the structured values once.
 var auditContentTemplates = map[string]string{
 	"user.create":               "Created user ${username} (role ${role})",
 	"user.update":               "Updated user ${username} (ID: ${id})",
@@ -65,7 +65,7 @@ var auditContentTemplates = map[string]string{
 	"subscription.user_quota_reset": "Administrator reset the quota of subscription plan ${plan_title} (ID: ${plan_id})",
 }
 
-// auditContentEN 按 action 模板渲染英文兜底文本；未登记的 action 退回 action 本身。
+// auditContentEN renders the English template or returns the action ID if no template exists.
 func auditContentEN(action string, params map[string]any) string {
 	tmpl, ok := auditContentTemplates[action]
 	if !ok {
@@ -79,7 +79,7 @@ func auditContentEN(action string, params map[string]any) string {
 	})
 }
 
-// auditOperatorInfo 从上下文构建操作者身份信息（管理员 id/用户名/角色）。
+// auditOperatorInfo reads the administrator's ID, username and role from the context.
 func auditOperatorInfo(c *gin.Context) *model.AuditAdminInfo {
 	return &model.AuditAdminInfo{
 		AdminID:       c.GetInt("id"),
@@ -96,20 +96,20 @@ func auditAuthMethod(c *gin.Context) string {
 	return "session"
 }
 
-// markAuditLogged 标记当前请求已在 handler 内手动记录审计日志，
-// 使鉴权链路中的审计兜底（finishAdminAudit）跳过兜底记录，避免重复。
+// markAuditLogged tells finishAdminAudit that the handler already logged the request,
+// so the authentication middleware does not write a duplicate entry.
 func markAuditLogged(c *gin.Context) {
 	common.SetContextKey(c, constant.ContextKeyAuditLogged, true)
 }
 
-// recordManageAudit 记录一条由操作者本人归属的管理/高危审计日志（资源类操作：
-// 渠道 / 系统设置 / 兑换码等）。content 由 action+params 自动渲染。
+// recordManageAudit logs an operator's administrative or high-risk changes to resources such as
+// channels, system settings and redemption codes. The action and params determine the text.
 func recordManageAudit(c *gin.Context, action string, params map[string]any) {
 	recordManageAuditFor(c, c.GetInt("id"), action, params)
 }
 
-// recordManageAuditFor 记录一条管理审计日志，日志归属于操作者；targetUserId
-// 只表示被操作用户，用于在结构化参数中保留目标上下文。
+// recordManageAuditFor writes an audit entry owned by the operator. targetUserId identifies
+// the affected user in the structured parameters.
 func recordManageAuditFor(c *gin.Context, targetUserId int, action string, params map[string]any) {
 	if params == nil {
 		params = map[string]any{}
@@ -122,8 +122,8 @@ func recordManageAuditFor(c *gin.Context, targetUserId int, action string, param
 	markAuditLogged(c)
 }
 
-// recordUserSecurityAudit 记录普通用户自己的安全敏感操作（如两步验证、绑定/解绑）。
-// 这类日志没有管理员操作者，不写 admin_info；同时不依赖 AdminAuth/RootAuth 的兜底。
+// recordUserSecurityAudit logs a user's own sensitive actions, such as 2FA or account linking.
+// These events omit admin_info and do not rely on the AdminAuth/RootAuth fallback.
 func recordUserSecurityAudit(c *gin.Context, userId int, action string, params map[string]any) {
 	if code := c.GetString("security_error_code"); code != "" {
 		if params == nil {

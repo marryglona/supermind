@@ -10,11 +10,10 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// SystemPerformanceCheck 检查系统性能中间件
+// SystemPerformanceCheck rejects relay requests when the system is overloaded.
 func SystemPerformanceCheck() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		// 仅检查 Relay 接口 (/v1, /v1beta 等)
-		// 这里简单判断路径前缀，可以根据实际路由调整
+		// Relay routes use the path prefix to choose the error format.
 		path := c.Request.URL.Path
 		if strings.HasPrefix(path, "/v1/messages") {
 			if err := checkSystemPerformance(); err != nil {
@@ -37,10 +36,10 @@ func SystemPerformanceCheck() gin.HandlerFunc {
 	}
 }
 
-// checkSystemPerformance 检查系统性能是否超过阈值
+// checkSystemPerformance checks whether system load exceeds the configured thresholds.
 func checkSystemPerformance() *types.SuperMindError {
-	// 过载标记在采样侧完成：CPU / 内存按容器 cgroup 配额计算，并要求连续多次
-	// 超阈值；判定时再按当前阈值复核，并忽略过期采样。
+	// The sampler measures CPU and memory against cgroup quotas and flags repeated threshold violations.
+	// At decision time, recheck the current thresholds and ignore stale samples.
 	overload := common.CheckSystemOverload(common.GetSystemStatus(), common.GetPerformanceMonitorConfig(), time.Now())
 	if overload == nil {
 		return nil

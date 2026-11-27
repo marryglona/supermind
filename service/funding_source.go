@@ -8,33 +8,33 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// FundingSource — 资金来源接口（钱包 or 订阅）
+// FundingSource: wallet or subscription
 // ---------------------------------------------------------------------------
 
-// FundingSource 抽象了预扣费的资金来源。
+// FundingSource manages quota reservations against a wallet or subscription.
 type FundingSource interface {
-	// Source 返回资金来源标识："wallet" 或 "subscription"
+	// Source returns the funding source identifier: "wallet" or "subscription".
 	Source() string
-	// PreConsume 从该资金来源预扣 amount 额度
+	// PreConsume reserves the given amount of quota.
 	PreConsume(amount int) error
-	// Settle 根据差额调整资金来源（正数补扣，负数退还）
+	// Settle charges a positive delta or refunds a negative delta.
 	Settle(delta int) error
-	// Refund 退还所有预扣费
+	// Refund releases the entire reservation.
 	Refund() error
 }
 
 // ---------------------------------------------------------------------------
-// WalletFunding — 钱包资金来源实现
+// Wallet funding
 // ---------------------------------------------------------------------------
 
-// ErrInsufficientWalletQuota 钱包原子预扣失败（余额不足），未发生任何扣减。
-// BillingSession 据此映射为 ErrorCodeInsufficientUserQuota，
-// 使 wallet_first 等计费偏好可以回退到订阅。
+// ErrInsufficientWalletQuota means the atomic wallet reservation failed for lack of funds; nothing was deducted.
+// BillingSession maps it to ErrorCodeInsufficientUserQuota so preferences such as wallet_first
+// can fall back to a subscription.
 var ErrInsufficientWalletQuota = errors.New("wallet quota insufficient")
 
 type WalletFunding struct {
 	userId   int
-	consumed int // 实际预扣的用户额度
+	consumed int // User quota actually reserved.
 }
 
 func (w *WalletFunding) Source() string { return BillingSourceWallet }
@@ -50,7 +50,7 @@ func (w *WalletFunding) PreConsume(amount int) error {
 	if !reserved {
 		return ErrInsufficientWalletQuota
 	}
-	// 发送前补扣会再次预扣，累加后退款才能退回全部预扣。
+	// Track additional reservations before submission so a refund can return the full amount.
 	w.consumed += amount
 	return nil
 }
@@ -69,23 +69,23 @@ func (w *WalletFunding) Refund() error {
 	if w.consumed <= 0 {
 		return nil
 	}
-	// IncreaseUserQuota 是 quota += N 的非幂等操作，不能重试，否则会多退额度。
-	// 订阅的 RefundSubscriptionPreConsume 有 requestId 幂等保护所以可以重试。
+	// Do not retry IncreaseUserQuota: each call credits the wallet again.
+	// Subscription refunds can retry because RefundSubscriptionPreConsume deduplicates by request ID.
 	return model.IncreaseUserQuota(w.userId, w.consumed, false)
 }
 
 // ---------------------------------------------------------------------------
-// SubscriptionFunding — 订阅资金来源实现
+// Subscription funding
 // ---------------------------------------------------------------------------
 
 type SubscriptionFunding struct {
 	requestId      string
 	userId         int
 	modelName      string
-	amount         int64 // 预扣的订阅额度（subConsume）
+	amount         int64 // Subscription quota to reserve (subConsume).
 	subscriptionId int
 	preConsumed    int64
-	// 以下字段在 PreConsume 成功后填充，供 RelayInfo 同步使用
+	// PreConsume sets these fields on success so the session can copy them to RelayInfo.
 	AmountTotal     int64
 	AmountUsedAfter int64
 	PlanId          int
@@ -95,7 +95,7 @@ type SubscriptionFunding struct {
 func (s *SubscriptionFunding) Source() string { return BillingSourceSubscription }
 
 func (s *SubscriptionFunding) PreConsume(_ int) error {
-	// amount 参数被忽略，使用内部 s.amount（已在构造时根据 preConsumedQuota 计算）
+	// Ignore the argument and use s.amount, calculated from preConsumedQuota when the funding source was created.
 	res, err := model.PreConsumeUserSubscription(s.requestId, s.userId, s.modelName, 0, s.amount)
 	if err != nil {
 		return err
@@ -104,7 +104,7 @@ func (s *SubscriptionFunding) PreConsume(_ int) error {
 	s.preConsumed = res.PreConsumed
 	s.AmountTotal = res.AmountTotal
 	s.AmountUsedAfter = res.AmountUsedAfter
-	// 获取订阅计划信息
+	// Look up subscription plan details.
 	if planInfo, err := model.GetSubscriptionPlanInfoByUserSubscriptionId(res.UserSubscriptionId); err == nil && planInfo != nil {
 		s.PlanId = planInfo.PlanId
 		s.PlanTitle = planInfo.PlanTitle
@@ -128,7 +128,7 @@ func (s *SubscriptionFunding) Refund() error {
 	})
 }
 
-// refundWithRetry 尝试多次执行退款操作以提高成功率，只能用于基于事务的退款函数！！！！！！
+// refundWithRetry retries a failed refund. Use it only with transaction-backed refund operations that are safe to repeat.
 // try to refund with retries, only for refund functions based on transactions!!!
 func refundWithRetry(fn func() error) error {
 	if fn == nil {

@@ -104,20 +104,20 @@ function RootComponent() {
   )
 }
 
-// 同一页面会话内避免重复检查；刷新后重新校验当前服务实例。
+// Check once per page session; revalidate the current server on reload.
 let setupStatusChecked = false
 
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient
 }>()({
-  // 应用初始化与路由解析前统一校验会话
+  // Validate the session before app initialization and route resolution.
   beforeLoad: async ({ location }) => {
     const pathname = location?.pathname || ''
     const needsSetupCheck =
       !setupStatusChecked && !pathname.startsWith('/setup')
     const authBootstrap = bootstrapAuthentication()
 
-    // 只检查 setup 状态（如果需要）
+    // Check setup status only if needed.
     if (needsSetupCheck) {
       const [status] = await Promise.all([
         getSetupStatus().catch((error) => {

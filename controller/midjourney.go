@@ -49,7 +49,7 @@ func runMidjourneyTaskUpdateOnce(ctx context.Context, report func(processed, tot
 	nullTaskIds := make([]int, 0)
 	for _, task := range tasks {
 		if task.MjId == "" {
-			// 统计失败的未完成任务
+			// Count unfinished tasks that failed.
 			nullTaskIds = append(nullTaskIds, task.Id)
 			continue
 		}
@@ -158,7 +158,7 @@ func runMidjourneyTaskUpdateOnce(ctx context.Context, report func(processed, tot
 			}
 
 			useTime := (time.Now().UnixNano() / int64(time.Millisecond)) - task.SubmitTime
-			// 如果时间超过一小时，且进度不是100%，则认为任务失败
+			// Treat tasks older than an hour as failed unless progress reached 100%.
 			if useTime > 3600000 && task.Progress != "100%" {
 				responseItem.FailReason = "Upstream task timed out (over 1 hour)"
 				responseItem.Status = "FAILURE"
@@ -185,20 +185,20 @@ func runMidjourneyTaskUpdateOnce(ctx context.Context, report func(processed, tot
 				buttonStr, _ := common.Marshal(responseItem.Buttons)
 				task.Buttons = string(buttonStr)
 			}
-			// 映射 VideoUrl
+			// Copy VideoUrl.
 			task.VideoUrl = responseItem.VideoUrl
 
-			// 映射 VideoUrls - 将数组序列化为 JSON 字符串
+			// Store the VideoUrls array as a JSON string.
 			if len(responseItem.VideoUrls) > 0 {
 				videoUrlsStr, err := common.Marshal(responseItem.VideoUrls)
 				if err != nil {
 					logger.LogError(ctx, common.LogText("failed to serialize VideoUrls: %v", err))
-					task.VideoUrls = "[]" // 失败时设置为空数组
+					task.VideoUrls = "[]" // Use an empty array on failure.
 				} else {
 					task.VideoUrls = string(videoUrlsStr)
 				}
 			} else {
-				task.VideoUrls = "" // 空值时清空字段
+				task.VideoUrls = "" // Clear the field if no URLs are present.
 			}
 
 			shouldReturnQuota := false
@@ -260,18 +260,18 @@ func checkMjTaskNeedUpdate(oldTask *model.Midjourney, newTask dto.MidjourneyDto)
 	if oldTask.Progress != "100%" && newTask.FailReason != "" {
 		return true
 	}
-	// 检查 VideoUrl 是否需要更新
+	// Check whether VideoUrl changed.
 	if oldTask.VideoUrl != newTask.VideoUrl {
 		return true
 	}
-	// 检查 VideoUrls 是否需要更新
+	// Check whether VideoUrls changed.
 	if len(newTask.VideoUrls) > 0 {
 		newVideoUrlsStr, _ := common.Marshal(newTask.VideoUrls)
 		if oldTask.VideoUrls != string(newVideoUrlsStr) {
 			return true
 		}
 	} else if oldTask.VideoUrls != "" {
-		// 如果新数据没有 VideoUrls 但旧数据有，需要更新（清空）
+		// Clear previously stored VideoUrls when the update contains none.
 		return true
 	}
 
@@ -281,7 +281,7 @@ func checkMjTaskNeedUpdate(oldTask *model.Midjourney, newTask dto.MidjourneyDto)
 func GetAllMidjourney(c *gin.Context) {
 	pageInfo := common.GetPageQuery(c)
 
-	// 解析其他查询参数
+	// Parse the remaining query parameters.
 	queryParams := model.TaskQueryParams{
 		ChannelID:      c.Query("channel_id"),
 		MjID:           c.Query("mj_id"),

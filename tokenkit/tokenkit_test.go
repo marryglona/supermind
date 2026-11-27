@@ -39,7 +39,7 @@ func TestModelFamily(t *testing.T) {
 }
 
 func TestEstimateUsesFamilyWeights(t *testing.T) {
-	const text = "func main() {\n\tfmt.Println(\"统计 token\", 42)\n}\nSee https://example.com/a?b=1"
+	const text = "func main() {\n\tfmt.Println(\"\u7edf\u8ba1 token\", 42)\n}\nSee https://example.com/a?b=1"
 	require.NotEqual(t, EstimateFamily(FamilyClaude, text), EstimateFamily(FamilyClaude47, text))
 
 	assert.Equal(t, EstimateFamily(FamilyClaude, text), Estimate("claude-haiku-4-5", text))
@@ -50,7 +50,7 @@ func TestEstimateUsesFamilyWeights(t *testing.T) {
 }
 
 func TestCountUsesTiktokenForOpenAIModels(t *testing.T) {
-	const text = "大语言模型按 token 计费；Large language models bill by token. 🙂"
+	const text = "\u5927\u8bed\u8a00\u6a21\u578b\u6309 token \u8ba1\u8d39\uff1bLarge language models bill by token. 🙂"
 	o200k, _ := codec.NewO200kBase().Count(text)
 	cl100k, _ := codec.NewCl100kBase().Count(text)
 	require.NotEqual(t, o200k, cl100k)
@@ -71,7 +71,7 @@ func TestCountUsesTiktokenForOpenAIModels(t *testing.T) {
 // ordinary text is counted exactly and cut runs stay within 0.5%.
 func TestCountCutsOnlyLongRuns(t *testing.T) {
 	encoder := codec.NewO200kBase()
-	ordinary := strings.Repeat("func main() {\n\tfmt.Println(\"统计 token，按模型计费。\", 42)\n}\n| a | b |\n|---|---|\n", 200)
+	ordinary := strings.Repeat("func main() {\n\tfmt.Println(\"\u7edf\u8ba1 token\uff0c\u6309\u6a21\u578b\u8ba1\u8d39\u3002\", 42)\n}\n| a | b |\n|---|---|\n", 200)
 	want, _ := encoder.Count(ordinary)
 	assert.Equal(t, want, Count("gpt-5.6-sol", ordinary))
 

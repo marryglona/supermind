@@ -139,7 +139,7 @@ func (a *Adaptor) GetRequestURL(info *relaycommon.RelayInfo) (string, error) {
 			task = "chat/completions" + task
 		}
 
-		// 特殊处理 responses API（包含 compact）
+		// Handle the Responses API, including compact requests, separately.
 		if info.RelayMode == relayconstant.RelayModeResponses || info.RelayMode == relayconstant.RelayModeResponsesCompact {
 			responsesApiVersion := "preview"
 
@@ -153,7 +153,7 @@ func (a *Adaptor) GetRequestURL(info *relaycommon.RelayInfo) (string, error) {
 				responsesApiVersion = info.ChannelOtherSettings.AzureResponsesVersion
 			}
 
-			// compact 模式追加 /compact
+			// Append /compact for compact requests.
 			if info.RelayMode == relayconstant.RelayModeResponsesCompact {
 				subUrl = subUrl + "/compact"
 			}
@@ -163,7 +163,7 @@ func (a *Adaptor) GetRequestURL(info *relaycommon.RelayInfo) (string, error) {
 		}
 
 		model_ := info.UpstreamModelName
-		// 2025年5月10日后创建的渠道不移除.
+		// Keep dots in deployment names for channels created on or after May 10, 2025.
 		if info.ChannelCreateTime < constant.AzureNoRemoveDotTime {
 			model_ = strings.ReplaceAll(model_, ".", "")
 		}
@@ -198,8 +198,8 @@ func (a *Adaptor) SetupRequestHeader(c *gin.Context, header *http.Header, info *
 	if info.ChannelType == constant.ChannelTypeOpenAI && info.Organization != "" {
 		header.Set("OpenAI-Organization", info.Organization)
 	}
-	// 检查 Header Override 是否已设置 Authorization，如果已设置则跳过默认设置
-	// 这样可以避免在 Header Override 应用时被覆盖（虽然 Header Override 会在之后应用，但这里作为额外保护）
+	// Skip the default Authorization header if an override is configured.
+	// Overrides are also applied later; this check avoids setting a conflicting default.
 	hasAuthOverride := false
 	if len(info.HeadersOverride) > 0 {
 		for k := range info.HeadersOverride {
@@ -210,8 +210,8 @@ func (a *Adaptor) SetupRequestHeader(c *gin.Context, header *http.Header, info *
 		}
 	}
 	if info.RelayMode == relayconstant.RelayModeRealtime {
-		// OpenAI 已下线 Realtime Beta API,GA 模型收到 beta 标识会以 beta_api_shape_disabled 拒绝;
-		// 仅对遗留 preview 模型保留 beta 标识
+		// OpenAI retired the Realtime Beta API. GA models reject the beta flag with
+		// beta_api_shape_disabled, so send it only for legacy preview models.
 		legacyRealtimeBeta := strings.Contains(info.UpstreamModelName, "-realtime-preview")
 		swp := c.Request.Header.Get("Sec-WebSocket-Protocol")
 		if swp != "" {
@@ -295,7 +295,7 @@ func (a *Adaptor) ConvertOpenAIRequest(c *gin.Context, info *relaycommon.RelayIn
 		if len(request.Usage) == 0 {
 			request.Usage = json.RawMessage(`{"include":true}`)
 		}
-		// 合并 effort 尾巴产生的意图
+		// Merge the reasoning effort specified by the model name suffix.
 		mergeEffortSuffix := func(modelName string) error {
 			rawEffort, _ := reasoning.ParseOpenAIReasoningEffortFromModelSuffix(modelName)
 			if rawEffort == "" {
@@ -472,10 +472,10 @@ func (a *Adaptor) ConvertAudioRequest(c *gin.Context, info *relaycommon.RelayInf
 			return nil, fmt.Errorf("error parsing multipart form: %w", err2)
 		}
 
-		// 打印类似 curl 命令格式的信息
+		// Print a curl-style command.
 		logger.LogDebug(c.Request.Context(), "--form 'model=\"%s\"'", request.Model)
 
-		// 遍历表单字段并打印输出
+		// Print each form field.
 		for key, values := range formData.Value {
 			if key == "model" {
 				continue
@@ -488,13 +488,13 @@ func (a *Adaptor) ConvertAudioRequest(c *gin.Context, info *relaycommon.RelayInf
 			}
 		}
 
-		// 从 formData 中获取文件
+		// Get the files from formData.
 		fileHeaders := formData.File["file"]
 		if len(fileHeaders) == 0 {
 			return nil, errors.New("file is required")
 		}
 
-		// 使用 formData 中的第一个文件
+		// Use the first file in formData.
 		fileHeader := fileHeaders[0]
 		logger.LogDebug(c.Request.Context(), "--form 'file=@\"%s\"' (size: %d bytes, content-type: %s)",
 			fileHeader.Filename, fileHeader.Size, fileHeader.Header.Get("Content-Type"))
@@ -513,7 +513,7 @@ func (a *Adaptor) ConvertAudioRequest(c *gin.Context, info *relaycommon.RelayInf
 			return nil, errors.New("copy file failed")
 		}
 
-		// 关闭 multipart 编写器以设置分界线
+		// Close the multipart writer to emit the final boundary.
 		if err := writer.Close(); err != nil {
 			return nil, err
 		}
@@ -536,7 +536,7 @@ func (a *Adaptor) ConvertImageRequest(c *gin.Context, info *relaycommon.RelayInf
 		if err := writer.WriteField("model", request.Model); err != nil {
 			return nil, err
 		}
-		// 使用已解析的 multipart 表单，避免重复解析
+		// Reuse the parsed multipart form to avoid parsing it twice.
 		mf := c.Request.MultipartForm
 		if mf == nil {
 			form, err := common.ParseMultipartFormReusable(c)
@@ -548,7 +548,7 @@ func (a *Adaptor) ConvertImageRequest(c *gin.Context, info *relaycommon.RelayInf
 			mf = form
 		}
 
-		// 写入所有非文件字段
+		// Write all non-file fields.
 		if mf != nil {
 			for key, values := range mf.Value {
 				if key == "model" {
@@ -617,7 +617,7 @@ func (a *Adaptor) ConvertImageRequest(c *gin.Context, info *relaycommon.RelayInf
 					return nil, fmt.Errorf("copy file failed for image %d: %w", i, err)
 				}
 
-				// 复制完立即关闭，避免在循环内使用 defer 占用资源
+				// Close the file after copying; deferring inside the loop would keep every file open.
 				_ = file.Close()
 			}
 
@@ -649,7 +649,7 @@ func (a *Adaptor) ConvertImageRequest(c *gin.Context, info *relaycommon.RelayInf
 			return nil, errors.New("no multipart form data found")
 		}
 
-		// 关闭 multipart 编写器以设置分界线
+		// Close the multipart writer to emit the final boundary.
 		_ = writer.Close()
 		c.Request.Header.Set("Content-Type", writer.FormDataContentType())
 		return &requestBody, nil
@@ -687,7 +687,7 @@ func detectImageMimeType(filename string) string {
 }
 
 func (a *Adaptor) ConvertOpenAIResponsesRequest(c *gin.Context, info *relaycommon.RelayInfo, request dto.OpenAIResponsesRequest) (any, error) {
-	//  转换模型推理力度后缀
+	// Convert the model's reasoning effort suffix.
 	effort, originModel := reasoning.ParseOpenAIReasoningEffortFromModelSuffix(request.Model)
 	preserveSuffix := model_setting.ShouldPreserveThinkingSuffix(request.Model) || (info != nil && model_setting.ShouldPreserveThinkingSuffix(info.OriginModelName))
 	if preserveSuffix {

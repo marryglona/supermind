@@ -122,8 +122,8 @@ func (t *ssrfProtectedRoundTripper) CloseIdleConnections() {
 }
 
 func (t *ssrfProtectedRoundTripper) transportFor(proxyURL *url.URL) *http.Transport {
-	// 只按代理地址分组：代理来自环境变量，取值有限，map 有界；
-	// 目标 origin 是用户可控输入，不能作为缓存 key。
+	// Cache by proxy address only. Proxy values come from the environment, so the map stays bounded.
+	// The target origin is user-controlled and must not be a cache key.
 	key := "direct"
 	if proxyURL != nil {
 		key = proxyURL.String()

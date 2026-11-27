@@ -639,7 +639,7 @@ func TestParamOverrideReply(t *testing.T) {
 func TestPublicRecord(t *testing.T) {
 	long := strings.Repeat("x", 100)
 	setupPlugins(t, `[{"id":"rp","name":"Hidden name","plugin":"rp-stages","enabled":true,"global":true,"config":{
-		"notice":{"en":"Personal data was hidden","zh":"已隐藏个人信息"},
+		"notice":{"en":"Personal data was hidden","en-GB":"Personal information was hidden"},
 		"effects":{"ingress":[{"type":"json.patch","ops":[
 			{"op":"replace","path":"/messages/1/content","value":"`+long+`"},
 			{"op":"add","path":"/temperature","value":0.5},
@@ -666,7 +666,7 @@ func TestPublicRecord(t *testing.T) {
 		{"op":"add","path":"messages[-]","type":"object","length":2},
 		{"op":"replace","path":"messages[0].content","value":"short text"}],
 		"findings":[{"category":"test","count":2}],
-		"notice":{"en":"Personal data was hidden","zh":"已隐藏个人信息"}}]`, string(record))
+		"notice":{"en":"Personal data was hidden","en-GB":"Personal information was hidden"}}]`, string(record))
 	// Old values and matched text never appear.
 	assert.NotContains(t, string(record), "a@b.c")
 	assert.NotContains(t, string(record), `"v"`)
@@ -690,7 +690,7 @@ func TestPublicRecordCaps(t *testing.T) {
 	require.Len(t, capped, 33)
 	assert.Equal(t, relaycommon.RequestPluginRecord{Truncated: 8}, capped[32])
 
-	notice := map[string]string{"en": strings.Repeat("n", 200), "zh": strings.Repeat("字", 200)}
+	notice := map[string]string{"en": strings.Repeat("n", 200), "en-GB": strings.Repeat("…", 200)}
 	for index := range entries {
 		entries[index].Notice = notice
 	}

@@ -67,8 +67,8 @@ func (a *Adaptor) DoRequest(c *gin.Context, info *relaycommon.RelayInfo, request
 	if info.IsStream {
 		return channel.DoApiRequest(a, c, info, requestBody)
 	}
-	// 首先发送创建消息请求，成功后再发送获取消息请求
-	// 发送创建消息请求
+	// Create the message before fetching it.
+	// Send the create request.
 	resp, err := channel.DoApiRequest(a, c, info, requestBody)
 	if err != nil {
 		return nil, err
@@ -80,7 +80,7 @@ func (a *Adaptor) DoRequest(c *gin.Context, info *relaycommon.RelayInfo, request
 		return nil, errors.New("create chat returned nil response body")
 	}
 
-	// 解析创建请求响应。即使上游返回 HTTP 错误，也优先保留 Coze 的错误信息。
+	// Decode the response so Coze's error details survive even an HTTP error.
 	var cozeResponse CozeChatResponse
 	respBody, err := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
@@ -108,7 +108,7 @@ func (a *Adaptor) DoRequest(c *gin.Context, info *relaycommon.RelayInfo, request
 	}
 	c.Set("coze_conversation_id", cozeResponse.Data.ConversationId)
 	c.Set("coze_chat_id", cozeResponse.Data.Id)
-	// 轮询检查消息是否完成
+	// Poll until the message is complete.
 	for {
 		err, isComplete := checkIfChatComplete(a, c, info)
 		if err != nil {
@@ -127,7 +127,7 @@ func (a *Adaptor) DoRequest(c *gin.Context, info *relaycommon.RelayInfo, request
 		case <-timer.C:
 		}
 	}
-	// 发送获取消息请求
+	// Fetch the message.
 	return getChatDetail(a, c, info)
 }
 

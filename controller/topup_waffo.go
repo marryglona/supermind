@@ -71,7 +71,7 @@ func buildWaffoTopUpGoodsInfo(amount int64) *order.GoodsInfo {
 	}
 }
 
-// zeroDecimalCurrencies 零小数位币种，金额不能带小数点
+// zeroDecimalCurrencies lists currencies whose amounts must be whole numbers.
 var zeroDecimalCurrencies = map[string]bool{
 	"IDR": true, "JPY": true, "KRW": true, "VND": true,
 }
@@ -106,9 +106,9 @@ func getWaffoPayMoney(amount float64, group string) float64 {
 
 type WaffoPayRequest struct {
 	Amount         int64  `json:"amount"`
-	PayMethodIndex *int   `json:"pay_method_index"` // 服务端支付方式列表的索引，nil 表示由 Waffo 自动选择
-	PayMethodType  string `json:"pay_method_type"`  // Deprecated: 兼容旧前端，优先使用 pay_method_index
-	PayMethodName  string `json:"pay_method_name"`  // Deprecated: 兼容旧前端，优先使用 pay_method_index
+	PayMethodIndex *int   `json:"pay_method_index"` // Index in the server's payment method list; nil lets Waffo choose.
+	PayMethodType  string `json:"pay_method_type"`  // Deprecated: retained for older clients. Prefer pay_method_index.
+	PayMethodName  string `json:"pay_method_name"`  // Deprecated: retained for older clients. Prefer pay_method_index.
 }
 
 func RequestWaffoAmount(c *gin.Context) {
@@ -143,7 +143,7 @@ func RequestWaffoAmount(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "success", "data": strconv.FormatFloat(payMoney, 'f', 2, 64)})
 }
 
-// RequestWaffoPay 创建 Waffo 支付订单
+// RequestWaffoPay creates a Waffo payment order.
 func RequestWaffoPay(c *gin.Context) {
 	if !setting.WaffoEnabled {
 		paymentError(c, common.NewMessage("Waffo payment is not enabled"))
@@ -171,11 +171,11 @@ func RequestWaffoPay(c *gin.Context) {
 		return
 	}
 
-	// 从服务端配置查找支付方式，客户端只传索引或旧字段
+	// Resolve the method from server configuration; clients send an index or the legacy fields.
 	var resolvedPayMethodType, resolvedPayMethodName string
 	methods := setting.GetWaffoPayMethods()
 	if req.PayMethodIndex != nil {
-		// 新协议：按索引查找
+		// Look up the payment method by index.
 		idx := *req.PayMethodIndex
 		if idx < 0 || idx >= len(methods) {
 			logger.LogWarn(c.Request.Context(), common.LogText("Waffo invalid payment method index user_id=%d pay_method_index=%d method_count=%d", id, idx, len(methods)))
@@ -185,7 +185,7 @@ func RequestWaffoPay(c *gin.Context) {
 		resolvedPayMethodType = methods[idx].PayMethodType
 		resolvedPayMethodName = methods[idx].PayMethodName
 	} else if req.PayMethodType != "" {
-		// 兼容旧前端：验证客户端传的值在服务端列表中
+		// For older clients, verify that the supplied method is in the server's list.
 		valid := false
 		for _, m := range methods {
 			if m.PayMethodType == req.PayMethodType && m.PayMethodName == req.PayMethodName {
@@ -201,7 +201,7 @@ func RequestWaffoPay(c *gin.Context) {
 			return
 		}
 	}
-	// resolvedPayMethodType/Name 为空时，Waffo 自动选择支付方式
+	// Waffo chooses the method if resolvedPayMethodType and resolvedPayMethodName are empty.
 
 	group, _ := model.GetUserGroup(id, true)
 	payMoney := getWaffoPayMoney(float64(req.Amount), group)
@@ -210,17 +210,17 @@ func RequestWaffoPay(c *gin.Context) {
 		return
 	}
 
-	// 生成唯一订单号，paymentRequestId 与 merchantOrderId 保持一致，简化追踪
+	// Use the same unique order number for paymentRequestId and merchantOrderId to simplify tracking.
 	merchantOrderId := fmt.Sprintf("WAFFO-%d-%d-%s", id, time.Now().UnixMilli(), randstr.String(6))
 	paymentRequestId := merchantOrderId
 
-	// Token 模式下归一化 Amount（存等价美元/CNY 数量，避免 RechargeWaffo 双重放大）
+	// In token mode, store the currency equivalent so RechargeWaffo does not scale Amount twice.
 	amount := req.Amount
 	if operation_setting.GetQuotaDisplayType() == operation_setting.QuotaDisplayTypeTokens {
 		amount = max(int64(float64(req.Amount)/common.QuotaPerUnit), 1)
 	}
 
-	// 创建本地订单
+	// Create the local order.
 	topUp := &model.TopUp{
 		UserId:          id,
 		Amount:          amount,
@@ -316,7 +316,7 @@ func RequestWaffoPay(c *gin.Context) {
 	})
 }
 
-// webhookPayloadWithSubInfo 扩展 PAYMENT_NOTIFICATION，包含 SDK 未定义的 subscriptionInfo 字段
+// webhookPayloadWithSubInfo extends PAYMENT_NOTIFICATION with subscriptionInfo, which the SDK omits.
 type webhookPayloadWithSubInfo struct {
 	EventType string `json:"eventType"`
 	Result    struct {
@@ -332,7 +332,7 @@ type webhookSubscriptionInfo struct {
 	SubscriptionRequest string `json:"subscriptionRequest,omitempty"`
 }
 
-// WaffoWebhook 处理 Waffo 回调通知（支付/退款/订阅）
+// WaffoWebhook handles payment, refund and subscription notifications from Waffo.
 func WaffoWebhook(c *gin.Context) {
 	if !isWaffoWebhookEnabled() {
 		logger.LogWarn(c.Request.Context(), common.LogText("Waffo webhook rejected reason=webhook_disabled path=%q client_ip=%s", c.Request.RequestURI, c.ClientIP()))
@@ -359,7 +359,7 @@ func WaffoWebhook(c *gin.Context) {
 	signature := c.GetHeader("X-SIGNATURE")
 	logger.LogInfo(c.Request.Context(), common.LogText("Waffo webhook received request path=%q client_ip=%s signature=%q body=%q", c.Request.RequestURI, c.ClientIP(), signature, bodyStr))
 
-	// 验证请求签名
+	// Verify the request signature.
 	if !wh.VerifySignature(bodyStr, signature) {
 		logger.LogWarn(c.Request.Context(), common.LogText("Waffo webhook signature verification failed path=%q client_ip=%s signature=%q body=%q", c.Request.RequestURI, c.ClientIP(), signature, bodyStr))
 		c.AbortWithStatus(http.StatusBadRequest)
@@ -375,7 +375,7 @@ func WaffoWebhook(c *gin.Context) {
 
 	switch event.EventType {
 	case core.EventPayment:
-		// 解析为扩展类型，区分普通支付和订阅支付
+		// Decode the extended payload to distinguish ordinary payments from subscription payments.
 		var payload webhookPayloadWithSubInfo
 		if err := common.Unmarshal(bodyBytes, &payload); err != nil {
 			logger.LogError(c.Request.Context(), common.LogText("Waffo failed to parse payment callback payload event_type=%s client_ip=%s error=%q body=%q", event.EventType, c.ClientIP(), err.Error(), bodyStr))
@@ -390,11 +390,11 @@ func WaffoWebhook(c *gin.Context) {
 	}
 }
 
-// handleWaffoPayment 处理支付完成通知
+// handleWaffoPayment handles payment completion notifications.
 func handleWaffoPayment(c *gin.Context, wh *core.WebhookHandler, result *core.PaymentNotificationResult) {
 	if result.OrderStatus != "PAY_SUCCESS" {
 		logger.LogInfo(c.Request.Context(), common.LogText("Waffo order not successful, top-up skipped trade_no=%s order_status=%s client_ip=%s", result.MerchantOrderID, result.OrderStatus, c.ClientIP()))
-		// 终态失败订单标记为 failed，避免永远停在 pending
+		// Mark terminal failures as failed so orders do not remain pending indefinitely.
 		if result.MerchantOrderID != "" {
 			if err := model.UpdatePendingTopUpStatus(result.MerchantOrderID, model.PaymentProviderWaffo, common.TopUpStatusFailed); err != nil &&
 				!errors.Is(err, model.ErrTopUpNotFound) &&
@@ -421,7 +421,7 @@ func handleWaffoPayment(c *gin.Context, wh *core.WebhookHandler, result *core.Pa
 	sendWaffoWebhookResponse(c, wh, true, "")
 }
 
-// sendWaffoWebhookResponse 发送签名响应
+// sendWaffoWebhookResponse sends a signed response.
 func sendWaffoWebhookResponse(c *gin.Context, wh *core.WebhookHandler, success bool, msg string) {
 	var body, sig string
 	if success {

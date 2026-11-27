@@ -6,11 +6,11 @@ import (
 	"gorm.io/gorm"
 )
 
-// Vendor 用于存储供应商信息，供模型引用
-// Name 唯一，用于在模型中关联
-// Icon 采用 @lobehub/icons 的图标名，前端可直接渲染
-// Status 预留字段，1 表示启用
-// 本表同样遵循 3NF 设计范式
+// Vendor stores vendor information referenced by models.
+// Name is unique and identifies the vendor.
+// Icon is an @lobehub/icons name that the frontend can render directly.
+// Status is reserved; 1 means enabled.
+// The table follows third normal form.
 
 type Vendor struct {
 	ModelCount  int64          `json:"model_count" gorm:"-"`
@@ -25,7 +25,7 @@ type Vendor struct {
 	DeletedAt   gorm.DeletedAt `json:"-" gorm:"index;uniqueIndex:uk_vendor_name_delete_at,priority:2"`
 }
 
-// Insert 创建新的供应商记录
+// Insert creates a vendor record.
 func (v *Vendor) Insert() error {
 	v.Id = 0
 	err := metadataTransaction(func(tx *gorm.DB) error {
@@ -43,7 +43,7 @@ func (v *Vendor) Insert() error {
 	return err
 }
 
-// Update 更新供应商记录
+// Update updates the vendor record.
 func (v *Vendor) Update() error {
 	err := metadataTransaction(func(tx *gorm.DB) error {
 		var saved Vendor
@@ -69,7 +69,7 @@ func (v *Vendor) Update() error {
 // Delete rejects referenced vendors rather than leaving orphaned model records.
 func (v *Vendor) Delete() error { return DeleteVendors([]int{v.Id}) }
 
-// GetVendorByID 根据 ID 获取供应商
+// GetVendorByID returns the vendor with the given ID.
 func GetVendorByID(id int) (*Vendor, error) {
 	var v Vendor
 	err := DB.First(&v, id).Error

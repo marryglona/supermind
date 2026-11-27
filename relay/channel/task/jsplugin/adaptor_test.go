@@ -2451,7 +2451,7 @@ func TestPluginJSONValuesPreserveCodecNormalizationAndIsolation(t *testing.T) {
 		value any
 		plain bool
 	}{
-		{map[string]any{"units": int64(3), "nested": []any{true, "<image> / 图像", math.Copysign(0, -1), nil}}, true},
+		{map[string]any{"units": int64(3), "nested": []any{true, "<image> / café image", math.Copysign(0, -1), nil}}, true},
 		{map[string]any{"empty": []any{}, "object": map[string]any(nil)}, true},
 		{map[string]any{"null": []any(nil)}, false},
 		{map[string]any{"large": int64(math.MaxInt64), "invalid UTF-8": string([]byte{0xff, 0xfe})}, false},
@@ -2482,7 +2482,7 @@ let deep = "leaf";
 for (let i = 0; i < 70; i++) deep = [deep];
 const results = {
   "plain body": () => ({url: "https://provider.example/submit", method: "POST", headers: {"X-Plugin": "submit"}, body: {
-    units: 3, large: 2 ** 60, zero: -0, text: "<image> &   图像", missing: undefined,
+    units: 3, large: 2 ** 60, zero: -0, text: "<image> &   café image", missing: undefined,
     items: [null, true, 1.5, {}, [], undefined],
   }}),
   "argument body": (arg) => ({url: "u", body: arg}),

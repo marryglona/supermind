@@ -2,26 +2,26 @@ package operation_setting
 
 import "github.com/SuperMind/supermind/setting/config"
 
-// CheckinSetting 签到功能配置
+// CheckinSetting configures check-in rewards.
 type CheckinSetting struct {
-	Enabled  bool `json:"enabled"`   // 是否启用签到功能
-	MinQuota int  `json:"min_quota"` // 签到最小额度奖励
-	MaxQuota int  `json:"max_quota"` // 签到最大额度奖励
+	Enabled  bool `json:"enabled"`   // Enable check-ins.
+	MinQuota int  `json:"min_quota"` // Minimum quota awarded per check-in.
+	MaxQuota int  `json:"max_quota"` // Maximum quota awarded per check-in.
 }
 
-// 默认配置
+// Default configuration.
 var checkinSetting = CheckinSetting{
-	Enabled:  false, // 默认关闭
-	MinQuota: 1000,  // 默认最小额度 1000 (约 0.002 USD)
-	MaxQuota: 10000, // 默认最大额度 10000 (约 0.02 USD)
+	Enabled:  false, // Off by default.
+	MinQuota: 1000,  // Default minimum: 1,000 quota units (about USD 0.002).
+	MaxQuota: 10000, // Default maximum: 10,000 quota units (about USD 0.02).
 }
 
 func init() {
-	// 注册到全局配置管理器
+	// Register with the global configuration manager.
 	config.GlobalConfig.Register("checkin_setting", &checkinSetting)
 }
 
-// GetCheckinSetting 获取签到配置
+// GetCheckinSetting returns the check-in configuration.
 func GetCheckinSetting() *CheckinSetting {
 	return &checkinSetting
 }

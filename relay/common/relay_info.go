@@ -73,7 +73,7 @@ type ChannelMeta struct {
 	ChannelOtherSettings dto.ChannelOtherSettings
 	UpstreamModelName    string
 	IsModelMapped        bool
-	SupportStreamOptions bool // 是否支持流式选项
+	SupportStreamOptions bool // Whether the channel supports streaming options.
 }
 
 type TokenCountMeta struct {
@@ -86,8 +86,8 @@ type RelayInfo struct {
 	TokenKey          string
 	TokenGroup        string
 	UserId            int
-	UsingGroup        string // 使用的分组，当auto跨分组重试时，会变动
-	UserGroup         string // 用户所在分组
+	UsingGroup        string // Active group; may change during automatic cross-group retries.
+	UserGroup         string // The user's group.
 	TokenUnlimited    bool
 	StartTime         time.Time
 	FirstResponseTime time.Time
@@ -109,7 +109,7 @@ type RelayInfo struct {
 	RequestURLPath     string
 	RequestHeaders     map[string]string
 	ShouldIncludeUsage bool
-	DisablePing        bool // 是否禁止向下游发送自定义 Ping
+	DisablePing        bool // Disable custom pings to the downstream client.
 	ClientWs           *websocket.Conn
 	TargetWs           *websocket.Conn
 	InputAudioFormat   string
@@ -132,13 +132,13 @@ type RelayInfo struct {
 	ClaudeToChatStreamState any
 	ChatToGeminiStreamState any
 	ReceivedResponseCount   int
-	FinalPreConsumedQuota   int // 最终预消耗的配额
-	// ForcePreConsume 为 true 时禁用 BillingSession 的信任额度旁路，
-	// 强制预扣全额。用于异步任务（视频/音乐生成等），因为请求返回后任务仍在运行，
-	// 必须在提交前锁定全额。
+	FinalPreConsumedQuota   int // Final amount of quota reserved.
+	// ForcePreConsume disables BillingSession's trusted-user bypass and reserves the full amount.
+	// Asynchronous tasks such as video or music generation keep running after the request returns,
+	// so they must reserve the full amount before submission.
 	ForcePreConsume bool
-	// Billing 是计费会话，封装了预扣费/结算/退款的统一生命周期。
-	// 初始免费组可为 nil；若 auto 重试切换到付费组，会在发送前创建。
+	// Billing manages the reservation, settlement and refund lifecycle.
+	// An initially free group may have no session; a retry that switches to a paid group creates one before sending.
 	Billing BillingSettler
 	// BillingSource indicates whether this request is billed from wallet quota or subscription.
 	// "" or "wallet" => wallet; "subscription" => subscription
@@ -200,8 +200,8 @@ type RelayInfo struct {
 	// RequestConversionChain records request format conversions in order, e.g.
 	// ["openai", "openai_responses"] or ["openai", "claude"].
 	RequestConversionChain []types.RelayFormat
-	// 最终请求到上游的格式。可由 adaptor 显式设置；
-	// 若为空，调用 GetFinalRequestRelayFormat 会回退到 RequestConversionChain 的最后一项或 RelayFormat。
+	// Format sent upstream. The adaptor can set it explicitly; otherwise GetFinalRequestRelayFormat
+	// uses the last RequestConversionChain entry, or RelayFormat if the chain is empty.
 	FinalRequestRelayFormat types.RelayFormat
 
 	StreamStatus *StreamStatus
@@ -369,7 +369,7 @@ func (info *RelayInfo) InitChannelMeta(c *gin.Context) {
 	}
 
 	// reset some fields based on channel meta
-	// 重置某些字段，例如模型名称等
+	// Reset request fields such as the model name.
 	if info.Request != nil {
 		info.Request.SetModelName(info.OriginModelName)
 	}
@@ -453,7 +453,7 @@ func (info *RelayInfo) ToString() string {
 	return b.String()
 }
 
-// 定义支持流式选项的通道类型
+// Channel types that support streaming options.
 var streamSupportedChannels = map[int]bool{
 	constant.ChannelTypeOpenAI:         true,
 	constant.ChannelTypeAnthropic:      true,
@@ -609,7 +609,7 @@ func genBaseRelayInfo(c *gin.Context, request dto.Request) *RelayInfo {
 	//paramOverride := common.GetContextKeyStringMap(c, constant.ContextKeyChannelParamOverride)
 
 	tokenGroup := common.GetContextKeyString(c, constant.ContextKeyTokenGroup)
-	// 当令牌分组为空时，表示使用用户分组
+	// A token without a group uses the user's group.
 	if tokenGroup == "" {
 		tokenGroup = common.GetContextKeyString(c, constant.ContextKeyUserGroup)
 	}
@@ -1039,8 +1039,8 @@ type OriginTaskRef struct {
 type TaskRelayInfo struct {
 	Action       string
 	OriginTaskID string
-	// PublicTaskID 是提交时预生成的 task_xxxx 格式公开 ID，
-	// 供 DoResponse 在返回给客户端时使用（避免暴露上游真实 ID）。
+	// PublicTaskID is the public task_xxxx ID generated at submission. DoResponse returns it
+	// to the client in place of the upstream task ID.
 	PublicTaskID string
 
 	ConsumeQuota bool
@@ -1145,8 +1145,8 @@ type TaskInfo struct {
 	Url              string          `json:"url,omitempty"`
 	RemoteUrl        string          `json:"remote_url,omitempty"`
 	Progress         string          `json:"progress,omitempty"`
-	CompletionTokens int             `json:"completion_tokens,omitempty"` // 用于按倍率计费
-	TotalTokens      int             `json:"total_tokens,omitempty"`      // 用于按倍率计费
+	CompletionTokens int             `json:"completion_tokens,omitempty"` // Used for ratio-based billing.
+	TotalTokens      int             `json:"total_tokens,omitempty"`      // Used for ratio-based billing.
 	UsageFacts       map[string]any  `json:"usage_facts,omitempty"`
 	PluginState      json.RawMessage `json:"plugin_state,omitempty"`
 }
@@ -1202,13 +1202,13 @@ func SetJSONMember(doc *ojson.Doc, parent, key string, value any) error {
 	return doc.Set(path, value)
 }
 
-// RemoveDisabledFields 从请求 JSON 数据中移除渠道设置中禁用的字段
-// service_tier: 服务层级字段，可能导致额外计费（OpenAI、Claude、Responses API 支持）
-// inference_geo: Claude 数据驻留推理区域字段（仅 Claude 支持，默认过滤）
-// speed: Claude 推理速度模式字段（仅 Claude 支持，默认过滤）
-// store: 数据存储授权字段，涉及用户隐私（仅 OpenAI、Responses API 支持，默认允许透传，禁用后可能导致 Codex 无法使用）
-// safety_identifier: 安全标识符，用于向 OpenAI 报告违规用户（仅 OpenAI 支持，涉及用户隐私）
-// stream_options.include_obfuscation: 响应流混淆控制字段（仅 OpenAI Responses API 支持）
+// RemoveDisabledFields removes JSON request fields disallowed by the channel settings.
+// service_tier: service level; may incur extra charges (OpenAI, Claude and Responses).
+// inference_geo: Claude's inference region for data residency (Claude only; filtered by default).
+// speed: Claude's inference speed mode (Claude only; filtered by default).
+// store: permission to retain data (OpenAI and Responses). Allowed by default; disabling it may break Codex.
+// safety_identifier: identifies users to OpenAI for abuse reporting; has privacy implications (OpenAI only).
+// stream_options.include_obfuscation: controls response stream obfuscation (OpenAI Responses only).
 func RemoveDisabledFields(jsonData []byte, channelOtherSettings dto.ChannelOtherSettings, channelPassThroughEnabled bool) ([]byte, error) {
 	if model_setting.GetGlobalSettings().PassThroughRequestEnabled || channelPassThroughEnabled {
 		return jsonData, nil
@@ -1225,32 +1225,32 @@ func RemoveDisabledFields(jsonData []byte, channelOtherSettings dto.ChannelOther
 	}
 
 	var disabled []string
-	// 默认移除 service_tier，除非明确允许（避免额外计费风险）
+	// Require explicit permission for service_tier to avoid unexpected charges.
 	if !channelOtherSettings.AllowServiceTier {
 		disabled = append(disabled, "service_tier")
 	}
 
-	// 默认移除 inference_geo，除非明确允许（避免在未授权情况下透传数据驻留区域）
+	// Require explicit permission to forward a data residency region.
 	if !channelOtherSettings.AllowInferenceGeo {
 		disabled = append(disabled, "inference_geo")
 	}
 
-	// 默认移除 speed，除非明确允许（避免意外切换 Claude 推理速度模式）
+	// Require explicit permission to change Claude's inference speed mode.
 	if !channelOtherSettings.AllowSpeed {
 		disabled = append(disabled, "speed")
 	}
 
-	// 默认允许 store 透传，除非明确禁用（禁用可能影响 Codex 使用）
+	// Forward store by default; disabling it may affect Codex.
 	if channelOtherSettings.DisableStore {
 		disabled = append(disabled, "store")
 	}
 
-	// 默认移除 safety_identifier，除非明确允许（保护用户隐私，避免向 OpenAI 报告用户信息）
+	// Require explicit permission to share a user's safety identifier with OpenAI.
 	if !channelOtherSettings.AllowSafetyIdentifier {
 		disabled = append(disabled, "safety_identifier")
 	}
 
-	// 默认移除 stream_options.include_obfuscation，除非明确允许（避免关闭响应流混淆保护）
+	// Require explicit permission to forward include_obfuscation so clients cannot disable stream protection by default.
 	removeObfuscation := !channelOtherSettings.AllowIncludeObfuscation && ojson.GetBytesNoCopy(jsonData, "stream_options").IsObject()
 	if removeObfuscation {
 		disabled = append(disabled, "stream_options.include_obfuscation")

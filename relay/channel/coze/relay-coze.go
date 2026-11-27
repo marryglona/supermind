@@ -23,7 +23,7 @@ import (
 
 func convertCozeChatRequest(c *gin.Context, request dto.GeneralOpenAIRequest) *CozeChatRequest {
 	var messages []CozeEnterMessage
-	// 将 request的messages的role为user的content转换为CozeMessage
+	// Convert the content of user messages to CozeMessage entries.
 	for _, message := range request.Messages {
 		if message.Role == "user" {
 			messages = append(messages, CozeEnterMessage{
@@ -73,7 +73,7 @@ func cozeChatHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Res
 	if cozeResponse.Code != 0 {
 		return nil, types.NewError(errors.New(cozeResponse.Msg), types.ErrorCodeBadResponseBody)
 	}
-	// 从上下文获取 usage
+	// Read usage from the context.
 	var usage dto.Usage
 	usage.PromptTokens = c.GetInt("coze_input_count")
 	usage.CompletionTokens = c.GetInt("coze_output_count")
@@ -88,7 +88,7 @@ func cozeChatHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Res
 			response.Created = data.CreatedAt
 		}
 	}
-	// 添加 response.Choices
+	// Populate response.Choices.
 	response.Choices = []dto.OpenAITextResponseChoice{
 		{
 			Index:        0,
@@ -162,7 +162,7 @@ func cozeChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *ht
 func handleCozeEvent(c *gin.Context, event string, data string, responseText *string, usage *dto.Usage, id string, info *relaycommon.RelayInfo) {
 	switch event {
 	case "conversation.chat.completed":
-		// 将 data 解析为 CozeChatResponseData
+		// Decode the data as CozeChatResponseData.
 		var chatData CozeChatResponseData
 		err := common.Unmarshal([]byte(data), &chatData)
 		if err != nil {
@@ -179,7 +179,7 @@ func handleCozeEvent(c *gin.Context, event string, data string, responseText *st
 		_ = helper.ObjectData(c, stopResponse)
 
 	case "conversation.message.delta":
-		// 将 data 解析为 CozeChatV3MessageDetail
+		// Decode the data as CozeChatV3MessageDetail.
 		var messageData CozeChatV3MessageDetail
 		err := common.Unmarshal([]byte(data), &messageData)
 		if err != nil {
@@ -229,7 +229,7 @@ func checkIfChatComplete(a *Adaptor, c *gin.Context, info *relaycommon.RelayInfo
 	query.Set("conversation_id", c.GetString("coze_conversation_id"))
 	query.Set("chat_id", c.GetString("coze_chat_id"))
 	requestURL += "?" + query.Encode()
-	// 将 conversationId和chatId作为参数发送get请求
+	// Include the conversation and chat IDs as query parameters in the GET request.
 	req, err := http.NewRequestWithContext(c.Request.Context(), http.MethodGet, requestURL, nil)
 	if err != nil {
 		return err, false
@@ -239,19 +239,19 @@ func checkIfChatComplete(a *Adaptor, c *gin.Context, info *relaycommon.RelayInfo
 		return err, false
 	}
 
-	resp, err := doRequest(req, info) // 调用 doRequest
+	resp, err := doRequest(req, info) // Send the request.
 	if err != nil {
 		return err, false
 	}
-	if resp == nil { // 确保在 doRequest 失败时 resp 不为 nil 导致 panic
+	if resp == nil { // Guard against a nil response from doRequest.
 		return fmt.Errorf("resp is nil"), false
 	}
 	if resp.Body == nil {
 		return fmt.Errorf("resp body is nil"), false
 	}
-	defer func() { _ = resp.Body.Close() }() // 确保响应体被关闭
+	defer func() { _ = resp.Body.Close() }() // Close the response body on return.
 
-	// 解析 resp 到 CozeChatResponse
+	// Decode the response as CozeChatResponse.
 	var cozeResponse CozeChatResponse
 	responseBody, err := io.ReadAll(resp.Body)
 	if err != nil {
@@ -275,7 +275,7 @@ func checkIfChatComplete(a *Adaptor, c *gin.Context, info *relaycommon.RelayInfo
 	}
 	switch cozeResponse.Data.Status {
 	case "completed":
-		// 在上下文设置 usage
+		// Store usage in the context.
 		c.Set("coze_token_count", cozeResponse.Data.Usage.TokenCount)
 		c.Set("coze_output_count", cozeResponse.Data.Usage.OutputCount)
 		c.Set("coze_input_count", cozeResponse.Data.Usage.InputCount)
@@ -325,7 +325,7 @@ func doRequest(req *http.Request, info *relaycommon.RelayInfo) (*http.Response, 
 		return nil, fmt.Errorf("new proxy http client failed: %w", err)
 	}
 	resp, err := client.Do(req)
-	if err != nil { // 增加对 client.Do(req) 返回错误的检查
+	if err != nil { // Handle errors from client.Do(req).
 		return nil, fmt.Errorf("client.Do failed: %w", err)
 	}
 	// _ = resp.Body.Close()

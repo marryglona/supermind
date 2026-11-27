@@ -11,6 +11,18 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestPricingVendorDisplayAndLegacyName(t *testing.T) {
+	vendors := map[int]*Vendor{}
+	assert.Equal(t, -1022, getDisplayVendor("Alibaba", vendors))
+	require.Contains(t, vendors, -1022)
+	assert.Equal(t, "Alibaba", vendors[-1022].Name)
+	assert.Equal(t, "Qwen.Color", vendors[-1022].Icon)
+
+	legacy := map[int]*Vendor{17: {Id: 17, Name: "\u963f\u91cc\u5df4\u5df4"}}
+	assert.Equal(t, 17, getDisplayVendor("Alibaba", legacy))
+	assert.Len(t, legacy, 1)
+}
+
 func resetPricingEndpointTestTables(t *testing.T) {
 	t.Helper()
 	originalMemoryCacheEnabled := common.MemoryCacheEnabled

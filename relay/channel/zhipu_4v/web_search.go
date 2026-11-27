@@ -15,7 +15,7 @@ import (
 const zhipuSearchEngine = "search_std"
 
 // encodeWebSearch maps hosted web search onto the GLM Chat web_search tool
-// (https://docs.bigmodel.cn/api-reference/模型-api/对话补全). Claude and
+// (https://docs.bigmodel.cn/api-reference/%E6%A8%A1%E5%9E%8B-api/%E5%AF%B9%E8%AF%9D%E8%A1%A5%E5%85%A8). Claude and
 // Responses clients reach Zhipu natively, so only the Chat target is handled.
 // search_result makes non-stream responses carry the top-level web_search
 // array; search_intent:false skips intent detection when the client forced

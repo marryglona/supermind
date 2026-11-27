@@ -15,7 +15,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// 保护契约:数据库驱动错误消息可能内联数据值,非 DEBUG 下日志只保留错误码。
+// Driver errors may contain data values. Outside debug mode, logs should contain only the error code.
 func TestSanitizeDBErrorStripsDriverMessage(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -80,8 +80,8 @@ func TestSanitizeDBErrorKeepsNonDriverErrors(t *testing.T) {
 	assert.Equal(t, err, sanitizeDBError(err))
 }
 
-// 保护契约:经 gorm 真实链路,错误日志同时满足 SQL 参数化、驱动错误脱敏、
-// 调用点归因到业务代码;DEBUG=true 恢复参数值与错误原文。
+// Exercise the GORM logging path: parameterize SQL, redact driver errors, and attribute the log to
+// the application call site. DEBUG=true restores parameter values and the original error message.
 func TestGormLoggerEndToEndSanitizedOutput(t *testing.T) {
 	previousDebug := common.DebugEnabled
 	t.Cleanup(func() { common.DebugEnabled = previousDebug })

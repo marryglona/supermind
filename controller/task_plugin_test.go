@@ -524,7 +524,7 @@ func TestGetTaskPluginOptionsIncludesDescriptionUsageSchemaIconBaseURLAndChannel
 	source := `
 export const meta = {
   apiVersion: 1, key: "usage-options-probe", name: "Usage Options", version: "1.0.0", author: {name: "Test"},
-  description: {en: "Video generation via the vendor API", zh: "通过厂商接口生成视频"},
+  description: {en: "Video generation via the vendor API", "en-GB": "Generate video with the vendor API"},
   icon: "text:UO", baseUrl: "http://localhost:9000/",
   channelTypes: [1990, 1991],
   upstreams: ["vendor", "supermind"],
@@ -566,7 +566,7 @@ export function parseTaskResult() { return {}; }
 		if option.Key != key {
 			continue
 		}
-		assert.Equal(t, jsplugin.LocalizedText{"en": "Video generation via the vendor API", "zh": "通过厂商接口生成视频"}, option.Description)
+		assert.Equal(t, jsplugin.LocalizedText{"en": "Video generation via the vendor API", "en-GB": "Generate video with the vendor API"}, option.Description)
 		assert.Equal(t, "second", option.UsageSchema["seconds"].Unit)
 		assert.Equal(t, "Video generation unit price", option.UsageSchema["seconds"].Description["en"])
 		require.Len(t, option.UsageProfiles, 1)
@@ -661,7 +661,7 @@ export function parseSubmitResponse() { return {}; }
 export function buildQueryRequest() { return {}; }
 export function parseTaskResult() { return {}; }
 `
-	const configSchema = `name: {en: "Limit", "zh-cn": "限额"}, optional: true, configSchema: {type: "object", properties: {limit: {type: "integer", title: "Limit", default: 3}}},
+	const configSchema = `name: {en: "Limit", "en-gb": "Usage limit"}, optional: true, configSchema: {type: "object", properties: {limit: {type: "integer", title: "Limit", default: 3}}},
   samples: [{name: "Try", format: "openai", body: {model: "m", messages: []}, reply: "Hi"}]`
 	const stages = "export function egress() {}\nexport function ingress() {}"
 	for _, upload := range []struct {
@@ -781,7 +781,7 @@ export function parseTaskResult() { return {}; }
 	}
 	// A name given in several locales is sent as name_i18n, next to the en
 	// name; a plain name sends none.
-	const nameI18n = `{"en":"Limit","zh-CN":"限额"}`
+	const nameI18n = `{"en":"Limit","en-GB":"Usage limit"}`
 	assert.JSONEq(t, nameI18n, string(transformDetail.Data.Meta.NameI18n))
 	assert.JSONEq(t, nameI18n, string(listedNames["parts-transform"]))
 	assert.JSONEq(t, nameI18n, string(offeredNames["parts-transform"]))
@@ -2013,7 +2013,7 @@ func TestRequestPluginInstancesAPI(t *testing.T) {
 	common.OptionMap = map[string]string{}
 	t.Cleanup(func() { common.OptionMap = originalOptions })
 	for _, source := range []string{
-		`export const meta = {apiVersion: 1, key: "rp-api", name: {en: "Limit", zh: "限制"}, version: "1.0.0", author: {name: "Test"},
+		`export const meta = {apiVersion: 1, key: "rp-api", name: {en: "Limit", "en-GB": "Usage limit"}, version: "1.0.0", author: {name: "Test"},
   configSchema: {type: "object", properties: {limit: {type: "integer", title: "Limit", default: 3, minimum: 1}}}};
 export function ingress() { return {action: "continue", findings: [{rule: "seen", count: 1}]}; }
 export function validateConfig(config) { if (config.limit === 13) throw new Error("13 is unlucky"); }`,
@@ -2049,7 +2049,7 @@ export function parseTaskResult() { return {}; }`,
 		"schema":                 {`{"instances":[{"name":"A","plugin":"rp-api","config":{"limit":0}}]}`, "Request plugin instance A has an invalid config"},
 		"validateConfig":         {`{"instances":[{"name":"A","plugin":"rp-api","config":{"limit":13}}]}`, "13 is unlucky"},
 		"empty name":             {`{"instances":[{"name":"  ","plugin":"rp-api"}]}`, "names must be 1 to 64 characters"},
-		"long name":              {`{"instances":[{"name":"` + strings.Repeat("名", 65) + `","plugin":"rp-api"}]}`, "names must be 1 to 64 characters"},
+		"long name":              {`{"instances":[{"name":"` + strings.Repeat("★", 65) + `","plugin":"rp-api"}]}`, "names must be 1 to 64 characters"},
 		"duplicate ids":          {`{"instances":[{"id":"rp_same","name":"A","plugin":"rp-api"},{"id":"rp_same","name":"B","plugin":"rp-api"}]}`, "rp_same is used more than once"},
 		"empty group":            {`{"instances":[{"name":"A","plugin":"rp-api","groups":["vip",""]}]}`, "has an empty group"},
 		"too large":              {`{"instances":[{"name":"A","plugin":"rp-api","groups":["` + strings.Repeat("g", maxRequestPluginOptionBytes) + `"]}]}`, fmt.Sprintf("must not exceed %d bytes", maxRequestPluginOptionBytes)},
@@ -2113,7 +2113,7 @@ export function parseTaskResult() { return {}; }`,
 	require.Equal(t, http.StatusOK, code, body)
 	assert.Contains(t, body, `"success":true`)
 	assert.Contains(t, body, `"instance":"`+instances[0].ID+`"`)
-	assert.Contains(t, body, `"record":[{"plugin":"rp-api","name":{"en":"Limit","zh":"限制"},"stage":"ingress","findings":[{"count":1}]}]`)
+	assert.Contains(t, body, `"record":[{"plugin":"rp-api","name":{"en":"Limit","en-GB":"Usage limit"},"stage":"ingress","findings":[{"count":1}]}]`)
 
 	// An editor tries its unsaved settings: that instance runs alone, even
 	// while it is switched off or bound to channels only.

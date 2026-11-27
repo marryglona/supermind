@@ -1,16 +1,16 @@
-# 在宝塔面板中从源码部署 SuperMind
+# Deploy SuperMind from source with the BT (BaoTa) panel
 
-在面板的 **Docker** 页面安装 Docker 服务，在终端运行 `docker compose version` 确认已安装 Compose v2。请使用本项目的源码和 `docker-compose.yml`；宝塔应用商店中的 New-API 是另一个项目，不能用来安装或更新 SuperMind。
+Install Docker from the panel's **Docker** page. In a terminal, run `docker compose version` to confirm that Compose v2 is installed. Use this project's source code and `docker-compose.yml`. New-API in the panel's app store is a separate project and cannot install or update SuperMind.
 
-## 新安装
+## New installation
 
-1. 准备完整的干净源码目录，确认根目录中有 Dockerfile 所需的 `LICENSE`、`NOTICE` 和 `THIRD-PARTY-LICENSES.md`。若缺少文件，请停止构建。
-2. 在网站公开目录之外建立部署目录，将仓库中的 `docker-compose.yml` 复制到这里。`./data` 和 `./logs` 相对于部署目录挂载；不要把运行数据或密码放入 Docker 构建上下文。
-3. 在部署目录打开终端，按照 [README 的 Docker Compose 步骤](../../README.md#docker-compose) 设置 `SUPERMIND_BUILD_CONTEXT`（源码绝对路径），在受保护的文件中分别生成 `POSTGRES_PASSWORD` 和 `REDIS_PASSWORD`。建议使用 `openssl rand -hex 32` 分别生成，两者均直接用于连接 URL。不要将含有密码的配置输出粘贴到面板日志。
-4. 使用 README 中的 `dc` 命令依次执行 `dc config --quiet`、`dc build supermind` 和 `dc up -d`。执行 `dc ps` 查看状态。默认发布端口为 `3000`；若使用面板的 HTTPS 反向代理，可将映射限制为 `127.0.0.1:3000:3000`，并按 Compose 注释设置安全 Cookie 和受信任的 HTTPS 来源。
+1. Start with a clean, complete source directory. Check that its root contains the files the Dockerfile needs: `LICENSE`, `NOTICE` and `THIRD-PARTY-LICENSES.md`. Stop the build if any are missing.
+2. Create a deployment directory outside the public web root and copy the repository's `docker-compose.yml` there. The `./data` and `./logs` mounts are relative to the deployment directory. Keep runtime data and passwords outside the Docker build context.
+3. Open a terminal in the deployment directory and follow the [Docker Compose instructions](../../README.md#docker-compose). Set `SUPERMIND_BUILD_CONTEXT` to the absolute source path. Generate `POSTGRES_PASSWORD` and `REDIS_PASSWORD` separately and store them in a protected file. Use `openssl rand -hex 32` for each: both passwords are used directly in connection URLs. Do not paste configuration output containing passwords into panel logs.
+4. Using the `dc` command from the README, run `dc config --quiet`, `dc build supermind` and `dc up -d` in order. Check the result with `dc ps`. The published port defaults to `3000`. With the panel's HTTPS reverse proxy, you can bind it to `127.0.0.1:3000:3000`; follow the comments in the Compose file to configure secure cookies and trusted HTTPS origins.
 
-## 更新已有部署
+## Update an existing deployment
 
-先备份数据库、挂载的数据以及现有配置。保留原部署目录、Compose 项目名、卷名和会话/加密密钥，在独立源码目录中准备所需版本并重新构建，不要拉取 `supermind:latest`。
+Back up the database, mounted data and configuration first. Keep the deployment directory, Compose project name, volume names, session secret and encryption secret. Prepare the desired version in a separate source directory and rebuild it; do not pull `supermind:latest`.
 
-已有 PostgreSQL 卷不会因为修改 `POSTGRES_PASSWORD` 而更新角色密码。若不轮换密码，先将数据库角色和 Redis **当前使用的密码**填入受保护的配置文件；不要为已有数据库重新运行首次安装的生成命令。若使用了旧默认密码或需要轮换，请按 [已有部署迁移步骤](../../README.md#existing-compose-installation) 修改角色密码、重建 Redis 容器并验证，再启动应用。全程保留 `pg_data`，不要执行 `down -v` 或清理卷。更新后通过面板打开应用并确认原有记录仍可访问。
+Changing `POSTGRES_PASSWORD` does not update the role password in an existing PostgreSQL volume. If you are keeping the passwords, enter the **current** database role and Redis passwords in the protected configuration file. Do not rerun the first-install password generation commands. If you used the old default passwords or need to rotate them, follow the [existing installation migration steps](../../README.md#existing-compose-installation) to change the role password, recreate the Redis container and verify the changes before starting the application. Keep `pg_data` throughout: do not run `down -v` or prune volumes. After updating, open the application through the panel and check that your existing records are accessible.

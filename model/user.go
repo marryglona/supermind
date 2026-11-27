@@ -80,16 +80,16 @@ type User struct {
 	Email                string                     `json:"email" gorm:"index" validate:"max=50"`
 	TelegramId           string                     `json:"telegram_id" gorm:"column:telegram_id;index"`
 	VerificationCode     string                     `json:"verification_code" gorm:"-:all"`                         // this field is only for Email verification, don't save it to database!
-	AccessToken          *string                    `json:"-" gorm:"type:char(32);column:access_token;uniqueIndex"` // Deprecated: 旧版面板访问令牌，仅在升级后的过渡期内使用；删除 users.access_token 列时一并移除。
-	AccessTokenCreatedAt *int64                     `json:"-" gorm:"type:bigint;column:access_token_created_at"`    // Deprecated: 旧版面板访问令牌，仅在升级后的过渡期内使用；删除 users.access_token 列时一并移除。
+	AccessToken          *string                    `json:"-" gorm:"type:char(32);column:access_token;uniqueIndex"` // Deprecated: Legacy dashboard access token, retained during upgrades. Remove with the users.access_token column.
+	AccessTokenCreatedAt *int64                     `json:"-" gorm:"type:bigint;column:access_token_created_at"`    // Deprecated: Legacy dashboard token creation time, retained during upgrades. Remove with the users.access_token column.
 	Quota                int                        `json:"quota" gorm:"type:int;default:0"`
 	UsedQuota            int                        `json:"used_quota" gorm:"type:int;default:0;column:used_quota"` // used quota
 	RequestCount         int                        `json:"request_count" gorm:"type:int;default:0;"`               // request number
 	Group                string                     `json:"group" gorm:"type:varchar(64);default:'default'"`
 	AffCode              string                     `json:"aff_code" gorm:"type:varchar(32);column:aff_code;uniqueIndex"`
 	AffCount             int                        `json:"aff_count" gorm:"type:int;default:0;column:aff_count"`
-	AffQuota             int                        `json:"aff_quota" gorm:"type:int;default:0;column:aff_quota"`           // 邀请剩余额度
-	AffHistoryQuota      int                        `json:"aff_history_quota" gorm:"type:int;default:0;column:aff_history"` // 邀请历史额度
+	AffQuota             int                        `json:"aff_quota" gorm:"type:int;default:0;column:aff_quota"`           // Remaining referral quota.
+	AffHistoryQuota      int                        `json:"aff_history_quota" gorm:"type:int;default:0;column:aff_history"` // Lifetime referral quota earned.
 	InviterId            int                        `json:"inviter_id" gorm:"type:int;column:inviter_id;index"`
 	DeletedAt            gorm.DeletedAt             `gorm:"index"`
 	Setting              string                     `json:"setting" gorm:"type:text;column:setting"`
@@ -117,7 +117,7 @@ func (user *User) ToBaseUser() *UserBase {
 	return cache
 }
 
-// Deprecated: 旧版面板访问令牌，仅在升级后的过渡期内使用；删除 users.access_token 列时一并移除。
+// Deprecated: Legacy dashboard access token, retained during upgrades. Remove with the users.access_token column.
 func (user *User) GetAccessToken() string {
 	if user.AccessToken == nil {
 		return ""
@@ -125,14 +125,14 @@ func (user *User) GetAccessToken() string {
 	return *user.AccessToken
 }
 
-// Deprecated: 旧版面板访问令牌，仅在升级后的过渡期内使用；删除 users.access_token 列时一并移除。
+// Deprecated: Legacy dashboard access token, retained during upgrades. Remove with the users.access_token column.
 func (user *User) SetAccessToken(token string) {
 	user.AccessToken = &token
 }
 
 // RevokeUserAccessToken returns the generation actually revoked under the row lock.
 //
-// Deprecated: 旧版面板访问令牌，仅在升级后的过渡期内使用；删除 users.access_token 列时一并移除。
+// Deprecated: Legacy dashboard access token, retained during upgrades. Remove with the users.access_token column.
 func RevokeUserAccessToken(id int) (string, error) {
 	var tokenRef string
 	err := DB.Transaction(func(tx *gorm.DB) error {
@@ -466,39 +466,39 @@ func inviteUser(inviterId int) error {
 }
 
 func (user *User) TransferAffQuotaToQuota(quota int) error {
-	// 检查quota是否小于最小额度
+	// Check the minimum quota for a transfer.
 	if float64(quota) < common.QuotaPerUnit {
 		return common.NewMessage("Minimum transfer quota is {{min}}!", map[string]any{"min": logger.FormatQuota(common.QuotaFromFloat(common.QuotaPerUnit))})
 	}
 
-	// 开始数据库事务
+	// Begin the transaction.
 	tx := DB.Begin()
 	if tx.Error != nil {
 		return tx.Error
 	}
-	defer tx.Rollback() // 确保在函数退出时事务能回滚
+	defer tx.Rollback() // Roll back on any early return.
 
-	// 加锁查询用户以确保数据一致性
+	// Lock the user row to keep the transfer consistent.
 	err := lockForUpdate(tx).First(user, user.Id).Error
 	if err != nil {
 		return err
 	}
 
-	// 再次检查用户的AffQuota是否足够
+	// Recheck the referral balance under the lock.
 	if user.AffQuota < quota {
 		return common.NewMessage("Invitation quota is insufficient!")
 	}
 
-	// 更新用户额度
+	// Update the user's quota.
 	user.AffQuota -= quota
 	user.Quota += quota
 
-	// 保存用户状态
+	// Save the user's updated balances.
 	if err := tx.Save(user).Error; err != nil {
 		return err
 	}
 
-	// 提交事务
+	// Commit the transaction.
 	return tx.Commit().Error
 }
 
@@ -584,7 +584,7 @@ func (user *User) InsertWithTx(tx *gorm.DB, inviterId int) error {
 		user.Quota = common.QuotaForNewUser
 		user.AffCode = common.GetRandomString(4)
 
-		// 初始化用户设置
+		// Initialize the user's settings.
 		if user.Setting == "" {
 			defaultSetting := dto.UserSetting{}
 			user.SetSetting(defaultSetting)
@@ -988,7 +988,7 @@ func IsAdmin(userId int) bool {
 // ValidateAccessToken resolves a legacy plaintext access token. After the
 // transition deadline it rejects every value without querying the database.
 //
-// Deprecated: 旧版面板访问令牌，仅在升级后的过渡期内使用；删除 users.access_token 列时一并移除。
+// Deprecated: Legacy dashboard access token, retained during upgrades. Remove with the users.access_token column.
 func ValidateAccessToken(token string) (*User, error) {
 	if token == "" {
 		return nil, nil

@@ -35,10 +35,10 @@ const (
 	maxRatioConfigBytes         = 10 << 20 // 10MB
 	floatEpsilon                = 1e-9
 	officialRatioPresetID       = -100
-	officialRatioPresetName     = "官方倍率预设"
+	officialRatioPresetName     = "Official pricing preset"
 	officialRatioPresetBaseURL  = "https://basellm.github.io"
 	modelsDevPresetID           = -101
-	modelsDevPresetName         = "models.dev 价格预设"
+	modelsDevPresetName         = "models.dev pricing preset"
 	modelsDevPresetBaseURL      = "https://models.dev"
 	modelsDevHost               = "models.dev"
 	modelsDevPath               = "/api.json"
@@ -278,7 +278,7 @@ func FetchUpstreamRatios(c *gin.Context) {
 		if err != nil {
 			host = addr
 		}
-		// 对 github.io 优先尝试 IPv4，失败则回退 IPv6
+		// Prefer IPv4 for github.io and fall back to IPv6 on failure.
 		if strings.HasSuffix(host, "github.io") {
 			if conn, err := dialer.DialContext(ctx, "tcp4", addr); err == nil {
 				return conn, nil
@@ -352,7 +352,7 @@ func FetchUpstreamRatios(c *gin.Context) {
 				return
 			}
 
-			// 简单重试：最多 3 次，指数退避
+			// Make up to three attempts with exponential backoff.
 			var resp *http.Response
 			var lastErr error
 			for attempt := range 3 {
@@ -374,7 +374,7 @@ func FetchUpstreamRatios(c *gin.Context) {
 				return
 			}
 
-			// Content-Type 和响应体大小校验
+			// Validate the Content-Type and response body size.
 			if ct := resp.Header.Get("Content-Type"); ct != "" && !strings.Contains(strings.ToLower(ct), "application/json") {
 				logger.LogWarn(c.Request.Context(), common.LogText("unexpected content-type from %s: %s", chItem.Name, ct))
 			}
@@ -410,9 +410,9 @@ func FetchUpstreamRatios(c *gin.Context) {
 				return
 			}
 
-			// 兼容两种上游接口格式：
-			//  type1: /api/ratio_config -> data 为 map[string]any，包含 model_ratio/completion_ratio/cache_ratio/model_price
-			//  type2: /api/pricing      -> data 为 []Pricing 列表，需要转换为与 type1 相同的 map 格式
+			// Support both upstream formats:
+			// /api/ratio_config returns a data map with model_ratio, completion_ratio, cache_ratio and model_price.
+			// /api/pricing returns a []Pricing list that must be converted to the same map format.
 			var body struct {
 				Success bool            `json:"success"`
 				Data    json.RawMessage `json:"data"`
@@ -430,12 +430,12 @@ func FetchUpstreamRatios(c *gin.Context) {
 				return
 			}
 
-			// 若 Data 为空，将继续按 type1 尝试解析（与多数静态 ratio_config 兼容）
+			// If Data is empty, try the ratio_config format used by most static configs.
 
-			// 尝试按 type1 解析
+			// Try the ratio_config format first.
 			var type1Data map[string]any
 			if err := common.Unmarshal(body.Data, &type1Data); err == nil {
-				// 如果包含至少一个 ratioTypes 字段，则认为是 type1
+				// Recognize ratio_config by the presence of at least one ratioTypes field.
 				isType1 := false
 				for _, rt := range pricingSyncFields {
 					if _, ok := type1Data[rt]; ok {
@@ -449,7 +449,7 @@ func FetchUpstreamRatios(c *gin.Context) {
 				}
 			}
 
-			// 如果不是 type1，则尝试按 type2 (/api/pricing) 解析
+			// Otherwise try the /api/pricing format.
 			var pricingItems []struct {
 				ModelName            string   `json:"model_name"`
 				QuotaType            int      `json:"quota_type"`
@@ -689,7 +689,7 @@ func buildDifferences(localData map[string]any, successfulChannels []struct {
 
 	confidenceMap := make(map[string]map[string]bool)
 
-	// 预处理阶段：检查pricing接口的可信度
+	// Check whether pricing endpoint data can be trusted before comparing it.
 	for _, channel := range successfulChannels {
 		confidenceMap[channel.name] = make(map[string]bool)
 
@@ -697,15 +697,15 @@ func buildDifferences(localData map[string]any, successfulChannels []struct {
 		completionRatios := valueMap(channel.data["completion_ratio"])
 
 		if len(modelRatios) > 0 && len(completionRatios) > 0 {
-			// 遍历所有模型，检查是否满足不可信条件
+			// Look for the untrusted ratio combination in each model.
 			for modelName := range allModels {
-				// 默认为可信
+				// Trust the model by default.
 				confidenceMap[channel.name][modelName] = true
 
-				// 检查是否满足不可信条件：model_ratio为37.5且completion_ratio为1
+				// Treat a model_ratio of 37.5 and a completion_ratio of 1 as untrusted.
 				if modelRatioVal, ok := modelRatios[modelName]; ok {
 					if completionRatioVal, ok := completionRatios[modelName]; ok {
-						// 转换为float64进行比较
+						// Convert both values to float64 for comparison.
 						modelRatioFloat, modelRatioOK := asFloat64(modelRatioVal)
 						completionRatioFloat, completionRatioOK := asFloat64(completionRatioVal)
 						if modelRatioOK && completionRatioOK && nearlyEqual(modelRatioFloat, 37.5) && nearlyEqual(completionRatioFloat, 1.0) {
@@ -715,7 +715,7 @@ func buildDifferences(localData map[string]any, successfulChannels []struct {
 				}
 			}
 		} else {
-			// 如果不是从pricing接口获取的数据，则全部标记为可信
+			// Trust all data from sources other than the pricing endpoint.
 			for modelName := range allModels {
 				confidenceMap[channel.name][modelName] = true
 			}

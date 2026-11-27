@@ -2,20 +2,19 @@ package common
 
 import "github.com/SuperMind/supermind/constant"
 
-// EndpointInfo 描述单个端点的默认请求信息
-// path: 上游路径
-// method: HTTP 请求方式，例如 POST/GET
-// 目前均为 POST，后续可扩展
+// EndpointInfo describes the default request for an upstream endpoint.
+// Path is the upstream path; method is the HTTP verb, such as POST or GET.
+// All current defaults use POST, but other methods can be added.
 //
-// json 标签用于直接序列化到 API 输出
-// 例如：{"path":"/v1/chat/completions","method":"POST"}
+// The JSON tags match the API response, for example:
+// {"path":"/v1/chat/completions","method":"POST"}
 
 type EndpointInfo struct {
 	Path   string `json:"path"`
 	Method string `json:"method"`
 }
 
-// defaultEndpointInfoMap 保存内置端点的默认 Path 与 Method
+// defaultEndpointInfoMap holds the default path and method for each built-in endpoint.
 var defaultEndpointInfoMap = map[constant.EndpointType]EndpointInfo{
 	constant.EndpointTypeOpenAI:                {Path: "/v1/chat/completions", Method: "POST"},
 	constant.EndpointTypeOpenAIResponse:        {Path: "/v1/responses", Method: "POST"},
@@ -30,7 +29,7 @@ var defaultEndpointInfoMap = map[constant.EndpointType]EndpointInfo{
 	constant.EndpointTypeEmbeddings:            {Path: "/v1/embeddings", Method: "POST"},
 }
 
-// GetDefaultEndpointInfo 返回指定端点类型的默认信息以及是否存在
+// GetDefaultEndpointInfo returns the defaults for an endpoint type and reports whether they exist.
 func GetDefaultEndpointInfo(et constant.EndpointType) (EndpointInfo, bool) {
 	info, ok := defaultEndpointInfoMap[et]
 	return info, ok

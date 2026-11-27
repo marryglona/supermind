@@ -602,14 +602,14 @@ it('distinguishes unchanged zero quota from missing or legacy balance metadata',
       ...entry,
       action: 'user.quota_add',
       other: {
-        op: { action: 'user.quota_add', params: { quota: '¥1.000000额度' } },
+        op: { action: 'user.quota_add', params: { quota: '¥1.000000 quota' } },
       },
     },
     i18n.t
   )
   expect(missing.summary).toContain('Target not recorded')
   expect(missing.operation?.description).toBe(
-    'Requested quota: ¥1.000000额度 · Not recorded → Not recorded'
+    'Requested quota: ¥1.000000 quota · Not recorded → Not recorded'
   )
   expect(missing.operation?.description).not.toContain('Quota unchanged')
   const legacy = buildAuditDetails(

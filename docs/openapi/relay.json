@@ -1,58 +1,58 @@
 {
   "openapi": "3.0.1",
   "info": {
-    "title": "AI模型接口",
+    "title": "AI Model API",
     "description": "",
     "version": "1.0.0"
   },
   "tags": [
     {
-      "name": "获取模型列表"
+      "name": "List models"
     },
     {
-      "name": "OpenAI格式(Chat)"
+      "name": "OpenAI Format (Chat)"
     },
     {
-      "name": "OpenAI格式(Responses)"
+      "name": "OpenAI Format (Responses)"
     },
     {
-      "name": "图片生成"
+      "name": "Image Generation"
     },
     {
-      "name": "图片生成/OpenAI兼容格式"
+      "name": "Image Generation/OpenAI-Compatible Format"
     },
     {
-      "name": "图片生成/Qwen千问"
+      "name": "Image Generation/Qwen"
     },
     {
-      "name": "视频生成"
+      "name": "Video Generation"
     },
     {
-      "name": "视频生成/Sora兼容格式"
+      "name": "Video Generation/Sora-Compatible Format"
     },
     {
-      "name": "视频生成/Kling格式"
+      "name": "Video Generation/Kling Format"
     },
     {
-      "name": "视频生成/即梦格式"
+      "name": "Video Generation/Jimeng Format"
     },
     {
-      "name": "Claude格式(Messages)"
+      "name": "Claude Format (Messages)"
     },
     {
-      "name": "Gemini格式"
+      "name": "Gemini Format"
     },
     {
-      "name": "OpenAI格式(Embeddings)"
+      "name": "OpenAI Format (Embeddings)"
     },
     {
-      "name": "文本补全(Completions)"
+      "name": "Text Completions (Completions)"
     },
     {
-      "name": "OpenAI音频(Audio)"
+      "name": "OpenAI Audio"
     },
     {
-      "name": "重排序(Rerank)"
+      "name": "Reranking (Rerank)"
     },
     {
       "name": "Moderations"
@@ -61,30 +61,30 @@
       "name": "Realtime"
     },
     {
-      "name": "未实现"
+      "name": "Not Implemented"
     },
     {
-      "name": "未实现/Fine-tunes"
+      "name": "Not Implemented/Fine-tunes"
     },
     {
-      "name": "未实现/Files"
+      "name": "Not Implemented/Files"
     }
   ],
   "paths": {
     "/v1/models": {
       "get": {
-        "summary": "获取模型列表",
+        "summary": "List models",
         "deprecated": false,
-        "description": "获取当前可用的模型列表。\n\n根据请求头自动识别返回格式：\n- 包含 `x-api-key` 和 `anthropic-version` 头时返回 Anthropic 格式\n- 包含 `x-goog-api-key` 头或 `key` 查询参数时返回 Gemini 格式\n- 其他情况返回 OpenAI 格式\n",
+        "description": "Lists the currently available models.\n\nThe request determines the response format:\n- Both `x-api-key` and `anthropic-version` headers: Anthropic format\n- `x-goog-api-key` header or `key` query parameter: Gemini format\n- Otherwise: OpenAI format\n",
         "operationId": "listModels",
         "tags": [
-          "获取模型列表"
+          "List models"
         ],
         "parameters": [
           {
             "name": "key",
             "in": "query",
-            "description": "Google API Key (用于 Gemini 格式)",
+            "description": "Google API key (for Gemini format)",
             "required": false,
             "schema": {
               "type": "string"
@@ -93,7 +93,7 @@
           {
             "name": "x-api-key",
             "in": "header",
-            "description": "Anthropic API Key (用于 Claude 格式)",
+            "description": "Anthropic API key (for Claude format)",
             "required": false,
             "example": "",
             "schema": {
@@ -103,7 +103,7 @@
           {
             "name": "anthropic-version",
             "in": "header",
-            "description": "Anthropic API 版本",
+            "description": "Anthropic API version",
             "required": false,
             "example": "",
             "schema": {
@@ -114,7 +114,7 @@
           {
             "name": "x-goog-api-key",
             "in": "header",
-            "description": "Google API Key (用于 Gemini 格式)",
+            "description": "Google API key (for Gemini format)",
             "required": false,
             "example": "",
             "schema": {
@@ -124,7 +124,7 @@
         ],
         "responses": {
           "200": {
-            "description": "成功获取模型列表",
+            "description": "Model list retrieved",
             "content": {
               "application/json": {
                 "schema": {
@@ -135,7 +135,7 @@
             "headers": {}
           },
           "401": {
-            "description": "认证失败",
+            "description": "Authentication failed",
             "content": {
               "application/json": {
                 "schema": {
@@ -155,17 +155,17 @@
     },
     "/v1beta/models": {
       "get": {
-        "summary": "Gemini 格式获取",
+        "summary": "List models in Gemini format",
         "deprecated": false,
-        "description": "以 Gemini API 格式返回可用模型列表",
+        "description": "Returns the list of available models in Gemini API format.",
         "operationId": "listModelsGemini",
         "tags": [
-          "获取模型列表"
+          "List models"
         ],
         "parameters": [],
         "responses": {
           "200": {
-            "description": "成功获取模型列表",
+            "description": "Model list retrieved",
             "content": {
               "application/json": {
                 "schema": {
@@ -185,12 +185,12 @@
     },
     "/v1/chat/completions": {
       "post": {
-        "summary": "创建聊天对话",
+        "summary": "Create a chat completion",
         "deprecated": false,
-        "description": "根据对话历史创建模型响应。支持流式和非流式响应。\n\n兼容 OpenAI Chat Completions API。\n",
+        "description": "Creates a model response from the conversation history. Supports both streaming and non-streaming responses.\n\nCompatible with the OpenAI Chat Completions API.\n",
         "operationId": "createChatCompletion",
         "tags": [
-          "OpenAI格式(Chat)"
+          "OpenAI Format (Chat)"
         ],
         "parameters": [],
         "requestBody": {
@@ -205,7 +205,7 @@
         },
         "responses": {
           "200": {
-            "description": "成功创建响应",
+            "description": "Response created",
             "content": {
               "application/json": {
                 "schema": {
@@ -216,7 +216,7 @@
             "headers": {}
           },
           "400": {
-            "description": "请求参数错误",
+            "description": "Invalid request parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -227,7 +227,7 @@
             "headers": {}
           },
           "429": {
-            "description": "请求频率限制",
+            "description": "Rate limit exceeded",
             "content": {
               "application/json": {
                 "schema": {
@@ -247,12 +247,12 @@
     },
     "/v1/responses": {
       "post": {
-        "summary": "创建响应 (OpenAI Responses API)",
+        "summary": "Create a response (OpenAI Responses API)",
         "deprecated": false,
-        "description": "OpenAI Responses API，用于创建模型响应。\n支持多轮对话、工具调用、推理等功能。\n",
+        "description": "Creates a model response using the OpenAI Responses API.\nSupports multi-turn conversations, tool calls, and reasoning.\n",
         "operationId": "createResponse",
         "tags": [
-          "OpenAI格式(Responses)"
+          "OpenAI Format (Responses)"
         ],
         "parameters": [],
         "requestBody": {
@@ -267,7 +267,7 @@
         },
         "responses": {
           "200": {
-            "description": "成功创建响应",
+            "description": "Response created",
             "content": {
               "application/json": {
                 "schema": {
@@ -287,12 +287,12 @@
     },
 	    "/v1/responses/compact": {
 	      "post": {
-	        "summary": "压缩对话 (OpenAI Responses API)",
+	        "summary": "Compact a conversation (OpenAI Responses API)",
 	        "deprecated": false,
-	        "description": "OpenAI Responses API，用于对长对话进行 compaction。",
+	        "description": "Uses the OpenAI Responses API to compact a long conversation.",
 	        "operationId": "compactResponse",
         "tags": [
-          "OpenAI格式(Responses)"
+          "OpenAI Format (Responses)"
         ],
         "parameters": [],
 	        "requestBody": {
@@ -307,7 +307,7 @@
 	        },
         "responses": {
           "200": {
-            "description": "成功压缩对话",
+            "description": "Conversation compacted",
             "content": {
               "application/json": {
                 "schema": {
@@ -327,12 +327,12 @@
     },
     "/v1/images/generations": {
       "post": {
-        "summary": "生成图像(qwen-image)",
+        "summary": "Generate an image (qwen-image)",
         "deprecated": false,
-        "description": " 百炼qwen-image系列图片生成",
+        "description": "Generate images with the Qwen Image family on Alibaba Cloud Model Studio.",
         "operationId": "createImage",
         "tags": [
-          "图片生成/Qwen千问"
+          "Image Generation/Qwen"
         ],
         "parameters": [],
         "requestBody": {
@@ -405,7 +405,7 @@
                       "role": "user",
                       "content": [
                         {
-                          "text": "一副典雅庄重的对联悬挂于厅堂之中，房间是个安静古典的中式布置，桌子上放着一些青花瓷，对联上左书“义本生知人机同道善思新”，右书“通云赋智乾坤启数高志远”， 横批“智启通义”，字体飘逸，在中间挂着一幅中国风的画作，内容是岳阳楼。"
+                          "text": "An elegant, formal couplet hangs in a quiet hall furnished in the classical Chinese style. Blue-and-white porcelain rests on a table. In flowing calligraphy, the left scroll reads, \"From innate understanding, people and machines find a common path to new ideas.\" The right reads, \"The cloud grants wisdom; heaven and earth open to numbers and far-reaching ambitions.\" A horizontal panel above reads, \"Wisdom opens the way to shared understanding.\" Between the scrolls hangs a traditional Chinese painting of Yueyang Tower."
                         }
                       ]
                     }
@@ -423,7 +423,7 @@
         },
         "responses": {
           "200": {
-            "description": "成功生成图像",
+            "description": "Image generated",
             "content": {
               "application/json": {
                 "schema": {
@@ -443,12 +443,12 @@
     },
     "/v1/images/edits": {
       "post": {
-        "summary": "编辑图像(qwen-image-edit)",
+        "summary": "Edit an image (qwen-image-edit)",
         "deprecated": false,
-        "description": " 百炼qwen-image系列图片生成",
+        "description": "Generate images with the Qwen Image family on Alibaba Cloud Model Studio.",
         "operationId": "createImage",
         "tags": [
-          "图片生成/Qwen千问"
+          "Image Generation/Qwen"
         ],
         "parameters": [],
         "requestBody": {
@@ -519,13 +519,13 @@
                   "input"
                 ]
               },
-              "example": "{\n    \"model\": \"qwen-image-edit-plus\",\n    \"input\": {\n        \"messages\": [\n            {\n                \"role\": \"user\",\n                \"content\": [\n                    {\n                        \"image\": \"https://help-static-aliyun-doc.aliyuncs.com/file-manage-files/zh-CN/20250925/fpakfo/image36.webp\"\n                    },\n                    {\n                        \"text\": \"生成一张符合深度图的图像，遵循以下描述：一辆红色的破旧的自行车停在一条泥泞的小路上，背景是茂密的原始森林\"\n                    }\n                ]\n            }\n        ]\n    },\n    \"parameters\": {\n        \"n\": 2,\n        \"negative_prompt\": \" \",\n        \"prompt_extend\": true,\n        \"watermark\": false\n    }"
+              "example": "{\n    \"model\": \"qwen-image-edit-plus\",\n    \"input\": {\n        \"messages\": [\n            {\n                \"role\": \"user\",\n                \"content\": [\n                    {\n                        \"image\": \"https://help-static-aliyun-doc.aliyuncs.com/file-manage-files/zh-CN/20250925/fpakfo/image36.webp\"\n                    },\n                    {\n                        \"text\": \"Generate an image that follows the depth map: an old red bicycle stands on a muddy path against a dense old-growth forest.\"\n                    }\n                ]\n            }\n        ]\n    },\n    \"parameters\": {\n        \"n\": 2,\n        \"negative_prompt\": \" \",\n        \"prompt_extend\": true,\n        \"watermark\": false\n    }\n}"
             }
           }
         },
         "responses": {
           "200": {
-            "description": "成功生成图像",
+            "description": "Image generated",
             "content": {
               "application/json": {
                 "schema": {
@@ -545,12 +545,12 @@
     },
     "/v1/videos": {
       "post": {
-        "summary": "创建视频 ",
+        "summary": "Create a video",
         "deprecated": false,
-        "description": "OpenAI 兼容的视频生成接口。\n\n参考文档: https://platform.openai.com/docs/api-reference/videos/create\n",
+        "description": "OpenAI-compatible video generation endpoint.\n\nReference: https://platform.openai.com/docs/api-reference/videos/create\n",
         "operationId": "createVideo",
         "tags": [
-          "视频生成/Sora兼容格式"
+          "Video Generation/Sora-Compatible Format"
         ],
         "parameters": [],
         "requestBody": {
@@ -560,24 +560,24 @@
                 "type": "object",
                 "properties": {
                   "model": {
-                    "description": "模型名称",
+                    "description": "Model name",
                     "example": "sora-2",
                     "type": "string"
                   },
                   "prompt": {
-                    "description": "提示词",
+                    "description": "Prompt",
                     "example": "cute cat dance",
                     "type": "string"
                   },
                   "seconds": {
-                    "description": "生成秒数",
+                    "description": "Duration to generate, in seconds",
                     "example": "8",
                     "type": "string"
                   },
                   "input_reference": {
                     "format": "binary",
                     "type": "string",
-                    "description": "参考图片文件",
+                    "description": "Reference image file",
                     "example": ""
                   }
                 }
@@ -588,7 +588,7 @@
         },
         "responses": {
           "200": {
-            "description": "成功创建视频任务",
+            "description": "Video task created",
             "content": {
               "application/json": {
                 "schema": {
@@ -596,50 +596,50 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "description": "视频 ID"
+                      "description": "Video ID"
                     },
                     "object": {
                       "type": "string",
-                      "description": "对象类型"
+                      "description": "Object type"
                     },
                     "model": {
                       "type": "string",
-                      "description": "使用的模型"
+                      "description": "Model used"
                     },
                     "status": {
                       "type": "string",
-                      "description": "任务状态"
+                      "description": "Task status"
                     },
                     "progress": {
                       "type": "integer",
-                      "description": "进度百分比"
+                      "description": "Progress percentage"
                     },
                     "created_at": {
                       "type": "integer",
-                      "description": "创建时间戳"
+                      "description": "Creation timestamp"
                     },
                     "seconds": {
                       "type": "string",
-                      "description": "视频时长"
+                      "description": "Video duration"
                     },
                     "completed_at": {
                       "type": "integer",
-                      "description": "完成时间戳"
+                      "description": "Completion timestamp"
                     },
                     "expires_at": {
                       "type": "integer",
-                      "description": "过期时间戳"
+                      "description": "Expiration timestamp"
                     },
                     "size": {
                       "type": "string",
-                      "description": "视频尺寸"
+                      "description": "Video dimensions"
                     },
                     "error": {
                       "$ref": "#/components/schemas/OpenAIVideoError"
                     },
                     "metadata": {
                       "type": "object",
-                      "description": "额外元数据",
+                      "description": "Additional metadata",
                       "additionalProperties": true,
                       "properties": {}
                     }
@@ -668,7 +668,7 @@
             "headers": {}
           },
           "400": {
-            "description": "请求参数错误",
+            "description": "Invalid request parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -688,18 +688,18 @@
     },
     "/v1/videos/{task_id}": {
       "get": {
-        "summary": "获取视频任务状态 ",
+        "summary": "Get video task status",
         "deprecated": false,
-        "description": "OpenAI 兼容的视频任务状态查询接口。\n\n返回视频任务的详细状态信息。\n",
+        "description": "OpenAI-compatible endpoint for checking video task status.\n\nReturns detailed status information for the video task.\n",
         "operationId": "getVideo",
         "tags": [
-          "视频生成/Sora兼容格式"
+          "Video Generation/Sora-Compatible Format"
         ],
         "parameters": [
           {
             "name": "task_id",
             "in": "path",
-            "description": "视频任务 ID",
+            "description": "Video task ID",
             "required": true,
             "example": "sora-2-123456",
             "schema": {
@@ -709,7 +709,7 @@
         ],
         "responses": {
           "200": {
-            "description": "成功获取视频任务状态",
+            "description": "Video task status retrieved",
             "content": {
               "application/json": {
                 "schema": {
@@ -761,7 +761,7 @@
             "headers": {}
           },
           "404": {
-            "description": "任务不存在",
+            "description": "Task not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -781,18 +781,18 @@
     },
     "/v1/videos/{task_id}/content": {
       "get": {
-        "summary": "获取视频内容",
+        "summary": "Get video content",
         "deprecated": false,
-        "description": "获取已完成视频任务的视频文件内容。\n\n此接口会代理返回视频文件流。\n",
+        "description": "Retrieves the video file for a completed task.\n\nThe endpoint proxies the video file stream.\n",
         "operationId": "getVideoContent",
         "tags": [
-          "视频生成/Sora兼容格式"
+          "Video Generation/Sora-Compatible Format"
         ],
         "parameters": [
           {
             "name": "task_id",
             "in": "path",
-            "description": "视频任务 ID",
+            "description": "Video task ID",
             "required": true,
             "example": "video-abc123",
             "schema": {
@@ -802,7 +802,7 @@
         ],
         "responses": {
           "200": {
-            "description": "成功获取视频内容",
+            "description": "Video content retrieved",
             "content": {
               "video/mp4": {
                 "schema": {
@@ -814,7 +814,7 @@
             "headers": {}
           },
           "404": {
-            "description": "视频不存在或未完成",
+            "description": "Video not found or not yet complete",
             "content": {
               "application/json": {
                 "schema": {
@@ -834,12 +834,12 @@
     },
     "/kling/v1/videos/text2video": {
       "post": {
-        "summary": "Kling 文生视频",
+        "summary": "Generate a Kling video from text",
         "deprecated": false,
-        "description": "使用 Kling 模型从文本描述生成视频。\n\n支持的模型：kling-v1, kling-v1-5 等\n",
+        "description": "Generates a video from a text description using Kling.\n\nSupported models include kling-v1 and kling-v1-5.\n",
         "operationId": "createKlingText2Video",
         "tags": [
-          "视频生成/Kling格式"
+          "Video Generation/Kling Format"
         ],
         "parameters": [],
         "requestBody": {
@@ -850,7 +850,7 @@
               },
               "example": {
                 "model": "kling-v1",
-                "prompt": "宇航员站起身走了",
+                "prompt": "The astronaut stands up and walks away.",
                 "duration": 5,
                 "width": 1280,
                 "height": 720,
@@ -861,7 +861,7 @@
         },
         "responses": {
           "200": {
-            "description": "成功创建视频生成任务",
+            "description": "Video generation task created",
             "content": {
               "application/json": {
                 "schema": {
@@ -872,7 +872,7 @@
             "headers": {}
           },
           "400": {
-            "description": "请求参数错误",
+            "description": "Invalid request parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -892,18 +892,18 @@
     },
     "/kling/v1/videos/text2video/{task_id}": {
       "get": {
-        "summary": "获取 Kling 文生视频任务状态",
+        "summary": "Get Kling text-to-video task status",
         "deprecated": false,
-        "description": "查询 Kling 文生视频任务的状态和结果。",
+        "description": "Returns the status and result of a Kling text-to-video task.",
         "operationId": "getKlingText2Video",
         "tags": [
-          "视频生成/Kling格式"
+          "Video Generation/Kling Format"
         ],
         "parameters": [
           {
             "name": "task_id",
             "in": "path",
-            "description": "任务 ID",
+            "description": "Task ID",
             "required": true,
             "example": "task-abc123",
             "schema": {
@@ -913,7 +913,7 @@
         ],
         "responses": {
           "200": {
-            "description": "成功获取任务状态",
+            "description": "Task status retrieved",
             "content": {
               "application/json": {
                 "schema": {
@@ -924,7 +924,7 @@
             "headers": {}
           },
           "404": {
-            "description": "任务不存在",
+            "description": "Task not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -944,12 +944,12 @@
     },
     "/kling/v1/videos/image2video": {
       "post": {
-        "summary": "Kling 图生视频",
+        "summary": "Generate a Kling video from an image",
         "deprecated": false,
-        "description": "使用 Kling 模型从图片生成视频。\n\n支持通过 image 参数传入图片 URL 或 Base64 编码的图片数据。\n",
+        "description": "Generates a video from an image using Kling.\n\nPass an image URL or Base64-encoded image data in the image parameter.\n",
         "operationId": "createKlingImage2Video",
         "tags": [
-          "视频生成/Kling格式"
+          "Video Generation/Kling Format"
         ],
         "parameters": [],
         "requestBody": {
@@ -960,7 +960,7 @@
               },
               "example": {
                 "model": "kling-v1",
-                "prompt": "人物转身走开",
+                "prompt": "The person turns around and walks away.",
                 "image": "https://example.com/image.jpg",
                 "duration": 5,
                 "width": 1280,
@@ -971,7 +971,7 @@
         },
         "responses": {
           "200": {
-            "description": "成功创建视频生成任务",
+            "description": "Video generation task created",
             "content": {
               "application/json": {
                 "schema": {
@@ -982,7 +982,7 @@
             "headers": {}
           },
           "400": {
-            "description": "请求参数错误",
+            "description": "Invalid request parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -1002,18 +1002,18 @@
     },
     "/kling/v1/videos/image2video/{task_id}": {
       "get": {
-        "summary": "获取 Kling 图生视频任务状态",
+        "summary": "Get Kling image-to-video task status",
         "deprecated": false,
-        "description": "查询 Kling 图生视频任务的状态和结果。",
+        "description": "Returns the status and result of a Kling image-to-video task.",
         "operationId": "getKlingImage2Video",
         "tags": [
-          "视频生成/Kling格式"
+          "Video Generation/Kling Format"
         ],
         "parameters": [
           {
             "name": "task_id",
             "in": "path",
-            "description": "任务 ID",
+            "description": "Task ID",
             "required": true,
             "example": "task-abc123",
             "schema": {
@@ -1023,7 +1023,7 @@
         ],
         "responses": {
           "200": {
-            "description": "成功获取任务状态",
+            "description": "Task status retrieved",
             "content": {
               "application/json": {
                 "schema": {
@@ -1034,7 +1034,7 @@
             "headers": {}
           },
           "404": {
-            "description": "任务不存在",
+            "description": "Task not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -1054,18 +1054,18 @@
     },
     "/jimeng/": {
       "post": {
-        "summary": "即梦视频生成",
+        "summary": "Generate a video with Jimeng",
         "deprecated": false,
-        "description": "即梦官方 API 格式的视频生成接口。\n\n支持通过 Action 参数指定操作类型：\n- `CVSync2AsyncSubmitTask`: 提交视频生成任务\n- `CVSync2AsyncGetResult`: 获取任务结果\n\n需要在查询参数中指定 Action 和 Version。\n",
+        "description": "Video generation endpoint using the official Jimeng API format.\n\nSet Action to one of the following operations:\n- `CVSync2AsyncSubmitTask`: Submit a video generation task\n- `CVSync2AsyncGetResult`: Retrieve the task result\n\nBoth Action and Version are required query parameters.\n",
         "operationId": "createJimengVideo",
         "tags": [
-          "视频生成/即梦格式"
+          "Video Generation/Jimeng Format"
         ],
         "parameters": [
           {
             "name": "Action",
             "in": "query",
-            "description": "API 操作类型",
+            "description": "API operation type",
             "required": true,
             "schema": {
               "type": "string",
@@ -1078,7 +1078,7 @@
           {
             "name": "Version",
             "in": "query",
-            "description": "API 版本",
+            "description": "API version",
             "required": true,
             "example": "2022-08-31",
             "schema": {
@@ -1091,35 +1091,35 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "description": "即梦官方 API 请求格式",
+                "description": "Official Jimeng API request format",
                 "properties": {
                   "req_key": {
                     "type": "string",
-                    "description": "请求类型标识"
+                    "description": "Request type identifier"
                   },
                   "prompt": {
                     "type": "string",
-                    "description": "文本描述"
+                    "description": "Text description"
                   },
                   "binary_data_base64": {
                     "type": "array",
                     "items": {
                       "type": "string"
                     },
-                    "description": "Base64 编码的图片数据"
+                    "description": "Base64-encoded image data"
                   }
                 }
               },
               "example": {
                 "req_key": "jimeng_video_generation",
-                "prompt": "一只猫在弹钢琴"
+                "prompt": "A cat playing the piano"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "成功处理请求",
+            "description": "Request processed",
             "content": {
               "application/json": {
                 "schema": {
@@ -1127,15 +1127,15 @@
                   "properties": {
                     "code": {
                       "type": "integer",
-                      "description": "响应码"
+                      "description": "Response code"
                     },
                     "message": {
                       "type": "string",
-                      "description": "响应消息"
+                      "description": "Response message"
                     },
                     "data": {
                       "type": "object",
-                      "description": "响应数据",
+                      "description": "Response data",
                       "properties": {}
                     }
                   }
@@ -1145,7 +1145,7 @@
             "headers": {}
           },
           "400": {
-            "description": "请求参数错误",
+            "description": "Invalid request parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -1165,12 +1165,12 @@
     },
     "/v1/video/generations": {
       "post": {
-        "summary": "创建视频生成任务",
+        "summary": "Create a video generation task",
         "deprecated": false,
-        "description": "提交视频生成任务，支持文生视频和图生视频。\n\n返回任务 ID，可通过 GET 接口查询任务状态。\n",
+        "description": "Submits a text-to-video or image-to-video task.\n\nReturns a task ID. Use the GET endpoint to check its status.\n",
         "operationId": "createVideoGeneration",
         "tags": [
-          "视频生成"
+          "Video Generation"
         ],
         "parameters": [],
         "requestBody": {
@@ -1181,7 +1181,7 @@
               },
               "example": {
                 "model": "kling-v1",
-                "prompt": "宇航员在月球上漫步",
+                "prompt": "An astronaut walks on the Moon.",
                 "duration": 5,
                 "width": 1280,
                 "height": 720
@@ -1192,7 +1192,7 @@
         },
         "responses": {
           "200": {
-            "description": "成功创建视频生成任务",
+            "description": "Video generation task created",
             "content": {
               "application/json": {
                 "schema": {
@@ -1203,7 +1203,7 @@
             "headers": {}
           },
           "400": {
-            "description": "请求参数错误",
+            "description": "Invalid request parameters",
             "content": {
               "application/json": {
                 "schema": {
@@ -1223,18 +1223,18 @@
     },
     "/v1/video/generations/{task_id}": {
       "get": {
-        "summary": "获取视频生成任务状态",
+        "summary": "Get video generation task status",
         "deprecated": false,
-        "description": "查询视频生成任务的状态和结果。\n\n任务状态：\n- `queued`: 排队中\n- `in_progress`: 生成中\n- `completed`: 已完成\n- `failed`: 失败\n",
+        "description": "Returns the status and result of a video generation task.\n\nTask statuses:\n- `queued`: Waiting to start\n- `in_progress`: Generating video\n- `completed`: Generation complete\n- `failed`: Generation failed\n",
         "operationId": "getVideoGeneration",
         "tags": [
-          "视频生成"
+          "Video Generation"
         ],
         "parameters": [
           {
             "name": "task_id",
             "in": "path",
-            "description": "任务 ID",
+            "description": "Task ID",
             "required": true,
             "example": "abcd1234efgh",
             "schema": {
@@ -1244,7 +1244,7 @@
         ],
         "responses": {
           "200": {
-            "description": "成功获取任务状态",
+            "description": "Task status retrieved",
             "content": {
               "application/json": {
                 "schema": {
@@ -1255,7 +1255,7 @@
             "headers": {}
           },
           "404": {
-            "description": "任务不存在",
+            "description": "Task not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -1275,18 +1275,18 @@
     },
     "/v1/messages": {
       "post": {
-        "summary": "Claude 聊天",
+        "summary": "Chat with Claude",
         "deprecated": false,
-        "description": "Anthropic Claude Messages API 格式的请求。\n需要在请求头中包含 `anthropic-version`。\n",
+        "description": "Accepts requests in Anthropic Claude Messages API format.\nInclude the `anthropic-version` header.\n",
         "operationId": "createMessage",
         "tags": [
-          "Claude格式(Messages)"
+          "Claude Format (Messages)"
         ],
         "parameters": [
           {
             "name": "anthropic-version",
             "in": "header",
-            "description": "Anthropic API 版本",
+            "description": "Anthropic API version",
             "required": true,
             "example": "",
             "schema": {
@@ -1297,7 +1297,7 @@
           {
             "name": "x-api-key",
             "in": "header",
-            "description": "Anthropic API Key (可选，也可使用 Bearer Token)",
+            "description": "Anthropic API key (optional; a bearer token can also be used)",
             "required": false,
             "example": "",
             "schema": {
@@ -1317,7 +1317,7 @@
         },
         "responses": {
           "200": {
-            "description": "成功创建响应",
+            "description": "Response created",
             "content": {
               "application/json": {
                 "schema": {
@@ -1337,18 +1337,18 @@
     },
     "/v1beta/models/{model}:generateContent": {
       "post": {
-        "summary": "Gemini 图片(Nano Banana)",
+        "summary": "Gemini Images (Nano Banana)",
         "deprecated": false,
-        "description": "Gemini 图片生成",
+        "description": "Generate an image with Gemini",
         "operationId": "geminiRelayV1Beta",
         "tags": [
-          "Gemini格式"
+          "Gemini Format"
         ],
         "parameters": [
           {
             "name": "model",
             "in": "path",
-            "description": "模型名称",
+            "description": "Model name",
             "required": true,
             "example": "gemini-3-pro-image-preview",
             "schema": {
@@ -1442,7 +1442,7 @@
         },
         "responses": {
           "200": {
-            "description": "成功",
+            "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
@@ -1462,18 +1462,18 @@
     },
     "/v1/engines/{model}/embeddings": {
       "post": {
-        "summary": "Gemini 嵌入(Embeddings)",
+        "summary": "Gemini Embeddings",
         "deprecated": false,
-        "description": "使用指定引擎/模型创建嵌入",
+        "description": "Create embeddings with the specified engine or model",
         "operationId": "createEngineEmbedding",
         "tags": [
-          "Gemini格式"
+          "Gemini Format"
         ],
         "parameters": [
           {
             "name": "model",
             "in": "path",
-            "description": "模型/引擎 ID",
+            "description": "Model or engine ID",
             "required": true,
             "example": "",
             "schema": {
@@ -1493,7 +1493,7 @@
         },
         "responses": {
           "200": {
-            "description": "成功创建嵌入",
+            "description": "Embeddings created",
             "content": {
               "application/json": {
                 "schema": {
@@ -1513,12 +1513,12 @@
     },
     "/v1/embeddings": {
       "post": {
-        "summary": "创建文本嵌入",
+        "summary": "Create text embeddings",
         "deprecated": false,
-        "description": "将文本转换为向量嵌入",
+        "description": "Converts text to vector embeddings.",
         "operationId": "createEmbedding",
         "tags": [
-          "OpenAI格式(Embeddings)"
+          "OpenAI Format (Embeddings)"
         ],
         "parameters": [],
         "requestBody": {
@@ -1533,7 +1533,7 @@
         },
         "responses": {
           "200": {
-            "description": "成功创建嵌入",
+            "description": "Embeddings created",
             "content": {
               "application/json": {
                 "schema": {
@@ -1553,12 +1553,12 @@
     },
     "/v1/completions": {
       "post": {
-        "summary": "创建文本补全",
+        "summary": "Create a text completion",
         "deprecated": false,
-        "description": "基于给定提示创建文本补全",
+        "description": "Creates a text completion from the given prompt.",
         "operationId": "createCompletion",
         "tags": [
-          "文本补全(Completions)"
+          "Text Completions (Completions)"
         ],
         "parameters": [],
         "requestBody": {
@@ -1573,7 +1573,7 @@
         },
         "responses": {
           "200": {
-            "description": "成功创建响应",
+            "description": "Response created",
             "content": {
               "application/json": {
                 "schema": {
@@ -1593,12 +1593,12 @@
     },
     "/v1/audio/transcriptions": {
       "post": {
-        "summary": "音频转录",
+        "summary": "Transcribe audio",
         "deprecated": false,
-        "description": "将音频转换为文本",
+        "description": "Converts audio to text.",
         "operationId": "createTranscription",
         "tags": [
-          "OpenAI音频(Audio)"
+          "OpenAI Audio"
         ],
         "parameters": [],
         "requestBody": {
@@ -1610,7 +1610,7 @@
                   "file": {
                     "type": "string",
                     "format": "binary",
-                    "description": "音频文件",
+                    "description": "Audio file",
                     "example": ""
                   },
                   "model": {
@@ -1619,7 +1619,7 @@
                   },
                   "language": {
                     "type": "string",
-                    "description": "ISO-639-1 语言代码",
+                    "description": "ISO 639-1 language code",
                     "example": ""
                   },
                   "prompt": {
@@ -1665,7 +1665,7 @@
         },
         "responses": {
           "200": {
-            "description": "成功转录",
+            "description": "Audio transcribed",
             "content": {
               "application/json": {
                 "schema": {
@@ -1685,12 +1685,12 @@
     },
     "/v1/audio/translations": {
       "post": {
-        "summary": "音频翻译",
+        "summary": "Translate audio",
         "deprecated": false,
-        "description": "将音频翻译为英文文本",
+        "description": "Translates audio into English text.",
         "operationId": "createTranslation",
         "tags": [
-          "OpenAI音频(Audio)"
+          "OpenAI Audio"
         ],
         "parameters": [],
         "requestBody": {
@@ -1732,7 +1732,7 @@
         },
         "responses": {
           "200": {
-            "description": "成功翻译",
+            "description": "Audio translated",
             "content": {
               "application/json": {
                 "schema": {
@@ -1752,12 +1752,12 @@
     },
     "/v1/audio/speech": {
       "post": {
-        "summary": "文本转语音",
+        "summary": "Generate speech from text",
         "deprecated": false,
-        "description": "将文本转换为音频",
+        "description": "Converts text to audio.",
         "operationId": "createSpeech",
         "tags": [
-          "OpenAI音频(Audio)"
+          "OpenAI Audio"
         ],
         "parameters": [],
         "requestBody": {
@@ -1772,7 +1772,7 @@
         },
         "responses": {
           "200": {
-            "description": "成功生成音频",
+            "description": "Audio generated",
             "content": {
               "audio/mpeg": {
                 "schema": {
@@ -1793,12 +1793,12 @@
     },
     "/v1/rerank": {
       "post": {
-        "summary": "文档重排序",
+        "summary": "Rerank documents",
         "deprecated": false,
-        "description": "根据查询对文档列表进行相关性重排序",
+        "description": "Reranks a list of documents by relevance to the query.",
         "operationId": "createRerank",
         "tags": [
-          "重排序(Rerank)"
+          "Reranking (Rerank)"
         ],
         "parameters": [],
         "requestBody": {
@@ -1813,7 +1813,7 @@
         },
         "responses": {
           "200": {
-            "description": "成功重排序",
+            "description": "Documents reranked",
             "content": {
               "application/json": {
                 "schema": {
@@ -1833,9 +1833,9 @@
     },
     "/v1/moderations": {
       "post": {
-        "summary": "内容审核",
+        "summary": "Moderate content",
         "deprecated": false,
-        "description": "检查文本内容是否违反使用政策",
+        "description": "Checks whether the text violates usage policies.",
         "operationId": "createModeration",
         "tags": [
           "Moderations"
@@ -1853,7 +1853,7 @@
         },
         "responses": {
           "200": {
-            "description": "成功审核",
+            "description": "Moderation complete",
             "content": {
               "application/json": {
                 "schema": {
@@ -1873,9 +1873,9 @@
     },
     "/v1/realtime": {
       "get": {
-        "summary": "实时 WebSocket 连接",
+        "summary": "Real-time WebSocket connection",
         "deprecated": false,
-        "description": "建立 WebSocket 连接用于实时对话。\n\n**注意**: 这是一个 WebSocket 端点，需要使用 WebSocket 协议连接。\n\n连接 URL 示例: `wss://api.example.com/v1/realtime?model=gpt-4o-realtime`\n",
+        "description": "Establishes a WebSocket connection for real-time conversations.\n\n**Note**: This endpoint requires the WebSocket protocol.\n\nExample connection URL: `wss://api.example.com/v1/realtime?model=gpt-4o-realtime`\n",
         "operationId": "createRealtimeSession",
         "tags": [
           "Realtime"
@@ -1884,7 +1884,7 @@
           {
             "name": "model",
             "in": "query",
-            "description": "要使用的模型",
+            "description": "Model to use",
             "required": false,
             "schema": {
               "type": "string",
@@ -1894,11 +1894,11 @@
         ],
         "responses": {
           "101": {
-            "description": "WebSocket 协议切换",
+            "description": "Switching protocols to WebSocket",
             "headers": {}
           },
           "400": {
-            "description": "请求错误",
+            "description": "Bad request",
             "content": {
               "application/json": {
                 "schema": {
@@ -1918,17 +1918,17 @@
     },
     "/v1/fine-tunes": {
       "get": {
-        "summary": "列出微调任务 (未实现)",
+        "summary": "List fine-tuning jobs (not implemented)",
         "deprecated": false,
-        "description": "此接口尚未实现",
+        "description": "This endpoint is not yet implemented.",
         "operationId": "listFineTunes",
         "tags": [
-          "未实现/Fine-tunes"
+          "Not Implemented/Fine-tunes"
         ],
         "parameters": [],
         "responses": {
           "501": {
-            "description": "未实现",
+            "description": "Not Implemented",
             "content": {
               "application/json": {
                 "schema": {
@@ -1946,12 +1946,12 @@
         ]
       },
       "post": {
-        "summary": "创建微调任务 (未实现)",
+        "summary": "Create a fine-tuning job (not implemented)",
         "deprecated": false,
-        "description": "此接口尚未实现",
+        "description": "This endpoint is not yet implemented.",
         "operationId": "createFineTune",
         "tags": [
-          "未实现/Fine-tunes"
+          "Not Implemented/Fine-tunes"
         ],
         "parameters": [],
         "requestBody": {
@@ -1966,7 +1966,7 @@
         },
         "responses": {
           "501": {
-            "description": "未实现",
+            "description": "Not Implemented",
             "content": {
               "application/json": {
                 "schema": {
@@ -1986,12 +1986,12 @@
     },
     "/v1/fine-tunes/{fine_tune_id}": {
       "get": {
-        "summary": "获取微调任务详情 (未实现)",
+        "summary": "Get fine-tuning job details (not implemented)",
         "deprecated": false,
-        "description": "此接口尚未实现",
+        "description": "This endpoint is not yet implemented.",
         "operationId": "retrieveFineTune",
         "tags": [
-          "未实现/Fine-tunes"
+          "Not Implemented/Fine-tunes"
         ],
         "parameters": [
           {
@@ -2007,7 +2007,7 @@
         ],
         "responses": {
           "501": {
-            "description": "未实现",
+            "description": "Not Implemented",
             "content": {
               "application/json": {
                 "schema": {
@@ -2027,12 +2027,12 @@
     },
     "/v1/fine-tunes/{fine_tune_id}/cancel": {
       "post": {
-        "summary": "取消微调任务 (未实现)",
+        "summary": "Cancel a fine-tuning job (not implemented)",
         "deprecated": false,
-        "description": "此接口尚未实现",
+        "description": "This endpoint is not yet implemented.",
         "operationId": "cancelFineTune",
         "tags": [
-          "未实现/Fine-tunes"
+          "Not Implemented/Fine-tunes"
         ],
         "parameters": [
           {
@@ -2048,7 +2048,7 @@
         ],
         "responses": {
           "501": {
-            "description": "未实现",
+            "description": "Not Implemented",
             "content": {
               "application/json": {
                 "schema": {
@@ -2068,12 +2068,12 @@
     },
     "/v1/fine-tunes/{fine_tune_id}/events": {
       "get": {
-        "summary": "获取微调任务事件 (未实现)",
+        "summary": "Get fine-tuning job events (not implemented)",
         "deprecated": false,
-        "description": "此接口尚未实现",
+        "description": "This endpoint is not yet implemented.",
         "operationId": "listFineTuneEvents",
         "tags": [
-          "未实现/Fine-tunes"
+          "Not Implemented/Fine-tunes"
         ],
         "parameters": [
           {
@@ -2089,7 +2089,7 @@
         ],
         "responses": {
           "501": {
-            "description": "未实现",
+            "description": "Not Implemented",
             "content": {
               "application/json": {
                 "schema": {
@@ -2109,17 +2109,17 @@
     },
     "/v1/files": {
       "get": {
-        "summary": "列出文件 (未实现)",
+        "summary": "List files (not implemented)",
         "deprecated": false,
-        "description": "此接口尚未实现",
+        "description": "This endpoint is not yet implemented.",
         "operationId": "listFiles",
         "tags": [
-          "未实现/Files"
+          "Not Implemented/Files"
         ],
         "parameters": [],
         "responses": {
           "501": {
-            "description": "未实现",
+            "description": "Not Implemented",
             "content": {
               "application/json": {
                 "schema": {
@@ -2137,12 +2137,12 @@
         ]
       },
       "post": {
-        "summary": "上传文件 (未实现)",
+        "summary": "Upload a file (not implemented)",
         "deprecated": false,
-        "description": "此接口尚未实现",
+        "description": "This endpoint is not yet implemented.",
         "operationId": "createFile",
         "tags": [
-          "未实现/Files"
+          "Not Implemented/Files"
         ],
         "parameters": [],
         "requestBody": {
@@ -2167,7 +2167,7 @@
         },
         "responses": {
           "501": {
-            "description": "未实现",
+            "description": "Not Implemented",
             "content": {
               "application/json": {
                 "schema": {
@@ -2187,12 +2187,12 @@
     },
     "/v1/files/{file_id}": {
       "get": {
-        "summary": "获取文件信息 (未实现)",
+        "summary": "Get file information (not implemented)",
         "deprecated": false,
-        "description": "此接口尚未实现",
+        "description": "This endpoint is not yet implemented.",
         "operationId": "retrieveFile",
         "tags": [
-          "未实现/Files"
+          "Not Implemented/Files"
         ],
         "parameters": [
           {
@@ -2208,7 +2208,7 @@
         ],
         "responses": {
           "501": {
-            "description": "未实现",
+            "description": "Not Implemented",
             "content": {
               "application/json": {
                 "schema": {
@@ -2226,12 +2226,12 @@
         ]
       },
       "delete": {
-        "summary": "删除文件 (未实现)",
+        "summary": "Delete a file (not implemented)",
         "deprecated": false,
-        "description": "此接口尚未实现",
+        "description": "This endpoint is not yet implemented.",
         "operationId": "deleteFile",
         "tags": [
-          "未实现/Files"
+          "Not Implemented/Files"
         ],
         "parameters": [
           {
@@ -2247,7 +2247,7 @@
         ],
         "responses": {
           "501": {
-            "description": "未实现",
+            "description": "Not Implemented",
             "content": {
               "application/json": {
                 "schema": {
@@ -2267,12 +2267,12 @@
     },
     "/v1/files/{file_id}/content": {
       "get": {
-        "summary": "获取文件内容 (未实现)",
+        "summary": "Get file content (not implemented)",
         "deprecated": false,
-        "description": "此接口尚未实现",
+        "description": "This endpoint is not yet implemented.",
         "operationId": "downloadFile",
         "tags": [
-          "未实现/Files"
+          "Not Implemented/Files"
         ],
         "parameters": [
           {
@@ -2288,7 +2288,7 @@
         ],
         "responses": {
           "501": {
-            "description": "未实现",
+            "description": "Not Implemented",
             "content": {
               "application/json": {
                 "schema": {
@@ -2317,20 +2317,20 @@
             "properties": {
               "message": {
                 "type": "string",
-                "description": "错误信息"
+                "description": "Error message"
               },
               "type": {
                 "type": "string",
-                "description": "错误类型"
+                "description": "Error type"
               },
               "param": {
                 "type": "string",
-                "description": "相关参数",
+                "description": "Related parameter",
                 "nullable": true
               },
               "code": {
                 "type": "string",
-                "description": "错误代码",
+                "description": "Error code",
                 "nullable": true
               }
             }
@@ -2342,15 +2342,15 @@
         "properties": {
           "prompt_tokens": {
             "type": "integer",
-            "description": "提示词 Token 数"
+            "description": "Prompt token count"
           },
           "completion_tokens": {
             "type": "integer",
-            "description": "补全 Token 数"
+            "description": "Completion token count"
           },
           "total_tokens": {
             "type": "integer",
-            "description": "总 Token 数"
+            "description": "Total token count"
           },
           "prompt_tokens_details": {
             "type": "object",
@@ -2390,21 +2390,21 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "模型 ID",
+            "description": "Model ID",
             "example": "gpt-4"
           },
           "object": {
             "type": "string",
-            "description": "对象类型",
+            "description": "Object type",
             "example": "model"
           },
           "created": {
             "type": "integer",
-            "description": "创建时间戳"
+            "description": "Creation timestamp"
           },
           "owned_by": {
             "type": "string",
-            "description": "模型所有者",
+            "description": "Model owner",
             "example": "openai"
           }
         }
@@ -2478,7 +2478,7 @@
               "tool",
               "developer"
             ],
-            "description": "消息角色"
+            "description": "Message role"
           },
           "content": {
             "oneOf": [
@@ -2492,11 +2492,11 @@
                 }
               }
             ],
-            "description": "消息内容"
+            "description": "Message content"
           },
           "name": {
             "type": "string",
-            "description": "发送者名称"
+            "description": "Sender name"
           },
           "tool_calls": {
             "type": "array",
@@ -2506,11 +2506,11 @@
           },
           "tool_call_id": {
             "type": "string",
-            "description": "工具调用 ID（用于 tool 角色消息）"
+            "description": "Tool call ID (for messages with the tool role)"
           },
           "reasoning_content": {
             "type": "string",
-            "description": "推理内容"
+            "description": "Reasoning content"
           }
         }
       },
@@ -2535,7 +2535,7 @@
             "properties": {
               "url": {
                 "type": "string",
-                "description": "图片 URL 或 base64"
+                "description": "Image URL or Base64-encoded image data"
               },
               "detail": {
                 "type": "string",
@@ -2552,7 +2552,7 @@
             "properties": {
               "data": {
                 "type": "string",
-                "description": "Base64 编码的音频数据"
+                "description": "Base64-encoded audio data"
               },
               "format": {
                 "type": "string",
@@ -2628,7 +2628,7 @@
               },
               "parameters": {
                 "type": "object",
-                "description": "JSON Schema 格式的参数定义",
+                "description": "Parameter definitions in JSON Schema format",
                 "properties": {}
               }
             }
@@ -2648,7 +2648,7 @@
           },
           "json_schema": {
             "type": "object",
-            "description": "JSON Schema 定义",
+            "description": "JSON Schema definition",
             "properties": {}
           }
         }
@@ -2662,7 +2662,7 @@
         "properties": {
           "model": {
             "type": "string",
-            "description": "模型 ID",
+            "description": "Model ID",
             "example": "gpt-4"
           },
           "messages": {
@@ -2670,32 +2670,32 @@
             "items": {
               "$ref": "#/components/schemas/Message"
             },
-            "description": "对话消息列表"
+            "description": "List of conversation messages"
           },
           "temperature": {
             "type": "number",
             "minimum": 0,
             "maximum": 2,
             "default": 1,
-            "description": "采样温度"
+            "description": "Sampling temperature"
           },
           "top_p": {
             "type": "number",
             "minimum": 0,
             "maximum": 1,
             "default": 1,
-            "description": "核采样参数"
+            "description": "Nucleus sampling parameter"
           },
           "n": {
             "type": "integer",
             "minimum": 1,
             "default": 1,
-            "description": "生成数量"
+            "description": "Number of outputs to generate"
           },
           "stream": {
             "type": "boolean",
             "default": false,
-            "description": "是否流式响应"
+            "description": "Whether to stream the response"
           },
           "stream_options": {
             "type": "object",
@@ -2717,15 +2717,15 @@
                 }
               }
             ],
-            "description": "停止序列"
+            "description": "Stop sequences"
           },
           "max_tokens": {
             "type": "integer",
-            "description": "最大生成 Token 数"
+            "description": "Maximum number of tokens to generate"
           },
           "max_completion_tokens": {
             "type": "integer",
-            "description": "最大补全 Token 数"
+            "description": "Maximum number of completion tokens"
           },
           "presence_penalty": {
             "type": "number",
@@ -2796,7 +2796,7 @@
               "medium",
               "high"
             ],
-            "description": "推理强度 (用于支持推理的模型)"
+            "description": "Reasoning effort (for models that support reasoning)"
           },
           "modalities": {
             "type": "array",
@@ -3031,7 +3031,7 @@
             "type": "string"
           },
           "input": {
-            "description": "输入内容，可以是字符串或消息数组",
+            "description": "Input content, either a string or an array of messages",
             "oneOf": [
               {
                 "type": "string"
@@ -3209,7 +3209,7 @@
 	            "type": "string"
 	          },
 	          "input": {
-	            "description": "输入内容，可以是字符串或消息数组",
+	            "description": "Input content, either a string or an array of messages",
 	            "oneOf": [
 	              {
 	                "type": "string"
@@ -3582,7 +3582,7 @@
                 }
               }
             ],
-            "description": "要嵌入的文本"
+            "description": "Text to embed"
           },
           "encoding_format": {
             "type": "string",
@@ -3594,7 +3594,7 @@
           },
           "dimensions": {
             "type": "integer",
-            "description": "输出向量维度"
+            "description": "Output vector dimensions"
           }
         }
       },
@@ -3654,7 +3654,7 @@
           },
           "prompt": {
             "type": "string",
-            "description": "图像描述"
+            "description": "Image description"
           },
           "n": {
             "type": "integer",
@@ -3769,7 +3769,7 @@
           "file": {
             "type": "string",
             "format": "binary",
-            "description": "音频文件"
+            "description": "Audio file"
           },
           "model": {
             "type": "string",
@@ -3777,7 +3777,7 @@
           },
           "language": {
             "type": "string",
-            "description": "ISO-639-1 语言代码"
+            "description": "ISO 639-1 language code"
           },
           "prompt": {
             "type": "string"
@@ -3855,7 +3855,7 @@
           },
           "input": {
             "type": "string",
-            "description": "要转换的文本",
+            "description": "Text to convert",
             "maxLength": 4096
           },
           "voice": {
@@ -3903,7 +3903,7 @@
           },
           "query": {
             "type": "string",
-            "description": "查询文本"
+            "description": "Query text"
           },
           "documents": {
             "type": "array",
@@ -3918,11 +3918,11 @@
                 }
               ]
             },
-            "description": "要重排序的文档列表"
+            "description": "List of documents to rerank"
           },
           "top_n": {
             "type": "integer",
-            "description": "返回前 N 个结果"
+            "description": "Return the top N results"
           },
           "return_documents": {
             "type": "boolean",
@@ -4167,66 +4167,66 @@
       },
       "VideoRequest": {
         "type": "object",
-        "description": "视频生成请求",
+        "description": "Video generation request",
         "properties": {
           "model": {
             "type": "string",
-            "description": "模型/风格 ID",
+            "description": "Model or style ID",
             "example": "kling-v1"
           },
           "prompt": {
             "type": "string",
-            "description": "文本描述提示词",
-            "example": "宇航员站起身走了"
+            "description": "Text prompt",
+            "example": "The astronaut stands up and walks away."
           },
           "image": {
             "type": "string",
-            "description": "图片输入 (URL 或 Base64)",
+            "description": "Image input (URL or Base64)",
             "example": "https://example.com/image.jpg"
           },
           "duration": {
             "type": "number",
-            "description": "视频时长（秒）",
+            "description": "Video duration in seconds",
             "example": 5
           },
           "width": {
             "type": "integer",
-            "description": "视频宽度",
+            "description": "Video width",
             "example": 1280
           },
           "height": {
             "type": "integer",
-            "description": "视频高度",
+            "description": "Video height",
             "example": 720
           },
           "fps": {
             "type": "integer",
-            "description": "视频帧率",
+            "description": "Video frame rate",
             "example": 30
           },
           "seed": {
             "type": "integer",
-            "description": "随机种子",
+            "description": "Random seed",
             "example": 20231234
           },
           "n": {
             "type": "integer",
-            "description": "生成视频数量",
+            "description": "Number of videos to generate",
             "example": 1
           },
           "response_format": {
             "type": "string",
-            "description": "响应格式",
+            "description": "Response format",
             "example": "url"
           },
           "user": {
             "type": "string",
-            "description": "用户标识",
+            "description": "User identifier",
             "example": "user-1234"
           },
           "metadata": {
             "type": "object",
-            "description": "扩展参数 (如 negative_prompt, style, quality_level 等)",
+            "description": "Additional parameters such as negative_prompt, style, and quality_level",
             "additionalProperties": true,
             "properties": {}
           }
@@ -4234,32 +4234,32 @@
       },
       "VideoResponse": {
         "type": "object",
-        "description": "视频生成任务提交响应",
+        "description": "Video generation task submission response",
         "properties": {
           "task_id": {
             "type": "string",
-            "description": "任务 ID",
+            "description": "Task ID",
             "example": "abcd1234efgh"
           },
           "status": {
             "type": "string",
-            "description": "任务状态",
+            "description": "Task status",
             "example": "queued"
           }
         }
       },
       "VideoTaskResponse": {
         "type": "object",
-        "description": "视频任务状态查询响应",
+        "description": "Video task status response",
         "properties": {
           "task_id": {
             "type": "string",
-            "description": "任务 ID",
+            "description": "Task ID",
             "example": "abcd1234efgh"
           },
           "status": {
             "type": "string",
-            "description": "任务状态",
+            "description": "Task status",
             "enum": [
               "queued",
               "in_progress",
@@ -4270,12 +4270,12 @@
           },
           "url": {
             "type": "string",
-            "description": "视频资源 URL（成功时）",
+            "description": "Video resource URL (on success)",
             "example": "https://example.com/video.mp4"
           },
           "format": {
             "type": "string",
-            "description": "视频格式",
+            "description": "Video format",
             "example": "mp4"
           },
           "metadata": {
@@ -4288,76 +4288,76 @@
       },
       "VideoTaskMetadata": {
         "type": "object",
-        "description": "视频任务元数据",
+        "description": "Video task metadata",
         "properties": {
           "duration": {
             "type": "number",
-            "description": "实际生成的视频时长",
+            "description": "Actual duration of the generated video",
             "example": 5
           },
           "fps": {
             "type": "integer",
-            "description": "实际帧率",
+            "description": "Actual frame rate",
             "example": 30
           },
           "width": {
             "type": "integer",
-            "description": "实际宽度",
+            "description": "Actual width",
             "example": 1280
           },
           "height": {
             "type": "integer",
-            "description": "实际高度",
+            "description": "Actual height",
             "example": 720
           },
           "seed": {
             "type": "integer",
-            "description": "使用的随机种子",
+            "description": "Random seed used",
             "example": 20231234
           }
         }
       },
       "VideoTaskError": {
         "type": "object",
-        "description": "视频任务错误信息",
+        "description": "Video task error information",
         "properties": {
           "code": {
             "type": "integer",
-            "description": "错误码"
+            "description": "Error code"
           },
           "message": {
             "type": "string",
-            "description": "错误信息"
+            "description": "Error message"
           }
         }
       },
       "OpenAIVideo": {
         "type": "object",
-        "description": "OpenAI 兼容的视频对象",
+        "description": "OpenAI-compatible video object",
         "properties": {
           "id": {
             "type": "string",
-            "description": "视频 ID",
+            "description": "Video ID",
             "example": "video-abc123"
           },
           "task_id": {
             "type": "string",
-            "description": "任务 ID (兼容旧接口)",
+            "description": "Task ID (for backward compatibility)",
             "deprecated": true
           },
           "object": {
             "type": "string",
-            "description": "对象类型",
+            "description": "Object type",
             "example": "video"
           },
           "model": {
             "type": "string",
-            "description": "使用的模型",
+            "description": "Model used",
             "example": "sora"
           },
           "status": {
             "type": "string",
-            "description": "任务状态",
+            "description": "Task status",
             "enum": [
               "queued",
               "in_progress",
@@ -4368,39 +4368,39 @@
           },
           "progress": {
             "type": "integer",
-            "description": "进度百分比",
+            "description": "Progress percentage",
             "example": 100
           },
           "created_at": {
             "type": "integer",
-            "description": "创建时间戳"
+            "description": "Creation timestamp"
           },
           "completed_at": {
             "type": "integer",
-            "description": "完成时间戳"
+            "description": "Completion timestamp"
           },
           "expires_at": {
             "type": "integer",
-            "description": "过期时间戳"
+            "description": "Expiration timestamp"
           },
           "seconds": {
             "type": "string",
-            "description": "视频时长"
+            "description": "Video duration"
           },
           "size": {
             "type": "string",
-            "description": "视频尺寸"
+            "description": "Video dimensions"
           },
           "remixed_from_video_id": {
             "type": "string",
-            "description": "源视频 ID（如果是基于其他视频生成）"
+            "description": "Source video ID (if generated from another video)"
           },
           "error": {
             "$ref": "#/components/schemas/OpenAIVideoError"
           },
           "metadata": {
             "type": "object",
-            "description": "额外元数据",
+            "description": "Additional metadata",
             "additionalProperties": true,
             "properties": {}
           }
@@ -4408,15 +4408,15 @@
       },
       "OpenAIVideoError": {
         "type": "object",
-        "description": "OpenAI 视频错误信息",
+        "description": "OpenAI video error information",
         "properties": {
           "message": {
             "type": "string",
-            "description": "错误信息"
+            "description": "Error message"
           },
           "code": {
             "type": "string",
-            "description": "错误码"
+            "description": "Error code"
           }
         }
       },
@@ -4601,25 +4601,25 @@
       "BearerAuth": {
         "type": "http",
         "scheme": "bearer",
-        "description": "使用 Bearer Token 认证。\n格式: `Authorization: Bearer sk-xxxxxx`\n"
+        "description": "Authenticate with a bearer token.\nFormat: `Authorization: Bearer sk-xxxxxx`\n"
       },
       "SessionAuth": {
         "type": "apiKey",
         "in": "cookie",
         "name": "session",
-        "description": "已废弃：Gin session 不再用于面板鉴权"
+        "description": "Deprecated: Gin sessions are no longer used for dashboard authentication"
       },
       "AccessToken": {
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "JWT or PAT",
-        "description": "面板短期 JWT 或 User.AccessToken PAT；不再要求 New-Api-User"
+        "description": "Short-lived dashboard JWT or User.AccessToken PAT. The New-Api-User header is no longer required."
       },
       "NewApiUser": {
         "type": "apiKey",
         "in": "header",
         "name": "New-Api-User",
-        "description": "已废弃且不再参与鉴权；PAT 客户端可以移除此请求头"
+        "description": "Deprecated and no longer used for authentication. PAT clients can remove this header."
       },
       "Combination": {
         "group": [

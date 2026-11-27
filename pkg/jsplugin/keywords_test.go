@@ -42,13 +42,13 @@ func callKeywords(t *testing.T, plugin *LoadedPlugin, config []byte, body string
 func TestKeywordsField(t *testing.T) {
 	plugin, err := CompilePlugin(keywordPlugin, Options{})
 	require.NoError(t, err)
-	config, err := plugin.ValidateConfig(json.RawMessage(`{"words":"Foo\nbar\n  \nfoo\n中文\nbar"}`))
+	config, err := plugin.ValidateConfig(json.RawMessage(`{"words":"Foo\nbar\n  \nfoo\n\u4e2d\u6587\nbar"}`))
 	require.NoError(t, err)
 
-	seen, err := callKeywords(t, plugin, config, `{"text":"FOO, Bar and 中文"}`)
+	seen, err := callKeywords(t, plugin, config, `{"text":"FOO, Bar and \u4e2d\u6587"}`)
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"words":{"count":4,"longest":3},"other":""}`, seen.Get("config").Raw)
-	assert.JSONEq(t, `["Foo","bar","中文"]`, seen.Get("found").Raw)
+	assert.JSONEq(t, `["Foo","bar","\u4e2d\u6587"]`, seen.Get("found").Raw)
 
 	seen, err = callKeywords(t, plugin, config, `{"text":"foo Foo BAR","options":{"caseSensitive":true}}`)
 	require.NoError(t, err)

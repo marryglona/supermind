@@ -917,7 +917,7 @@ describe('PluginDetailSheet request processing part', () => {
     properties: {
       message: {
         type: 'string' as const,
-        title: { en: 'Refusal message', zh: '拒绝提示' },
+        title: { en: 'Refusal message', ru: 'Сообщение об отказе' },
         description: { en: 'Shown to the client' },
         default: 'Blocked',
       },

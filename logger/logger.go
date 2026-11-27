@@ -116,7 +116,7 @@ func logHelper(ctx context.Context, level string, msg string) {
 
 // LogQuota formats a quota for a server log line.
 func LogQuota(quota int) string {
-	// 新逻辑：根据额度展示类型输出
+	// Format quota using the configured display type.
 	q := float64(quota)
 	switch operation_setting.GetQuotaDisplayType() {
 	case operation_setting.QuotaDisplayTypeCustom:
@@ -160,7 +160,7 @@ func FormatQuota(quota int) string {
 	}
 }
 
-// LogJson 仅供测试使用 only for test
+// LogJson is for tests only.
 func LogJson(ctx context.Context, msg string, obj any) {
 	if !common.DebugEnabled {
 		return

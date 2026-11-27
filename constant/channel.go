@@ -57,7 +57,7 @@ const (
 	ChannelTypeCodex          = 57
 	ChannelTypeAdvancedCustom = 58
 	ChannelTypeSub2API        = 59
-	ChannelTypeSuperMind         = 60
+	ChannelTypeSuperMind      = 60
 	ChannelTypeTaskPlugin     = 61
 	ChannelTypeVLLM           = 62
 	ChannelTypeSGLang         = 63
@@ -65,8 +65,8 @@ const (
 
 )
 
-// ChannelBaseURLs 保存各渠道类型的内置默认 Base URL。
-// 非空值会通过 /api/channel/default_base_urls 下发到前端，作为渠道表单的 API 地址占位提示。
+// ChannelBaseURLs holds the built-in default base URL for each channel type.
+// The channel form uses nonempty values from /api/channel/default_base_urls as API address placeholders.
 var ChannelBaseURLs = []string{
 	"",                                    // 0
 	"https://api.openai.com",              // 1
@@ -198,7 +198,7 @@ var ChannelTypeNames = map[int]string{
 	ChannelTypeCodex:          "ChatGPT Subscription (Codex)",
 	ChannelTypeAdvancedCustom: "Advanced Custom",
 	ChannelTypeSub2API:        "Sub2API",
-	ChannelTypeSuperMind:         "SuperMind",
+	ChannelTypeSuperMind:      "SuperMind",
 	ChannelTypeTaskPlugin:     "Task Plugin",
 	ChannelTypeVLLM:           "vLLM",
 	ChannelTypeSGLang:         "SGLang",

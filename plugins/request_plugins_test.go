@@ -168,11 +168,11 @@ func TestRequestRedactPlugin(t *testing.T) {
 		{name: "not a phone: wrong prefix, sums and longer numbers", categories: `["phone"]`, text: "order 12812345678, 1+23456789, id 2024138123456789"},
 		{
 			name: "id card with a valid check code", categories: `["id_card"]`,
-			text:     "身份证11010519491231002X，备用440306199003071232",
-			redacted: "身份证[REDACTED]，备用[REDACTED]",
+			text:     "\u8eab\u4efd\u8bc111010519491231002X\uff0c\u5907\u7528440306199003071232",
+			redacted: "\u8eab\u4efd\u8bc1[REDACTED]\uff0c\u5907\u7528[REDACTED]",
 			findings: []jsplugin.TransformFinding{{Rule: "id_card", Category: "id_card", Count: 2}},
 		},
-		{name: "not an id card: bad check code", categories: `["id_card"]`, text: "身份证440306199003071233"},
+		{name: "not an id card: bad check code", categories: `["id_card"]`, text: "\u8eab\u4efd\u8bc1440306199003071233"},
 		{
 			name: "bank card passing Luhn, plain and grouped", categories: `["bank_card"]`,
 			text:     "card 6222021234567890128 or 4111 1111 1111 1111",
@@ -877,8 +877,8 @@ func TestContentModerationLongText(t *testing.T) {
 		return text.String()
 	}
 
-	// 2.4 MiB, with letters of one and three bytes in UTF-8.
-	long := strings.Repeat("calm words, 平静 ", mib/8)
+	// 2.4 MiB, with characters of one and three bytes in UTF-8.
+	long := strings.Repeat("calm words, ☀☁ ", mib/8)
 	result := dryRunBuiltIn(t, "content-moderation", config, chat(long))
 	assert.Nil(t, result.Rejected)
 	require.Len(t, inputs, 3)
@@ -985,14 +985,12 @@ func TestBuiltInRequestPluginSamples(t *testing.T) {
 			for _, sample := range samples {
 				langs[sample.Lang]++
 				assert.NotEmpty(t, sample.Name["en"])
-				assert.NotEmpty(t, sample.Name["zh"])
 				assert.Equal(t, "openai", sample.Format)
 			}
-			// One to three samples in each of English and Chinese.
-			assert.Len(t, langs, 2)
+			// One to three samples in English.
+			assert.Len(t, langs, 1)
 			assert.GreaterOrEqual(t, langs["en"], 1)
 			assert.LessOrEqual(t, langs["en"], 3)
-			assert.Equal(t, langs["en"], langs["zh"])
 		})
 	}
 	sample := func(key, lang string) jsplugin.Sample {
@@ -1006,26 +1004,20 @@ func TestBuiltInRequestPluginSamples(t *testing.T) {
 		return jsplugin.Sample{}
 	}
 
-	// The redaction samples carry an email and a phone number in the
-	// request and in the reply.
-	for _, lang := range []string{"en", "zh"} {
-		redact := sample("request-redact", lang)
-		result := runRequestPlugin(t, "request-redact", "ingress", `{}`, jsplugin.TransformRequest{Body: redact.Body})
-		body, _ := applyEffects(t, string(redact.Body), result)
-		assert.Equal(t, 2, strings.Count(gjson.Get(body, "messages.0.content").Str, "[REDACTED]"), lang)
-		reply := runReplyHook(t, "request-redact", `{"replies": true}`, false, true, redact.Reply)
-		assert.Len(t, reply.Masks, 2, lang)
-	}
-	// The filter samples hit the rule its schema shows as an example.
-	for _, lang := range []string{"en", "zh"} {
-		filter := sample("request-filter", lang)
-		pattern := map[string]string{"en": "internal use only", "zh": "仅限内部使用"}[lang]
-		result := runRequestPlugin(t, "request-filter", "ingress", `{"rules": [{"pattern": "`+pattern+`"}]}`, jsplugin.TransformRequest{Body: filter.Body})
-		assert.Equal(t, "reject", result.Action, lang)
-	}
+	// Both the request and the reply contain an email and a phone number.
+	redact := sample("request-redact", "en")
+	result := runRequestPlugin(t, "request-redact", "ingress", `{}`, jsplugin.TransformRequest{Body: redact.Body})
+	body, _ := applyEffects(t, string(redact.Body), result)
+	assert.Equal(t, 2, strings.Count(gjson.Get(body, "messages.0.content").Str, "[REDACTED]"))
+	reply := runReplyHook(t, "request-redact", `{"replies": true}`, false, true, redact.Reply)
+	assert.Len(t, reply.Masks, 2)
+	// The filter sample hits the rule its schema shows as an example.
+	filter := sample("request-filter", "en")
+	result = runRequestPlugin(t, "request-filter", "ingress", `{"rules": [{"pattern": "internal use only"}]}`, jsplugin.TransformRequest{Body: filter.Body})
+	assert.Equal(t, "reject", result.Action)
 	// The reasoning samples have a tool, so the default rules apply.
 	assert.True(t, gjson.GetBytes(sample("auto-reasoning", "en").Body, "tools.0").Exists())
-	assert.Equal(t, "[sample-image]", gjson.GetBytes(sample("image-compress", "zh").Body, "messages.0.content.1").Str)
+	assert.Equal(t, "[sample-image]", gjson.GetBytes(sample("image-compress", "en").Body, "messages.0.content.1").Str)
 	encoded, err := common.Marshal(sample("param-override", "en"))
 	require.NoError(t, err)
 	assert.False(t, gjson.GetBytes(encoded, "reply").Exists())
@@ -1177,7 +1169,7 @@ func onePagePDF(text string) []byte {
 // request text and in the text of its documents; images and files named by
 // id are left alone.
 func TestRequestFilterKeywords(t *testing.T) {
-	config := map[string]any{"keywords": "Forbidden\n秘密"}
+	config := map[string]any{"keywords": "Forbidden\n\u79d8\u5bc6"}
 	result := dryRunBuiltIn(t, "request-filter", config, `{"model":"gpt","messages":[{"role":"user","content":"this is FORBIDDEN"}]}`)
 	require.NotNil(t, result.Rejected)
 	assert.Equal(t, "request_filtered", result.Rejected.Code)
@@ -1190,9 +1182,9 @@ func TestRequestFilterKeywords(t *testing.T) {
 		part string
 		mime string
 	}{
-		"text file":     {fileAttachment("a.txt", "text/plain", []byte("内部秘密")), "text/plain"},
+		"text file":     {fileAttachment("a.txt", "text/plain", []byte("internal \u79d8\u5bc6")), "text/plain"},
 		"PDF":           {fileAttachment("a.pdf", "application/pdf", onePagePDF("Forbidden plan")), "application/pdf"},
-		"Claude text":   {`{"type":"document","source":{"type":"text","media_type":"text/plain","data":"top 秘密"}}`, ""},
+		"Claude text":   {`{"type":"document","source":{"type":"text","media_type":"text/plain","data":"top \u79d8\u5bc6"}}`, ""},
 		"after a match": {fileAttachment("a.txt", "text/plain", []byte("fine")), ""},
 	} {
 		t.Run(name, func(t *testing.T) {

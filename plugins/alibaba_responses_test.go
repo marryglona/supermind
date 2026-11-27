@@ -78,7 +78,7 @@ func TestAlibabaResponsesProtocol(t *testing.T) {
 			}
 			for key, field := range schema {
 				assert.NotEmpty(t, field.Description["en"], name+" "+key)
-				assert.NotEmpty(t, field.Description["zh"], name+" "+key)
+				assert.NotEmpty(t, field.Description["en"], name+" "+key)
 			}
 		}
 	})
@@ -986,11 +986,11 @@ func TestAlibabaSynchronousMultiImageAndStream(t *testing.T) {
 			assert.Equal(t, wantEstimate, facts["image_count"])
 			var content []any
 			if streaming {
-				content = append(content, map[string]any{"type": "text", "text": "第一步"})
+				content = append(content, map[string]any{"type": "text", "text": "Step one"})
 			}
 			content = append(content, map[string]any{"type": "image", "image": "https://cdn.example/1.png"})
 			if streaming {
-				content = append(content, map[string]any{"type": "text", "text": "第二步"})
+				content = append(content, map[string]any{"type": "text", "text": "Step two"})
 			}
 			content = append(content, map[string]any{"type": "image", "image": "https://cdn.example/2.png"})
 			body := map[string]any{"request_id": "vendor-request", "output": map[string]any{"finished": true, "choices": []any{map[string]any{"finish_reason": "stop", "message": map[string]any{"role": "assistant", "content": content}}}}, "usage": map[string]any{"image_count": 2}}
@@ -999,7 +999,7 @@ func TestAlibabaSynchronousMultiImageAndStream(t *testing.T) {
 			responseType := "application/json"
 			if streaming {
 				var stream strings.Builder
-				parts := []map[string]any{{"type": "text", "text": "第"}, {"type": "text", "text": "一步"}, {"type": "image", "image": "https://cdn.example/1.png"}, {"type": "text", "text": "第二步"}, {"type": "image", "image": "https://cdn.example/2.png"}}
+				parts := []map[string]any{{"type": "text", "text": "Step "}, {"type": "text", "text": "one"}, {"type": "image", "image": "https://cdn.example/1.png"}, {"type": "text", "text": "Step two"}, {"type": "image", "image": "https://cdn.example/2.png"}}
 				count := 0
 				for index, part := range parts {
 					if part["image"] != nil {

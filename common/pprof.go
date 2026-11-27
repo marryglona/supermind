@@ -10,7 +10,7 @@ import (
 	"github.com/shirou/gopsutil/cpu"
 )
 
-// Monitor 定时监控cpu使用率，超过阈值输出pprof文件
+// Monitor periodically checks CPU usage and writes a pprof profile when usage exceeds the threshold.
 func Monitor() {
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()

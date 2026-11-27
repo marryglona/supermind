@@ -133,7 +133,7 @@ func Sign(c *gin.Context, req *http.Request, apiKey string) error {
 	return nil
 }
 
-// hmacSHA256 计算 HMAC-SHA256
+// hmacSHA256 computes an HMAC-SHA256 digest.
 func hmacSHA256(key []byte, data []byte) []byte {
 	h := hmac.New(sha256.New, key)
 	h.Write(data)

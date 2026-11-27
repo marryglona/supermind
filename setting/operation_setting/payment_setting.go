@@ -10,9 +10,9 @@ import (
 
 type PaymentSetting struct {
 	AmountOptions  []int           `json:"amount_options"`
-	AmountDiscount map[int]float64 `json:"amount_discount"` // 充值金额对应的折扣，例如 100 元 0.9 表示 100 元充值享受 9 折优惠
+	AmountDiscount map[int]float64 `json:"amount_discount"` // Discounts by top-up amount: 0.9 for 100 yuan means a 10% discount.
 
-	// 易支付签名方式：MD5 使用 EpayKey；RSA 使用商户私钥签名请求、平台公钥验证回调。
+	// Epay signing: MD5 uses EpayKey; RSA signs requests with the merchant's private key and verifies callbacks with the platform's public key.
 	EpaySignType           string `json:"epay_sign_type"`
 	EpayMerchantPrivateKey string `json:"epay_merchant_private_key"`
 	EpayPlatformPublicKey  string `json:"epay_platform_public_key"`
@@ -27,16 +27,16 @@ const (
 	EpayPlatformPublicKeyOptionKey  = "payment_setting.epay_platform_public_key"
 )
 
-// 默认配置
+// Default configuration.
 var paymentSetting = PaymentSetting{
 	AmountOptions:  []int{10, 20, 50, 100, 200, 500},
 	AmountDiscount: map[int]float64{},
-	// 没有保存过签名方式的站点按 MD5 运行，升级后行为不变。
+	// Keep MD5 for sites with no saved signing method so upgrades preserve existing behavior.
 	EpaySignType: EpaySignTypeMD5,
 }
 
 func init() {
-	// 注册到全局配置管理器
+	// Register with the global configuration manager.
 	config.GlobalConfig.Register("payment_setting", &paymentSetting)
 }
 

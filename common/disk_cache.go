@@ -9,19 +9,19 @@ import (
 	"github.com/google/uuid"
 )
 
-// DiskCacheType 磁盘缓存类型
+// DiskCacheType identifies the kind of data stored in a cache file.
 type DiskCacheType string
 
 const (
-	DiskCacheTypeBody DiskCacheType = "body" // 请求体缓存
-	DiskCacheTypeFile DiskCacheType = "file" // 文件数据缓存
+	DiskCacheTypeBody DiskCacheType = "body" // Request body cache.
+	DiskCacheTypeFile DiskCacheType = "file" // File data cache.
 )
 
-// 统一的缓存目录名
+// Shared cache directory name.
 const diskCacheDir = "supermind-body-cache"
 
-// GetDiskCacheDir 获取统一的磁盘缓存目录
-// 注意：每次调用都会重新计算，以响应配置变化
+// GetDiskCacheDir returns the shared disk cache directory.
+// Recompute it on each call to pick up configuration changes.
 func GetDiskCacheDir() string {
 	cachePath := GetDiskCachePath()
 	if cachePath == "" {
@@ -30,15 +30,14 @@ func GetDiskCacheDir() string {
 	return filepath.Join(cachePath, diskCacheDir)
 }
 
-// EnsureDiskCacheDir 确保缓存目录存在
+// EnsureDiskCacheDir creates the cache directory if needed.
 func EnsureDiskCacheDir() error {
 	dir := GetDiskCacheDir()
 	return os.MkdirAll(dir, 0750)
 }
 
-// CreateDiskCacheFile 创建磁盘缓存文件
-// cacheType: 缓存类型（body/file）
-// 返回文件路径和文件句柄
+// CreateDiskCacheFile creates a disk cache file for the specified cache type (body or file).
+// It returns the path and the open file.
 func CreateDiskCacheFile(cacheType DiskCacheType) (string, *os.File, error) {
 	if err := EnsureDiskCacheDir(); err != nil {
 		return "", nil, fmt.Errorf("failed to create cache directory: %w", err)
@@ -56,8 +55,7 @@ func CreateDiskCacheFile(cacheType DiskCacheType) (string, *os.File, error) {
 	return filePath, file, nil
 }
 
-// WriteDiskCacheFile 写入数据到磁盘缓存文件
-// 返回文件路径
+// WriteDiskCacheFile writes data to a cache file and returns its path.
 func WriteDiskCacheFile(cacheType DiskCacheType, data []byte) (string, error) {
 	filePath, file, err := CreateDiskCacheFile(cacheType)
 	if err != nil {
@@ -79,21 +77,20 @@ func WriteDiskCacheFile(cacheType DiskCacheType, data []byte) (string, error) {
 	return filePath, nil
 }
 
-// WriteDiskCacheFileString 写入字符串到磁盘缓存文件
+// WriteDiskCacheFileString writes a string to a disk cache file.
 func WriteDiskCacheFileString(cacheType DiskCacheType, data string) (string, error) {
 	return WriteDiskCacheFile(cacheType, []byte(data))
 }
 
-// CleanupOldDiskCacheFiles 清理旧的缓存文件
-// maxAge: 文件最大存活时间
-// 注意：此函数只删除文件，不更新统计（因为无法知道每个文件的原始大小）
+// CleanupOldDiskCacheFiles removes cache files older than maxAge.
+// It only deletes files; their original sizes are unavailable for updating statistics.
 func CleanupOldDiskCacheFiles(maxAge time.Duration) error {
 	dir := GetDiskCacheDir()
 
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return nil // 目录不存在，无需清理
+			return nil // Nothing to clean up if the directory does not exist.
 		}
 		return err
 	}
@@ -108,8 +105,8 @@ func CleanupOldDiskCacheFiles(maxAge time.Duration) error {
 			continue
 		}
 		if now.Sub(info.ModTime()) > maxAge {
-			// 注意：后台清理任务删除文件时，由于无法得知原始 base64Size，
-			// 只能按磁盘文件大小扣减。这在目前 base64 存储模式下是准确的。
+			// Background cleanup does not know the original base64Size. The on-disk size is
+			// accurate as long as the file stores the base64 data itself.
 			if err := os.Remove(filepath.Join(dir, entry.Name())); err == nil {
 				DecrementDiskFiles(info.Size())
 			}
@@ -118,7 +115,7 @@ func CleanupOldDiskCacheFiles(maxAge time.Duration) error {
 	return nil
 }
 
-// ShouldUseDiskCache 判断是否应该使用磁盘缓存
+// ShouldUseDiskCache reports whether the data should be cached on disk.
 func ShouldUseDiskCache(dataSize int64) bool {
 	if !IsDiskCacheEnabled() {
 		return false

@@ -51,7 +51,7 @@ func MigrateSensitiveWords() error {
 		}
 		if words := sensitiveWordLines(values["SensitiveWords"]); words != "" {
 			enabled := values["CheckSensitiveEnabled"] == "true" && values["CheckSensitiveOnPromptEnabled"] == "true"
-			name = sensitiveWordInstanceName()
+			name = "Sensitive words"
 			if err := addSensitiveWordInstance(tx, name, words, enabled); err != nil {
 				return err
 			}
@@ -86,13 +86,6 @@ func sensitiveWordLines(value string) string {
 		}
 	}
 	return strings.Join(words, "\n")
-}
-
-func sensitiveWordInstanceName() string {
-	if language := strings.ToLower(strings.TrimSpace(common.DefaultLanguage)); language != "" && !strings.HasPrefix(language, "zh") {
-		return "Sensitive words"
-	}
-	return "敏感词"
 }
 
 // addSensitiveWordInstance appends the instance to the saved instance list.

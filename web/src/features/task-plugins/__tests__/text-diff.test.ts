@@ -31,11 +31,11 @@ test('an address or number replaced in a sentence shows as one change', () => {
 })
 
 test('Chinese text is compared one character at a time', () => {
-  expect(diffText('手机 138 1234 5678，谢谢', '手机 [电话]，谢谢')).toEqual([
-    { kind: 'same', text: '手机 ' },
+  expect(diffText('\u624b\u673a 138 1234 5678，\u8c22\u8c22', '\u624b\u673a [\u7535\u8bdd]，\u8c22\u8c22')).toEqual([
+    { kind: 'same', text: '\u624b\u673a ' },
     { kind: 'removed', text: '138 1234 5678' },
-    { kind: 'added', text: '[电话]' },
-    { kind: 'same', text: '，谢谢' },
+    { kind: 'added', text: '[\u7535\u8bdd]' },
+    { kind: 'same', text: '，\u8c22\u8c22' },
   ])
 })
 

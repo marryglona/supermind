@@ -18,7 +18,7 @@ import (
 
 // return image.Config, format, clean base64 string, error
 func DecodeBase64ImageData(base64String string) (image.Config, string, string, error) {
-	// 去除base64数据的URL前缀（如果有）
+	// Strip the data URL prefix, if present.
 	if idx := strings.Index(base64String, ","); idx != -1 {
 		base64String = base64String[idx+1:]
 	}
@@ -27,14 +27,14 @@ func DecodeBase64ImageData(base64String string) (image.Config, string, string, e
 		return image.Config{}, "", "", errors.New("base64 string is empty")
 	}
 
-	// 将base64字符串解码为字节切片
+	// Decode the base64 string to bytes.
 	decodedData, err := base64.StdEncoding.DecodeString(base64String)
 	if err != nil {
 		fmt.Println(common.LogText("Error: Failed to decode base64 string"))
 		return image.Config{}, "", "", fmt.Errorf("failed to decode base64 string: %s", err.Error())
 	}
 
-	// 创建一个bytes.Buffer用于存储解码后的数据
+	// Wrap the decoded data in a bytes.Buffer.
 	reader := bytes.NewReader(decodedData)
 	config, format, err := getImageConfig(reader)
 	return config, format, base64String, err
@@ -65,7 +65,7 @@ func DecodeBase64FileData(base64String string) (string, string, error) {
 	return mimeType, base64String, nil
 }
 
-// GetImageFromUrl 获取图片的类型和base64编码的数据
+// GetImageFromUrl returns the image type and base64-encoded data.
 func GetImageFromUrl(url string) (mimeType string, data string, err error) {
 	resp, err := DoDownloadRequest(url)
 	if err != nil {
@@ -123,7 +123,7 @@ func getImageConfig(reader io.Reader) (image.Config, string, error) {
 		return image.Config{}, "", fmt.Errorf("failed to read image data: %w", readErr)
 	}
 
-	// 读取图片的头部信息来获取图片尺寸
+	// Read the image dimensions from its header.
 	config, format, err := image.DecodeConfig(bytes.NewReader(data))
 	if err == nil {
 		return config, format, nil

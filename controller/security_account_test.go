@@ -465,7 +465,7 @@ func TestSecurityAccountLongUnicodePasswordAndSessionRotation(t *testing.T) {
 	require.NoError(t, err)
 	otherIdentity, err := service.ParseAccessToken(other.AccessToken)
 	require.NoError(t, err)
-	password := strings.Repeat("安全🔒 ", 24)
+	password := strings.Repeat("☀★🔒 ", 24)
 	proof := issueSecurityEnrollmentProof(t, identity, service.VerificationOperation{Scope: service.VerificationScopePasswordChange}, service.VerificationMethodPassword)
 	body, err := common.Marshal(map[string]string{"password": password, "original_password": "enrollment-password"})
 	require.NoError(t, err)
@@ -500,8 +500,8 @@ func TestSecurityAccountPasswordPolicyAndHashCompatibility(t *testing.T) {
 	}{
 		{"common password accepted", "password123", true},
 		{"short", "seven77", false},
-		{"too long", strings.Repeat("界", 129), false},
-		{"long Unicode", strings.Repeat("界🔒 ", 40), true},
+		{"too long", strings.Repeat("★", 129), false},
+		{"long Unicode", strings.Repeat("★🔒 ", 40), true},
 		{"whitespace preserved", "    phrase with whitespace    ", true},
 	} {
 		t.Run(test.name, func(t *testing.T) {

@@ -17,10 +17,10 @@ const (
 	BillingSourceSubscription = "subscription"
 )
 
-// PreConsumeBilling 根据用户计费偏好创建 BillingSession 并执行预扣费。
-// 会话存储在 relayInfo.Billing 上，供后续 Settle / Refund 使用。
-// 会话已存在时（任务重试换到另一个渠道）把预扣补到 preConsumedQuota，
-// 和首次预扣一样必须由余额覆盖。
+// PreConsumeBilling creates a billing session based on the user's funding preference and reserves quota.
+// It stores the session on relayInfo.Billing for settlement or refund.
+// When a task retries on another channel, it tops up the existing reservation to preConsumedQuota.
+// The balance must cover the increase, just as it must cover the initial reservation.
 func PreConsumeBilling(c *gin.Context, preConsumedQuota int, relayInfo *relaycommon.RelayInfo) *types.SuperMindError {
 	if relayInfo != nil && relayInfo.QuotaClamp != nil {
 		return types.NewErrorWithStatusCode(
@@ -57,11 +57,11 @@ func PreConsumeBilling(c *gin.Context, preConsumedQuota int, relayInfo *relaycom
 }
 
 // ---------------------------------------------------------------------------
-// SettleBilling — 后结算辅助函数
+// SettleBilling: final settlement
 // ---------------------------------------------------------------------------
 
-// SettleBilling 执行计费结算。如果 RelayInfo 上有 BillingSession 则通过 session 结算，
-// 否则回退到旧的 PostConsumeQuota 路径（兼容按次计费等场景）。
+// SettleBilling settles through the BillingSession on RelayInfo when present.
+// Otherwise it uses the legacy PostConsumeQuota path, including for per-request billing.
 func SettleBilling(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, actualQuota int) error {
 	if relayInfo.Billing != nil {
 		preConsumed := relayInfo.Billing.GetPreConsumedQuota()
@@ -89,7 +89,7 @@ func SettleBilling(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, actualQuo
 			return err
 		}
 
-		// 发送额度通知（订阅计费使用订阅剩余额度）
+		// Send a quota notification using the remaining subscription quota for subscription billing.
 		if actualQuota != 0 {
 			if relayInfo.BillingSource == BillingSourceSubscription {
 				checkAndSendSubscriptionQuotaNotify(relayInfo)
@@ -100,7 +100,7 @@ func SettleBilling(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, actualQuo
 		return nil
 	}
 
-	// 回退：无 BillingSession 时使用旧路径
+	// Use the legacy path when there is no BillingSession.
 	quotaDelta := actualQuota - relayInfo.FinalPreConsumedQuota
 	if quotaDelta != 0 {
 		return PostConsumeQuota(relayInfo, quotaDelta, relayInfo.FinalPreConsumedQuota, true)

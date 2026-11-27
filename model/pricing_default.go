@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// 简化的供应商映射规则
+// Default model name patterns and their vendors.
 var defaultVendorRules = map[string]string{
 	"gpt":      "OpenAI",
 	"dall-e":   "OpenAI",
@@ -16,60 +16,60 @@ var defaultVendorRules = map[string]string{
 	"gemini":   "Google",
 	"moonshot": "Moonshot",
 	"kimi":     "Moonshot",
-	"chatglm":  "智谱",
-	"glm-":     "智谱",
-	"qwen":     "阿里巴巴",
+	"chatglm":  "Zhipu",
+	"glm-":     "Zhipu",
+	"qwen":     "Alibaba",
 	"deepseek": "DeepSeek",
 	"abab":     "MiniMax",
 	"minimax":  "MiniMax",
-	"ernie":    "百度",
-	"spark":    "讯飞",
-	"hunyuan":  "腾讯",
+	"ernie":    "Baidu",
+	"spark":    "iFlytek",
+	"hunyuan":  "Tencent",
 	"command":  "Cohere",
 	"@cf/":     "Cloudflare",
 	"360":      "360",
-	"yi":       "零一万物",
+	"yi":       "01.AI",
 	"jina":     "Jina",
 	"mistral":  "Mistral",
 	"grok":     "xAI",
 	"llama":    "Meta",
-	"doubao":   "字节跳动",
-	"kling":    "快手",
-	"jimeng":   "即梦",
+	"doubao":   "ByteDance",
+	"kling":    "Kuaishou",
+	"jimeng":   "Jimeng",
 	"vidu":     "Vidu",
 }
 
-// 供应商默认图标映射
+// Default vendor icons.
 var defaultVendorIcons = map[string]string{
-	"OpenAI":     "OpenAI",
-	"Anthropic":  "Claude.Color",
-	"Google":     "Gemini.Color",
-	"Moonshot":   "Moonshot",
-	"智谱":         "Zhipu.Color",
-	"阿里巴巴":       "Qwen.Color",
-	"DeepSeek":   "DeepSeek.Color",
-	"MiniMax":    "Minimax.Color",
-	"百度":         "Wenxin.Color",
-	"讯飞":         "Spark.Color",
-	"腾讯":         "Hunyuan.Color",
-	"Cohere":     "Cohere.Color",
-	"Cloudflare": "Cloudflare.Color",
-	"360":        "Ai360.Color",
-	"零一万物":       "Yi.Color",
-	"Jina":       "Jina",
-	"Mistral":    "Mistral.Color",
-	"xAI":        "XAI",
-	"Meta":       "Ollama",
-	"字节跳动":       "Doubao.Color",
-	"快手":         "Kling.Color",
-	"即梦":         "Jimeng.Color",
-	"Vidu":       "Vidu",
-	"微软":         "AzureAI",
-	"Microsoft":  "AzureAI",
-	"Azure":      "AzureAI",
+	"OpenAI":       "OpenAI",
+	"Anthropic":    "Claude.Color",
+	"Google":       "Gemini.Color",
+	"Moonshot":     "Moonshot",
+	"Zhipu":        "Zhipu.Color",
+	"Alibaba":      "Qwen.Color",
+	"DeepSeek":     "DeepSeek.Color",
+	"MiniMax":      "Minimax.Color",
+	"Baidu":        "Wenxin.Color",
+	"iFlytek":      "Spark.Color",
+	"Tencent":      "Hunyuan.Color",
+	"Cohere":       "Cohere.Color",
+	"Cloudflare":   "Cloudflare.Color",
+	"360":          "Ai360.Color",
+	"01.AI":        "Yi.Color",
+	"Jina":         "Jina",
+	"Mistral":      "Mistral.Color",
+	"xAI":          "XAI",
+	"Meta":         "Ollama",
+	"ByteDance":    "Doubao.Color",
+	"Kuaishou":     "Kling.Color",
+	"Jimeng":       "Jimeng.Color",
+	"Vidu":         "Vidu",
+	"\u5fae\u8f6f": "AzureAI", // Legacy name for Microsoft.
+	"Microsoft":    "AzureAI",
+	"Azure":        "AzureAI",
 }
 
-// initDefaultVendorMapping 简化的默认供应商映射
+// initDefaultVendorMapping infers a vendor for models without metadata.
 func initDefaultVendorMapping(metaMap map[string]*Model, vendorMap map[int]*Vendor, enableAbilities []AbilityWithChannel) {
 	patterns := make([]string, 0, len(defaultVendorRules))
 	for pattern := range defaultVendorRules {
@@ -87,7 +87,7 @@ func initDefaultVendorMapping(metaMap map[string]*Model, vendorMap map[int]*Vend
 			continue
 		}
 
-		// 匹配供应商
+		// Match the model name against the vendor patterns.
 		vendorID := 0
 		modelLower := strings.ToLower(modelName)
 		for _, pattern := range patterns {
@@ -98,7 +98,7 @@ func initDefaultVendorMapping(metaMap map[string]*Model, vendorMap map[int]*Vend
 			}
 		}
 
-		// 创建模型元数据
+		// Create display metadata for the model.
 		metaMap[modelName] = &Model{
 			ModelName: modelName,
 			VendorID:  vendorID,
@@ -125,21 +125,41 @@ var defaultVendorDisplayIDs = map[string]int{
 	"OpenAI":     -1012,
 	"Vidu":       -1013,
 	"xAI":        -1014,
-	"即梦":         -1015,
-	"字节跳动":       -1016,
-	"快手":         -1017,
-	"智谱":         -1018,
-	"百度":         -1019,
-	"腾讯":         -1020,
-	"讯飞":         -1021,
-	"阿里巴巴":       -1022,
-	"零一万物":       -1023,
+	"Jimeng":     -1015,
+	"ByteDance":  -1016,
+	"Kuaishou":   -1017,
+	"Zhipu":      -1018,
+	"Baidu":      -1019,
+	"Tencent":    -1020,
+	"iFlytek":    -1021,
+	"Alibaba":    -1022,
+	"01.AI":      -1023,
+}
+
+// Older installations may have stored these vendor names in Chinese.
+var legacyVendorNames = map[string]string{
+	"Zhipu":     "\u667a\u8c31",
+	"Alibaba":   "\u963f\u91cc\u5df4\u5df4",
+	"Baidu":     "\u767e\u5ea6",
+	"iFlytek":   "\u8baf\u98de",
+	"Tencent":   "\u817e\u8baf",
+	"01.AI":     "\u96f6\u4e00\u4e07\u7269",
+	"ByteDance": "\u5b57\u8282\u8df3\u52a8",
+	"Kuaishou":  "\u5feb\u624b",
+	"Jimeng":    "\u5373\u68a6",
 }
 
 func getDisplayVendor(vendorName string, vendorMap map[int]*Vendor) int {
 	for id, vendor := range vendorMap {
 		if strings.EqualFold(vendor.Name, vendorName) {
 			return id
+		}
+	}
+	if legacyName, ok := legacyVendorNames[vendorName]; ok {
+		for id, vendor := range vendorMap {
+			if vendor.Name == legacyName {
+				return id
+			}
 		}
 	}
 	id := defaultVendorDisplayIDs[vendorName]
@@ -150,7 +170,7 @@ func getDisplayVendor(vendorName string, vendorMap map[int]*Vendor) int {
 	return id
 }
 
-// 获取供应商默认图标
+// getDefaultVendorIcon returns the default icon for a vendor.
 func getDefaultVendorIcon(vendorName string) string {
 	if icon, exists := defaultVendorIcons[vendorName]; exists {
 		return icon

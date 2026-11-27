@@ -41,7 +41,7 @@ describe('splitWords', () => {
   })
 
   test('segments CJK without spaces via Intl.Segmenter', () => {
-    const value = '你好世界'
+    const value = '\u4f60\u597d\u4e16\u754c'
     const parts = splitWords(value)
     expect(parts.join('')).toBe(value)
     expect(parts.length).toBeGreaterThan(1)

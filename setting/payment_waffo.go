@@ -23,7 +23,7 @@ var (
 	WaffoMinTopUp              int     = 1
 )
 
-// GetWaffoPayMethods 从 options 读取 Waffo 支付方式配置
+// GetWaffoPayMethods reads the Waffo payment methods from the saved options.
 func GetWaffoPayMethods() []constant.WaffoPayMethod {
 	common.OptionMapRWMutex.RLock()
 	jsonStr := common.OptionMap["WaffoPayMethods"]
@@ -45,7 +45,7 @@ func copyDefaultWaffoPayMethods() []constant.WaffoPayMethod {
 	return cp
 }
 
-// WaffoPayMethods2JsonString 将默认 WaffoPayMethods 序列化为 JSON 字符串（供 InitOptionMap 使用）
+// WaffoPayMethods2JsonString serializes the default WaffoPayMethods as JSON for InitOptionMap.
 func WaffoPayMethods2JsonString() string {
 	jsonBytes, err := common.Marshal(constant.DefaultWaffoPayMethods)
 	if err != nil {

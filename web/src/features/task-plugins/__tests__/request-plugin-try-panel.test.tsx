@@ -377,7 +377,7 @@ test("a plugin's own samples show by name, and the one picked runs in its format
     ...plugin,
     samples: [
       {
-        name: { en: 'Support chat', zh: '客服对话' },
+        name: { en: 'Support chat', ru: 'Чат поддержки' },
         lang: 'en',
         format: 'openai',
         body: {
@@ -401,10 +401,10 @@ test("a plugin's own samples show by name, and the one picked runs in its format
         },
       },
       {
-        name: { zh: '中文示例' },
-        lang: 'zh',
+        name: { ru: 'Пример на русском' },
+        lang: 'ru',
         format: 'openai',
-        body: { messages: [{ role: 'user', content: '我的手机号' }] },
+        body: { messages: [{ role: 'user', content: 'My mobile number' }] },
       },
     ],
   })

@@ -45,6 +45,9 @@ import type {
   AdjustedSyncPrice,
 } from './upstream-price-adjustment'
 
+const LEGACY_OFFICIAL_CHANNEL_NAME = '\u5b98\u65b9\u500d\u7387\u9884\u8bbe'
+const LEGACY_MODELS_DEV_PRESET_NAME = 'models.dev \u4ef7\u683c\u9884\u8bbe'
+
 export type PricingSourceSelection = { model: string; source: string }
 export type PricingSourceSelections = Record<string, string>
 
@@ -54,13 +57,17 @@ export function getUpstreamDisplayName(
 ): string {
   if (
     sourceName === OFFICIAL_CHANNEL_NAME ||
-    sourceName === `${OFFICIAL_CHANNEL_NAME}(${OFFICIAL_CHANNEL_ID})`
+    sourceName === `${OFFICIAL_CHANNEL_NAME}(${OFFICIAL_CHANNEL_ID})` ||
+    sourceName === LEGACY_OFFICIAL_CHANNEL_NAME ||
+    sourceName === `${LEGACY_OFFICIAL_CHANNEL_NAME}(${OFFICIAL_CHANNEL_ID})`
   ) {
     return t('Official pricing preset')
   }
   if (
     sourceName === MODELS_DEV_PRESET_NAME ||
-    sourceName === `${MODELS_DEV_PRESET_NAME}(${MODELS_DEV_PRESET_ID})`
+    sourceName === `${MODELS_DEV_PRESET_NAME}(${MODELS_DEV_PRESET_ID})` ||
+    sourceName === LEGACY_MODELS_DEV_PRESET_NAME ||
+    sourceName === `${LEGACY_MODELS_DEV_PRESET_NAME}(${MODELS_DEV_PRESET_ID})`
   ) {
     return t('models.dev pricing preset')
   }

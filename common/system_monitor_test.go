@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// newTestContainerUsage 在临时目录中构造 cgroup 文件，避免依赖运行环境的真实 cgroup。
+// newTestContainerUsage builds cgroup files in a temporary directory, independent of the host's cgroups.
 func newTestContainerUsage(t *testing.T, schedulableCPUs float64, files map[string]string) *containerUsage {
 	t.Helper()
 	root := t.TempDir()
@@ -40,7 +40,7 @@ func TestContainerCPUSaturation(t *testing.T) {
 			schedulableCPUs: 4,
 			files:           map[string]string{"cpu.max": "200000 100000\n", "cpu.stat": "usage_usec 1000000\nuser_usec 900000\n"},
 			usageFile:       "cpu.stat",
-			usageAfter:      "usage_usec 6000000\n", // 5 秒用 1 核，配额 2 核
+			usageAfter:      "usage_usec 6000000\n", // One core used over five seconds, with a two-core quota.
 			want:            50,
 		},
 		{
@@ -48,7 +48,7 @@ func TestContainerCPUSaturation(t *testing.T) {
 			schedulableCPUs: 4,
 			files:           map[string]string{"cpu.max": "50000 100000\n", "cpu.stat": "usage_usec 1000000\n"},
 			usageFile:       "cpu.stat",
-			usageAfter:      "usage_usec 3500000\n", // 5 秒用 0.5 核，配额 0.5 核
+			usageAfter:      "usage_usec 3500000\n", // Half a core used over five seconds, with a half-core quota.
 			want:            100,
 		},
 		{
@@ -56,7 +56,7 @@ func TestContainerCPUSaturation(t *testing.T) {
 			schedulableCPUs: 1,
 			files:           map[string]string{"cpu.max": "200000 100000\n", "cpu.stat": "usage_usec 1000000\n"},
 			usageFile:       "cpu.stat",
-			usageAfter:      "usage_usec 6000000\n", // cpuset 只有 1 核，已打满
+			usageAfter:      "usage_usec 6000000\n", // The single core in the cpuset is saturated.
 			want:            100,
 		},
 		{
@@ -68,7 +68,7 @@ func TestContainerCPUSaturation(t *testing.T) {
 				"cpuacct/cpuacct.usage": "1000000000\n",
 			},
 			usageFile:  "cpuacct/cpuacct.usage",
-			usageAfter: "11000000000\n", // 纳秒：5 秒用 2 核
+			usageAfter: "11000000000\n", // Nanoseconds: two cores used over five seconds.
 			want:       100,
 		},
 	}
@@ -77,7 +77,7 @@ func TestContainerCPUSaturation(t *testing.T) {
 			usage := newTestContainerUsage(t, tt.schedulableCPUs, tt.files)
 			base := time.Date(2026, 9, 11, 3, 0, 0, 0, time.UTC)
 			_, ok := usage.cpuSaturation(base)
-			assert.False(t, ok, "首次采样只建立基线")
+			assert.False(t, ok, "the first sample only establishes a baseline")
 
 			writeTestCgroupFile(t, filepath.Join(usage.cgroupRoot, tt.usageFile), tt.usageAfter)
 			got, ok := usage.cpuSaturation(base.Add(5 * time.Second))
@@ -102,7 +102,7 @@ func TestContainerCPUSaturationFallsBackWithoutQuota(t *testing.T) {
 			base := time.Date(2026, 9, 11, 3, 0, 0, 0, time.UTC)
 			usage.cpuSaturation(base)
 			_, ok := usage.cpuSaturation(base.Add(5 * time.Second))
-			assert.False(t, ok, "没有配额时交由调用方回退宿主机口径")
+			assert.False(t, ok, "without a quota the caller should fall back to host metrics")
 		})
 	}
 }
@@ -183,7 +183,7 @@ func TestContainerMemoryUsageFallsBackWhenUnavailable(t *testing.T) {
 				writeTestCgroupFile(t, filepath.Join(usage.cgroupRoot, "memory.stat"), tt.stat)
 			}
 			_, ok := usage.memoryUsage()
-			assert.False(t, ok, "拿不到可信工作集时交由调用方回退宿主机口径")
+			assert.False(t, ok, "without a reliable working set the caller should fall back to host metrics")
 		})
 	}
 }
@@ -199,8 +199,8 @@ func TestSystemOverloadRequiresConsecutiveSamples(t *testing.T) {
 		{usage: 95, wantOverload: false},
 		{usage: 95, wantOverload: true},
 		{usage: 95, wantOverload: true},
-		{usage: 50, wantOverload: false}, // 回落即恢复
-		{usage: 95, wantOverload: false}, // 重新累计
+		{usage: 50, wantOverload: false}, // Recover as soon as usage drops.
+		{usage: 95, wantOverload: false}, // Start counting again.
 		{usage: 95, wantOverload: false},
 		{usage: 95, wantOverload: true},
 	}

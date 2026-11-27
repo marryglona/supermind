@@ -35,8 +35,8 @@ func newGormLogger(w io.Writer) logger.Interface {
 		common.SysError(common.LogText("invalid SQL_SLOW_THRESHOLD_MS %d (allowed 0-%d, 0 disables slow query log), using default %d", slowThresholdMs, maxSlowThresholdMs, defaultSlowThresholdMs))
 		slowThresholdMs = defaultSlowThresholdMs
 	}
-	// 在 Writer 层脱敏而非包装 logger.Interface:后者会让 gorm 的 FileWithLineNum
-	// 把所有 SQL 日志的调用点归因到包装层自身,且需转发 ParamsFilter 类型断言。
+	// Redact at the writer: wrapping logger.Interface would make GORM's FileWithLineNum report the
+	// wrapper as the caller for every SQL log and require forwarding the ParamsFilter type assertion.
 	return logger.New(&sanitizedLogWriter{delegate: log.New(w, "\r\n", log.LstdFlags)}, logger.Config{
 		SlowThreshold:             time.Duration(slowThresholdMs) * time.Millisecond,
 		LogLevel:                  logger.Warn,
@@ -46,8 +46,8 @@ func newGormLogger(w io.Writer) logger.Interface {
 	})
 }
 
-// ParameterizedQueries 只过滤 SQL 字符串,驱动错误消息(如 MySQL 1062)同样会
-// 内联数据值,在这里收敛为错误码;DEBUG=true 保留原文。
+// ParameterizedQueries only filters the SQL. Driver errors (such as MySQL 1062) can also contain
+// data values, so keep only the error code unless DEBUG=true.
 type sanitizedLogWriter struct {
 	delegate *log.Logger
 }
@@ -63,8 +63,8 @@ func (s *sanitizedLogWriter) Printf(format string, args ...any) {
 	s.delegate.Printf(format, args...)
 }
 
-// 只收敛数据库服务端生成的驱动错误(消息可能内联数据值);网络/上下文等
-// 其它错误不含查询数据,原样保留以便排障。
+// Redact server-generated driver errors because they may contain data values. Preserve other
+// errors, such as network and context errors, for troubleshooting.
 func sanitizeDBError(err error) error {
 	var mysqlErr *mysql.MySQLError
 	if errors.As(err, &mysqlErr) {
@@ -72,8 +72,8 @@ func sanitizeDBError(err error) error {
 	}
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) {
-		// 08P01 是 PgBouncer 对同连接重名 Parse 的 FATAL,42P05 是原生 PostgreSQL 的
-		// duplicate_prepared_statement;都指向预处理语句与事务池代理不兼容。
+		// PgBouncer returns FATAL 08P01 for a duplicate Parse name on one connection. PostgreSQL returns
+		// 42P05 (duplicate_prepared_statement). Both indicate a prepared statement conflict with transaction pooling.
 		if pgErr.Code == "08P01" || pgErr.Code == "42P05" {
 			return fmt.Errorf("postgres error SQLSTATE %s: prepared statement conflict with a transaction-pooling proxy (PgBouncer/Neon/Supabase); other clients sharing this database must disable prepared statements, or upgrade PgBouncer to >=1.21 with max_prepared_statements enabled", pgErr.Code)
 		}

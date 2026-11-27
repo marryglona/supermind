@@ -8,7 +8,7 @@ import (
 	"unsafe"
 )
 
-// GetDiskSpaceInfo 获取缓存目录所在磁盘的空间信息 (Windows)
+// GetDiskSpaceInfo reports disk space on the volume containing the cache directory on Windows.
 func GetDiskSpaceInfo() DiskSpaceInfo {
 	cachePath := GetDiskCachePath()
 	if cachePath == "" {

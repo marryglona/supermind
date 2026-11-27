@@ -18,7 +18,7 @@ func applyUsagePostProcessing(info *relaycommon.RelayInfo, usage *dto.Usage, res
 			usage.PromptTokensDetails.CachedTokens = usage.PromptCacheHitTokens
 		}
 	case constant.ChannelTypeZhipu_v4:
-		// 智普的cached_tokens在标准位置: usage.prompt_tokens_details.cached_tokens
+		// Zhipu reports cached_tokens at the standard usage.prompt_tokens_details.cached_tokens path.
 		if usage.PromptTokensDetails.CachedTokens == 0 {
 			if usage.InputTokensDetails != nil && usage.InputTokensDetails.CachedTokens > 0 {
 				usage.PromptTokensDetails.CachedTokens = usage.InputTokensDetails.CachedTokens
@@ -29,7 +29,7 @@ func applyUsagePostProcessing(info *relaycommon.RelayInfo, usage *dto.Usage, res
 			}
 		}
 	case constant.ChannelTypeMoonshot:
-		// Moonshot的cached_tokens在非标准位置: choices[].usage.cached_tokens
+		// Moonshot reports cached_tokens under choices[].usage.cached_tokens instead.
 		if usage.PromptTokensDetails.CachedTokens == 0 {
 			if usage.InputTokensDetails != nil && usage.InputTokensDetails.CachedTokens > 0 {
 				usage.PromptTokensDetails.CachedTokens = usage.InputTokensDetails.CachedTokens
@@ -81,8 +81,8 @@ func extractCachedTokensFromBody(body []byte) (int, bool) {
 	return 0, false
 }
 
-// extractMoonshotCachedTokensFromBody 从Moonshot的非标准位置提取cached_tokens
-// Moonshot的流式响应格式: {"choices":[{"usage":{"cached_tokens":111}}]}
+// extractMoonshotCachedTokensFromBody reads cached_tokens from Moonshot's nonstandard location.
+// Example streaming response: {"choices":[{"usage":{"cached_tokens":111}}]}.
 func extractMoonshotCachedTokensFromBody(body []byte) (int, bool) {
 	if len(body) == 0 {
 		return 0, false
@@ -100,7 +100,7 @@ func extractMoonshotCachedTokensFromBody(body []byte) (int, bool) {
 		return 0, false
 	}
 
-	// 遍历choices查找cached_tokens
+	// Search the choices for cached_tokens.
 	for _, choice := range payload.Choices {
 		if choice.Usage.CachedTokens != nil && *choice.Usage.CachedTokens > 0 {
 			return *choice.Usage.CachedTokens, true
@@ -110,7 +110,7 @@ func extractMoonshotCachedTokensFromBody(body []byte) (int, bool) {
 	return 0, false
 }
 
-// extractLlamaCachedTokensFromBody 从llama.cpp的非标准位置提取cache_n
+// extractLlamaCachedTokensFromBody reads cache_n from llama.cpp's nonstandard location.
 func extractLlamaCachedTokensFromBody(body []byte) (int, bool) {
 	if len(body) == 0 {
 		return 0, false

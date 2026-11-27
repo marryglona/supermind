@@ -17,7 +17,7 @@ var Logo = ""
 var TopUpLink = ""
 
 var QuotaPerUnit = 500 * 1000.0 // $0.002 / 1K tokens
-// 保留旧变量以兼容历史逻辑，实际展示由 general_setting.quota_display_type 控制
+// Retained for compatibility. general_setting.quota_display_type controls the display.
 var DisplayInCurrencyEnabled = true
 var DisplayTokenStatEnabled = true
 var DrawingEnabled = true
@@ -68,8 +68,8 @@ var TelegramOAuthEnabled = false
 var TurnstileCheckEnabled = false
 var RegisterEnabled = true
 
-var EmailDomainRestrictionEnabled = false // 是否启用邮箱域名限制
-var EmailAliasRestrictionEnabled = false  // 是否启用邮箱别名限制
+var EmailDomainRestrictionEnabled = false // Whether to restrict email domains.
+var EmailAliasRestrictionEnabled = false  // Whether to restrict email aliases.
 var EmailDomainWhitelist = []string{
 	"gmail.com",
 	"163.com",
@@ -134,8 +134,8 @@ const (
 	NodeNameSourceHostname = "hostname"
 )
 
-// NodeName 节点名称，优先从 NODE_NAME 环境变量读取，未配置时回退主机名。
-// 用于审计日志和后台任务中标识节点身份；多实例部署时建议显式配置稳定 NODE_NAME。
+// NodeName identifies the node in audit logs and background tasks. It defaults to the hostname
+// when NODE_NAME is unset. Set a stable NODE_NAME for each instance in multi-instance deployments.
 var NodeName = ""
 
 // NodeNameSource records how NodeName was chosen so future instance-management

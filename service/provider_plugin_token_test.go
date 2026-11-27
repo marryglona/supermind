@@ -40,7 +40,7 @@ export const meta = {apiVersion: 1, key: "%KEY%", name: "Check", version: "1.0.0
   relay: [{incoming_path: "/v1/chat/completions", upstream_path: "/chat"}]};
 export function checkKey(ctx, key) {
   if (key.startsWith("good")) return;
-  if (key === "localized") return {error: {en: "The key is malformed", "zh-CN": "密钥格式错误"}};
+  if (key === "localized") return {error: {en: "The key is malformed", "zh-CN": "\u5bc6\u94a5\u683c\u5f0f\u9519\u8bef"}};
   if (key === "throws") throw new Error("checker crashed");
   return {error: "bad key " + key + " for " + ctx.config.region};
 }
@@ -223,8 +223,8 @@ func TestGapsCheckPluginKeys(t *testing.T) {
 		{name: "a stored line next to a new bad one", key: "bad-1\nbad-2", stored: "bad-1", wantKey: numbered, wantParams: map[string]any{"line": 2, "error": "bad key bad-2 for eu"}},
 		{name: "credential lines are not checked", key: credential + "\ngood-1", stored: ""},
 		{name: "a credential alone", key: credential},
-		{name: "localized in the stated language", key: "localized", lang: "zh-CN", wantKey: single, wantParams: map[string]any{"error": "密钥格式错误"}},
-		{name: "localized in a language of the same family", key: "localized", lang: "zh-TW", wantKey: single, wantParams: map[string]any{"error": "密钥格式错误"}},
+		{name: "localized in the stated language", key: "localized", lang: "zh-CN", wantKey: single, wantParams: map[string]any{"error": "\u5bc6\u94a5\u683c\u5f0f\u9519\u8bef"}},
+		{name: "localized in a language of the same family", key: "localized", lang: "zh-TW", wantKey: single, wantParams: map[string]any{"error": "\u5bc6\u94a5\u683c\u5f0f\u9519\u8bef"}},
 		{name: "localized falls back to English", key: "localized", lang: "fr", wantKey: single, wantParams: map[string]any{"error": "The key is malformed"}},
 		{name: "a throw rejects with its message", key: "throws", wantKey: single, wantParams: map[string]any{"error": "checker crashed"}},
 		{name: "a plugin without checkKey accepts", key: "bad-1", plugin: unchecked},

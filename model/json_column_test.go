@@ -16,9 +16,9 @@ import (
 	"gorm.io/gorm"
 )
 
-// 保护契约:PostgreSQL 走 simple protocol(PrepareStmt 关闭)时,driver.Valuer
-// 返回 []byte 会被 pgx 按 bytea 十六进制字面量编码,写入 json 列触发
-// SQLSTATE 22P02。所有 json 列的 Value() 必须返回 string(或 nil)。
+// With the PostgreSQL simple protocol (PrepareStmt disabled), pgx encodes a driver.Valuer's []byte
+// as a hexadecimal bytea literal. Writing that literal to a JSON column fails with SQLSTATE 22P02.
+// Every JSON column's Value method must therefore return a string or nil.
 func TestJSONColumnValuersReturnString(t *testing.T) {
 	testCases := []struct {
 		name   string
@@ -58,7 +58,7 @@ func TestJSONColumnValuersReturnString(t *testing.T) {
 	}
 }
 
-// 空值仍返回 nil,保持列的 NULL 语义。
+// Empty values must still produce nil to preserve SQL NULL semantics.
 func TestJSONColumnValuersZeroValueIsNil(t *testing.T) {
 	for name, valuer := range map[string]driver.Valuer{
 		"Properties":      Properties{},
@@ -73,8 +73,8 @@ func TestJSONColumnValuersZeroValueIsNil(t *testing.T) {
 	}
 }
 
-// 保护契约:json 列的 Scan 必须同时接受 []byte 与 string——不同驱动/协议
-// 模式返回类型不同,静默丢弃 string 会把已有数据清零。
+// JSON column scanners must accept both []byte and string because drivers and protocols differ.
+// Silently ignoring strings would discard existing data.
 func TestJSONColumnScannersAcceptStringAndBytes(t *testing.T) {
 	toInput := func(kind string, payload string) any {
 		if kind == "bytes" {
@@ -112,7 +112,7 @@ func TestJSONColumnDatabaseRoundTrip(t *testing.T) {
 		Other       string          `gorm:"type:text"`
 	}
 	const payload = `{"id":9007199254740993,"count":0,"enabled":false}`
-	const logData = `{"content":"\u003ctag\u003e图片","id":9007199254740993}`
+	const logData = `{"content":"\u003ctag\u003e` + "\u56fe\u7247" + `","id":9007199254740993}`
 	for _, dialect := range []string{"sqlite", "mysql", "postgres"} {
 		t.Run(dialect, func(t *testing.T) {
 			var driver gorm.Dialector
@@ -152,18 +152,18 @@ func TestJSONColumnDatabaseRoundTrip(t *testing.T) {
 			require.NoError(t, table.Create(map[string]any{
 				"name":         "legacy",
 				"info":         `{"is_multi_key":true,"multi_key_size":2,"multi_key_status_list":{"0":1,"1":0},"multi_key_polling_index":0,"multi_key_mode":""}`,
-				"properties":   `{"input":"\u003cp\u003e图片\u003c/p\u003e"}`,
+				"properties":   `{"input":"\u003cp\u003e` + "\u56fe\u7247" + `\u003c/p\u003e"}`,
 				"private_data": `{"upstream_task_id":"upstream-1","plugin_state":` + payload + `}`,
 				"payload":      payload,
 				"other":        logData,
 			}).Error)
 			require.NoError(t, table.AutoMigrate(&row{}))
-			other, err := common.Marshal(map[string]any{"content": "<tag>图片", "id": json.Number("9007199254740993")})
+			other, err := common.Marshal(map[string]any{"content": "<tag>\u56fe\u7247", "id": json.Number("9007199254740993")})
 			require.NoError(t, err)
 			current := row{
 				Name:        "current",
 				Info:        ChannelInfo{IsMultiKey: true, MultiKeySize: 2, MultiKeyStatusList: map[int]int{0: 1, 1: 0}},
-				Properties:  Properties{Input: "<p>图片</p>"},
+				Properties:  Properties{Input: "<p>\u56fe\u7247</p>"},
 				PrivateData: TaskPrivateData{UpstreamTaskID: "upstream-1", PluginState: json.RawMessage(payload)},
 				Payload:     JSONValue(payload),
 				Other:       string(other),

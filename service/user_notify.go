@@ -79,7 +79,7 @@ func NotifyUser(userId int, userEmail string, userSetting dto.UserSetting, data 
 
 	switch notifyType {
 	case dto.NotifyTypeEmail:
-		// 优先使用设置中的通知邮箱，如果为空则使用用户的默认邮箱
+		// Prefer the notification email address, falling back to the user's default address.
 		emailToUse := userSetting.NotificationEmail
 		if emailToUse == "" {
 			emailToUse = userEmail
@@ -96,7 +96,7 @@ func NotifyUser(userId int, userEmail string, userSetting dto.UserSetting, data 
 			return nil
 		}
 
-		// 获取 webhook secret
+		// Get the webhook signing secret.
 		webhookSecret := userSetting.WebhookSecret
 		return SendWebhookNotify(webhookURLStr, webhookSecret, data)
 	}
@@ -106,7 +106,7 @@ func NotifyUser(userId int, userEmail string, userSetting dto.UserSetting, data 
 func sendEmailNotify(userEmail string, data dto.Notify) error {
 	// make email content
 	content := data.Content
-	// 处理占位符
+	// Replace placeholders.
 	for _, value := range data.Values {
 		content = strings.Replace(content, dto.ContentValueParam, fmt.Sprintf("%v", value), 1)
 	}

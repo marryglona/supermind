@@ -292,9 +292,9 @@ func TestLoginStepsDecode(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, LoginStep{Type: LoginStepRedirect, URL: "https://auth.example/a", Issuer: "https://auth.example", Session: json.RawMessage(`{"a":1}`)}, step)
 
-	step, err = loginStep(t, `{type: "paste", url: "https://auth.example/a", hint: {en: "Paste", zh: "粘贴"}}`)
+	step, err = loginStep(t, `{type: "paste", url: "https://auth.example/a", hint: {en: "Paste", "en-GB": "Paste here"}}`)
 	require.NoError(t, err)
-	assert.Equal(t, LocalizedText{"en": "Paste", "zh": "粘贴"}, step.Hint)
+	assert.Equal(t, LocalizedText{"en": "Paste", "en-GB": "Paste here"}, step.Hint)
 	assert.Nil(t, step.Session, "no session keeps the current one")
 
 	step, err = loginStep(t, `{type: "pending", session: null}`)
@@ -383,7 +383,7 @@ export function scheduled(ctx) {
     return {};
   }
   if (ctx.reason !== "disabled" || ctx.keyStatus !== "auto_disabled" || ctx.disabledReason !== "Quota exhausted" || ctx.apiKey !== "" || "token" in ctx) throw new Error("invalid credential context");
-  return {next: 90, credential: {remaining: ctx.credential.remaining - 1}, balance: {amount: 12, currency: "usd"}, keyStatus: "enabled", notify: {EN: " Restored ", zh: "已恢复"}};
+  return {next: 90, credential: {remaining: ctx.credential.remaining - 1}, balance: {amount: 12, currency: "usd"}, keyStatus: "enabled", notify: {EN: " Restored ", "en-GB": "Restored successfully"}};
 }`)
 	assert.True(t, plugin.HasProviderHook("scheduled"))
 	result, err := plugin.CallScheduled(t.Context(), ScheduledContext{
@@ -409,7 +409,7 @@ export function scheduled(ctx) {
 	assert.Equal(t, 12.0, *result.Balance.Amount)
 	assert.Equal(t, "USD", result.Balance.Currency)
 	assert.Equal(t, "enabled", result.KeyStatus)
-	assert.Equal(t, LocalizedText{"en": "Restored", "zh": "已恢复"}, result.Notify)
+	assert.Equal(t, LocalizedText{"en": "Restored", "en-GB": "Restored successfully"}, result.Notify)
 }
 
 func TestScheduledResultValidation(t *testing.T) {
@@ -446,8 +446,8 @@ func TestScheduledResultValidation(t *testing.T) {
 		{"invalid window", `{balance: {windows: [{name: "Hourly", used: "1", limit: 10}]}}`, "finite number"},
 		{"unknown balance field", `{balance: {unlimited: true, other: 1}}`, "unknown member"},
 		{"empty notify", `{notify: ""}`, "non-empty"},
-		{"notify without English", `{notify: {zh: "已恢复"}}`, "en"},
-		{"notify byte limit", `{notify: "好".repeat(400)}`, "1024 bytes"},
+		{"notify without English", `{notify: {"en-GB": "Restored successfully"}}`, "en"},
+		{"notify byte limit", `{notify: "€".repeat(400)}`, "1024 bytes"},
 		{"notify total limit", `{notify: {en: "a".repeat(600), zh: "b".repeat(600)}}`, "1024 bytes"},
 		{"credential size", `{credential: "a".repeat(65536)}`, "65536 bytes"},
 	} {
@@ -946,10 +946,10 @@ export function ingress(ctx, req) {
 		"continue alone":     {body: `{"result":{"action":"continue"}}`, want: TransformResult{Action: "continue"}},
 		"notice as a string": {body: `{"result":{"action":"continue","notice":" Removed 2 email addresses "}}`, want: TransformResult{Action: "continue", Notice: LocalizedText{"en": "Removed 2 email addresses"}}},
 		"notice by locale": {
-			body: `{"result":{"action":"reject","code":"x","notice":{"en":"Blocked a keyword","zh-cn":"拦截了关键词"}}}`,
-			want: TransformResult{Action: "reject", Code: "x", Notice: LocalizedText{"en": "Blocked a keyword", "zh-CN": "拦截了关键词"}},
+			body: `{"result":{"action":"reject","code":"x","notice":{"en":"Blocked a keyword","en-gb":"Keyword blocked"}}}`,
+			want: TransformResult{Action: "reject", Code: "x", Notice: LocalizedText{"en": "Blocked a keyword", "en-GB": "Keyword blocked"}},
 		},
-		"notice without en":   {body: `{"result":{"action":"continue","notice":{"zh":"拦截"}}}`, reason: "notice must be a string or a locale object"},
+		"notice without en":   {body: `{"result":{"action":"continue","notice":{"en-GB":"Blocked"}}}`, reason: "notice must be a string or a locale object"},
 		"notice too long":     {body: `{"result":{"action":"continue","notice":"` + strings.Repeat("a", 201) + `"}}`, reason: "notice must be a string or a locale object"},
 		"notice of 9 locales": {body: `{"result":{"action":"continue","notice":{"en":"a","de":"a","fr":"a","es":"a","it":"a","ja":"a","ko":"a","ru":"a","zh":"a"}}}`, reason: "notice must be a string or a locale object"},
 		"notice not text":     {body: `{"result":{"action":"continue","notice":1}}`, reason: "notice must be a string or a locale object"},
@@ -1159,14 +1159,14 @@ export function ingress() { return {action: "continue"}; }`
 func TestSamplesLoadAsWritten(t *testing.T) {
 	plugin, err := CompilePlugin(samplePlugin(`[
 		{name: "Plain chat", lang: "en", format: "openai", body: {model: "gpt", messages: [{role: "user", content: [{type: "text", text: "What is this?"}, "[sample-image]"]}]}, reply: "A cat"},
-		{name: {en: "Any", zh: "任意"}, format: "gemini", body: {contents: [{parts: [{text: "hi"}]}]}}
+		{name: {en: "Any", "en-GB": "Any sample"}, format: "gemini", body: {contents: [{parts: [{text: "hi"}]}]}}
 	]`), Options{})
 	require.NoError(t, err)
 	encoded, err := common.Marshal(plugin.Meta.Samples)
 	require.NoError(t, err)
 	assert.JSONEq(t, `[
 		{"name":{"en":"Plain chat"},"lang":"en","format":"openai","body":{"model":"gpt","messages":[{"role":"user","content":[{"type":"text","text":"What is this?"},"[sample-image]"]}]},"reply":"A cat"},
-		{"name":{"en":"Any","zh":"任意"},"format":"gemini","body":{"contents":[{"parts":[{"text":"hi"}]}]}}
+		{"name":{"en":"Any","en-GB":"Any sample"},"format":"gemini","body":{"contents":[{"parts":[{"text":"hi"}]}]}}
 	]`, string(encoded))
 	// The body keeps the member order the plugin wrote.
 	assert.True(t, strings.HasPrefix(string(plugin.Meta.Samples[0].Body), `{"model":"gpt","messages"`))

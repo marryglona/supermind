@@ -471,7 +471,7 @@ test.each(['card', 'table'] as const)(
         revoked: [
           {
             sha256: digest,
-            reason: { en: 'It sends channel keys away', zh: '会外传渠道密钥' },
+            reason: { en: 'It sends channel keys away', ru: 'Передаёт ключи каналов третьим лицам' },
           },
         ],
       }

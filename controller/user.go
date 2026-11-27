@@ -99,7 +99,7 @@ func Login(c *gin.Context) {
 	setupLogin(&user, c)
 }
 
-// loginMethodFromContext 根据请求路径推导登录方式，用于登录审计日志。
+// loginMethodFromContext infers the login method from the request path for the audit log.
 func loginMethodFromContext(c *gin.Context) string {
 	if method := c.GetString("login_method"); method != "" {
 		return method
@@ -121,7 +121,7 @@ func loginMethodFromContext(c *gin.Context) string {
 	}
 }
 
-// recordLoginAudit 记录登录成功审计日志（对所有用户启用，仅记录成功，不记录失败）。
+// recordLoginAudit records successful logins for all users. It does not log failures.
 func recordLoginAudit(user *model.User, c *gin.Context) {
 	method := loginMethodFromContext(c)
 	ip := c.ClientIP()
@@ -283,7 +283,7 @@ func Register(c *gin.Context) {
 		Password:    user.Password,
 		DisplayName: user.Username,
 		InviterId:   inviterId,
-		Role:        common.RoleCommonUser, // 明确设置角色为普通用户
+		Role:        common.RoleCommonUser, // Explicitly assign the regular user role.
 	}
 	if common.EmailVerificationEnabled {
 		cleanUser.Email = user.Email
@@ -297,13 +297,13 @@ func Register(c *gin.Context) {
 		return
 	}
 
-	// 获取插入后的用户ID
+	// Get the ID assigned on insert.
 	var insertedUser model.User
 	if err := model.DB.Where("username = ?", cleanUser.Username).First(&insertedUser).Error; err != nil {
 		common.ApiErrorT(c, "User registration failed or user ID retrieval failed")
 		return
 	}
-	// 生成默认令牌
+	// Generate the default token.
 	if constant.GenerateDefaultToken {
 		key, err := common.GenerateKey()
 		if err != nil {
@@ -311,15 +311,15 @@ func Register(c *gin.Context) {
 			common.SysLog(common.LogText("failed to generate token key: %s", err.Error()))
 			return
 		}
-		// 生成默认令牌
+		// Generate the default token.
 		token := model.Token{
-			UserId:             insertedUser.Id, // 使用插入后的用户ID
+			UserId:             insertedUser.Id, // Use the newly assigned user ID.
 			Name:               i18n.T(c, i18n.MsgUserDefaultTokenName, map[string]any{"Username": cleanUser.Username}),
 			Key:                key,
 			CreatedTime:        common.GetTimestamp(),
 			AccessedTime:       common.GetTimestamp(),
-			ExpiredTime:        -1,     // 永不过期
-			RemainQuota:        500000, // 示例额度
+			ExpiredTime:        -1,     // Never expires
+			RemainQuota:        500000, // Example quota
 			UnlimitedQuota:     true,
 			ModelLimitsEnabled: false,
 		}
@@ -709,7 +709,7 @@ func UpdateSelf(c *gin.Context) {
 			recordUserSecurityAudit(c, c.GetInt("id"), "user.password_change", map[string]any{"success": succeeded, "notification_failed": notificationFailed})
 		}()
 	}
-	// 检查是否是语言偏好更新请求
+	// Check for a language preference update.
 	if language, langExists := requestData["language"]; langExists && !passwordRequested {
 		userId := c.GetInt("id")
 		user, err := model.GetUserById(userId, false)
@@ -718,10 +718,10 @@ func UpdateSelf(c *gin.Context) {
 			return
 		}
 
-		// 获取当前用户设置
+		// Load the current user settings.
 		currentSetting := user.GetSetting()
 
-		// 更新language字段
+		// Update the language field.
 		if langStr, ok := language.(string); ok {
 			currentSetting.Language = langStr
 		}
@@ -735,7 +735,7 @@ func UpdateSelf(c *gin.Context) {
 		return
 	}
 
-	// 原有的用户信息更新逻辑
+	// Use the existing profile update logic.
 	var user model.User
 	requestDataBytes, err := common.Marshal(requestData)
 	if err != nil {
@@ -923,7 +923,7 @@ func CreateUser(c *gin.Context) {
 		Username:    user.Username,
 		Password:    user.Password,
 		DisplayName: user.DisplayName,
-		Role:        user.Role, // 保持管理员设置的角色
+		Role:        user.Role, // Keep the role assigned by the administrator.
 	}
 	authzTouched := false
 	if err := model.DB.Transaction(func(tx *gorm.DB) error {
@@ -1027,8 +1027,8 @@ func ManageUser(c *gin.Context) {
 			common.ApiError(c, err)
 			return
 		}
-		// 删除用户后，强制清理 Redis 中所有该用户令牌的缓存，
-		// 避免已缓存的令牌在 TTL 过期前仍能通过 TokenAuth 校验。
+		// Evict all of the deleted user's cached tokens from Redis so TokenAuth cannot
+		// continue accepting them until their TTL expires.
 		if err := model.InvalidateUserTokensCache(user.Id); err != nil {
 			common.SysLog(common.LogText("failed to invalidate tokens cache for user %d: %s", user.Id, err.Error()))
 		}
@@ -1187,7 +1187,7 @@ func TopUp(c *gin.Context) {
 	}
 	quota, err := model.Redeem(req.Key, id)
 	if err != nil {
-		// 不向用户暴露兑换失败的细分原因，避免攻击者根据错误类型判断兑换码状态。
+		// Do not expose the reason for redemption failure: it could reveal the code's status.
 		common.ApiErrorT(c, "Redemption failed, please try again later")
 		logger.LogError(c, common.LogText("failed to redeem key %s for user %d: %s", req.Key, id, err.Error()))
 		return
@@ -1218,34 +1218,34 @@ func UpdateUserSetting(c *gin.Context) {
 		return
 	}
 
-	// 验证预警类型
+	// Validate the alert type.
 	if req.QuotaWarningType != dto.NotifyTypeEmail && req.QuotaWarningType != dto.NotifyTypeWebhook {
 		common.ApiErrorT(c, "Invalid warning type")
 		return
 	}
 
-	// 验证预警阈值，0 表示使用系统默认阈值
+	// Validate the alert threshold; zero uses the system default.
 	if req.QuotaWarningThreshold < 0 {
 		common.ApiErrorT(c, "Reminder threshold cannot be negative")
 		return
 	}
 
-	// 如果是webhook类型,验证webhook地址
+	// Validate the webhook address for webhook notifications.
 	if req.QuotaWarningType == dto.NotifyTypeWebhook {
 		if req.WebhookUrl == "" {
 			common.ApiErrorT(c, "Webhook URL cannot be empty")
 			return
 		}
-		// 验证URL格式
+		// Check the URL format.
 		if _, err := url.ParseRequestURI(req.WebhookUrl); err != nil {
 			common.ApiErrorT(c, "Invalid Webhook URL")
 			return
 		}
 	}
 
-	// 如果是邮件类型，验证邮箱地址
+	// Validate the email address for email notifications.
 	if req.QuotaWarningType == dto.NotifyTypeEmail && req.NotificationEmail != "" {
-		// 验证邮箱格式
+		// Check the email address format.
 		if !strings.Contains(req.NotificationEmail, "@") {
 			common.ApiErrorT(c, "Invalid email address")
 			return
@@ -1258,8 +1258,8 @@ func UpdateUserSetting(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	// 从已保存的设置出发，语言、侧边栏、扣费策略等不由此表单管理的字段保持不变；
-	// 请求未携带的开关也保持原值
+	// Start from saved settings to preserve fields outside this form, such as language, sidebar and billing preferences.
+	// Keep the existing value of any switch omitted from the request.
 	settings := user.GetSetting()
 	settings.NotifyType = req.QuotaWarningType
 	settings.QuotaWarningThreshold = req.QuotaWarningThreshold
@@ -1276,7 +1276,7 @@ func UpdateUserSetting(c *gin.Context) {
 		}
 	}
 
-	// 只保留所选通知方式的配置，其他方式的配置清空
+	// Keep settings only for the selected notification method; clear the others.
 	settings.WebhookUrl, settings.WebhookSecret = "", ""
 	settings.NotificationEmail = ""
 	switch req.QuotaWarningType {
@@ -1287,7 +1287,7 @@ func UpdateUserSetting(c *gin.Context) {
 		settings.NotificationEmail = req.NotificationEmail
 	}
 
-	// 更新用户设置
+	// Update the user settings.
 	if err := model.UpdateUserSetting(user.Id, settings); err != nil {
 		common.ApiErrorT(c, "Update failed")
 		return

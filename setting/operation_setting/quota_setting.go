@@ -9,12 +9,12 @@ import (
 )
 
 type QuotaSetting struct {
-	EnableFreeModelPreConsume bool    `json:"enable_free_model_pre_consume"` // 是否对免费模型启用预消耗
-	TrustQuotaUSD             float64 `json:"trust_quota_usd"`               // 钱包免预扣门槛，0 表示禁用
-	PreConsumeMultiplier      float64 `json:"pre_consume_multiplier"`        // 预计输入费用的预扣倍率，仅影响预留
+	EnableFreeModelPreConsume bool    `json:"enable_free_model_pre_consume"` // Reserve quota for free models.
+	TrustQuotaUSD             float64 `json:"trust_quota_usd"`               // Wallet balance threshold for skipping reservations; zero disables the bypass.
+	PreConsumeMultiplier      float64 `json:"pre_consume_multiplier"`        // Multiplier for estimated input cost; affects only the reservation.
 }
 
-// 默认配置
+// Default configuration.
 var quotaSetting = QuotaSetting{
 	EnableFreeModelPreConsume: true,
 	TrustQuotaUSD:             10,
@@ -22,7 +22,7 @@ var quotaSetting = QuotaSetting{
 }
 
 func init() {
-	// 注册到全局配置管理器
+	// Register with the global configuration manager.
 	config.GlobalConfig.Register("quota_setting", &quotaSetting)
 }
 

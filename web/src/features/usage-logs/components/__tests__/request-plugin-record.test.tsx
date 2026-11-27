@@ -46,9 +46,9 @@ const other: LogOtherData = {
   request_plugins: [
     {
       plugin: 'request-redact',
-      name: { en: 'Request redaction', zh: '请求脱敏' },
+      name: { en: 'Request redaction', ru: 'Обезличивание запроса' },
       stage: 'ingress',
-      notice: { en: 'Personal data was hidden.', zh: '个人信息已隐去。' },
+      notice: { en: 'Personal data was hidden.', ru: 'Личные данные скрыты.' },
       changes: [
         {
           op: 'replace',

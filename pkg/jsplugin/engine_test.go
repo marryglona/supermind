@@ -333,7 +333,7 @@ export function describe(...values) {
 			"__proto__": map[string]any{"polluted": true},
 			"10":        "ten", "2": "two", "a": []any{}, "b": map[string]any{},
 			"numbers": []any{0, math.Copysign(0, -1), 1e21, int64(123456789012345678), 1.5e-7, -12, math.MaxInt64, math.SmallestNonzeroFloat64},
-			"strings": []any{"", "<>&  ", "é中😀", "\u0000\t\"\\", "a\xffb"},
+			"strings": []any{"", "<>&  ", "é€😀", "\u0000\t\"\\", "a\xffb"},
 			"nested":  map[string]any{"z": nil, "y": []any{true, false, map[string]any{"x": []any{[]any{1}}}}},
 		},
 		"array":  []any{map[string]any{"id": "x", "b": 1, "a": 2}, nil, "s"},
@@ -368,7 +368,7 @@ export function describe(...values) {
 func TestJSONStateChangesAndEncodedLimits(t *testing.T) {
 	const changes = `[
   [{"op":"set","path":[],"value":{"text":"<","parts":[],"nested":{"value":null}}}],
-  [{"op":"appendText","path":["text"],"value":"&\n\"图像😀\u2028"},
+  [{"op":"appendText","path":["text"],"value":"&\n\"Image😀\u2028"},
    {"op":"append","path":["parts"],"value":{"text":"a","enabled":false}},
    {"op":"set","path":["nested","value"],"value":[1,2]}],
   [{"op":"appendText","path":["parts",0,"text"],"value":"b"},
@@ -377,7 +377,7 @@ func TestJSONStateChangesAndEncodedLimits(t *testing.T) {
 ]`
 	var frames []any
 	require.NoError(t, common.UnmarshalJsonStr(changes, &frames))
-	const expected = `{"text":"<&\n\"图像😀\u2028","parts":[{"text":"ab","enabled":false}],"nested":{"value":[0,2],"a<b":{}}}`
+	const expected = `{"text":"<&\n\"Image😀\u2028","parts":[{"text":"ab","enabled":false}],"nested":{"value":[0,2],"a<b":{}}}`
 	var want any
 	require.NoError(t, common.UnmarshalJsonStr(expected, &want))
 	encoded, err := common.Marshal(want)
@@ -484,8 +484,8 @@ func TestJSONStateUTF8Normalization(t *testing.T) {
 		})
 	}
 
-	const raw = "图像\xff\xfe😀<&\n\"\\\u2028"
-	const normalized = "图像\ufffd\ufffd😀<&\n\"\\\u2028"
+	const raw = "Image\xff\xfe😀<&\n\"\\\u2028"
+	const normalized = "Image\ufffd\ufffd😀<&\n\"\\\u2028"
 	for _, tc := range []struct {
 		name    string
 		op      string
@@ -496,7 +496,7 @@ func TestJSONStateUTF8Normalization(t *testing.T) {
 	}{
 		{"set", "set", []any{}, false, raw, normalized},
 		{"append", "append", []any{}, []any{float64(0), false}, raw, []any{float64(0), false, normalized}},
-		{"appendText", "appendText", []any{"a<b"}, map[string]any{"a<b": "前\xff"}, raw, map[string]any{"a<b": "前\ufffd" + normalized}},
+		{"appendText", "appendText", []any{"a<b"}, map[string]any{"a<b": "before\xff"}, raw, map[string]any{"a<b": "before\ufffd" + normalized}},
 		{"separate invalid bytes", "appendText", []any{}, "\xff", "\xfe", "\ufffd\ufffd"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

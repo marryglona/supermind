@@ -26,10 +26,10 @@ type Token struct {
 	AllowIps           *string        `json:"allow_ips" gorm:"default:''"`
 	UsedQuota          int            `json:"used_quota" gorm:"default:0"` // used quota
 	Group              string         `json:"group" gorm:"default:''"`
-	CrossGroupRetry    bool           `json:"cross_group_retry"` // 跨分组重试，仅auto分组有效
+	CrossGroupRetry    bool           `json:"cross_group_retry"` // Retry across groups; applies only to the auto group.
 	AutoGroups         string         `json:"-" gorm:"type:text"`
 	DeletedAt          gorm.DeletedAt `gorm:"index"`
-	// 允许用此令牌查询所属用户的额度；新建令牌默认开启，已有令牌升级后保持关闭
+	// Allow this token to query the owner's quota. Enabled for new tokens; existing tokens remain opted out after upgrade.
 	AllowUserQuotaQuery bool   `json:"allow_user_quota_query"`
 	CacheExpiresAt      int64  `json:"-" gorm:"-"`
 	CacheMAC            string `json:"-" gorm:"-"`
@@ -112,16 +112,16 @@ func GetAllUserTokens(userId int, startIdx int, num int) ([]*Token, error) {
 	return tokens, err
 }
 
-// sanitizeLikePattern 校验并清洗用户输入的 LIKE 搜索模式。
-// 规则：
-//  1. 转义 ! 和 _（使用 ! 作为 ESCAPE 字符，兼容 MySQL/PostgreSQL/SQLite）
-//  2. 连续的 % 合并为单个 %
-//  3. 最多允许 2 个 %
-//  4. 含 % 时（模糊搜索），去掉 % 后关键词长度必须 >= 2
-//  5. 不含 % 时按精确匹配
+// sanitizeLikePattern validates and escapes a user-supplied LIKE search pattern.
+// Rules:
+//  1. Escape ! and _ using ! as the ESCAPE character across MySQL, PostgreSQL, and SQLite.
+//  2. Reject consecutive % wildcards.
+//  3. Allow at most two % wildcards.
+//  4. Patterns with a wildcard must contain at least two bytes after removing the wildcards.
+//  5. Without a wildcard, match the entire value exactly.
 func sanitizeLikePattern(input string) (string, error) {
-	// 1. 先转义 ESCAPE 字符 ! 自身，再转义 _
-	//    使用 ! 而非 \ 作为 ESCAPE 字符，避免 MySQL 中反斜杠的字符串转义问题
+	// Escape ! itself before escaping _. Using ! instead of a backslash avoids
+	// MySQL's string-literal backslash escaping.
 	input = strings.ReplaceAll(input, "!", "!!")
 	input = strings.ReplaceAll(input, `_`, `!_`)
 
@@ -129,23 +129,23 @@ func sanitizeLikePattern(input string) (string, error) {
 		return "", err
 	}
 
-	// 5. 无 % 时，精确全匹配
+	// With no wildcards, the pattern matches the entire value exactly.
 	return input, nil
 }
 
 func validateLikePattern(input string) error {
-	// 1. 连续的 % 直接拒绝
+	// Reject consecutive wildcards.
 	if strings.Contains(input, "%%") {
 		return common.NewMessage("The search pattern cannot contain consecutive % wildcards")
 	}
 
-	// 2. 统计 % 数量，不得超过 2
+	// Allow at most two wildcards.
 	count := strings.Count(input, "%")
 	if count > 2 {
 		return common.NewMessage("The search pattern can contain at most 2 % wildcards")
 	}
 
-	// 3. 含 % 时，去掉 % 后关键词长度必须 >= 2
+	// Require at least two bytes of non-wildcard text for a fuzzy search.
 	if count > 0 {
 		stripped := strings.ReplaceAll(input, "%", "")
 		if len(stripped) < 2 {
@@ -159,7 +159,7 @@ func validateLikePattern(input string) error {
 const searchHardLimit = 100
 
 func SearchUserTokens(userId int, keyword string, token string, offset int, limit int) (tokens []*Token, total int64, err error) {
-	// model 层强制截断
+	// Enforce the limit in the model layer.
 	if limit <= 0 || limit > searchHardLimit {
 		limit = searchHardLimit
 	}
@@ -171,7 +171,7 @@ func SearchUserTokens(userId int, keyword string, token string, offset int, limi
 		token = strings.TrimPrefix(token, "sk-")
 	}
 
-	// 超量用户（令牌数超过上限）只允许精确搜索，禁止模糊搜索
+	// Users above the token limit can use exact searches only.
 	maxTokens := operation_setting.GetMaxUserTokens()
 	hasFuzzy := strings.Contains(keyword, "%") || strings.Contains(token, "%")
 	if hasFuzzy {
@@ -187,7 +187,7 @@ func SearchUserTokens(userId int, keyword string, token string, offset int, limi
 
 	baseQuery := DB.Model(&Token{}).Where("user_id = ?", userId)
 
-	// 非空才加 LIKE 条件，空则跳过（不过滤该字段）
+	// Add a LIKE condition only for nonempty fields.
 	if keyword != "" {
 		keywordPattern, err := sanitizeLikePattern(keyword)
 		if err != nil {
@@ -203,14 +203,14 @@ func SearchUserTokens(userId int, keyword string, token string, offset int, limi
 		baseQuery = baseQuery.Where(commonKeyCol+" LIKE ? ESCAPE '!'", tokenPattern)
 	}
 
-	// 先查匹配总数（用于分页，受 maxTokens 上限保护，避免全表 COUNT）
+	// Count matches for pagination, bounded by maxTokens to avoid counting the whole table.
 	err = baseQuery.Limit(maxTokens).Count(&total).Error
 	if err != nil {
 		common.SysError(common.LogText("failed to count search tokens: %s", err.Error()))
 		return nil, 0, common.NewMessage("Failed to search tokens")
 	}
 
-	// 再分页查数据
+	// Fetch the requested page.
 	err = baseQuery.Order("id desc").Offset(offset).Limit(limit).Find(&tokens).Error
 	if err != nil {
 		common.SysError(common.LogText("failed to search tokens: %s", err.Error()))
@@ -291,8 +291,8 @@ func GetTokenByKey(key string, fromDB bool) (token *Token, err error) {
 		return nil, err
 	}
 	if common.RedisEnabled {
-		// 用数据库快照初始化或修复元数据，Lua 保留正在使用的额度计数。
-		// 初始化失败不影响本次读取。
+		// Initialize or repair metadata from the database snapshot. The Lua script preserves live quota counters.
+		// A failed initialization does not affect this read.
 		if _, cacheErr := cacheInitToken(*token); cacheErr != nil {
 			common.SysLog(common.LogText("failed to init token cache: %s", cacheErr.Error()))
 		}
@@ -307,7 +307,7 @@ func (token *Token) Insert() error {
 
 // Update Make sure your token's fields is completed, because this will update non-zero values
 func (token *Token) Update() (err error) {
-	// 写库前失效缓存并设置 fence，防止并发读者把过期快照重新写回缓存。
+	// Evict the cache entry and set a fence before writing so readers cannot restore stale snapshots.
 	if cacheErr := invalidateTokenCacheForMutation(token.Key); cacheErr != nil {
 		common.SysLog(common.LogText("failed to invalidate token cache before update: %s", cacheErr.Error()))
 	}
@@ -391,7 +391,7 @@ func CountUserTokens(userId int) (int64, error) {
 	return total, err
 }
 
-// BatchDeleteTokens 删除指定用户的一组令牌，返回成功删除数量
+// BatchDeleteTokens deletes the specified user's tokens and returns the number deleted.
 func BatchDeleteTokens(ids []int, userId int) (int, error) {
 	if len(ids) == 0 {
 		return 0, common.NewMessage("Token IDs cannot be empty")
@@ -428,9 +428,9 @@ func GetTokenKeysByIds(ids []int, userId int) ([]Token, error) {
 	return tokens, err
 }
 
-// InvalidateUserTokensCache 清理指定用户所有令牌在 Redis 中的缓存，
-// 配合 InvalidateUserCache 使用，可在用户被禁用/删除时立即阻断其令牌的请求。
-// 下一次请求将从数据库重新加载令牌及用户状态，从而立即识别出被禁用的用户。
+// InvalidateUserTokensCache clears the user's cached tokens in Redis. Together with InvalidateUserCache,
+// this blocks token access immediately when a user is disabled or deleted. The next request reloads the
+// token and user status from the database.
 func InvalidateUserTokensCache(userId int) error {
 	if !common.RedisEnabled {
 		return nil

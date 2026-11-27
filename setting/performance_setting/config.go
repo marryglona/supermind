@@ -5,33 +5,33 @@ import (
 	"github.com/SuperMind/supermind/setting/config"
 )
 
-// PerformanceSetting 性能设置配置
+// PerformanceSetting configures caching and resource monitoring.
 type PerformanceSetting struct {
-	// DiskCacheEnabled 是否启用磁盘缓存（磁盘换内存）
+	// DiskCacheEnabled allows requests to use disk space instead of memory.
 	DiskCacheEnabled bool `json:"disk_cache_enabled"`
-	// DiskCacheThresholdMB 触发磁盘缓存的请求体大小阈值（MB）
+	// DiskCacheThresholdMB is the request body size in MB above which the disk cache is used.
 	DiskCacheThresholdMB int `json:"disk_cache_threshold_mb"`
-	// DiskCacheMaxSizeMB 磁盘缓存最大总大小（MB）
+	// DiskCacheMaxSizeMB limits the total disk cache size in MB.
 	DiskCacheMaxSizeMB int `json:"disk_cache_max_size_mb"`
-	// DiskCachePath 磁盘缓存目录
+	// DiskCachePath is the cache directory.
 	DiskCachePath string `json:"disk_cache_path"`
 
-	// MonitorEnabled 是否启用性能监控
+	// MonitorEnabled turns on performance monitoring.
 	MonitorEnabled bool `json:"monitor_enabled"`
-	// MonitorCPUThreshold CPU 使用率阈值（%）
+	// MonitorCPUThreshold is the CPU usage threshold (%).
 	MonitorCPUThreshold int `json:"monitor_cpu_threshold"`
-	// MonitorMemoryThreshold 内存使用率阈值（%）
+	// MonitorMemoryThreshold is the memory usage threshold (%).
 	MonitorMemoryThreshold int `json:"monitor_memory_threshold"`
-	// MonitorDiskThreshold 磁盘使用率阈值（%）
+	// MonitorDiskThreshold is the disk usage threshold (%).
 	MonitorDiskThreshold int `json:"monitor_disk_threshold"`
 }
 
-// 默认配置
+// Default configuration.
 var performanceSetting = PerformanceSetting{
 	DiskCacheEnabled:     false,
-	DiskCacheThresholdMB: 10,   // 超过 10MB 使用磁盘缓存
-	DiskCacheMaxSizeMB:   1024, // 最大 1GB 磁盘缓存
-	DiskCachePath:        "",   // 空表示使用系统临时目录
+	DiskCacheThresholdMB: 10,   // Use disk for request bodies over 10 MB.
+	DiskCacheMaxSizeMB:   1024, // Cap the disk cache at 1 GB.
+	DiskCachePath:        "",   // An empty path selects the system temporary directory.
 
 	MonitorEnabled:         true,
 	MonitorCPUThreshold:    90,
@@ -40,13 +40,13 @@ var performanceSetting = PerformanceSetting{
 }
 
 func init() {
-	// 注册到全局配置管理器
+	// Register with the global configuration manager.
 	config.GlobalConfig.Register("performance_setting", &performanceSetting)
-	// 同步初始配置到 common 包
+	// Copy the initial settings to the common package.
 	syncToCommon()
 }
 
-// syncToCommon 将配置同步到 common 包
+// syncToCommon copies the settings to the common package.
 func syncToCommon() {
 	common.SetDiskCacheConfig(common.DiskCacheConfig{
 		Enabled:     performanceSetting.DiskCacheEnabled,
@@ -63,8 +63,8 @@ func syncToCommon() {
 	})
 }
 
-// UpdateAndSync 更新配置并同步到 common 包
-// 当配置从数据库加载后，需要调用此函数同步
+// UpdateAndSync updates the settings used by the common package.
+// Call it after loading configuration from the database.
 func UpdateAndSync() {
 	syncToCommon()
 }

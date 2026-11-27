@@ -15,83 +15,83 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// PerformanceStats 性能统计信息
+// PerformanceStats summarizes system and cache performance.
 type PerformanceStats struct {
-	// 缓存统计
+	// Cache statistics
 	CacheStats common.DiskCacheStats `json:"cache_stats"`
-	// 系统内存统计
+	// System memory statistics
 	MemoryStats MemoryStats `json:"memory_stats"`
-	// 磁盘缓存目录信息
+	// Disk cache directory details
 	DiskCacheInfo DiskCacheInfo `json:"disk_cache_info"`
-	// 磁盘空间信息
+	// Disk space usage
 	DiskSpaceInfo common.DiskSpaceInfo `json:"disk_space_info"`
-	// 配置信息
+	// Configuration
 	Config PerformanceConfig `json:"config"`
 }
 
-// MemoryStats 内存统计
+// MemoryStats summarizes memory usage.
 type MemoryStats struct {
-	// 已分配内存（字节）
+	// Currently allocated memory in bytes
 	Alloc uint64 `json:"alloc"`
-	// 总分配内存（字节）
+	// Total bytes allocated over time
 	TotalAlloc uint64 `json:"total_alloc"`
-	// 系统内存（字节）
+	// Bytes obtained from the system
 	Sys uint64 `json:"sys"`
-	// GC 次数
+	// Number of garbage collections
 	NumGC uint32 `json:"num_gc"`
-	// Goroutine 数量
+	// Number of goroutines
 	NumGoroutine int `json:"num_goroutine"`
 }
 
-// DiskCacheInfo 磁盘缓存目录信息
+// DiskCacheInfo describes the disk cache directory.
 type DiskCacheInfo struct {
-	// 缓存目录路径
+	// Cache directory path
 	Path string `json:"path"`
-	// 目录是否存在
+	// Whether the directory exists
 	Exists bool `json:"exists"`
-	// 文件数量
+	// Number of files
 	FileCount int `json:"file_count"`
-	// 总大小（字节）
+	// Total size in bytes
 	TotalSize int64 `json:"total_size"`
 }
 
-// PerformanceConfig 性能配置
+// PerformanceConfig holds the performance settings.
 type PerformanceConfig struct {
-	// 是否启用磁盘缓存
+	// Whether the disk cache is enabled
 	DiskCacheEnabled bool `json:"disk_cache_enabled"`
-	// 磁盘缓存阈值（MB）
+	// Disk cache threshold in MB
 	DiskCacheThresholdMB int `json:"disk_cache_threshold_mb"`
-	// 磁盘缓存最大大小（MB）
+	// Maximum disk cache size in MB
 	DiskCacheMaxSizeMB int `json:"disk_cache_max_size_mb"`
-	// 磁盘缓存路径
+	// Disk cache path
 	DiskCachePath string `json:"disk_cache_path"`
-	// 是否在容器中运行
+	// Whether the process runs in a container
 	IsRunningInContainer bool `json:"is_running_in_container"`
 
-	// MonitorEnabled 是否启用性能监控
+	// MonitorEnabled indicates whether performance monitoring is enabled.
 	MonitorEnabled bool `json:"monitor_enabled"`
-	// MonitorCPUThreshold CPU 使用率阈值（%）
+	// MonitorCPUThreshold is the CPU usage threshold (%).
 	MonitorCPUThreshold int `json:"monitor_cpu_threshold"`
-	// MonitorMemoryThreshold 内存使用率阈值（%）
+	// MonitorMemoryThreshold is the memory usage threshold (%).
 	MonitorMemoryThreshold int `json:"monitor_memory_threshold"`
-	// MonitorDiskThreshold 磁盘使用率阈值（%）
+	// MonitorDiskThreshold is the disk usage threshold (%).
 	MonitorDiskThreshold int `json:"monitor_disk_threshold"`
 }
 
-// GetPerformanceStats 获取性能统计信息
+// GetPerformanceStats returns performance statistics.
 func GetPerformanceStats(c *gin.Context) {
-	// 不再每次获取统计都全量扫描磁盘，依赖原子计数器保证性能
-	// 仅在系统启动或显式清理时同步
+	// Use atomic counters instead of scanning the disk for every stats request.
+	// Synchronize them only at startup or during explicit cleanup.
 	cacheStats := common.GetDiskCacheStats()
 
-	// 获取内存统计
+	// Read memory statistics.
 	var memStats runtime.MemStats
 	runtime.ReadMemStats(&memStats)
 
-	// 获取磁盘缓存目录信息
+	// Read disk cache directory details.
 	diskCacheInfo := getDiskCacheInfo()
 
-	// 获取配置信息
+	// Read the configuration.
 	diskConfig := common.GetDiskCacheConfig()
 	monitorConfig := common.GetPerformanceMonitorConfig()
 	config := PerformanceConfig{
@@ -128,10 +128,10 @@ func GetPerformanceStats(c *gin.Context) {
 	})
 }
 
-// ClearDiskCache 清理不活跃的磁盘缓存
+// ClearDiskCache removes inactive disk cache files.
 func ClearDiskCache(c *gin.Context) {
-	// 清理超过 10 分钟未使用的缓存文件
-	// 10 分钟是一个安全的阈值，确保正在进行的请求不会被误删
+	// Clean up files unused for more than ten minutes.
+	// The grace period protects files used by active requests.
 	err := common.CleanupOldDiskCacheFiles(10 * time.Minute)
 	if err != nil {
 		common.ApiError(c, err)
@@ -141,28 +141,28 @@ func ClearDiskCache(c *gin.Context) {
 	common.ApiSuccessT(c, "Inactive disk cache cleared", nil)
 }
 
-// ResetPerformanceStats 重置性能统计
+// ResetPerformanceStats resets performance statistics.
 func ResetPerformanceStats(c *gin.Context) {
 	common.ResetDiskCacheStats()
 
 	common.ApiSuccessT(c, "Statistics reset", nil)
 }
 
-// ForceGC 强制执行 GC
+// ForceGC forces a garbage collection.
 func ForceGC(c *gin.Context) {
 	runtime.GC()
 
 	common.ApiSuccessT(c, "GC executed", nil)
 }
 
-// LogFileInfo 日志文件信息
+// LogFileInfo describes a log file.
 type LogFileInfo struct {
 	Name    string    `json:"name"`
 	Size    int64     `json:"size"`
 	ModTime time.Time `json:"mod_time"`
 }
 
-// LogFilesResponse 日志文件列表响应
+// LogFilesResponse contains the list of log files.
 type LogFilesResponse struct {
 	LogDir     string        `json:"log_dir"`
 	Enabled    bool          `json:"enabled"`
@@ -173,7 +173,7 @@ type LogFilesResponse struct {
 	Files      []LogFileInfo `json:"files"`
 }
 
-// getLogFiles 读取日志目录中的日志文件列表
+// getLogFiles reads the list of files in the log directory.
 func getLogFiles() ([]LogFileInfo, error) {
 	if *common.LogDir == "" {
 		return nil, nil
@@ -201,14 +201,14 @@ func getLogFiles() ([]LogFileInfo, error) {
 			ModTime: info.ModTime(),
 		})
 	}
-	// 按文件名降序排列（最新在前）
+	// Sort by descending filename, newest first.
 	sort.Slice(files, func(i, j int) bool {
 		return files[i].Name > files[j].Name
 	})
 	return files, nil
 }
 
-// GetLogFiles 获取日志文件列表
+// GetLogFiles lists the log files.
 func GetLogFiles(c *gin.Context) {
 	if *common.LogDir == "" {
 		common.ApiSuccess(c, LogFilesResponse{Enabled: false})
@@ -244,7 +244,7 @@ func GetLogFiles(c *gin.Context) {
 	common.ApiSuccess(c, resp)
 }
 
-// CleanupLogFiles 清理过期日志文件
+// CleanupLogFiles removes expired log files.
 func CleanupLogFiles(c *gin.Context) {
 	mode := c.Query("mode")
 	valueStr := c.Query("value")
@@ -273,7 +273,7 @@ func CleanupLogFiles(c *gin.Context) {
 
 	switch mode {
 	case "by_count":
-		// files 已按名称降序（最新在前），保留前 value 个
+		// Files are sorted by descending name (newest first); keep the first value entries.
 		for i, f := range files {
 			if i < value {
 				continue
@@ -332,9 +332,9 @@ func CleanupLogFiles(c *gin.Context) {
 	})
 }
 
-// getDiskCacheInfo 获取磁盘缓存目录信息
+// getDiskCacheInfo returns information about the disk cache directory.
 func getDiskCacheInfo() DiskCacheInfo {
-	// 使用统一的缓存目录
+	// Use the shared cache directory.
 	dir := common.GetDiskCacheDir()
 
 	info := DiskCacheInfo{

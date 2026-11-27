@@ -219,7 +219,7 @@ func (channel *Channel) DeleteAbilities() error {
 // Make sure the channel is completed before calling this function.
 func (channel *Channel) UpdateAbilities(tx *gorm.DB) error {
 	isNewTx := false
-	// 如果没有传入事务，创建新的事务
+	// Start a transaction if the caller did not supply one.
 	if tx == nil {
 		tx = DB.Begin()
 		if tx.Error != nil {
@@ -279,7 +279,7 @@ func (channel *Channel) UpdateAbilities(tx *gorm.DB) error {
 		}
 	}
 
-	// 如果是新创建的事务，需要提交
+	// Commit only if we started the transaction.
 	if isNewTx {
 		return tx.Commit().Error
 	}

@@ -162,8 +162,8 @@ func GetHttpClient() *http.Client {
 	return httpClient
 }
 
-// GetSSRFProtectedHTTPClient 返回带拨号时 SSRF 校验的客户端。
-// ssrfProtectedHTTPClient 由 InitHttpClient 在启动时初始化，运行期只读。
+// GetSSRFProtectedHTTPClient returns a client that checks for SSRF at dial time.
+// InitHttpClient initializes ssrfProtectedHTTPClient at startup; it is read-only thereafter.
 func GetSSRFProtectedHTTPClient() *http.Client {
 	if fetchSetting := system_setting.GetFetchSetting(); fetchSetting != nil && !fetchSetting.EnableSSRFProtection {
 		return GetHttpClient()

@@ -1,26 +1,14 @@
-# 渠道额外设置说明
+# Additional channel settings
 
-该配置用于设置一些额外的渠道参数，可以通过 JSON 对象进行配置。主要包含以下三个设置项：
+Configure these channel settings in a JSON object:
 
-1. force_format
-    - 用于标识是否对数据进行强制格式化为 OpenAI 格式
-    - 类型为布尔值，设置为 true 时启用强制格式化
+- `force_format` (boolean): Set to `true` to force the data into OpenAI format.
+- `proxy` (string): The network proxy URL. Supported schemes are `http`, `https`, `socks5` and `socks5h`. When saving a channel, include a scheme and host. The path must be empty or `/`; queries and fragments are not allowed. SOCKS proxies default to port `1080` at runtime if no port is specified.
+- `thinking_to_content` (boolean): Set to `true` to wrap `reasoning_content` in `<think>` tags and include it in the returned content.
 
-2. proxy
-    - 用于配置网络代理
-    - 类型为字符串，支持 `http`、`https`、`socks5` 和 `socks5h` 协议
-    - 保存时必须包含协议和主机；仅允许空路径或根路径 `/`，不允许 query 或 fragment
-    - SOCKS 代理未填写端口时，运行时使用默认端口 `1080`
+## JSON example
 
-3. thinking_to_content
-   - 用于标识是否将思考内容`reasoning_content`转换为`<think>`标签拼接到内容中返回
-   - 类型为布尔值，设置为 true 时启用思考内容转换
-
---------------------------------------------------------------
-
-## JSON 格式示例
-
-以下是一个示例配置，启用强制格式化并设置了代理地址：
+This configuration enables both conversions and uses a SOCKS proxy:
 
 ```json
 {
@@ -30,12 +18,8 @@
 }
 ```
 
---------------------------------------------------------------
+## Upgrade compatibility
 
-通过调整上述 JSON 配置中的值，可以灵活控制渠道的额外行为，比如是否进行格式化以及使用特定的网络代理。
+Older versions ignored paths, queries and fragments in proxy URLs. To keep existing channels working after an upgrade, the runtime strips these suffixes and logs a warning once per proxy address per process. The warning omits credentials and the suffix. This does not change the database; correct the proxy URL before saving the channel again.
 
-## 升级兼容性
-
-旧版本会忽略代理地址中的 path、query 和 fragment。为避免升级后中断已有渠道流量，运行时会继续剥离这些遗留后缀，并对同一代理地址每个进程记录一次不含凭证和后缀的警告。该兼容逻辑不会改写数据库；再次保存渠道时必须按上述严格规则修正代理地址。
-
-代理连接使用 30 秒 TCP 拨号超时和 30 秒 KeepAlive；TLS 握手超时为 10 秒。这些超时同样适用于未配置渠道代理的中转请求。
+Proxy connections use a 30-second TCP dial timeout, a 30-second keepalive interval and a 10-second TLS handshake timeout. These timeouts also apply to relay requests without a channel proxy.

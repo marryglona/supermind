@@ -49,20 +49,20 @@ const consumeLog: UsageLog = {
   upstream_request_id: '',
 }
 
-async function chineseTranslator() {
+async function russianTranslator() {
   const i18n = createInstance()
   await i18n.init({
-    lng: 'zh',
+    lng: 'ru',
     resources: {
-      zh: {
+      ru: {
         translation: {
-          Time: '时间',
-          User: '用户',
-          Channel: '渠道',
-          Consume: '消费',
-          'Top-up': '充值',
-          Yes: '是',
-          'Recharged {{amount}}': '充值 {{amount}}',
+          Time: 'Время',
+          User: 'Пользователь',
+          Channel: 'Канал',
+          Consume: 'Расход',
+          'Top-up': 'Пополнение',
+          Yes: 'Да',
+          'Recharged {{amount}}': 'Пополнение на {{amount}}',
         },
       },
     },
@@ -72,36 +72,36 @@ async function chineseTranslator() {
 
 describe('usage log CSV export', () => {
   test('header in the user view has no user or channel column', async () => {
-    const t = await chineseTranslator()
+    const t = await russianTranslator()
 
     const header = getLogCsvHeader(false, t)
 
-    expect(header[0]).toBe('时间')
-    expect(header).not.toContain('用户')
-    expect(header).not.toContain('渠道')
+    expect(header[0]).toBe('Время')
+    expect(header).not.toContain('Пользователь')
+    expect(header).not.toContain('Канал')
   })
 
   test('administrator row shows the user and channel next to the matching header', async () => {
-    const t = await chineseTranslator()
+    const t = await russianTranslator()
 
     const header = getLogCsvHeader(true, t)
     const row = getLogCsvRow(consumeLog, true, t)
 
     expect(row).toHaveLength(header.length)
-    expect(row[header.indexOf('用户')]).toBe('alice')
-    expect(row[header.indexOf('渠道')]).toBe('#162 azure')
+    expect(row[header.indexOf('Пользователь')]).toBe('alice')
+    expect(row[header.indexOf('Канал')]).toBe('#162 azure')
   })
 
   test('consume log row matches the log table values', async () => {
-    const t = await chineseTranslator()
+    const t = await russianTranslator()
 
     expect(getLogCsvRow(consumeLog, false, t)).toEqual([
       '2026-10-12 08:30:05',
-      '消费',
+      'Расход',
       'prod',
       'default',
       'gpt-4o-mini',
-      '是',
+      'Да',
       '2008',
       '16',
       '1906',
@@ -115,7 +115,7 @@ describe('usage log CSV export', () => {
   })
 
   test('cache write cell counts OpenAI 12-hour writes once as part of the total', async () => {
-    const t = await chineseTranslator()
+    const t = await russianTranslator()
     const header = getLogCsvHeader(false, t)
 
     const row = getLogCsvRow(
@@ -137,7 +137,7 @@ describe('usage log CSV export', () => {
   })
 
   test('top-up log row leaves usage cells empty and shows the translated content', async () => {
-    const t = await chineseTranslator()
+    const t = await russianTranslator()
     const topup: UsageLog = {
       ...consumeLog,
       type: 1,
@@ -151,9 +151,9 @@ describe('usage log CSV export', () => {
 
     const row = getLogCsvRow(topup, false, t)
 
-    expect(row.slice(1, 2)).toEqual(['充值'])
+    expect(row.slice(1, 2)).toEqual(['Пополнение'])
     expect(row.slice(5, 12)).toEqual(['', '', '', '', '', '', ''])
-    expect(row.at(-1)).toBe('充值 $5')
+    expect(row.at(-1)).toBe('Пополнение на $5')
   })
 
   test('cells are quoted and text that starts a formula stays text', () => {

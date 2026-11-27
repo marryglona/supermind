@@ -46,7 +46,7 @@ func getImageToken(c *gin.Context, fileMeta *types.FileMeta, model string, strea
 }
 
 func EstimateRequestToken(c *gin.Context, meta *types.TokenCountMeta, info *relaycommon.RelayInfo) (int, error) {
-	// 是否统计token
+	// Check whether token counting is enabled.
 	if !constant.CountToken {
 		return 0, nil
 	}
@@ -83,12 +83,12 @@ func CountRequestToken(c *gin.Context, meta *types.TokenCountMeta, info *relayco
 			if err != nil {
 				return 0, fmt.Errorf("error getting audio duration: %v", err)
 			}
-			// duration 来自用户上传文件的元数据，可被伪造成天文数字或负数。
-			// 负值会让 token 估算变成负数（低估预扣费），先钳到 0 再转换。
+			// Duration comes from uploaded file metadata and may be negative or extremely large.
+			// Clamp negatives to zero before conversion so they cannot reduce the estimated reservation.
 			if duration < 0 {
 				duration = 0
 			}
-			// 一分钟 1000 token，与 $price / minute 对齐。
+			// Use 1,000 tokens per minute to match the per-minute price.
 			totalAudioToken += common.QuotaRound(math.Ceil(duration) / 60.0 * 1000)
 		}
 		return totalAudioToken, nil
@@ -105,34 +105,33 @@ func CountRequestToken(c *gin.Context, meta *types.TokenCountMeta, info *relayco
 
 	if info.RelayFormat == types.RelayFormatOpenAI {
 		tkm += meta.ToolsCount * 8
-		tkm += meta.MessagesCount * 3 // 每条消息的格式化token数量
+		tkm += meta.MessagesCount * 3 // Formatting overhead per message.
 		tkm += meta.NameCount * 3
 		tkm += 3
 	}
 
 	shouldFetchFiles := info.RelayFormat != types.RelayFormatGemini
 
-	// 是否本地计算媒体token数量
+	// Check whether to count media tokens locally.
 	if !constant.GetMediaToken {
 		shouldFetchFiles = false
 	}
 
-	// 是否在非流模式下本地计算媒体token数量
+	// Check whether to count media tokens locally for non-streaming requests.
 	if !constant.GetMediaTokenNotStream && !info.IsStream {
 		shouldFetchFiles = false
 	}
 
-	// 使用统一的文件服务获取文件类型
+	// Identify the file type through the shared file service.
 	for _, file := range meta.Files {
 		if file.Source == nil {
 			continue
 		}
 
-		// 如果文件类型未知且需要获取，通过 MIME 类型检测
+		// If the type is unknown and needed, inspect the MIME type.
 		if file.FileType == "" || (file.Source.IsURL() && shouldFetchFiles) {
-			// 注意：这里我们直接调用 LoadFileSource 而不是 GetMimeType
-			// 因为 GetMimeType 内部可能会调用 GetFileTypeFromUrl (HEAD 请求)
-			// 而我们这里既然要计算 token，通常需要完整数据
+			// Use LoadFileSource directly: GetMimeType may call GetFileTypeFromUrl and issue a HEAD request,
+			// but token counting usually needs the full payload anyway.
 			cachedData, err := LoadFileSource(c, file.Source, "token_counter")
 			if err != nil {
 				if shouldFetchFiles {
@@ -249,7 +248,7 @@ func CountAudioTokenInput(audioBase64 string, audioFormat string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	// duration 来自用户提供的音频元数据，饱和转换防止 int 回绕
+	// User-supplied audio metadata may contain extreme durations; saturate to avoid integer overflow.
 	return common.QuotaFromFloat(duration / 60 * 100 / 0.06), nil
 }
 
@@ -261,6 +260,6 @@ func CountAudioTokenOutput(audioBase64 string, audioFormat string) (int, error) 
 	if err != nil {
 		return 0, err
 	}
-	// duration 来自上游返回的音频元数据，饱和转换防止 int 回绕
+	// Saturate durations from upstream audio metadata to avoid integer overflow.
 	return common.QuotaFromFloat(duration / 60 * 200 / 0.24), nil
 }

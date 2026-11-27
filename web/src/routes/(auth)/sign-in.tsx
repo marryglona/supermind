@@ -31,14 +31,14 @@ export const Route = createFileRoute('/(auth)/sign-in')({
   component: SignIn,
   validateSearch: searchSchema,
   beforeLoad: async ({ search }) => {
-    // 根 guard 可能因为没有会话提示而跳过了 refresh。此处必须回源确认，
-    // 否则持有有效 Refresh Cookie 的用户会被要求重新输入密码。
+    // The root guard may skip refresh without a session hint. Check the server here
+    // so users with a valid refresh cookie do not have to re-enter their password.
     await resolveAuthentication()
 
     const { auth } = useAuthStore.getState()
 
-    // 需要用户信息与访问令牌同时存在：只凭 user 会把「有 user 无 token」的
-    // 状态推进 _authenticated，再被它的守卫送回本页，形成来回跳转。
+    // Require both the user and the access token. Redirecting on user data alone
+    // would make the authenticated guard redirect back here in a loop.
     if (auth.user && auth.accessToken) {
       const target =
         sanitizeAuthRedirect(search?.redirect, window.location.origin) ??

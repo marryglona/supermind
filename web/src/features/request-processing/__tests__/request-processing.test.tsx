@@ -40,7 +40,7 @@ vi.mock('@/lib/lobe-icon', () => ({ getLobeIcon: () => null }))
 const filterPlugin: TaskPluginOption = {
   key: 'request-filter',
   name: 'Request filter',
-  name_i18n: { en: 'Request filter', zh: '请求过滤' },
+  name_i18n: { en: 'Request filter', ru: 'Фильтр запросов' },
   icon: 'text:RF',
   models: [],
   task: false,
@@ -52,7 +52,7 @@ const filterPlugin: TaskPluginOption = {
     properties: {
       message: {
         type: 'string',
-        title: { en: 'Refusal message', zh: '拒绝提示' },
+        title: { en: 'Refusal message', ru: 'Сообщение об отказе' },
         default: 'Blocked by policy',
       },
       mode: {
@@ -545,14 +545,14 @@ test('malformed JSON in a config field is reported on that field and nothing is 
 test('plugin names follow the interface language when the plugin has one', async () => {
   const language = createInstance()
   await language.init({
-    lng: 'zh',
+    lng: 'ru',
     fallbackLng: 'en',
-    resources: { zh: { translation: {} } },
+    resources: { ru: { translation: {} } },
   })
   renderInstances(language)
   await screen.findByText('Block secrets')
 
-  expect(screen.getAllByRole('row')[1]).toHaveTextContent('请求过滤')
+  expect(screen.getAllByRole('row')[1]).toHaveTextContent('Фильтр запросов')
   expect(screen.queryByText('Request filter')).toBeNull()
 })
 

@@ -325,7 +325,7 @@ describe('marketplace index parsing', () => {
           latest: '1.0.0',
           description: {
             en: 'Video generation via Kling API',
-            zh: '可灵视频生成',
+            zh: 'Kling video generation (Simplified)',
           },
           versions: [{ version: '1.0.0', path: 'a/plugin.js' }],
         },
@@ -333,7 +333,7 @@ describe('marketplace index parsing', () => {
     })
     assert.deepEqual(index.plugins[0].description, {
       en: 'Video generation via Kling API',
-      zh: '可灵视频生成',
+      zh: 'Kling video generation (Simplified)',
     })
   })
 

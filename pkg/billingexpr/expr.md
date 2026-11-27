@@ -26,142 +26,94 @@ Powered by [expr-lang/expr](https://github.com/expr-lang/expr). Expressions are 
 
 ### Token Variables
 
-**输入侧变量：**
+**Input variables:**
 
-| 变量 | 含义 |
+| Variable | Meaning |
 |------|------|
-| `p` | 输入 token 数（**计价用**）。**自动排除**表达式中单独计价的子类别（见下方说明） |
-| `len` | 输入上下文总长度（**条件判断用**）。不受自动排除影响，始终反映完整输入长度。非 Claude：等于原始 `prompt_tokens`；Claude：等于文本输入 + 缓存读取 + 缓存创建 |
-| `cr` | 缓存命中（读取）token 数 |
-| `cc` | 缓存创建 token 数（Claude 5分钟 TTL / OpenAI 30分钟 TTL / 通用） |
-| `cc1h` | 缓存创建 token 数 — 1小时 TTL（Claude 专用） |
-| `cc12h` | 缓存创建 token 数 — 12小时 TTL（OpenAI 专用） |
-| `img` | 图片输入 token 数 |
-| `img_cr` | 图片缓存读取 token 数；只有表达式显式引用且上游提供有效缓存模态明细时才单独拆分 |
-| `ai` | 音频输入 token 数 |
+| `p` | Input token count (**used for pricing**). **Automatically excludes** subcategories priced separately in the expression |
+| `len` | Total input context length (**used for conditions**). Raw `prompt_tokens` for non-Claude usage; text input + cache reads + cache writes for Claude. Exclusion never reduces it |
+| `cr` | Cache read token count |
+| `cc` | Cache creation token count (Claude 5-minute TTL, OpenAI 30-minute TTL, or general cache writes) |
+| `cc1h` | Cache creation token count — 1-hour TTL (Claude only) |
+| `cc12h` | Cache creation token count — 12-hour TTL (OpenAI only) |
+| `img` | Image input token count |
+| `img_cr` | Image cache read token count, separated only when referenced and when the upstream reports valid cache counts by modality |
+| `ai` | Audio input token count |
 
-**输出侧变量：**
+**Output variables:**
 
-| 变量 | 含义 |
+| Variable | Meaning |
 |------|------|
-| `c` | 输出 token 数。**自动排除**表达式中单独计价的子类别（见下方说明） |
-| `img_o` | 图片输出 token 数 |
-| `ao` | 音频输出 token 数 |
+| `c` | Output token count. **Automatically excludes** subcategories priced separately in the expression |
+| `img_o` | Image output token count |
+| `ao` | Audio output token count |
 
-#### `p` 和 `c` 的自动排除机制
+#### Automatic exclusion from `p` and `c`
 
-`p` 和 `c` 是"兜底变量"——它们代表**所有没有被表达式单独定价的 token**。系统会根据表达式实际使用了哪些变量，自动从 `p` / `c` 中减去对应的子类别 token，避免重复计费。
+`p` and `c` are fallback variables: they represent all tokens not priced separately by the expression. The system subtracts referenced subcategory tokens from `p` or `c` to avoid double billing.
 
-**规则：如果表达式使用了某个子类别变量，对应的 token 就从 `p` 或 `c` 中扣除；如果没使用，那些 token 就留在 `p` 或 `c` 里按基础价格计费。**
+**Rule: when the expression uses a subcategory variable, its tokens are deducted from `p` or `c`; otherwise those tokens remain in `p` or `c` and are billed at the base price.**
 
-> **重要：`len` 不受自动排除影响。** `len` 始终代表完整的输入上下文长度，不管表达式是否单独对缓存/图片/音频定价。因此**阶梯条件应使用 `len` 而非 `p`**，以避免缓存命中导致 `p` 降低而误判档位。
+> **Important:** `len` is unaffected by exclusion and always represents the complete input context length. Use `len`, rather than `p`, for tier conditions.
 
-举例说明（假设上游返回的原始数据：prompt_tokens=1000，其中包含 200 cache read、100 image）：
+For example, with `prompt_tokens=1000`, including 200 cache-read and 100 image tokens:
 
-| 表达式 | `p` 的值 | 说明 |
+| Expression | `p` value | Explanation |
 |--------|---------|------|
-| `p * 3 + c * 15` | 1000 | 没用 `cr`/`img`，所以缓存和图片都包含在 `p` 里，全按 $3 计费 |
-| `p * 3 + c * 15 + cr * 0.3` | 800 | 用了 `cr`，缓存 200 从 `p` 中扣除，按 $0.3 单独计费；图片仍在 `p` 里按 $3 计费 |
-| `p * 3 + c * 15 + cr * 0.3 + img * 2` | 700 | 用了 `cr` 和 `img`，都从 `p` 中扣除，各自按自己的价格计费 |
+| `p * 3 + c * 15` | 1000 | Unreferenced cache and image tokens remain in `p` |
+| `p * 3 + c * 15 + cr * 0.3` | 800 | Cache tokens are removed from `p` and billed separately |
+| `p * 3 + c * 15 + cr * 0.3 + img * 2` | 700 | Cache and image tokens are removed from `p` |
 
-输出侧同理（假设 completion_tokens=500，其中包含 100 audio output）：
+For `completion_tokens=500`, including 100 audio output tokens:
 
-| 表达式 | `c` 的值 | 说明 |
+| Expression | `c` value | Explanation |
 |--------|---------|------|
-| `p * 3 + c * 15` | 500 | 没用 `ao`，音频输出包含在 `c` 里按 $15 计费 |
-| `p * 3 + c * 15 + ao * 50` | 400 | 用了 `ao`，音频 100 从 `c` 中扣除按 $50 计费 |
+| `p * 3 + c * 15` | 500 | Audio output remains in `c`, billed at $15 per million tokens |
+| `p * 3 + c * 15 + ao * 50` | 400 | The 100 audio tokens are deducted from `c` and billed at $50 per million |
 
-长效缓存写入（Claude `cc1h`、OpenAI `cc12h`）没有单独计价时，按短效写入价格的固定倍数计费：
-OpenAI 12 小时为 2 倍，Claude 1 小时为 6÷3.75 倍。短效写入价格是 `cc`，`cc` 也未计价时是 `p`。
+Long-lived cache writes use fixed multiples of the short-lived write price when not priced separately: OpenAI 12-hour writes use 2x, and Claude 1-hour writes use 6÷3.75x. The short-lived write price is the `cc` rate, or the `p` rate if `cc` is not priced separately.
 
-#### 图片缓存与兼容性
+#### Image cache compatibility
 
-OpenAI 兼容图片接口可报告
-`usage.input_tokens_details.cached_tokens_details.{text_tokens,image_tokens,audio_tokens}`。
-统一 DTO 保留各字段的缺失与显式零值；复制、用量合并及计费转换不得丢失这些信息。
-当前公开 Images API 文档未明确缓存模态字段，兼容结构的合成测试不能替代真实上游缓存回包验证。
+OpenAI-compatible image APIs may report `usage.input_tokens_details.cached_tokens_details.{text_tokens,image_tokens,audio_tokens}`. The shared DTO distinguishes missing fields from explicit zeros; copies, usage merges and billing conversion must preserve that distinction. The public Images API documentation does not specify these cache fields by modality. Synthetic tests for this response shape cannot replace verification against real upstream cache responses.
 
-当表达式使用 `img_cr` 且明细有效时，`img_cr` 从 `cr` 和 `img` 中同时移出，
-再按表达式引用的变量从 `p` 中扣除各互不重叠的类别。`len` 保持原始输入总长度。
-例如总输入 1000、图片输入 600、缓存总量 300、图片缓存 200：
-`p * 5 + cr * 1.25 + img * 8 + img_cr * 2 + c * 30` 对应
-`p=300, cr=100, img=400, img_cr=200`；输出 100 时费用为 $0.008225。
+When an expression uses `img_cr` and the details are valid, image-cache tokens are deducted from both `cr` and `img`. Each referenced, now disjoint, category is then deducted from `p`. `len` remains the original input length. For example, consider 1000 input tokens: 600 image tokens, 300 cached tokens, and 200 that are both. The expression `p * 5 + cr * 1.25 + img * 8 + img_cr * 2 + c * 30` uses `p=300, cr=100, img=400, img_cr=200`. With 100 output tokens the cost is $0.008225.
 
-缺少图片缓存明细时，`img_cr=0`，缓存总量继续进入 `cr`，沿用原有通用缓存计费，
-不推测图片缓存比例。不引用 `img_cr` 的既有表达式保持原有归一化行为。
-负数、超过总量或无法形成有效输入集合的明细会记录诊断并回退原有逻辑。
-Anthropic 的独立缓存计数语义不采用这一 OpenAI 图片拆分。
+Without image-cache details, `img_cr=0` and all cache reads stay in `cr` at the existing general cache rate. The system does not estimate the image share. Expressions that omit `img_cr` keep their existing normalization. A negative count, a count above the total, or a breakdown that otherwise yields inconsistent input counts triggers a diagnostic and falls back to the existing logic. This OpenAI image split does not apply to Anthropic's independently reported cache counts.
 
-图片缓存表达式的消费日志保存 `image_cache_tokens` 与 `billing_tokens`，后者由结算结果携带，
-通过公共日志注入记录实际参与结算的计价用量，覆盖文本、audio 和 realtime 入口。
-求值失败回退预扣时不伪造实际用量；固定价格和未引用 `img_cr` 的表达式不新增这些字段。
-文本/图片日志的 `cache_tokens` 继续保留上游缓存总量。Images 的 `output_tokens` 是图片输出，
-内置图片价格使用 `c`，无需上游额外报告 `output_tokens_details.image_tokens`。
+Image-cache expressions store `image_cache_tokens` and `billing_tokens` in consume logs. Settlement returns the latter; the shared logging code records the quantities actually billed on text, audio and realtime requests. When evaluation fails and settlement falls back to the reservation, it does not fabricate actual usage. Fixed pricing and expressions that do not reference `img_cr` do not add these fields. Text and image logs keep the upstream cache total in `cache_tokens`. For Images, `output_tokens` counts image output: the built-in price uses `c` without requiring `output_tokens_details.image_tokens`.
 
-### 旧定价转换
+### Legacy price conversion
 
-旧倍率和旧按次模式仍可运行，管理界面标记为弃用，新建定价默认使用表达式。
-`POST /api/option/model_pricing/convert` 接收 `{model_name, pricing}`，其中 `pricing`
-为完整的旧定价草稿，缺少的键继承运行时默认值。接口返回表达式及本次转换使用的生效定价快照，或具体不支持原因，不写数据库。
-管理界面先用该快照显示左右对照预览，确认后才更新草稿；取消不改变原草稿。
-保存仍使用现有 `PATCH /api/option/model_pricing` 及 `expected_version` 冲突检查。
+Legacy ratio and per-call pricing still work. The administration UI marks both deprecated and defaults new prices to expressions. `POST /api/option/model_pricing/convert` accepts `{model_name, pricing}`, where `pricing` is the complete legacy pricing draft. Missing keys inherit runtime defaults. The endpoint returns the expression and a snapshot of the effective prices used for conversion, or a specific reason conversion is unsupported. It does not write to the database. The UI uses that snapshot for a side-by-side preview. Confirmation updates the draft; cancellation leaves it untouched. Saving still uses `PATCH /api/option/model_pricing` and the `expected_version` conflict check.
 
-倍率转换以 `ModelRatio * 1000000 / QuotaPerUnit` 得到 USD/百万 tokens 的基础单价，
-保留输出、缓存读取、适用的缓存创建和图片输入的生效倍率及显式零值。
-常规按次价格转换为 `tier("request", fixed(price))`。旧价格字段继续保存，供切回旧模式使用。
-转换后的预扣及舍入采用表达式规则，不保证旧模式每笔舍入结果完全一致。
-迁移、已保存价格展示与草稿价格预览共用生效价格解析：输出使用模型族的硬编码兜底/强制倍率；
-缺少配置的缓存读取、缓存创建、图片输入分别使用运行时的 1、1.25、1 倍。
-图片倍率为 1 时，转换不生成独立 `img` 项，图片输入继续包含在 `p` 中按相同价格计费；
-图片倍率为其他值（包括显式 0）时才生成 `img` 项。
-缓存读取倍率为 1 时在价格预览中合并为输入价格；没有独立图片输入或缓存写入项时，转换同时省略 `cr`。
-存在这些独立项目时，缓存计数可能交叠，输入余量的零下限使直接合并不再等价，因此保留原 `cr` 计算项而不单列同价价格。
-基础输入价为 0 时可直接省略倍率为 1 的 `cr`；其他缓存读取倍率（包括显式 0）保留独立项。
-省略 `cr` 时，Anthropic 用量中单独报告的缓存读取数会加回 `p`，而 `len` 保持完整上下文长度。
-缓存创建按对外计费名和原始配置处理：名称包含 `claude`（不区分大小写）时保留 `cc` 和 `cc1h`，
-其中 1h 价格沿用旧引擎的 `CreateCacheRatio * 6 / 3.75`；其他名称仅在草稿已配置 `CreateCacheRatio`
-时生成通用 `cc`（包括显式 0），不生成 `cc1h`。这时名称包含 `gpt`（不区分大小写）的模型同时生成 `cc12h`，
-价格沿用旧引擎的 `CreateCacheRatio * 2`。没有配置的通用 1.25 倍兜底不产生新计费项。
-不按渠道映射或模型白名单扩展缓存类型，也不要求管理员另选类型。
-定价快照条目、草稿预览响应和转换结果附带只读 `cache_write_mode`（`none` / `standard` / `claude_ttl` / `openai_ttl`），
-用于统一展示。`POST /api/option/model_pricing/preview` 的响应统一为
-`{success, message, data: {effective, cache_write_mode, billing_details}}`，调用者从 `data.effective`
-读取生效价格；转换接口和快照条目的 JSON 结构不变。元信息不保存、不参与表达式执行。
-未设置与显式 0 必须区分。草稿关闭某项覆盖后按保存后的回退规则解析，不能继续读取运行进程中尚未被保存替换的旧值。
-图片和普通音频规则均可自动迁移，具体规则如下；任务插件、视频、Realtime，以及依赖上游 cost
-反推缓存写入用量的 OpenRouter Claude 分支仍返回具体原因，不按渠道类型或未知端点一概拦截。
+Ratio conversion uses `ModelRatio * 1000000 / QuotaPerUnit` as the base price in USD per million tokens. It preserves the effective ratios for output, cache reads, applicable cache writes and image input, including explicit zeros. Ordinary per-call prices convert to `tier("request", fixed(price))`. Legacy fields remain stored for switching back. Converted reservations and rounding use expression rules; individual requests need not round to the same amount as under legacy pricing.
 
-Gemini 音频输入使用旧结算实际采用的美元单价生成 `ai`，不乘普通输入倍率，因此普通输入价为零时
-仍保留独立音频费用。普通音频的 `ai` 单价为基础输入价乘 AudioRatio，`ao` 再乘 AudioCompletionRatio，
-缺省倍率按 1 处理，显式零保留。普通音频结算不使用缓存/图片倍率；模型同时配置这些价格时，
-转换生成音频请求与纯文本请求两个分支。音频分支使用 `max(len - ai, 0)` 计量普通输入，避免纯文本
-分支中引用的缓存变量改变音频费用。Gemini 文本结算仍保留缓存/音频交叠后的输入余量零下限。
-只读 `billing_details` 为预览提供实际音频单价、图片数量和请求倍率规则，不成为新的持久化价格来源。
-同一计费名在 Gemini/兼容音频入口存在相互冲突的单价时，
-转换返回该具体冲突，不能静默选择其中一条规则覆盖其他入口。
+Conversion, the saved-price display and the draft preview resolve effective prices the same way. Output pricing uses the model family's built-in fallback or mandatory ratio. Unconfigured cache reads, cache writes and image input use runtime ratios of 1, 1.25 and 1 respectively.
 
-图片按次价格转换为 `tier("image", fixed(price)) * image_count`，再追加旧尺寸、质量条件倍率。
-DALL·E 尺寸/质量规则按原始请求模型名生成，模型映射不会额外引入这些规则。
-OpenAI 已于 2026-05-12 下线 DALL·E 2/3；其校验、默认值和倍率保留在独立 legacy 文件，
-仅用于历史配置及兼容上游。转换从 DTO 的旧计费逻辑获取倍率，不维护第二份价格表。
-图片 token 定价不额外乘数量。所有金额和倍率固化在表达式中，不再叠加旧 OtherRatios。
+- With an image ratio of 1, image tokens remain in `p` at the same price. Any other ratio, including an explicit zero, produces a separate `img` term.
+- The preview groups a cache-read ratio of 1 with the input price. Conversion omits `cr` when there is no separate image-input or cache-write term. Otherwise the counts may overlap: because the remaining input count cannot fall below zero, merging the terms could change the charge. Conversion then keeps `cr` in the calculation without listing the same price twice. A base input price of zero also permits omitting `cr` at ratio 1. Other cache-read ratios, including explicit zero, keep their own term. When `cr` is omitted, Anthropic's separately reported cache reads are added back to `p`; `len` still counts the full context.
+- Cache writes depend on the public billing name and original configuration. A name containing `claude` (case-insensitive) retains `cc` and `cc1h`; the 1-hour price uses the legacy `CreateCacheRatio * 6 / 3.75` multiplier. Other names get `cc` only if the draft sets `CreateCacheRatio`, even to zero, and never get `cc1h`. In this case, a name containing `gpt` (case-insensitive) also gets `cc12h` at `CreateCacheRatio * 2`. The unconfigured 1.25x fallback does not add a charge term. Channel mappings and model allowlists do not add cache types, and administrators do not need to select a type.
+
+Pricing snapshot entries, draft previews and conversion results carry read-only `cache_write_mode` (`none`, `standard`, `claude_ttl` or `openai_ttl`) for consistent display. `POST /api/option/model_pricing/preview` returns `{success, message, data: {effective, cache_write_mode, billing_details}}`; clients read effective prices from `data.effective`. Conversion and snapshot JSON structures otherwise remain unchanged. This metadata is neither persisted nor evaluated. An unset price differs from an explicit zero: when a draft removes an override, resolve the fallback that would apply after saving, rather than reading the old override still held in memory.
+
+Image and ordinary audio rules can be converted automatically. For task plugins, video, Realtime and OpenRouter Claude pricing that infers cache writes from upstream cost, conversion returns the specific reason it cannot proceed. Channel type or an unknown endpoint alone is not grounds for rejecting conversion.
+
+Gemini audio input uses the USD unit price from legacy settlement for `ai`, without multiplying by the ordinary input ratio. Audio input therefore remains billable when the ordinary input price is zero. For ordinary audio, `ai` costs the base input price times `AudioRatio`; `ao` costs that result times `AudioCompletionRatio`. Missing ratios default to 1; explicit zeros are preserved. Ordinary audio settlement does not apply cache or image ratios. A model with those prices gets separate audio and text-only branches. The audio branch counts ordinary input with `max(len - ai, 0)` so cache variables in the text branch cannot affect the audio charge. Gemini text settlement keeps the zero floor on input remaining after cache/audio overlap. Read-only `billing_details` supplies actual audio prices, image quantities and request-multiplier rules for the preview; it is not another stored price source. If Gemini and compatible audio endpoints have conflicting unit prices for the same billing name, conversion reports the conflict rather than choosing one endpoint's rule for the others.
+
+Per-image prices convert to `tier("image", fixed(price)) * image_count`, followed by legacy size and quality multipliers. DALL·E size and quality rules follow the original request model name; model mapping cannot add them. OpenAI retired DALL·E 2/3 on 2026-05-12. Their validation, defaults and multipliers remain in a separate legacy file for historical configurations and compatible upstreams. Conversion reads the multipliers from the DTO's legacy billing logic rather than maintaining another table. Image-token prices are not multiplied by quantity. All amounts and multipliers are encoded in the expression; legacy `OtherRatios` do not apply again.
 
 ### Image Quantity
 
-`image_count` 是独立于 token 的计费数量。省略上下文时默认 1；提供的数量必须是 1 到
-`dto.MaxImageN`（128）的整数。固定价格语法允许它作为乘数，仍禁止用 token 乘固定价格。
-图片入口只解析一次 provider 计费标量并随请求携带。数量来自顶层 `n`（`n=0` 兼容为 1）；
-`parameters.n` 仍在入口校验范围，但不再覆盖计费数量。每次渠道重试或参数覆盖之后，再校验最终上游数量并在发送前补足预留，
-图片钱包预留使用原子余额检查，不能通过增加数量形成欠费后继续提交。
-`estimated_image_count` 保存本次发送前的数量；JSON/multipart 图片参数上下文只保留计费需要的标量，不保留图片或提示词内容。
-结算使用独立的实际数量，不修改被冻结的 `param("n")`。正常结束
-的 SSE 可以减少数量，客户端提前断开不能减少应收数量。最终消费日志记录 `image_count`。
-阿里百炼图片模型（万相、Qwen-Image、Z-Image）由 alibaba 任务插件通过 `openai_image` 宿主协议承接：
-其数量是任务用量事实 `u("image_count")`，提交时按请求数量预留，完成时按上游 `usage.image_count`
-（Qwen-Image-3.0 为 `usage.output_image_count`）或按各 `choices[].message.content[]` / `results[]`
-中的图片载荷数结算，任务消费日志同样记录 `image_count`。
+`image_count` is a billable quantity independent of tokens. When context is omitted it defaults to 1; a supplied quantity must be an integer from 1 through `dto.MaxImageN` (128). A fixed price can be multiplied by `image_count`, but not by a token count.
 
-> **注意：** 自动扣除针对 GPT/OpenAI 格式的 API（prompt_tokens 包含子类别）。Claude 格式的 API 不重复扣除缓存；未独立计价的缓存读取和缓存写入加回输入。系统根据上游返回格式自动处理。
+The image endpoint parses the provider's billing parameters once and carries them with the request. Quantity comes from top-level `n` (`n=0` counts as 1 for compatibility). The endpoint still validates `parameters.n`, but it no longer overrides the billed quantity. After every channel retry or parameter override, the gateway validates the final upstream quantity and tops up the reservation before sending. Wallet reservations check the balance atomically, so a request cannot increase its quantity beyond the available funds and still proceed. `estimated_image_count` records the quantity before sending. The JSON or multipart parameter context keeps only billing scalars, never image data or prompt content.
+
+Settlement uses the actual quantity and does not modify frozen `param("n")`. A normally completed SSE may reduce quantity, but a client disconnect cannot reduce the amount due. The final consume log records `image_count`.
+
+The `alibaba` task plugin serves Alibaba Bailian image models (Wan, Qwen-Image and Z-Image) through the `openai_image` host protocol. Their quantity is the task usage fact `u("image_count")`. Submission reserves the requested quantity. Completion settles from upstream `usage.image_count` (`usage.output_image_count` for Qwen-Image-3.0), or by counting image payloads across `choices[].message.content[]` and `results[]`. Task consume logs also record `image_count`.
+
+> **Note:** Automatic exclusion applies to GPT/OpenAI-format APIs (`prompt_tokens` includes subcategories). Claude-format APIs do not subtract cache twice; unpriced cache reads and writes are added back to input.
 
 ### Built-in Functions
 

@@ -1,31 +1,28 @@
-# 前端计费表达式规范
+# Frontend billing expressions
 
-前端共享表达式语义，各入口保留自己的展示策略。后端
-`pkg/billingexpr` 是实际扣费依据；浏览器模拟不修改配置、不发送请求、不扣费。
+The frontend shares expression semantics across views, but each view has its own display rules. The backend (`pkg/billingexpr`) determines actual charges. Browser simulation does not update settings, make requests, or deduct quota.
 
-## 三种不同的能力
+## Three distinct capabilities
 
-1. **可执行**：解析器和解释器支持该表达式，且提供了所需上下文。
-2. **可结构化展示**：整个表达式符合对应展示适配器接受的价格形状。
-3. **可视化编辑**：现有表单可以无损表达并重新生成它。
+1. **Execution:** the parser and interpreter support the expression, and the required context is available.
+2. **Structured display:** the entire expression matches a pricing pattern recognized by the display adapter.
+3. **Visual editing:** the form can represent and regenerate the expression without loss.
 
-这三种能力不能互相推断。`max(p * 2, 100)` 可以模拟，但不能提取为输入单价 2。
-未知请求参数不能被替换为空对象、零、false 或默认档位。
+None implies another. For example, `max(p * 2, 100)` can be simulated, but does not imply an input unit price of 2. Never substitute an empty object, zero, false, or a default tier for unknown request parameters.
 
-## 接口与数据流
+## API and data flow
 
-- `compileBillingExpression(source)`：返回 `ready`（源文本、AST、依赖、规则位置）或带诊断的失败结果。
-- `evaluateBillingExpression(sourceOrCompiled, context)`：返回 `success`（`cost`、`matchedTier`、`requestRules`），或 `invalid` / `unsupported` / `missing_context`。
-- `display.ts`：只识别完整的标准 token 阶梯、schema 支持的任务枚举阶梯，以及标准阶梯外层的时间分支。任务阶梯中引用 schema 未声明枚举值的分支视为不可达并跳过，其余档位照常识别；`task-display.ts` 对这类比较按恒不成立处理。
-- `structure.ts`：无损拆分顶层表达式；字符串内的括号、运算符和转义不作为表达式结构。
-- `condition-display.ts`：从 AST 将星期范围、小时区间、条件组合及补集转换为本地化说明。详情、分组表、日志和模拟规则共用；原始源码只在无法识别的条件上回退。
-- `visual.ts`：`parseVisualBillingDocument(source)` 将 AST 转为条件分支与价格叶子；`serializeVisualBillingDocument(document)` 返回完整源码或字段错误，不返回残缺表达式。文档保留源码、节点身份、来源区间、变量是否存在及字符串草稿；通过与来源节点比较识别修改并局部替换。
-- 原有 `billing-expr.ts`、`tier-expr.ts`、`task-expr.ts` 是兼容入口。展示适配器保留字段名、顺序、费用单位和回退值。
+- `compileBillingExpression(source)` returns `ready` with source text, AST, dependencies, and rule locations, or a failure with diagnostics.
+- `evaluateBillingExpression(sourceOrCompiled, context)` returns `success` with `cost`, `matchedTier`, and `requestRules`, or `invalid`, `unsupported`, or `missing_context`.
+- `display.ts` recognizes complete standard token tiers, task enum tiers supported by the schema, and outer time branches around standard tiers. A task tier comparing against an undeclared enum value is unreachable and skipped; other tiers are still recognized. `task-display.ts` treats such comparisons as always false.
+- `structure.ts` splits top-level expressions without loss. Parentheses, operators, and escapes inside strings are not structural elements.
+- `condition-display.ts` describes weekday and hour ranges, combined conditions, and their complements using the AST. Details, group tables, logs, and simulation rules share these localized descriptions; only unrecognized conditions fall back to source text.
+- In `visual.ts`, `parseVisualBillingDocument(source)` converts the AST into condition branches and price leaves. `serializeVisualBillingDocument(document)` returns complete source or field errors, never a partial expression. The document preserves source text, node identity, source spans, variable presence, and string drafts. Edits are detected by comparison with the source node and applied locally.
+- `billing-expr.ts`, `tier-expr.ts`, and `task-expr.ts` remain compatibility entry points. Display adapters preserve field names, order, cost units, and fallback values.
 
-编译结果按原始字符串缓存，最多保留 128 项。每次求值新建执行状态，档位、时间缓存和规则命中不会泄漏至其他请求。
-不使用 `eval` 或 `new Function`，不解析 JavaScript 对象成员，不访问全局对象。
+Compilation results are cached by exact source string, up to 128 entries. Each evaluation has fresh execution state; tiers, cached times, and matched rules cannot leak into another request. The interpreter does not use `eval` or `new Function`, resolve JavaScript object members, or access global objects.
 
-`BillingSimulationContext`：
+`BillingSimulationContext`:
 
 ```ts
 {
@@ -36,109 +33,91 @@
 }
 ```
 
-- `tokens` 是已归一化的计费变量；模拟器不再次减缓存。`p`、`c` 与现有预估输入含义相同。
-- 基础预估的 `len` 默认沿用 `p + cr + cc + cc1h + cc12h`，可显式覆盖；不从请求 JSON 推断 token。
-- 表达式给 `cc` 定价、未给 `cc1h` 或 `cc12h` 定价时，基础预估与后端一样把 1 小时写入的 6/3.75 倍、12 小时写入的 2 倍计入 `cc`，`cc` 本身未定价时这些写入不计费。
-- 省略 `request` 表示没有模拟请求上下文；显式 `{}` 表示一个没有请求头、请求体字段的请求。只有开启请求模拟后，界面才提供空请求。
-- `usage` 对应任务 `u()` 字段；不从请求体猜测任务用量。
-- `now` 是一次求值共享的绝对时刻，省略时在开始求值时取得当前时间。
-- 输入 token 必须为有限非负数。执行失败不返回可用费用，不以 0 代替错误。
+- `tokens` contains normalized billing variables. The simulator does not subtract cached tokens again. `p` and `c` have the same meanings as in the existing estimate inputs.
+- The base estimate defaults `len` to `p + cr + cc + cc1h + cc12h`; callers can override it. It does not infer tokens from request JSON.
+- If `cc` has a price but `cc1h` or `cc12h` does not, the base estimate follows the backend: it counts the respective writes toward `cc`, at 6/3.75 times the one-hour writes and twice the 12-hour writes. Without a price for `cc` itself, these writes incur no charge.
+- Omitting `request` means there is no simulated request context. Explicit `{}` represents a request without headers or body fields. The UI supplies an empty request only after request simulation is enabled.
+- `usage` supplies task fields for `u()`. Do not infer task usage from the request body.
+- `now` is an absolute instant shared by a single evaluation. When omitted, it defaults to the time evaluation begins.
+- Input token counts must be finite and nonnegative. Failed execution returns no usable cost; zero is not a substitute for an error.
 
-## 支持语法与后端语义
+## Syntax and backend semantics
 
-支持默认版本和 `v1:`，十进制数及科学计数法、单/双引号字符串及常用转义、`true` / `false` / `nil`、括号、`+ - * / %`、比较、`!`、`&&`、`||` 和三元条件。
+The default version and `v1:` support decimal numbers and scientific notation, single- and double-quoted strings with common escapes, `true`, `false`, `nil`, parentheses, `+ - * / %`, comparisons, `!`, `&&`, `||`, and ternary expressions.
 
-函数：`tier`、`param`、`header`、`has`、`u`、`hour`、`minute`、`weekday`、`month`、`day`、`min`、`max`、`abs`、`ceil`、`floor`。
+Functions: `tier`, `param`, `header`, `has`, `u`, `hour`, `minute`, `weekday`, `month`, `day`, `min`, `max`, `abs`, `ceil`, `floor`.
 
-- 逻辑运算与条件分支短路执行；条件必须为布尔值，不采用 JavaScript 的 truthy 规则。
-- 数值与字符串不做 JavaScript 隐式转换。除法返回数值；取模要求整数操作数，token 和 JSON 数值按后端浮点语义处理。
-- `param` 路径先去除首尾空白；支持 `a.b`、`items.0.price`、转义键及 `items.#` 长度。不存在和 JSON null 返回 `nil`；显式零、false 和空字符串保持原值。
-- 请求头名称忽略大小写，名称和值去除首尾空白；空名称和值跳过，不存在返回空字符串。
-- `has` 区分空子串、nil；JSON 容器采用后端 `fmt.Sprint` 的表示形式。
-- `u` 读取显式任务事实，缺失字段返回 nil，缺失整个任务上下文报告 `missing_context`。
-- 五个时间函数按表达式指定的 IANA 时区计算。小时 0–23、分钟 0–59、星期日 0、月份 1–12。空时区或无效时区回退 UTC。`Local` 依赖服务端进程时区，浏览器明确不支持。
-- 规则轨迹遵循后端：条件包含请求/时间探针、两个分支为数值字面量且 fallback 为 1 的三元节点才记录。被短路跳过的规则保留为未匹配。
+- Logical operators and conditional branches short-circuit. Conditions must be Boolean; JavaScript truthiness does not apply.
+- Numbers and strings do not undergo JavaScript implicit conversion. Division returns a number; modulo requires integer operands. Token and JSON numbers follow backend floating-point semantics.
+- `param` trims its path. It supports `a.b`, `items.0.price`, escaped keys, and `items.#` for length. Missing values and JSON null return `nil`; explicit zero, false, and empty strings remain distinct.
+- Header names are case-insensitive. Names and values are trimmed; empty names or values are skipped. Missing headers return an empty string.
+- `has` distinguishes an empty substring from nil and represents JSON containers as backend `fmt.Sprint` does.
+- `u` reads explicit task facts. A missing field returns nil; a missing task context reports `missing_context`.
+- The five time functions use the IANA time zone specified in the expression. Hours run from 0–23, minutes from 0–59, Sunday is 0, and months run from 1–12. Empty or invalid zones fall back to UTC. The browser does not support `Local`, which depends on the server process's time zone.
+- As on the backend, the rule trace records ternaries only when the condition probes the request or time, both branches are numeric literals, and the fallback is 1. Rules skipped by short-circuit evaluation remain unmatched.
 
-不支持完整 Expr 语言和完整 GJSON：高级查询、管道、通配符、任意函数和对象操作会报告无法模拟；原始表达式仍保留。超出 JavaScript 安全整数精度的整数运算不声称与 Go 等价。表达式长度、token 数量及深度均有限制，超限明确降级。
+The simulator does not implement all of Expr or GJSON. Advanced queries, pipes, wildcards, arbitrary functions, and object operations are reported as unsupported; the source is preserved. Integer arithmetic beyond JavaScript's safe integer range is not guaranteed to match Go. Limits on expression length, token count, and depth trigger an explicit fallback when exceeded.
 
-## 金额单位
+## Monetary units
 
-解释器返回原始表达式数值，**不做货币、分组或充值比例换算**。
+The interpreter returns the raw expression value **without currency, group, or top-up conversions**.
 
-- Token：显示单次费用时只除以 `1_000_000` 一次。
-- 任务：表达式已返回单次费用，不能再整体除以百万。任务 token 字段的 `/ 1000000` 属于表达式本身。
-- 展示仍通过现有币种、充值比例、分组倍率格式化链。前端模拟不计算实际额度取整和饱和。
+- Tokens: divide by `1_000_000` exactly once to display a per-call cost.
+- Tasks: the expression already returns a per-call cost. Do not divide the total by a million. A task token field's `/ 1000000` belongs to the expression itself.
+- Display still uses the existing currency, top-up ratio, and group multiplier formatters. Browser simulation does not apply actual quota rounding or saturation.
 
-## 展示入口契约
+## Contracts by view
 
-| 入口                       | 保留的规则                                                             |
-| -------------------------- | ---------------------------------------------------------------------- |
-| 广场卡片、列表价格、缓存价 | 未选分组取可用最低倍率；已选分组取该组；合法零倍率有效                 |
-| Token 摘要                 | 取第一档及原有字段顺序；不计算跨档最低价或通用范围                     |
-| 请求附加倍率               | 基础价格与附加规则分开，包括独立时间倍率                               |
-| 任务摘要                   | 最后一档为基础值；沿用逐字段范围；免费档参与，同价不显示范围           |
-| 详情基础价格               | 倍率为 1                                                               |
-| 详情分组表、完整明细       | 展示所有档位、条件和分组，不替换成当前时段摘要                         |
-| 任务矩阵、示例             | 保留原有矩阵、唯一补集与示例选择；公共示例排除请求倍率                 |
-| 使用日志                   | 后端档位、规则轨迹优先；保留标签优先、用量事实辅助匹配；未知标签不猜价 |
-| 可视化编辑、快照、价格同步 | 只做无损转换，保留原文及原有回退                                       |
-| 特殊表达式、未配置价格     | 保留特殊表达式和空态，不提取局部价格                                   |
+| View                                          | Rules to preserve                                                                                                            |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Model square cards, list prices, cache prices | Without a selected group, use the lowest available multiplier. Otherwise use the selected group's multiplier. Zero is valid. |
+| Token summary                                 | Use the first tier and existing field order. Do not calculate a cross-tier minimum or general price range.                   |
+| Request multipliers                           | Keep the base price separate from additional rules, including standalone time multipliers.                                   |
+| Task summary                                  | The last tier is the base. Keep per-field ranges, include free tiers, and omit the range when prices are equal.              |
+| Detail base price                             | Use a multiplier of 1.                                                                                                       |
+| Detail group table and full breakdown         | Show all tiers, conditions, and groups. Do not replace them with a summary for the current time.                             |
+| Task matrix and examples                      | Preserve the existing matrix, unique complement, and example selection. Shared examples exclude request multipliers.         |
+| Usage logs                                    | Prefer backend tiers and rule traces. Match by label first, then by usage facts. Do not infer prices for unknown labels.     |
+| Visual editing, snapshots, price sync         | Convert only when lossless. Preserve the original text and existing fallbacks.                                               |
+| Special expressions and unconfigured prices   | Preserve special expressions and empty states. Do not extract partial prices.                                                |
 
-新增时间分支适配器只接受外层条件仅依赖时间、分支内部为既有标准 token 阶梯的形状。
-摘要按当前时间筛选时间分支，再按原规则取第一档。第一档即使更贵也不会改取其他档。
-包含未知请求参数的条件不自动扩展为范围。
+The time-branch adapter accepts only an outer condition that depends solely on time, with existing standard token tiers inside its branches. Summaries select the current time branch, then take its first tier even when it is more expensive. Conditions with unknown request parameters do not automatically become ranges.
 
-`getDynamicPricingTiers` 和 `parseTiersFromExpr` 返回完整档位；
-`getCurrentTimePricingTiers` 仅用于实时摘要。时间条件文本随完整档位传给详情与日志。
-条件展示保留原始时区标识（如 `Asia/Shanghai`），不将其翻译成地名；中文星期与时间范围使用“至”。
-`useBillingTime` 共用一个分钟时钟，在分钟边界、页面可见性变化时更新；无时间依赖不订阅。
-日志不订阅这个时钟。
+`getDynamicPricingTiers` and `parseTiersFromExpr` return all tiers; `getCurrentTimePricingTiers` is only for live summaries. Details and logs receive the time condition text with the full tiers. Descriptions retain original time zone identifiers such as `Asia/Shanghai` rather than localized place names. Chinese weekday and time ranges use the local word for “to.” `useBillingTime` shares a minute clock that updates on minute boundaries and page visibility changes. Views without time dependencies do not subscribe; logs never subscribe.
 
-## 编辑器约定
+## Editor conventions
 
-原有基础预估保留排除请求附加倍率、排除分组倍率的口径。
-独立“请求模拟”面板计算完整表达式，包含请求规则，仍排除分组倍率。
-请求体使用 `JsonCodeEditor`，请求头使用 `JsonEditor` 的字符串映射模式。
-指定时间必须是带时区偏移的 ISO 日期时间；错误输入使当前模拟结果失效。
+The base estimate excludes both request and group multipliers. The separate request simulation panel evaluates the whole expression, including request rules, but still excludes group multipliers. The request body uses `JsonCodeEditor`; headers use `JsonEditor` in string-map mode. An explicit time must be an ISO date-time with a time zone offset. Invalid input invalidates the current result.
 
-布尔任务用量在请求模拟面板中使用 schema 对应的选择控件，保留 true/false 类型；不会修改原有任务矩阵的识别规则。
+The request simulation panel uses the schema's selection control for Boolean task usage and preserves true/false types. This does not change task matrix recognition.
 
-请求上下文只存于界面状态。预览和时间刷新不调用配置更新回调。
-无法无损转换的原始表达式不能切换成默认可视化价格覆盖原文。
+The request context exists only in UI state. Previewing and refreshing the time do not call configuration update callbacks. If a raw expression cannot be converted losslessly, switching to visual mode must not overwrite it with a default price.
 
-Token 编辑器优先使用原有阶梯表单；旧表单无法承载时使用条件树文档，
-不改变 `tryParseVisualConfig` 的返回含义或价格同步调用方。
-旧表单生成时会省略额外变量的零价格，因此带显式零缓存价的单档也使用文档表单。
+The token editor prefers the existing tier form and uses the condition tree document when that form cannot represent the expression. `tryParseVisualConfig` retains its return semantics, and price-sync callers are unchanged. The old form omits zero prices for additional variables when generating source, so even a single tier with an explicit zero cache price uses the document form.
 
-条件树编辑支持：
+The condition tree editor supports:
 
-- `&&`、`||`、`!` 的任意受解析器深度限制的组合，五个时间函数以及 `p`、`c`、`len` 与非负有限数字的比较；时间值必须为整数。
-- 条件分支内继续嵌套 token 阶梯；否则分支是前一条件的补集，不另写可能重叠或遗漏的条件。
-- 标准 `tier(name, variable * price + ...)` token 价格叶子，以及 `tier(name, fixed(amount))` 按次价格叶子；同一条件树可混合两种计费方式。token 变量每个最多一次，支持任意价格项顺序和单项价格。
-- 成对的起止条件复用区间输入，分别保留 `>`、`>=`、`<`、`<=`；跨午夜使用“任一满足”。小时结束边界支持 `< 24`。其他比较仍以独立条件输入。
-- 档位名称按字符串转义保存；缺失变量与显式 `cr * 0` 不互换。币种只转换价格字段，不改变时段、token 阈值或附加请求倍率。
+- Combinations of `&&`, `||`, and `!` up to the parser's depth limit, the five time functions, and comparisons of `p`, `c`, and `len` with finite nonnegative numbers. Time values must be integers.
+- Nested token tiers within condition branches. The else branch is the preceding condition's complement; no separate potentially overlapping or incomplete condition is needed.
+- Standard token price leaves `tier(name, variable * price + ...)` and per-call leaves `tier(name, fixed(amount))`, including both in the same tree. Token variables may occur at most once each. Any order of terms and single-term prices are supported.
+- A shared range input for paired start/end comparisons that preserves `>`, `>=`, `<`, and `<=` individually. Ranges crossing midnight use “match any.” The hour end boundary supports `< 24`. Other comparisons retain separate condition inputs.
+- Tier names saved with string escaping. A missing variable and explicit `cr * 0` are distinct. Currency conversion applies only to price fields, never time periods, token thresholds, or request multipliers.
 
-未编辑时模式切换、币种切换、模拟及直接保存保留原始表达式。
-价格或条件变动仅替换对应源码区间；结构改变时重建受影响子树并保留括号。
-附加请求规则使用独立源码状态，只有编辑请求规则时才重新生成，时间价格档位不转换成请求倍率。
-新增计费分支复制当前价格到条件成立和否则两侧，条件初始留空。
-简单阶梯和条件树的价格区都可切换“按 token / 按次”，切换保留另一种方式的本地价格草稿。
-新增按次价格留空并阻止保存，明确输入 `0` 才表示免费；存储金额始终为 USD。
-按次价格不随 1K/1M token 展示单位缩放，混合计费摘要与明细分别标注单位。
-日志优先使用后端记录的 `billing_unit` 和 `fixed_price`，同名分支的高亮同时核对计费单位及固定价格。
-空条件组、非法数字、无效的新时区以及编译失败的草稿显示错误并阻止保存和模式切换，保留上次有效配置。
-原文已有的时区标识及其后端回退语义保持不变；新输入的时区必须是有效 IANA 标识。
+Without edits, switching modes or currency, simulating, or saving directly preserves the original expression. A price or condition edit replaces just its source span. Structural changes rebuild the affected subtree and preserve parentheses. Additional request rules have separate source state and regenerate only when those rules are edited; time-based pricing tiers do not become request multipliers.
 
-条件树沿用项目现有输入、选择器与菜单组件，通过蓝色（全部满足）、紫色（任一满足）、琥珀色（取反）的浅底色、组编号和连接线标明归属；普通条件保持紧凑单行，组内相邻的起止比较可合并展示。合并只影响表单呈现，未编辑时不创建或改写 AST 分组。附加操作收进菜单，条件成立与否则结果直接标明目标档位。
+Adding a billing branch copies the current price to both outcomes and leaves the condition blank. Simple tiers and tree price sections both support switching between per-token and per-call billing, retaining the other mode's local draft. A new per-call price starts blank and blocks saving until entered; only an explicit `0` means free. Stored amounts are always USD. The 1K/1M token display unit does not scale per-call prices. Mixed billing summaries and details label each unit separately.
 
-`min`、`max`、非线性价格、重复变量、请求参数条件等超出上述编辑形状的表达式仍保留原文。
-可计算或可展示不代表可视化编辑；条件编辑与价格摘要各自保持既有的条件识别边界，二者均支持固定价叶子。
+Logs prefer the backend's recorded `billing_unit` and `fixed_price`. Highlighting branches with the same name also checks the unit and fixed price. Empty condition groups, illegal numbers, invalid newly entered time zones, and drafts that fail compilation show errors, block saving and mode switching, and preserve the last valid configuration. Existing time zone identifiers retain backend fallback semantics; new entries must be valid IANA identifiers.
 
-## 回归验证
+The condition tree uses existing inputs, selectors, and menus. Light blue (match all), purple (match any), and amber (negation) backgrounds, group numbers, and connectors identify group membership. Ordinary conditions stay on a compact single line. Adjacent start/end comparisons within a group may share a range control; this affects only the form and does not create or rewrite AST groups without an edit. Secondary actions go in menus; both branch outcomes identify the destination tier directly.
 
-- Go 与浏览器读取 `pkg/billingexpr/testdata/frontend_simulation.json` 同一组契约样例。
-- 音频转换样例通过 `conversion` 绑定后端生成输入，通过 `displayTiers` 同时验证分支与价格展示；转换模板变更必须同步更新契约。有限的等价 AST 变体（括号、`max` 参数顺序、价格乘法左右顺序、音频 OR 顺序）保持相同展示。
-- 时间测试固定绝对时间，覆盖高峰边界、周末、午夜跨月及夏令时。
-- 原有价格、分组、任务、日志、编辑器、同步测试的业务预期保持不变。
-- 组件测试覆盖请求面板的显式开启、JSON/时间错误、倍率结果、单位、配置不变，以及卡片时间刷新。
-- 不用完整 DOM 快照、网络服务或浏览器当前实际时间作为计算预期。
+Expressions outside these editable patterns, including `min`, `max`, nonlinear prices, repeated variables, and request parameter conditions, retain their source. Computability or displayability does not imply editability. Condition editing and price summaries retain their respective condition recognition limits, and both support fixed-price leaves.
+
+## Regression checks
+
+- Go and the browser read the same contract fixtures from `pkg/billingexpr/testdata/frontend_simulation.json`.
+- Audio conversion fixtures bind backend-generated input via `conversion` and check both branches and displayed prices via `displayTiers`. Update the contract when the conversion template changes. Equivalent AST variations within supported limits (parentheses, `max` argument order, price multiplication order, audio OR order) must display identically.
+- Fix absolute times in tests. Cover peak boundaries, weekends, midnight across a month boundary, and daylight saving time.
+- Preserve existing business expectations in pricing, group, task, log, editor, and sync tests.
+- Component tests cover explicitly enabling the request panel, JSON and time errors, multiplier results, units, unchanged configuration, and time-based card refresh.
+- Do not use full DOM snapshots, network services, or the browser's actual current time to calculate expected results.

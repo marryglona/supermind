@@ -1,6 +1,6 @@
 package model
 
-// GetModelQuotaTypes 返回指定模型的计费类型集合（来自缓存）
+// GetModelQuotaTypes returns the model's cached billing types.
 func GetModelQuotaTypes(modelName string) []int {
 	GetPricing()
 

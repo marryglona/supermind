@@ -16,6 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 export const VCHART_OPTION = {
-  // 与老前端保持一致（浏览器环境渲染优化）
+  // Keep the browser rendering optimization from the previous frontend.
   mode: 'desktop-browser',
 } as const

@@ -322,7 +322,7 @@ func UpdateOption(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	// 出于安全考虑只记录被修改的配置项名称，不记录配置值（可能含密钥等敏感信息）。
+	// Log only the names of changed settings; their values may contain keys or other secrets.
 	recordManageAudit(c, "option.update", map[string]any{
 		"key": option.Key,
 	})

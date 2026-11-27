@@ -5,8 +5,7 @@ import (
 )
 
 func isOutlookServer(server string) bool {
-	// 兼容多地区的outlook邮箱和ofb邮箱
-	// 其实应该加一个Option来区分是否用LOGIN的方式登录
-	// 先临时兼容一下
+	// Use LOGIN for regional Outlook and Office for Business mailboxes.
+	// This is a temporary compatibility measure until the authentication method is configurable.
 	return strings.Contains(server, "outlook") || strings.Contains(server, "onmicrosoft")
 }

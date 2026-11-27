@@ -62,11 +62,11 @@ func TestResendDeliversThroughSelectedProvider(t *testing.T) {
 		require.NoError(t, common.DecodeJson(request.Body, &body))
 		assert.Equal(t, `"SuperMind" <sender@example.com>`, body.From)
 		assert.Equal(t, []string{"one@example.com", "two@example.com"}, body.To)
-		assert.Equal(t, "验证码", body.Subject)
+		assert.Equal(t, "Verification code", body.Subject)
 		assert.Equal(t, "<p>123456</p>", body.HTML)
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"id":"email-test-id"}`)), Header: make(http.Header)}, nil
 	})
-	require.NoError(t, common.SendEmail("验证码", "one@example.com; two@example.com", "<p>123456</p>"))
+	require.NoError(t, common.SendEmail("Verification code", "one@example.com; two@example.com", "<p>123456</p>"))
 	assert.Equal(t, 1, calls, "no SMTP configuration is needed and no duplicate request is made")
 }
 

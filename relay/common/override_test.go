@@ -263,9 +263,9 @@ func TestApplyParamOverrideRegexReplace(t *testing.T) {
 		},
 		{
 			name:  "unicode named captures and literal dollar",
-			input: `{"text":"用户: 张三; 用户: 李四"}`,
-			path:  "text", from: `用户: (?P<name>\p{Han}+)`, to: `${name} $$`,
-			want: `{"text":"张三 $; 李四 $"}`,
+			input: "{\"text\":\"User: \u5f20\u4e09; User: \u674e\u56db\"}",
+			path:  "text", from: `User: (?P<name>\p{Han}+)`, to: `${name} $$`,
+			want: "{\"text\":\"\u5f20\u4e09 $; \u674e\u56db $\"}",
 		},
 		{
 			name:  "multiline anchors preserve empty lines",

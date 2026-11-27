@@ -25,7 +25,7 @@ export const Route = createFileRoute('/(auth)/sign-up')({
   beforeLoad: async () => {
     const { auth } = useAuthStore.getState()
 
-    // 如果已经有用户信息，说明已登录，注册页对其无意义，跳转到 dashboard
+    // Signed-in users do not need to register; redirect them to the dashboard.
     if (auth.user) {
       throw redirect({ to: '/dashboard' })
     }

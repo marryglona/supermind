@@ -270,7 +270,7 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 }
 
 func writeRelayStreamError(c *gin.Context, format types.RelayFormat, apiError *types.SuperMindError) {
-	// 心跳提交响应头后，最终错误继续通过同一个流返回。
+	// Once a heartbeat commits the headers, send any final error on the same stream.
 	status, _ := common.GetContextKeyType[*relaycommon.StreamStatus](c, constant.ContextKeyResponseStreamStatus)
 	if status == nil {
 		status = relaycommon.NewStreamStatus()
@@ -319,9 +319,9 @@ func CountClaudeTokens(c *gin.Context) {
 }
 
 var upgrader = websocket.Upgrader{
-	Subprotocols: []string{"realtime", "responses"}, // WS 握手支持的协议，如果有使用 Sec-WebSocket-Protocol，则必须在此声明对应的 Protocol
+	Subprotocols: []string{"realtime", "responses"}, // Declare the supported Sec-WebSocket-Protocol values for the handshake.
 	CheckOrigin: func(r *http.Request) bool {
-		return true // 允许跨域
+		return true // Allow cross-origin connections.
 	},
 }
 
@@ -976,7 +976,7 @@ func respondTaskSubmissionError(c *gin.Context, taskErr *taskdto.TaskError) {
 	respondTaskError(c, taskErr)
 }
 
-// respondTaskError 统一输出 Task 错误响应（含 429 限流提示改写）
+// respondTaskError writes a task error response and rewrites the 429 rate-limit message.
 func respondTaskError(c *gin.Context, taskErr *taskdto.TaskError) {
 	if taskErr.StatusCode == http.StatusTooManyRequests {
 		taskErr.Message = i18n.T(c, i18n.MsgRelayGroupUpstreamSaturated)
@@ -1018,14 +1018,14 @@ func decideTaskRetry(c *gin.Context, taskErr *taskdto.TaskError, retryTimes int)
 	case taskErr.StatusCode == http.StatusTooManyRequests, taskErr.StatusCode == 307:
 		return retry
 	case taskErr.StatusCode/100 == 5:
-		// 超时不重试
+		// Do not retry timeouts.
 		if operation_setting.IsAlwaysSkipRetryStatusCode(taskErr.StatusCode) {
 			stop.Reason = "system_retry_exclusion"
 			break
 		}
 		return retry
 	case taskErr.StatusCode == http.StatusBadRequest, taskErr.StatusCode == 408:
-		// azure处理超时不重试
+		// Do not retry Azure processing timeouts.
 		stop.Reason = "status_not_retryable"
 	case taskErr.LocalError:
 		stop.Reason = "local_rejection"
