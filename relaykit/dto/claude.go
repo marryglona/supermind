@@ -66,10 +66,7 @@ func (c *ClaudeMediaMessage) IsStringContent() bool {
 		return false
 	}
 	_, ok := c.Content.(string)
-	if ok {
-		return true
-	}
-	return false
+	return ok
 }
 
 func (c *ClaudeMediaMessage) GetStringContent() string {
@@ -384,31 +381,27 @@ func (c *ClaudeRequest) GetTokenCountMeta() *types.TokenCountMeta {
 	if c.Tools != nil {
 		tools := c.GetTools()
 		normalTools, webSearchTools := ProcessTools(tools)
-		if normalTools != nil {
-			for _, t := range normalTools {
-				tokenCountMeta.ToolsCount++
-				if t.Name != "" {
-					texts = append(texts, t.Name)
-				}
-				if t.Description != "" {
-					texts = append(texts, t.Description)
-				}
-				if t.InputSchema != nil {
-					b, _ := kitutil.Marshal(t.InputSchema)
-					texts = append(texts, string(b))
-				}
+		for _, t := range normalTools {
+			tokenCountMeta.ToolsCount++
+			if t.Name != "" {
+				texts = append(texts, t.Name)
+			}
+			if t.Description != "" {
+				texts = append(texts, t.Description)
+			}
+			if t.InputSchema != nil {
+				b, _ := kitutil.Marshal(t.InputSchema)
+				texts = append(texts, string(b))
 			}
 		}
-		if webSearchTools != nil {
-			for _, t := range webSearchTools {
-				tokenCountMeta.ToolsCount++
-				if t.Name != "" {
-					texts = append(texts, t.Name)
-				}
-				if t.UserLocation != nil {
-					b, _ := kitutil.Marshal(t.UserLocation)
-					texts = append(texts, string(b))
-				}
+		for _, t := range webSearchTools {
+			tokenCountMeta.ToolsCount++
+			if t.Name != "" {
+				texts = append(texts, t.Name)
+			}
+			if t.UserLocation != nil {
+				b, _ := kitutil.Marshal(t.UserLocation)
+				texts = append(texts, string(b))
 			}
 		}
 	}
@@ -431,7 +424,7 @@ func (c *ClaudeRequest) SetModelName(modelName string) {
 	}
 }
 
-// AddTool 添加工具到请求中
+// AddTool appends a tool to the request.
 func (c *ClaudeRequest) AddTool(tool any) {
 	if c.Tools == nil {
 		c.Tools = make([]any, 0)
@@ -453,12 +446,12 @@ func (c *ClaudeRequest) AddTool(tool any) {
 		}
 		c.Tools = append(merged, tool)
 	default:
-		// 如果Tools不是[]any类型，重新初始化为[]any
+		// Replace an unrecognized tool list with a new slice.
 		c.Tools = []any{tool}
 	}
 }
 
-// GetTools 获取工具列表
+// GetTools returns the request's tool list.
 func (c *ClaudeRequest) GetTools() []any {
 	if c.Tools == nil {
 		return nil
@@ -488,7 +481,7 @@ func (c *ClaudeRequest) GetEfforts() string {
 	return ""
 }
 
-// ProcessTools 处理工具列表，支持类型断言
+// ProcessTools separates ordinary tools from web search tools by type.
 func ProcessTools(tools []any) ([]*Tool, []*ClaudeWebSearchTool) {
 	var normalTools []*Tool
 	var webSearchTools []*ClaudeWebSearchTool
@@ -516,7 +509,7 @@ func ProcessTools(tools []any) ([]*Tool, []*ClaudeWebSearchTool) {
 				normalTools = append(normalTools, &normalTool)
 			}
 		default:
-			// 未知类型，跳过
+			// Skip unrecognized tool types.
 			continue
 		}
 	}
@@ -641,7 +634,7 @@ func (c *ClaudeResponse) GetIndex() int {
 	return *c.Index
 }
 
-// GetClaudeError 从动态错误类型中提取ClaudeError结构
+// GetClaudeError extracts a ClaudeError from the response's error field.
 func (c *ClaudeResponse) GetClaudeError() *types.ClaudeError {
 	if c.Error == nil {
 		return nil
@@ -653,7 +646,7 @@ func (c *ClaudeResponse) GetClaudeError() *types.ClaudeError {
 	case *types.ClaudeError:
 		return err
 	case map[string]any:
-		// 处理从JSON解析来的map结构
+		// Handle an error object decoded from JSON.
 		claudeErr := &types.ClaudeError{}
 		if errType, ok := err["type"].(string); ok {
 			claudeErr.Type = errType
@@ -663,13 +656,13 @@ func (c *ClaudeResponse) GetClaudeError() *types.ClaudeError {
 		}
 		return claudeErr
 	case string:
-		// 处理简单字符串错误
+		// Use a plain string as the error message.
 		return &types.ClaudeError{
 			Type:    "upstream_error",
 			Message: err,
 		}
 	default:
-		// 未知类型，尝试转换为字符串
+		// Format an unrecognized error value as a string.
 		return &types.ClaudeError{
 			Type:    "unknown_upstream_error",
 			Message: fmt.Sprintf("unknown_error: %v", err),

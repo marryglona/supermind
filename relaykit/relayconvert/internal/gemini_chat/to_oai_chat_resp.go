@@ -39,20 +39,22 @@ func UsageFromGeminiMetadata(metadata *dto.GeminiUsageMetadata, fallbackPromptTo
 	usage.PromptTokensDetails.CachedTokens = metadata.CachedContentTokenCount
 
 	for _, detail := range metadata.PromptTokensDetails {
-		if detail.Modality == "AUDIO" {
+		switch detail.Modality {
+		case "AUDIO":
 			usage.PromptTokensDetails.AudioTokens += detail.TokenCount
-		} else if detail.Modality == "IMAGE" {
+		case "IMAGE":
 			usage.PromptTokensDetails.ImageTokens += detail.TokenCount
-		} else if detail.Modality == "TEXT" {
+		case "TEXT":
 			usage.PromptTokensDetails.TextTokens += detail.TokenCount
 		}
 	}
 	for _, detail := range metadata.ToolUsePromptTokensDetails {
-		if detail.Modality == "AUDIO" {
+		switch detail.Modality {
+		case "AUDIO":
 			usage.PromptTokensDetails.AudioTokens += detail.TokenCount
-		} else if detail.Modality == "IMAGE" {
+		case "IMAGE":
 			usage.PromptTokensDetails.ImageTokens += detail.TokenCount
-		} else if detail.Modality == "TEXT" {
+		case "TEXT":
 			usage.PromptTokensDetails.TextTokens += detail.TokenCount
 		}
 	}
@@ -110,7 +112,7 @@ func ResponseGeminiChat2OpenAI(id string, created int64, response *dto.GeminiCha
 			appended := 0
 			lastWasText := false
 			writeSep := func(text bool) {
-				if appended > 0 && !(text && lastWasText) {
+				if appended > 0 && (!text || !lastWasText) {
 					content.WriteByte('\n')
 				}
 				appended++
@@ -141,7 +143,7 @@ func ResponseGeminiChat2OpenAI(id string, created int64, response *dto.GeminiCha
 						toolCalls = append(toolCalls, *call)
 					}
 				} else if part.Thought {
-					choice.Message.ReasoningContent = &part.Text
+					choice.ReasoningContent = &part.Text
 				} else {
 					if part.ExecutableCode != nil {
 						writeSep(false)
@@ -163,10 +165,10 @@ func ResponseGeminiChat2OpenAI(id string, created int64, response *dto.GeminiCha
 				}
 			}
 			if len(toolCalls) > 0 {
-				choice.Message.SetToolCalls(toolCalls)
+				choice.SetToolCalls(toolCalls)
 				isToolCall = true
 			}
-			choice.Message.SetStringContent(content.String())
+			choice.SetStringContent(content.String())
 		}
 		if candidate.FinishReason != nil {
 			switch *candidate.FinishReason {
@@ -183,7 +185,7 @@ func ResponseGeminiChat2OpenAI(id string, created int64, response *dto.GeminiCha
 		if isToolCall {
 			choice.FinishReason = types.FinishReasonToolCalls
 		}
-		choice.Message.Annotations = groundingAnnotationsToChat(candidate.GroundingMetadata, textParts, choice.Message.StringContent())
+		choice.Annotations = groundingAnnotationsToChat(candidate.GroundingMetadata, textParts, choice.StringContent())
 
 		fullTextResponse.Choices = append(fullTextResponse.Choices, choice)
 	}
@@ -221,7 +223,7 @@ func streamResponseGeminiChat2OpenAI(geminiResponse *dto.GeminiChatResponse) (*d
 		appended := 0
 		lastWasText := false
 		writeSep := func(text bool) {
-			if appended > 0 && !(text && lastWasText) {
+			if appended > 0 && (!text || !lastWasText) {
 				content.WriteByte('\n')
 			}
 			appended++
@@ -474,7 +476,7 @@ func (s *GeminiToChatStreamState) Finalize(model string) ([]*dto.ChatCompletions
 		})
 		candidateIndex := candidateIndexes[0]
 		partial := s.partialToolByCandidate[candidateIndex]
-		return nil, fmt.Errorf("Gemini stream ended with an incomplete function call for candidate %d (id %q, name %q)", candidateIndex, partial.id, partial.name)
+		return nil, fmt.Errorf("gemini stream ended with an incomplete function call for candidate %d (id %q, name %q)", candidateIndex, partial.id, partial.name)
 	}
 	if s.finishEmitted {
 		return nil, nil
@@ -624,7 +626,7 @@ func parseGeminiPartialArgPath(jsonPath string) ([]geminiPartialArgPathSegment, 
 		}
 	}
 	if len(segments) == 0 {
-		return nil, fmt.Errorf("Gemini partial argument path %q targets the arguments root", jsonPath)
+		return nil, fmt.Errorf("gemini partial argument path %q targets the arguments root", jsonPath)
 	}
 	return segments, nil
 }

@@ -138,7 +138,7 @@ func ApplyReasoning(ctx context.Context, req *dto.ClaudeRequest, info convmeta.M
 		outputConfig := make(map[string]any)
 		if len(req.OutputConfig) > 0 {
 			if kitutil.GetJsonType(req.OutputConfig) != "object" {
-				return fmt.Errorf("Claude output_config must be a JSON object")
+				return fmt.Errorf("claude output_config must be a JSON object")
 			}
 			if err := kitutil.Unmarshal(req.OutputConfig, &outputConfig); err != nil {
 				return fmt.Errorf("invalid Claude output_config: %w", err)

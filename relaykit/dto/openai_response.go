@@ -18,7 +18,7 @@ type SimpleResponse struct {
 	Error any `json:"error"`
 }
 
-// GetOpenAIError 从动态错误类型中提取OpenAIError结构
+// GetOpenAIError extracts an OpenAIError from the response's error field.
 func (s *SimpleResponse) GetOpenAIError() *types.OpenAIError {
 	return GetOpenAIError(s.Error)
 }
@@ -48,7 +48,7 @@ type OpenAITextResponse struct {
 	Usage   `json:"usage"`
 }
 
-// GetOpenAIError 从动态错误类型中提取OpenAIError结构
+// GetOpenAIError extracts an OpenAIError from the response's error field.
 func (o *OpenAITextResponse) GetOpenAIError() *types.OpenAIError {
 	return GetOpenAIError(o.Error)
 }
@@ -384,7 +384,7 @@ type OpenAIResponsesResponse struct {
 	Metadata           json.RawMessage    `json:"metadata"`
 }
 
-// GetOpenAIError 从动态错误类型中提取OpenAIError结构
+// GetOpenAIError extracts an OpenAIError from the response's error field.
 func (o *OpenAIResponsesResponse) GetOpenAIError() *types.OpenAIError {
 	return GetOpenAIError(o.Error)
 }
@@ -511,7 +511,7 @@ func NormalizeResponsesWebSearchAction(raw json.RawMessage) (json.RawMessage, er
 	for index := range action.Queries {
 		action.Queries[index] = strings.TrimSpace(action.Queries[index])
 		if action.Queries[index] == "" {
-			return nil, fmt.Errorf("Responses web-search action queries[%d] must not be empty", index)
+			return nil, fmt.Errorf("responses web-search action queries[%d] must not be empty", index)
 		}
 	}
 	if action.Type == "" && (action.Query != "" || len(action.Queries) > 0) {
@@ -522,10 +522,10 @@ func NormalizeResponsesWebSearchAction(raw json.RawMessage) (json.RawMessage, er
 	switch action.Type {
 	case "search":
 		if action.Query == "" && len(action.Queries) == 0 {
-			return nil, fmt.Errorf("Responses web-search action %q requires query or queries", action.Type)
+			return nil, fmt.Errorf("responses web-search action %q requires query or queries", action.Type)
 		}
 		if len(action.Sources) > 0 && kitutil.GetJsonType(action.Sources) != "array" && kitutil.GetJsonType(action.Sources) != "null" {
-			return nil, fmt.Errorf("Responses web-search action sources must be an array")
+			return nil, fmt.Errorf("responses web-search action sources must be an array")
 		}
 		canonical = struct {
 			Type    string          `json:"type"`
@@ -535,7 +535,7 @@ func NormalizeResponsesWebSearchAction(raw json.RawMessage) (json.RawMessage, er
 		}{Type: action.Type, Query: action.Query, Queries: action.Queries, Sources: action.Sources}
 	case "open_page":
 		if action.URL == "" {
-			return nil, fmt.Errorf("Responses web-search action %q requires url", action.Type)
+			return nil, fmt.Errorf("responses web-search action %q requires url", action.Type)
 		}
 		canonical = struct {
 			Type string `json:"type"`
@@ -543,7 +543,7 @@ func NormalizeResponsesWebSearchAction(raw json.RawMessage) (json.RawMessage, er
 		}{Type: action.Type, URL: action.URL}
 	case "find", "find_in_page":
 		if action.URL == "" || action.Pattern == "" {
-			return nil, fmt.Errorf("Responses web-search action %q requires url and pattern", action.Type)
+			return nil, fmt.Errorf("responses web-search action %q requires url and pattern", action.Type)
 		}
 		canonical = struct {
 			Type    string `json:"type"`
@@ -604,7 +604,7 @@ const (
 	ResponsesOutputTypeItemDone  = "response.output_item.done"
 )
 
-// ResponsesStreamResponse 用于处理 /v1/responses 流式响应
+// ResponsesStreamResponse represents a streaming event from /v1/responses.
 type ResponsesStreamResponse struct {
 	Type            string                   `json:"type"`
 	Response        *OpenAIResponsesResponse `json:"response,omitempty"`
@@ -632,7 +632,7 @@ type ResponsesStreamResponse struct {
 	Part         *ResponsesReasoningSummaryPart `json:"part,omitempty"`
 }
 
-// GetOpenAIError 从动态错误类型中提取OpenAIError结构
+// GetOpenAIError extracts an OpenAIError from a dynamically typed error field.
 func GetOpenAIError(errorField any) *types.OpenAIError {
 	if errorField == nil {
 		return nil
@@ -644,7 +644,7 @@ func GetOpenAIError(errorField any) *types.OpenAIError {
 	case *types.OpenAIError:
 		return err
 	case map[string]any:
-		// 处理从JSON解析来的map结构
+		// Handle an error object decoded from JSON.
 		openaiErr := &types.OpenAIError{}
 		if errType, ok := err["type"].(string); ok {
 			openaiErr.Type = errType
@@ -660,13 +660,13 @@ func GetOpenAIError(errorField any) *types.OpenAIError {
 		}
 		return openaiErr
 	case string:
-		// 处理简单字符串错误
+		// Use a plain string as the error message.
 		return &types.OpenAIError{
 			Type:    "error",
 			Message: err,
 		}
 	default:
-		// 未知类型，尝试转换为字符串
+		// Format an unrecognized error value as a string.
 		return &types.OpenAIError{
 			Type:    "unknown_error",
 			Message: fmt.Sprintf("%v", err),

@@ -465,7 +465,7 @@ func decodeClaudeDefinition(raw json.RawMessage) (Definition, error) {
 		}
 		toolName := strings.TrimSpace(kitutil.Interface2String(tool["name"]))
 		if toolName != "web_search" {
-			return Definition{}, fmt.Errorf("Claude web-search tool name must be %q", "web_search")
+			return Definition{}, fmt.Errorf("claude web-search tool name must be %q", "web_search")
 		}
 		webSearch := &WebSearch{
 			AllowedDomains:    stringSlice(tool["allowed_domains"]),
@@ -719,7 +719,7 @@ func decodeOpenAIChatChoice(value any) (*Choice, error) {
 	function, _ := choice["function"].(map[string]any)
 	name := strings.TrimSpace(kitutil.Interface2String(function["name"]))
 	if name == "" {
-		return nil, fmt.Errorf("Chat function tool_choice requires function.name")
+		return nil, fmt.Errorf("chat function tool_choice requires function.name")
 	}
 	return &Choice{Mode: ChoiceNamed, Kind: KindFunction, Name: name}, nil
 }
@@ -743,7 +743,7 @@ func decodeOpenAIResponsesChoice(raw json.RawMessage) (*Choice, error) {
 	if toolType == "function" {
 		name := strings.TrimSpace(kitutil.Interface2String(value["name"]))
 		if name == "" {
-			return nil, fmt.Errorf("Responses function tool_choice requires name")
+			return nil, fmt.Errorf("responses function tool_choice requires name")
 		}
 		name = convmeta.NamespacedToolName(strings.TrimSpace(kitutil.Interface2String(value["namespace"])), name)
 		return &Choice{Mode: ChoiceNamed, Kind: KindFunction, Name: name}, nil
@@ -791,7 +791,7 @@ func decodeClaudeChoice(value any, definitions []Definition) (*Choice, error) {
 			kind = definition.Kind
 		}
 		if matches > 1 {
-			return nil, fmt.Errorf("Claude tool_choice name %q is ambiguous across %d definitions", name, matches)
+			return nil, fmt.Errorf("claude tool_choice name %q is ambiguous across %d definitions", name, matches)
 		}
 		decoded = &Choice{Mode: ChoiceNamed, Kind: kind, Name: name}
 	default:

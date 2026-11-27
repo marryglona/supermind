@@ -503,7 +503,7 @@ func attachClaudeHostedResponse(response any, set HostedResponseSet) (any, []typ
 		} else if len(result) == 0 {
 			result = item.Sources
 		}
-		if len(result) > 0 && !(set.Source == types.RelayFormatOpenAIResponses && item.Kind == KindWebSearch) {
+		if len(result) > 0 && (set.Source != types.RelayFormatOpenAIResponses || item.Kind != KindWebSearch) {
 			var content any
 			if item.Kind == KindMCP {
 				decoded, resultErr := claudeMCPContentFromResponsesString(result)

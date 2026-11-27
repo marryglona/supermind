@@ -13,16 +13,16 @@ type UpstreamRequest struct {
 	Timeout    int           `json:"timeout"`
 }
 
-// TestResult 上游测试连通性结果
+// TestResult records the result of an upstream connectivity test.
 type TestResult struct {
 	Name   string `json:"name"`
 	Status string `json:"status"`
 	Error  string `json:"error,omitempty"`
 }
 
-// DifferenceItem 差异项
-// Current 为本地值，可能为 nil
-// Upstreams 为各渠道的上游值，具体数值 / "same" / nil
+// DifferenceItem compares local and upstream values.
+// Current is the local value, which may be nil.
+// Upstreams maps each channel to a numeric value, "same", or nil.
 
 type DifferenceItem struct {
 	Current    any             `json:"current"`

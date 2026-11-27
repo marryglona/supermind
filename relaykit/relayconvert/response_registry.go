@@ -1203,7 +1203,7 @@ func convertGeminiChatStreamResponseChunkToOAIChat(_ context.Context, info convm
 	}
 	streamState, ok := state.(*geminichat.GeminiToChatStreamState)
 	if !ok || streamState == nil {
-		return nil, nil, errors.New("Gemini chat to OAI chat stream state is required")
+		return nil, nil, errors.New("gemini chat to OAI chat stream state is required")
 	}
 	usage := UsageFromGeminiMetadata(geminiResponse.GetUsageMetadata(), fallbackPromptTokens(info))
 	model := ""
@@ -1220,7 +1220,7 @@ func convertGeminiChatStreamResponseChunkToOAIChat(_ context.Context, info convm
 func finalizeGeminiChatStreamResponseToOAIChat(_ context.Context, info convmeta.Meta, state any) ([]any, *dto.Usage, error) {
 	streamState, ok := state.(*geminichat.GeminiToChatStreamState)
 	if !ok || streamState == nil {
-		return nil, nil, errors.New("Gemini chat to OAI chat stream state is required")
+		return nil, nil, errors.New("gemini chat to OAI chat stream state is required")
 	}
 	model := ""
 	if info != nil && info.HasChannelMeta() {

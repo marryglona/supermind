@@ -38,7 +38,7 @@ func (b *ClaudeHostedStreamBridge) Convert(response *dto.ClaudeResponse, state *
 		return nil, false, nil
 	}
 	if b == nil {
-		return nil, false, fmt.Errorf("Claude hosted stream bridge is required")
+		return nil, false, fmt.Errorf("claude hosted stream bridge is required")
 	}
 	if b.pending == nil {
 		b.pending = make(map[int]*claudeHostedStreamCall)
@@ -58,7 +58,7 @@ func (b *ClaudeHostedStreamBridge) Convert(response *dto.ClaudeResponse, state *
 				return nil, true, fmt.Errorf("duplicate Claude hosted-tool content block index %d", index)
 			}
 			if blockType == "mcp_tool_use" && (strings.TrimSpace(block.Name) == "" || strings.TrimSpace(block.ServerName) == "") {
-				return nil, true, fmt.Errorf("Claude MCP tool use must include name and server_name")
+				return nil, true, fmt.Errorf("claude MCP tool use must include name and server_name")
 			}
 			if _, err := claudeHostedCallOutputType(blockType, block.Name); err != nil {
 				return nil, true, err
@@ -155,9 +155,9 @@ func claudeHostedCallOutputType(blockType string, name string) (string, error) {
 	case "web_search":
 		return "web_search_call", nil
 	case "code_execution":
-		return "", fmt.Errorf("Claude code_execution has no valid OpenAI Responses mapping without a container_id")
+		return "", fmt.Errorf("claude code_execution has no valid OpenAI Responses mapping without a container_id")
 	case "web_fetch":
-		return "", fmt.Errorf("Claude web_fetch has no valid OpenAI Responses hosted-tool mapping")
+		return "", fmt.Errorf("claude web_fetch has no valid OpenAI Responses hosted-tool mapping")
 	default:
 		return "", fmt.Errorf("unknown Claude server tool %q cannot be represented as an OpenAI Responses hosted tool", name)
 	}
@@ -170,9 +170,9 @@ func claudeHostedResultOutputType(blockType string) (string, error) {
 	case "mcp_tool_result":
 		return "mcp_call", nil
 	case "code_execution_tool_result":
-		return "", fmt.Errorf("Claude code_execution result has no valid OpenAI Responses mapping without a container_id")
+		return "", fmt.Errorf("claude code_execution result has no valid OpenAI Responses mapping without a container_id")
 	case "web_fetch_tool_result":
-		return "", fmt.Errorf("Claude web_fetch result has no valid OpenAI Responses hosted-tool mapping")
+		return "", fmt.Errorf("claude web_fetch result has no valid OpenAI Responses hosted-tool mapping")
 	default:
 		return "", fmt.Errorf("unknown Claude hosted-tool result %q", blockType)
 	}

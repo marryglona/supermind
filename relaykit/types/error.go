@@ -26,7 +26,7 @@ type ClaudeError struct {
 type ErrorType string
 
 const (
-	ErrorTypeSuperMindError     ErrorType = "supermind_error"
+	ErrorTypeSuperMindError  ErrorType = "supermind_error"
 	ErrorTypeOpenAIError     ErrorType = "openai_error"
 	ErrorTypeClaudeError     ErrorType = "claude_error"
 	ErrorTypeMidjourneyError ErrorType = "midjourney_error"
@@ -251,7 +251,7 @@ type SuperMindErrorOptions func(*SuperMindError)
 
 func NewError(err error, errorCode ErrorCode, ops ...SuperMindErrorOptions) *SuperMindError {
 	var newErr *SuperMindError
-	// 保留深层传递的 new err
+	// Preserve a SuperMindError already present in the error chain.
 	if errors.As(err, &newErr) {
 		for _, op := range ops {
 			op(newErr)
@@ -273,7 +273,7 @@ func NewError(err error, errorCode ErrorCode, ops ...SuperMindErrorOptions) *Sup
 
 func NewOpenAIError(err error, errorCode ErrorCode, statusCode int, ops ...SuperMindErrorOptions) *SuperMindError {
 	var newErr *SuperMindError
-	// 保留深层传递的 new err
+	// Preserve a SuperMindError already present in the error chain.
 	if errors.As(err, &newErr) {
 		if newErr.RelayError == nil {
 			openaiError := OpenAIError{

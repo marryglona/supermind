@@ -232,7 +232,7 @@ func (s *ResponsesToClaudeStreamState) ensureBlock(event *dto.ResponsesStreamRes
 		block.Kind = kind
 	}
 	if block.Kind != kind {
-		return nil, fmt.Errorf("Responses output item changed from %s to %s", block.Kind, kind)
+		return nil, fmt.Errorf("responses output item changed from %s to %s", block.Kind, kind)
 	}
 	s.applyBlockMetadata(block, event)
 	s.lastByKind[kind] = block

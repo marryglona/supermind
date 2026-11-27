@@ -1295,7 +1295,7 @@ func appendHostedHistoryToClaude(target *dto.ClaudeRequest, set Set) ([]types.Co
 			call["caller"] = caller
 		}
 		blocks = append(blocks, call)
-		if len(history.Results) > 0 && !(set.Source == types.RelayFormatOpenAIResponses && history.Kind == KindWebSearch) {
+		if len(history.Results) > 0 && (set.Source != types.RelayFormatOpenAIResponses || history.Kind != KindWebSearch) {
 			var content any
 			if err := kitutil.Unmarshal(history.Results, &content); err != nil {
 				return nil, fmt.Errorf("hosted_history[%d].results: %w", index, err)

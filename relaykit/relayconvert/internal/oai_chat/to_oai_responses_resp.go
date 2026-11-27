@@ -71,7 +71,7 @@ func ChatCompletionsResponseToResponsesResponseWithTools(resp *dto.OpenAITextRes
 		out.IncompleteDetails = details
 	}
 
-	if reasoning := choice.Message.GetReasoningContent(); reasoning != "" {
+	if reasoning := choice.GetReasoningContent(); reasoning != "" {
 		out.Output = append(out.Output, dto.ResponsesOutput{
 			Type:   responsesOutputTypeReasoning,
 			ID:     fmt.Sprintf("%s_reasoning_0", id),
@@ -84,8 +84,8 @@ func ChatCompletionsResponseToResponsesResponseWithTools(resp *dto.OpenAITextRes
 			},
 		})
 	}
-	if text := choice.Message.StringContent(); text != "" {
-		annotations, err := chatAnnotationsToResponses(choice.Message.Annotations)
+	if text := choice.StringContent(); text != "" {
+		annotations, err := chatAnnotationsToResponses(choice.Annotations)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -104,7 +104,7 @@ func ChatCompletionsResponseToResponsesResponseWithTools(resp *dto.OpenAITextRes
 		})
 	}
 
-	for i, toolCall := range choice.Message.ParseToolCalls() {
+	for i, toolCall := range choice.ParseToolCalls() {
 		if (toolCall.Type == "" || toolCall.Type == "function") && strings.TrimSpace(toolCall.Function.Name) == "" {
 			continue
 		}

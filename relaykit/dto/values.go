@@ -70,11 +70,12 @@ func (b *BoolValue) UnmarshalJSON(data []byte) error {
 	if err := kitutil.Unmarshal(data, &str); err != nil {
 		return err
 	}
-	if str == "true" {
+	switch str {
+	case "true":
 		*b = BoolValue(true)
-	} else if str == "false" {
+	case "false":
 		*b = BoolValue(false)
-	} else {
+	default:
 		return kitutil.Unmarshal(data, &boolean)
 	}
 	return nil

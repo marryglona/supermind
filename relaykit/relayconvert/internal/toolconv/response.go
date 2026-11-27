@@ -121,7 +121,7 @@ func inspectClaudeContentBlock(block *dto.ClaudeMediaMessage, path string, to ty
 	blockType := strings.TrimSpace(block.Type)
 	var diagnostics []types.ConversionDiagnostic
 	if isClaudeHostedToolBlock(blockType) {
-		kind := KindNative
+		var kind Kind
 		if blockType == "server_tool_use" || blockType == "mcp_tool_use" {
 			kind = hostedKindFromClaudeCall(blockType, block.Name)
 		} else {

@@ -133,10 +133,10 @@ func TestLookupBuiltinResponseConverters(t *testing.T) {
 }
 
 func TestConvertResponseRejectsNilAndUnsupportedRoute(t *testing.T) {
-	_, err := ConvertResponse(nil, nil, types.RelayFormatOpenAI, (*dto.OpenAITextResponse)(nil))
+	_, err := ConvertResponse(t.Context(), nil, types.RelayFormatOpenAI, (*dto.OpenAITextResponse)(nil))
 	require.Error(t, err)
 
-	_, err = ConvertResponse(nil, nil, types.RelayFormatEmbedding, &dto.OpenAITextResponse{})
+	_, err = ConvertResponse(t.Context(), nil, types.RelayFormatEmbedding, &dto.OpenAITextResponse{})
 	require.Error(t, err)
 }
 
@@ -144,7 +144,7 @@ func TestConvertResponseDirectConverters(t *testing.T) {
 	chat := textRegistryChatResponse()
 	info := &convmeta.Values{ChannelMetaAttached: true, UpstreamModelName: "gemini-test"}
 
-	toResponses, err := ConvertResponse(nil, info, types.RelayFormatOpenAIResponses, chat)
+	toResponses, err := ConvertResponse(t.Context(), info, types.RelayFormatOpenAIResponses, chat)
 	require.NoError(t, err)
 	assert.Equal(t, ConverterOpenAIChatToOpenAIResponses, toResponses.Converter)
 	assert.Equal(t, ResponseConverterQualityGood, toResponses.Quality)
@@ -174,7 +174,7 @@ func TestConvertResponseDirectConverters(t *testing.T) {
 		},
 		Usage: &dto.Usage{InputTokens: 4, OutputTokens: 6, TotalTokens: 10},
 	}
-	toChat, err := ConvertResponse(nil, info, types.RelayFormatOpenAI, responses)
+	toChat, err := ConvertResponse(t.Context(), info, types.RelayFormatOpenAI, responses)
 	require.NoError(t, err)
 	assert.Equal(t, ConverterOpenAIResponsesToOpenAIChat, toChat.Converter)
 	assert.Equal(t, ResponseConverterQualityGood, toChat.Quality)
@@ -185,7 +185,7 @@ func TestConvertResponseDirectConverters(t *testing.T) {
 	assert.Equal(t, dto.BillingUsageSourceOAIResponses, toChat.Usage.BillingUsage.Source)
 	assert.Equal(t, 4, toChat.Usage.BillingUsage.OpenAIUsage.InputTokens)
 
-	toClaude, err := ConvertResponse(nil, info, types.RelayFormatClaude, chat)
+	toClaude, err := ConvertResponse(t.Context(), info, types.RelayFormatClaude, chat)
 	require.NoError(t, err)
 	assert.Equal(t, ConverterOpenAIChatToClaudeMessages, toClaude.Converter)
 	assert.Equal(t, ResponseConverterQualityFair, toClaude.Quality)
@@ -198,7 +198,7 @@ func TestConvertResponseDirectConverters(t *testing.T) {
 	require.NotNil(t, claudeValue.Usage.BillingUsage)
 	require.NotNil(t, claudeValue.Usage.BillingUsage.OpenAIUsage)
 
-	toGemini, err := ConvertResponse(nil, info, types.RelayFormatGemini, chat)
+	toGemini, err := ConvertResponse(t.Context(), info, types.RelayFormatGemini, chat)
 	require.NoError(t, err)
 	assert.Equal(t, ConverterOpenAIChatToGeminiContent, toGemini.Converter)
 	assert.Equal(t, ResponseConverterQualityFair, toGemini.Quality)
@@ -214,7 +214,7 @@ func TestConvertResponseDirectConverters(t *testing.T) {
 func TestConvertResponseDirectAndMultiHopConverters(t *testing.T) {
 	responses := textRegistryResponsesResponse()
 
-	toClaude, err := ConvertResponse(nil, &convmeta.Values{}, types.RelayFormatClaude, responses)
+	toClaude, err := ConvertResponse(t.Context(), &convmeta.Values{}, types.RelayFormatClaude, responses)
 	require.NoError(t, err)
 	assert.Equal(t, requestConverterResponsesToClaude, toClaude.Converter)
 	assert.Equal(t, ResponseConverterQualityFair, toClaude.Quality)
@@ -230,7 +230,7 @@ func TestConvertResponseDirectAndMultiHopConverters(t *testing.T) {
 	assert.Equal(t, map[string]any{"q": "x"}, claudeValue.Content[1].Input)
 	assert.Equal(t, 11, toClaude.Usage.TotalTokens)
 
-	toGemini, err := ConvertResponse(nil, &convmeta.Values{ChannelMetaAttached: true, UpstreamModelName: "gemini-test"}, types.RelayFormatGemini, responses)
+	toGemini, err := ConvertResponse(t.Context(), &convmeta.Values{ChannelMetaAttached: true, UpstreamModelName: "gemini-test"}, types.RelayFormatGemini, responses)
 	require.NoError(t, err)
 	assert.Equal(t, ConverterOpenAIResponsesToGemini, toGemini.Converter)
 	assert.Equal(t, ResponseConverterQualityFair, toGemini.Quality)
@@ -262,7 +262,7 @@ func TestConvertResponsePreservesInterleavedResponsesBlocksForClaude(t *testing.
 		},
 	}
 
-	result, err := ConvertResponse(nil, nil, types.RelayFormatClaude, responses)
+	result, err := ConvertResponse(t.Context(), nil, types.RelayFormatClaude, responses)
 	require.NoError(t, err)
 	assert.Equal(t, []ResponseStep{
 		{Converter: ConverterOpenAIResponsesToClaudeMessages, From: types.RelayFormatOpenAIResponses, To: types.RelayFormatClaude},
@@ -286,7 +286,7 @@ func TestConvertResponsePreservesInterleavedResponsesBlocksForClaude(t *testing.
 func TestConvertResponseByIDExecutesMultiHopAndChecksSource(t *testing.T) {
 	responses := textRegistryResponsesResponse()
 
-	result, err := ConvertResponseByID(nil, nil, responseConverterResponsesToGemini, responses)
+	result, err := ConvertResponseByID(t.Context(), nil, responseConverterResponsesToGemini, responses)
 	require.NoError(t, err)
 	assert.Equal(t, ConverterOpenAIResponsesToGemini, result.Converter)
 	assert.Equal(t, []ResponseStep{
@@ -294,7 +294,7 @@ func TestConvertResponseByIDExecutesMultiHopAndChecksSource(t *testing.T) {
 		{Converter: ConverterOpenAIChatToGeminiContent, From: types.RelayFormatOpenAI, To: types.RelayFormatGemini},
 	}, result.Steps)
 
-	_, err = ConvertResponseByID(nil, nil, responseConverterResponsesToGemini, textRegistryChatResponse())
+	_, err = ConvertResponseByID(t.Context(), nil, responseConverterResponsesToGemini, textRegistryChatResponse())
 	require.Error(t, err)
 }
 
@@ -319,7 +319,7 @@ func TestConvertResponseProviderToOAIChatUsage(t *testing.T) {
 			},
 		},
 	}
-	toChat, err := ConvertResponse(nil, nil, types.RelayFormatOpenAI, claude)
+	toChat, err := ConvertResponse(t.Context(), nil, types.RelayFormatOpenAI, claude)
 	require.NoError(t, err)
 	assert.Equal(t, ConverterClaudeMessagesToOpenAIChat, toChat.Converter)
 	require.IsType(t, &dto.OpenAITextResponse{}, toChat.Value)
@@ -339,8 +339,8 @@ func TestConvertResponseProviderToOAIChatUsage(t *testing.T) {
 	assert.Equal(t, 5, toChat.Usage.BillingUsage.ClaudeUsage.OutputTokens)
 	chatValue := toChat.Value.(*dto.OpenAITextResponse)
 	require.Len(t, chatValue.Choices, 1)
-	require.Len(t, chatValue.Choices[0].Message.ParseToolCalls(), 1)
-	assert.JSONEq(t, `{"q":"x"}`, chatValue.Choices[0].Message.ParseToolCalls()[0].Function.Arguments)
+	require.Len(t, chatValue.Choices[0].ParseToolCalls(), 1)
+	assert.JSONEq(t, `{"q":"x"}`, chatValue.Choices[0].ParseToolCalls()[0].Function.Arguments)
 
 	gemini := &dto.GeminiChatResponse{
 		Candidates: []dto.GeminiChatCandidate{
@@ -373,7 +373,7 @@ func TestConvertResponseProviderToOAIChatUsage(t *testing.T) {
 			},
 		},
 	}
-	toChat, err = ConvertResponse(nil, &convmeta.Values{ChannelMetaAttached: true, UpstreamModelName: "gemini-test"}, types.RelayFormatOpenAI, gemini)
+	toChat, err = ConvertResponse(t.Context(), &convmeta.Values{ChannelMetaAttached: true, UpstreamModelName: "gemini-test"}, types.RelayFormatOpenAI, gemini)
 	require.NoError(t, err)
 	assert.Equal(t, ConverterGeminiContentToOpenAIChat, toChat.Converter)
 	require.IsType(t, &dto.OpenAITextResponse{}, toChat.Value)
@@ -398,21 +398,21 @@ func TestConvertResponseProviderToOAIChatUsage(t *testing.T) {
 
 func TestConvertResponsePreservesBillingUsageAcrossChatResponsesBridge(t *testing.T) {
 	chat := textRegistryChatResponse()
-	chat.Usage.BillingUsage = dto.NewClaudeMessagesBillingUsage(&dto.ClaudeUsage{
+	chat.BillingUsage = dto.NewClaudeMessagesBillingUsage(&dto.ClaudeUsage{
 		InputTokens:              10,
 		CacheReadInputTokens:     3,
 		CacheCreationInputTokens: 4,
 		OutputTokens:             5,
 	})
 
-	toResponses, err := ConvertResponse(nil, nil, types.RelayFormatOpenAIResponses, chat)
+	toResponses, err := ConvertResponse(t.Context(), nil, types.RelayFormatOpenAIResponses, chat)
 	require.NoError(t, err)
 	require.NotNil(t, toResponses.Usage.BillingUsage)
 	require.NotNil(t, toResponses.Usage.BillingUsage.ClaudeUsage)
 	assert.Equal(t, 10, toResponses.Usage.BillingUsage.ClaudeUsage.InputTokens)
 
 	responsesValue := toResponses.Value.(*dto.OpenAIResponsesResponse)
-	toChat, err := ConvertResponse(nil, nil, types.RelayFormatOpenAI, responsesValue)
+	toChat, err := ConvertResponse(t.Context(), nil, types.RelayFormatOpenAI, responsesValue)
 	require.NoError(t, err)
 	require.NotNil(t, toChat.Usage.BillingUsage)
 	require.NotNil(t, toChat.Usage.BillingUsage.ClaudeUsage)
@@ -421,14 +421,14 @@ func TestConvertResponsePreservesBillingUsageAcrossChatResponsesBridge(t *testin
 
 func TestConvertResponseUsesBillingUsageWhenRestoringNativeTargets(t *testing.T) {
 	chat := textRegistryChatResponse()
-	chat.Usage.BillingUsage = dto.NewClaudeMessagesBillingUsage(&dto.ClaudeUsage{
+	chat.BillingUsage = dto.NewClaudeMessagesBillingUsage(&dto.ClaudeUsage{
 		InputTokens:              10,
 		CacheReadInputTokens:     3,
 		CacheCreationInputTokens: 4,
 		OutputTokens:             5,
 	})
 
-	toClaude, err := ConvertResponse(nil, nil, types.RelayFormatClaude, chat)
+	toClaude, err := ConvertResponse(t.Context(), nil, types.RelayFormatClaude, chat)
 	require.NoError(t, err)
 	claudeValue := toClaude.Value.(*dto.ClaudeResponse)
 	require.NotNil(t, claudeValue.Usage)
@@ -437,7 +437,7 @@ func TestConvertResponseUsesBillingUsageWhenRestoringNativeTargets(t *testing.T)
 	assert.Equal(t, 4, claudeValue.Usage.CacheCreationInputTokens)
 	assert.Equal(t, 5, claudeValue.Usage.OutputTokens)
 
-	chat.Usage.BillingUsage = dto.NewGeminiChatBillingUsage(&dto.GeminiUsageMetadata{
+	chat.BillingUsage = dto.NewGeminiChatBillingUsage(&dto.GeminiUsageMetadata{
 		PromptTokenCount:        7,
 		ToolUsePromptTokenCount: 2,
 		CandidatesTokenCount:    5,
@@ -445,7 +445,7 @@ func TestConvertResponseUsesBillingUsageWhenRestoringNativeTargets(t *testing.T)
 		TotalTokenCount:         17,
 	})
 
-	toGemini, err := ConvertResponse(nil, nil, types.RelayFormatGemini, chat)
+	toGemini, err := ConvertResponse(t.Context(), nil, types.RelayFormatGemini, chat)
 	require.NoError(t, err)
 	geminiValue := toGemini.Value.(*dto.GeminiChatResponse)
 	assert.Equal(t, 7, geminiValue.UsageMetadata.PromptTokenCount)
@@ -463,7 +463,7 @@ func TestConvertStreamResponseDirectConverters(t *testing.T) {
 	}
 	info.SendResponseCount = 1
 	finishReason := "stop"
-	result, err := ConvertStreamResponse(nil, info, types.RelayFormatClaude, &dto.ChatCompletionsStreamResponse{
+	result, err := ConvertStreamResponse(t.Context(), info, types.RelayFormatClaude, &dto.ChatCompletionsStreamResponse{
 		Id:    "chatcmpl_1",
 		Model: "gpt-test",
 		Choices: []dto.ChatCompletionsStreamResponseChoice{
@@ -482,7 +482,7 @@ func TestConvertStreamResponseDirectConverters(t *testing.T) {
 	require.IsType(t, []*dto.ClaudeResponse{}, result.Value)
 	assert.Equal(t, 5, result.Usage.TotalTokens)
 
-	result, err = ConvertStreamResponse(nil, &convmeta.Values{ChannelMetaAttached: true, UpstreamModelName: "gemini-test"}, types.RelayFormatOpenAI, &dto.GeminiChatResponse{
+	result, err = ConvertStreamResponse(t.Context(), &convmeta.Values{ChannelMetaAttached: true, UpstreamModelName: "gemini-test"}, types.RelayFormatOpenAI, &dto.GeminiChatResponse{
 		Candidates: []dto.GeminiChatCandidate{{Content: dto.GeminiChatContent{Parts: []dto.GeminiPart{{Text: "hello"}}}}},
 		UsageMetadata: dto.GeminiUsageMetadata{
 			PromptTokenCount:     1,
@@ -503,7 +503,7 @@ func TestConvertStreamResponseStatefulDirectConverters(t *testing.T) {
 		Model: "gpt-test",
 	})
 	require.NoError(t, err)
-	chatResults, err := ConvertStreamResponseChunk(nil, nil, chatState, &dto.ChatCompletionsStreamResponse{
+	chatResults, err := ConvertStreamResponseChunk(t.Context(), nil, chatState, &dto.ChatCompletionsStreamResponse{
 		Id:    "chatcmpl_1",
 		Model: "gpt-test",
 		Choices: []dto.ChatCompletionsStreamResponseChoice{
@@ -517,7 +517,7 @@ func TestConvertStreamResponseStatefulDirectConverters(t *testing.T) {
 	assert.Equal(t, []ResponseStep{{Converter: ConverterOpenAIChatToOpenAIResponses, From: types.RelayFormatOpenAI, To: types.RelayFormatOpenAIResponses}}, chatResults[0].Steps)
 	assert.Equal(t, 5, chatState.Usage().TotalTokens)
 
-	finalResults, err := FinalizeStreamResponse(nil, nil, chatState)
+	finalResults, err := FinalizeStreamResponse(t.Context(), nil, chatState)
 	require.NoError(t, err)
 	require.NotEmpty(t, finalResults)
 	lastEvent, ok := finalResults[len(finalResults)-1].Value.(ChatToResponsesStreamEvent)
@@ -529,7 +529,7 @@ func TestConvertStreamResponseStatefulDirectConverters(t *testing.T) {
 		Model: "gpt-test",
 	})
 	require.NoError(t, err)
-	responsesResults, err := ConvertStreamResponseChunk(nil, nil, responsesState, &dto.ResponsesStreamResponse{
+	responsesResults, err := ConvertStreamResponseChunk(t.Context(), nil, responsesState, &dto.ResponsesStreamResponse{
 		Type:  "response.output_text.delta",
 		Delta: "hello",
 	})
@@ -552,7 +552,7 @@ func TestConvertStreamResponseStatefulDirectResponsesToClaude(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	results, err := ConvertStreamResponseChunk(nil, info, state, &dto.ResponsesStreamResponse{
+	results, err := ConvertStreamResponseChunk(t.Context(), info, state, &dto.ResponsesStreamResponse{
 		Type:  "response.output_text.delta",
 		Delta: "hello",
 	})
@@ -576,7 +576,7 @@ func TestConvertStreamResponseStatefulDirectResponsesToClaude(t *testing.T) {
 	assert.True(t, sawTextDelta)
 
 	state.SetUsage(&dto.Usage{PromptTokens: 2, CompletionTokens: 3, TotalTokens: 5})
-	_, err = FinalizeStreamResponse(nil, info, state)
+	_, err = FinalizeStreamResponse(t.Context(), info, state)
 	require.NoError(t, err)
 	assert.Equal(t, 5, state.Usage().TotalTokens)
 }
@@ -634,7 +634,7 @@ func TestConvertResponseToGeminiReportsCachedContentTokens(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			info := &convmeta.Values{}
-			result, err := ConvertResponse(nil, info, types.RelayFormatGemini, tt.response)
+			result, err := ConvertResponse(t.Context(), info, types.RelayFormatGemini, tt.response)
 			require.NoError(t, err)
 			gemini, ok := result.Value.(*dto.GeminiChatResponse)
 			require.True(t, ok)
@@ -645,11 +645,11 @@ func TestConvertResponseToGeminiReportsCachedContentTokens(t *testing.T) {
 			require.NoError(t, err)
 			var results []ResponseResult
 			for _, chunk := range tt.stream {
-				chunkResults, err := ConvertStreamResponseChunk(nil, info, state, chunk)
+				chunkResults, err := ConvertStreamResponseChunk(t.Context(), info, state, chunk)
 				require.NoError(t, err)
 				results = append(results, chunkResults...)
 			}
-			finals, err := FinalizeStreamResponse(nil, info, state)
+			finals, err := FinalizeStreamResponse(t.Context(), info, state)
 			require.NoError(t, err)
 			results = append(results, finals...)
 			require.NotEmpty(t, results)
@@ -662,7 +662,7 @@ func TestConvertResponseToGeminiReportsCachedContentTokens(t *testing.T) {
 			if tt.stateless == nil {
 				return
 			}
-			result, err = ConvertStreamResponse(nil, info, types.RelayFormatGemini, tt.stateless)
+			result, err = ConvertStreamResponse(t.Context(), info, types.RelayFormatGemini, tt.stateless)
 			require.NoError(t, err)
 			chunk, ok := result.Value.(*dto.GeminiChatResponse)
 			require.True(t, ok)
@@ -693,7 +693,7 @@ func TestResponseUsageMatrixChatAndResponsesDetails(t *testing.T) {
 			ImageTokens:     2,
 		},
 	}
-	result, err := ConvertResponse(nil, nil, types.RelayFormatOpenAIResponses, chat)
+	result, err := ConvertResponse(t.Context(), nil, types.RelayFormatOpenAIResponses, chat)
 	require.NoError(t, err)
 	assert.Equal(t, 10, result.Usage.InputTokens)
 	assert.Equal(t, 5, result.Usage.OutputTokens)
@@ -736,7 +736,7 @@ func TestResponseUsageMatrixChatAndResponsesDetails(t *testing.T) {
 			},
 		},
 	}
-	result, err = ConvertResponse(nil, nil, types.RelayFormatOpenAI, responses)
+	result, err = ConvertResponse(t.Context(), nil, types.RelayFormatOpenAI, responses)
 	require.NoError(t, err)
 	assert.Equal(t, 12, result.Usage.PromptTokens)
 	assert.Equal(t, 8, result.Usage.CompletionTokens)
@@ -867,7 +867,7 @@ func TestConvertResponseToResponsesRestoresRecordedCustomTools(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result, err := ConvertResponse(nil, info, types.RelayFormatOpenAIResponses, tt.response)
+			result, err := ConvertResponse(t.Context(), info, types.RelayFormatOpenAIResponses, tt.response)
 			require.NoError(t, err)
 			responses, ok := result.Value.(*dto.OpenAIResponsesResponse)
 			require.True(t, ok)
@@ -880,11 +880,11 @@ func TestConvertResponseToResponsesRestoresRecordedCustomTools(t *testing.T) {
 			require.NoError(t, err)
 			var results []ResponseResult
 			for _, chunk := range tt.stream {
-				chunkResults, err := ConvertStreamResponseChunk(nil, info, state, chunk)
+				chunkResults, err := ConvertStreamResponseChunk(t.Context(), info, state, chunk)
 				require.NoError(t, err)
 				results = append(results, chunkResults...)
 			}
-			finals, err := FinalizeStreamResponse(nil, info, state)
+			finals, err := FinalizeStreamResponse(t.Context(), info, state)
 			require.NoError(t, err)
 			results = append(results, finals...)
 

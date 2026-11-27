@@ -2,7 +2,7 @@ package dto
 
 import "github.com/SuperMind/supermind/relaykit/types"
 
-// 这里不好动就不动了，本来想独立出来的（
+// Keep the model types here for now; moving them out would be disruptive.
 type OpenAIModels struct {
 	Id                     string               `json:"id"`
 	Object                 string               `json:"object"`

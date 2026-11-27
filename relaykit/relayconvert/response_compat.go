@@ -79,7 +79,7 @@ func (b *GeminiHostedStreamBridge) Finalize(state *ResponseStreamState) ([]ChatT
 			return b.bridge.Finalize(streamState)
 		}
 	}
-	return nil, fmt.Errorf("Gemini hosted stream bridge requires a Chat-to-Responses stream state")
+	return nil, fmt.Errorf("gemini hosted stream bridge requires a Chat-to-Responses stream state")
 }
 
 func (b *ClaudeHostedStreamBridge) Convert(response *dto.ClaudeResponse, state *ResponseStreamState) ([]ChatToResponsesStreamEvent, bool, error) {

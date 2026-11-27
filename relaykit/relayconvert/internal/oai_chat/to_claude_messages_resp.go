@@ -458,9 +458,9 @@ func ResponseOpenAI2Claude(openAIResponse *dto.OpenAITextResponse, info convmeta
 	}
 	for _, choice := range openAIResponse.Choices {
 		stopReason = stopReasonOpenAI2Claude(choice.FinishReason)
-		reasoningContent := choice.Message.GetReasoningContent()
-		textContent := choice.Message.StringContent()
-		toolCalls := choice.Message.ParseToolCalls()
+		reasoningContent := choice.GetReasoningContent()
+		textContent := choice.StringContent()
+		toolCalls := choice.ParseToolCalls()
 		if reasoningContent != "" {
 			claudeContent := dto.ClaudeMediaMessage{Type: "thinking"}
 			claudeContent.Thinking = kitutil.GetPointer(reasoningContent)
@@ -470,7 +470,7 @@ func ResponseOpenAI2Claude(openAIResponse *dto.OpenAITextResponse, info convmeta
 			claudeContent := dto.ClaudeMediaMessage{}
 			claudeContent.Type = "text"
 			claudeContent.SetText(textContent)
-			citations := chatAnnotationsToClaude(choice.Message.Annotations, textContent)
+			citations := chatAnnotationsToClaude(choice.Annotations, textContent)
 			if len(citations) > 0 {
 				claudeContent.Citations, _ = kitutil.Marshal(citations)
 			}

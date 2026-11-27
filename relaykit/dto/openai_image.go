@@ -50,7 +50,7 @@ type ImageRequest struct {
 	WatermarkEnabled json.RawMessage `json:"watermark_enabled,omitempty"`
 	UserId           json.RawMessage `json:"user_id,omitempty"`
 	Image            json.RawMessage `json:"image,omitempty"`
-	// 用匿名参数接收额外参数
+	// Capture request parameters without a corresponding struct field.
 	Extra             map[string]json.RawMessage `json:"-"`
 	BillingParameters *ImageBillingParameters    `json:"-"`
 }
@@ -77,16 +77,16 @@ func (i *ImageRequest) ImageCount(useProviderParameters bool) (int, error) {
 }
 
 func (i *ImageRequest) UnmarshalJSON(data []byte) error {
-	// 先解析成 map[string]interface{}
+	// Decode all fields into a map of raw JSON values.
 	var rawMap map[string]json.RawMessage
 	if err := kitutil.Unmarshal(data, &rawMap); err != nil {
 		return err
 	}
 
-	// 用 struct tag 获取所有已定义字段名
+	// Identify known fields from their struct tags.
 	knownFields := GetJSONFieldNames(reflect.TypeFor[ImageRequest]())
 
-	// 再正常解析已定义字段
+	// Decode the known fields into the struct.
 	type Alias ImageRequest
 	var known Alias
 	if err := kitutil.Unmarshal(data, &known); err != nil {
@@ -94,7 +94,7 @@ func (i *ImageRequest) UnmarshalJSON(data []byte) error {
 	}
 	*i = ImageRequest(known)
 
-	// 提取多余字段
+	// Collect the remaining fields in Extra.
 	i.Extra = make(map[string]json.RawMessage)
 	for k, v := range rawMap {
 		if _, ok := knownFields[k]; !ok {
@@ -104,9 +104,9 @@ func (i *ImageRequest) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// 序列化时需要重新把字段平铺
+// MarshalJSON writes the declared fields at the top level.
 func (r ImageRequest) MarshalJSON() ([]byte, error) {
-	// 将已定义字段转为 map
+	// Convert the declared fields to a map.
 	type Alias ImageRequest
 	alias := Alias(r)
 	base, err := kitutil.Marshal(alias)
@@ -119,8 +119,8 @@ func (r ImageRequest) MarshalJSON() ([]byte, error) {
 		return nil, err
 	}
 
-	// 不能合并ExtraFields！！！！！！！！
-	// 合并 ExtraFields
+	// Do not merge unrecognized fields into the serialized request.
+	// The merge below is intentionally disabled.
 	//for k, v := range r.Extra {
 	//	if _, exists := baseMap[k]; !exists {
 	//		baseMap[k] = v
@@ -135,7 +135,7 @@ func GetJSONFieldNames(t reflect.Type) map[string]struct{} {
 	for i := 0; i < t.NumField(); i++ {
 		field := t.Field(i)
 
-		// 跳过匿名字段（例如 ExtraFields）
+		// Skip embedded fields.
 		if field.Anonymous {
 			continue
 		}
@@ -145,7 +145,7 @@ func GetJSONFieldNames(t reflect.Type) map[string]struct{} {
 			continue
 		}
 
-		// 取逗号前字段名（排除 omitempty 等）
+		// Use the name before the comma, ignoring options such as omitempty.
 		name := tag
 		if commaIdx := indexComma(tag); commaIdx != -1 {
 			name = tag[:commaIdx]

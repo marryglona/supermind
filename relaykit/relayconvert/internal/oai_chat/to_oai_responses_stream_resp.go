@@ -152,7 +152,7 @@ func (s *ChatToResponsesStreamState) StartHostedTool(start HostedToolStreamStart
 	}
 	caller := strings.TrimSpace(string(start.Caller))
 	if caller != "" && caller != "null" {
-		return nil, fmt.Errorf("Responses %s cannot preserve Claude hosted-tool caller provenance", start.Type)
+		return nil, fmt.Errorf("responses %s cannot preserve Claude hosted-tool caller provenance", start.Type)
 	}
 
 	tool := &chatToResponsesHostedTool{
@@ -173,7 +173,7 @@ func (s *ChatToResponsesStreamState) StartHostedTool(start HostedToolStreamStart
 		return nil, fmt.Errorf("cannot map provider code execution to Responses code_interpreter_call without a container_id")
 	case "mcp_call":
 		if strings.TrimSpace(start.Name) == "" || strings.TrimSpace(start.ServerLabel) == "" {
-			return nil, fmt.Errorf("Responses MCP call requires name and server_label")
+			return nil, fmt.Errorf("responses MCP call requires name and server_label")
 		}
 		arguments, err := hostedJSONString(start.Action)
 		if err != nil {
@@ -251,7 +251,7 @@ func (s *ChatToResponsesStreamState) CompleteHostedTool(result HostedToolStreamR
 		// web_search_call. Claude's opaque result payload cannot be emitted
 		// as a top-level `results` field.
 	case "code_interpreter_call":
-		return nil, fmt.Errorf("Responses code_interpreter_call is not supported without a container_id")
+		return nil, fmt.Errorf("responses code_interpreter_call is not supported without a container_id")
 	case "mcp_call":
 		output, err := hostedResultString(result.Result)
 		if err != nil {

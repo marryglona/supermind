@@ -23,7 +23,7 @@ func TestConvertRequestDefaultPolicyAllowsGeminiCodeExecution(t *testing.T) {
 		Tools: tools,
 	}
 
-	result, err := ConvertRequest(nil, nil, types.RelayFormatOpenAI, req)
+	result, err := ConvertRequest(t.Context(), nil, types.RelayFormatOpenAI, req)
 	require.NoError(t, err)
 	require.NotNil(t, result)
 	require.IsType(t, &dto.GeneralOpenAIRequest{}, result.Value)
@@ -49,7 +49,7 @@ func TestConvertResponseStrictPolicyStillSucceedsOnContinuationLoss(t *testing.T
 		Options: &convmeta.Options{ToolLossPolicy: types.ConversionLossPolicyStrict},
 	}
 
-	result, err := ConvertResponse(nil, info, types.RelayFormatOpenAI, resp)
+	result, err := ConvertResponse(t.Context(), info, types.RelayFormatOpenAI, resp)
 	require.NoError(t, err)
 	require.NotNil(t, result)
 	require.IsType(t, &dto.OpenAITextResponse{}, result.Value)
@@ -71,7 +71,7 @@ func TestConvertRequestSafePolicyReturnsConversionLossError(t *testing.T) {
 		Options: &convmeta.Options{ToolLossPolicy: types.ConversionLossPolicySafe},
 	}
 
-	result, err := ConvertRequest(nil, info, types.RelayFormatOpenAI, req)
+	result, err := ConvertRequest(t.Context(), info, types.RelayFormatOpenAI, req)
 	require.Error(t, err)
 	var loss *types.ConversionLossError
 	require.ErrorAs(t, err, &loss)

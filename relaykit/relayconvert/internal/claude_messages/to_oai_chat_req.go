@@ -289,12 +289,12 @@ func claudeToolResultToChat(blocks []dto.ClaudeMediaMessage) (string, []dto.Medi
 	texts := make([]string, 0, len(blocks))
 	media := make([]dto.MediaContent, 0, len(blocks))
 	for _, block := range blocks {
-		switch {
-		case block.Type == "text" || block.Type == "input_text":
+		switch block.Type {
+		case "text", "input_text":
 			if text := block.GetText(); text != "" {
 				texts = append(texts, text)
 			}
-		case block.Type == "image":
+		case "image":
 			url := claudeImageSourceURL(block.Source)
 			if url == "" {
 				return requestToJSONString(blocks), nil

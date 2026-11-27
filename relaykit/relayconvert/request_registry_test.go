@@ -195,7 +195,7 @@ func TestConvertRequestToTargetRecordsConversionChain(t *testing.T) {
 		},
 	}
 
-	result, err := ConvertRequest(nil, info, types.RelayFormatOpenAIResponses, req)
+	result, err := ConvertRequest(context.TODO(), info, types.RelayFormatOpenAIResponses, req)
 
 	require.NoError(t, err)
 	require.IsType(t, &dto.OpenAIResponsesRequest{}, result.Value)
@@ -224,7 +224,7 @@ func TestConvertRequestClaudeToResponsesUsesDirectPath(t *testing.T) {
 		},
 	}
 
-	result, err := ConvertRequest(nil, info, types.RelayFormatOpenAIResponses, req)
+	result, err := ConvertRequest(context.TODO(), info, types.RelayFormatOpenAIResponses, req)
 
 	require.NoError(t, err)
 	require.IsType(t, &dto.OpenAIResponsesRequest{}, result.Value)
@@ -263,7 +263,7 @@ func TestConvertRequestClaudeToChatResolvesToolResultNames(t *testing.T) {
 		},
 	}
 
-	result, err := ConvertRequestByID(nil, nil, ConverterClaudeMessagesToOpenAIChat, req)
+	result, err := ConvertRequestByID(context.TODO(), nil, ConverterClaudeMessagesToOpenAIChat, req)
 	require.NoError(t, err)
 	chatReq, ok := result.Value.(*dto.GeneralOpenAIRequest)
 	require.True(t, ok)
@@ -319,7 +319,7 @@ func TestConvertRequestClaudeToResponsesPreservesMixedBlockOrder(t *testing.T) {
 		},
 	}
 
-	result, err := ConvertRequest(nil, info, types.RelayFormatOpenAIResponses, req)
+	result, err := ConvertRequest(context.TODO(), info, types.RelayFormatOpenAIResponses, req)
 	require.NoError(t, err)
 	responsesReq := result.Value.(*dto.OpenAIResponsesRequest)
 	assert.Equal(t, "gpt-test", responsesReq.Model)
@@ -397,7 +397,7 @@ func TestConvertRequestClaudeToResponsesDropsIncompatibleContextManagement(t *te
 		}),
 	}
 
-	result, err := ConvertRequest(nil, nil, types.RelayFormatOpenAIResponses, req)
+	result, err := ConvertRequest(context.TODO(), nil, types.RelayFormatOpenAIResponses, req)
 
 	require.NoError(t, err)
 	responsesReq, ok := result.Value.(*dto.OpenAIResponsesRequest)
@@ -431,7 +431,7 @@ func TestConvertRequestClaudeAdaptiveThinkingPreservesEffort(t *testing.T) {
 				},
 			}
 
-			result, err := ConvertRequest(nil, info, types.RelayFormatOpenAIResponses, req)
+			result, err := ConvertRequest(t.Context(), info, types.RelayFormatOpenAIResponses, req)
 
 			require.NoError(t, err)
 			responsesReq, ok := result.Value.(*dto.OpenAIResponsesRequest)
@@ -488,7 +488,7 @@ func TestGeminiThinkingLevelCaseInsensitiveAcrossPaths(t *testing.T) {
 			UpstreamModelName: "gemini-3.7-flash",
 			ConversionChain:   []types.RelayFormat{types.RelayFormatGemini},
 		}
-		result, err := ConvertRequest(nil, info, types.RelayFormatOpenAI, newRequest("MEDIUM"))
+		result, err := ConvertRequest(t.Context(), info, types.RelayFormatOpenAI, newRequest("MEDIUM"))
 		require.NoError(t, err)
 		openaiReq, ok := result.Value.(*dto.GeneralOpenAIRequest)
 		require.True(t, ok)
@@ -502,7 +502,7 @@ func TestGeminiThinkingLevelCaseInsensitiveAcrossPaths(t *testing.T) {
 			UpstreamModelName: "gemini-3-pro-preview",
 			ConversionChain:   []types.RelayFormat{types.RelayFormatGemini},
 		}
-		result, err := ConvertRequest(nil, info, types.RelayFormatOpenAI, newRequest("MINIMAL"))
+		result, err := ConvertRequest(t.Context(), info, types.RelayFormatOpenAI, newRequest("MINIMAL"))
 		require.NoError(t, err)
 		openaiReq, ok := result.Value.(*dto.GeneralOpenAIRequest)
 		require.True(t, ok)
@@ -527,7 +527,7 @@ func TestConvertRequestViaExecutesExplicitPath(t *testing.T) {
 		},
 	}
 
-	result, err := ConvertRequestVia(nil, info, req, types.RelayFormatOpenAI, types.RelayFormatOpenAIResponses)
+	result, err := ConvertRequestVia(t.Context(), info, req, types.RelayFormatOpenAI, types.RelayFormatOpenAIResponses)
 
 	require.NoError(t, err)
 	require.IsType(t, &dto.OpenAIResponsesRequest{}, result.Value)
@@ -571,7 +571,7 @@ func TestConvertRequestResponsesToClaudeKeepsCustomToolHistory(t *testing.T) {
 				map[string]any{"type": "custom_tool_call_output", "call_id": "call_custom", "output": "ok"},
 			)
 
-			result, err := ConvertRequest(nil, &convmeta.Values{}, types.RelayFormatClaude, req)
+			result, err := ConvertRequest(t.Context(), &convmeta.Values{}, types.RelayFormatClaude, req)
 			require.NoError(t, err)
 			claudeReq, ok := result.Value.(*dto.ClaudeRequest)
 			require.True(t, ok)
@@ -596,7 +596,7 @@ func TestConvertRequestResponsesToClaudeKeepsCustomToolHistory(t *testing.T) {
 
 	t.Run("missing name", func(t *testing.T) {
 		req := customToolHistoryRequest(t, map[string]any{"type": "custom_tool_call", "call_id": "call_custom", "input": "ls"})
-		_, err := ConvertRequest(nil, &convmeta.Values{}, types.RelayFormatClaude, req)
+		_, err := ConvertRequest(t.Context(), &convmeta.Values{}, types.RelayFormatClaude, req)
 		require.ErrorContains(t, err, "custom_tool_call item is missing name")
 	})
 }
@@ -614,7 +614,7 @@ func TestConvertRequestResponsesToGeminiKeepsCustomToolHistory(t *testing.T) {
 				map[string]any{"type": "function_call_output", "call_id": "call_custom", "output": "legacy"},
 			)
 
-			result, err := ConvertRequest(nil, info(), types.RelayFormatGemini, req)
+			result, err := ConvertRequest(t.Context(), info(), types.RelayFormatGemini, req)
 			require.NoError(t, err)
 			geminiReq, ok := result.Value.(*dto.GeminiChatRequest)
 			require.True(t, ok)
@@ -653,7 +653,7 @@ func TestConvertRequestResponsesToGeminiKeepsCustomToolHistory(t *testing.T) {
 
 	t.Run("missing name", func(t *testing.T) {
 		req := customToolHistoryRequest(t, map[string]any{"type": "custom_tool_call", "call_id": "call_custom", "input": "ls"})
-		_, err := ConvertRequest(nil, info(), types.RelayFormatGemini, req)
+		_, err := ConvertRequest(t.Context(), info(), types.RelayFormatGemini, req)
 		require.ErrorContains(t, err, "custom_tool_call item is missing name")
 	})
 }
@@ -726,7 +726,7 @@ func TestConvertRequestResponsesToGeminiUsesDirectConverter(t *testing.T) {
 		}),
 	}
 
-	result, err := ConvertRequest(nil, info, types.RelayFormatGemini, req)
+	result, err := ConvertRequest(t.Context(), info, types.RelayFormatGemini, req)
 
 	require.NoError(t, err)
 	geminiReq, ok := result.Value.(*dto.GeminiChatRequest)
@@ -813,7 +813,7 @@ func TestConvertRequestResponsesToGeminiSkipsThoughtSignatureWhenDisabled(t *tes
 		}),
 	}
 
-	result, err := ConvertRequest(nil, info, types.RelayFormatGemini, req)
+	result, err := ConvertRequest(t.Context(), info, types.RelayFormatGemini, req)
 
 	require.NoError(t, err)
 	geminiReq, ok := result.Value.(*dto.GeminiChatRequest)
@@ -928,7 +928,7 @@ func TestConvertRequestOpenAIChatToGeminiAddsThoughtSignatureForAdvancedCustom(t
 		},
 	}
 
-	result, err := ConvertRequest(nil, info, types.RelayFormatGemini, req)
+	result, err := ConvertRequest(t.Context(), info, types.RelayFormatGemini, req)
 
 	require.NoError(t, err)
 	geminiReq, ok := result.Value.(*dto.GeminiChatRequest)
@@ -958,7 +958,7 @@ func TestConvertRequestViaResponsesToGeminiStillUsesDirectSteps(t *testing.T) {
 		}),
 	}
 
-	result, err := ConvertRequestVia(nil, info, req, types.RelayFormatOpenAI, types.RelayFormatGemini)
+	result, err := ConvertRequestVia(t.Context(), info, req, types.RelayFormatOpenAI, types.RelayFormatGemini)
 
 	require.NoError(t, err)
 	require.IsType(t, &dto.GeminiChatRequest{}, result.Value)
@@ -988,7 +988,7 @@ func TestConvertRequestByIDDeduplicatesConversionChain(t *testing.T) {
 		},
 	}
 
-	result, err := ConvertRequestByID(nil, info, ConverterOpenAIChatToOpenAIResponses, req)
+	result, err := ConvertRequestByID(t.Context(), info, ConverterOpenAIChatToOpenAIResponses, req)
 
 	require.NoError(t, err)
 	require.IsType(t, &dto.OpenAIResponsesRequest{}, result.Value)
@@ -1007,7 +1007,7 @@ func TestConvertRequestByIDExecutesDirectClaudeToResponsesConverter(t *testing.T
 		},
 	}
 
-	result, err := ConvertRequestByID(nil, info, requestConverterClaudeToResponses, req)
+	result, err := ConvertRequestByID(t.Context(), info, requestConverterClaudeToResponses, req)
 
 	require.NoError(t, err)
 	require.IsType(t, &dto.OpenAIResponsesRequest{}, result.Value)
@@ -1024,18 +1024,18 @@ func TestConvertRequestByIDExecutesDirectClaudeToResponsesConverter(t *testing.T
 }
 
 func TestConvertRequestRejectsUnsupportedConverterAndNilRequest(t *testing.T) {
-	_, err := ConvertRequestByID(nil, &convmeta.Values{}, "missing_converter", &dto.GeneralOpenAIRequest{Model: "gpt-test"})
+	_, err := ConvertRequestByID(t.Context(), &convmeta.Values{}, "missing_converter", &dto.GeneralOpenAIRequest{Model: "gpt-test"})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "not registered")
 
-	_, err = ConvertRequest(nil, &convmeta.Values{}, types.RelayFormatOpenAIResponses, (*dto.GeneralOpenAIRequest)(nil))
+	_, err = ConvertRequest(t.Context(), &convmeta.Values{}, types.RelayFormatOpenAIResponses, (*dto.GeneralOpenAIRequest)(nil))
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "request is nil")
 }
 
 func TestConvertRequestByIDRejectsWrongSourceFormat(t *testing.T) {
 	_, err := ConvertRequestByID(
-		nil,
+		t.Context(),
 		&convmeta.Values{},
 		ConverterOpenAIChatToOpenAIResponses,
 		&dto.ClaudeRequest{Model: "claude-test"},
@@ -1047,7 +1047,7 @@ func TestConvertRequestByIDRejectsWrongSourceFormat(t *testing.T) {
 
 func TestConvertRequestRejectsUnregisteredExplicitPath(t *testing.T) {
 	_, err := ConvertRequest(
-		nil,
+		t.Context(),
 		&convmeta.Values{},
 		types.RelayFormatEmbedding,
 		&dto.ClaudeRequest{Model: "claude-test"},
@@ -1091,13 +1091,13 @@ func TestConvertRequestRecordsResponsesCustomToolsForEachTarget(t *testing.T) {
 	for _, target := range []types.RelayFormat{types.RelayFormatOpenAI, types.RelayFormatClaude, types.RelayFormatGemini} {
 		t.Run(string(target), func(t *testing.T) {
 			info := &convmeta.Values{}
-			_, err := ConvertRequest(nil, info, target, codexRequest(execTool, waitTool))
+			_, err := ConvertRequest(t.Context(), info, target, codexRequest(execTool, waitTool))
 			require.NoError(t, err)
 			require.NotNil(t, info.ResponsesTools)
 			assert.True(t, info.ResponsesTools.IsCustomTool("exec"))
 			assert.False(t, info.ResponsesTools.IsCustomTool("wait"))
 
-			_, err = ConvertRequest(nil, info, target, codexRequest(waitTool))
+			_, err = ConvertRequest(t.Context(), info, target, codexRequest(waitTool))
 			require.NoError(t, err)
 			assert.Nil(t, info.ResponsesTools, "a retry without custom tools must not keep the previous record")
 		})

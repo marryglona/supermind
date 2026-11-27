@@ -72,7 +72,7 @@ type LatLng struct {
 }
 
 func (r *GeminiChatRequest) GetTokenCountMeta() *types.TokenCountMeta {
-	var files []*types.FileMeta = make([]*types.FileMeta, 0)
+	files := make([]*types.FileMeta, 0)
 
 	var maxTokens int
 

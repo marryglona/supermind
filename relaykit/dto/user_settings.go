@@ -1,20 +1,20 @@
 package dto
 
 type UserSetting struct {
-	NotifyType                       string  `json:"notify_type,omitempty"`                          // QuotaWarningType 额度预警类型
-	QuotaWarningThreshold            float64 `json:"quota_warning_threshold,omitempty"`              // QuotaWarningThreshold 额度预警阈值
-	QuotaWarningEnabled              *bool   `json:"quota_warning_enabled,omitempty"`                // 是否接收余额不足提醒，未设置时接收
-	WebhookUrl                       string  `json:"webhook_url,omitempty"`                          // WebhookUrl webhook地址
-	WebhookSecret                    string  `json:"webhook_secret,omitempty"`                       // WebhookSecret webhook密钥
-	NotificationEmail                string  `json:"notification_email,omitempty"`                   // NotificationEmail 通知邮箱地址
-	UpstreamModelUpdateNotifyEnabled bool    `json:"upstream_model_update_notify_enabled,omitempty"` // 是否接收上游模型更新定时检测通知（仅管理员）
-	ChannelNotifyEnabled             *bool   `json:"channel_notify_enabled,omitempty"`               // 是否接收渠道通知（仅管理员），未设置时 root 接收、其他管理员不接收
-	AcceptUnsetRatioModel            bool    `json:"accept_unset_model_ratio_model,omitempty"`       // AcceptUnsetRatioModel 是否接受未设置价格的模型
-	BillingPreference                string  `json:"billing_preference,omitempty"`                   // BillingPreference 扣费策略（订阅/钱包）
-	Language                         string  `json:"language,omitempty"`                             // Language 用户语言偏好 (zh, en)
+	NotifyType                       string  `json:"notify_type,omitempty"`                          // Quota warning delivery method
+	QuotaWarningThreshold            float64 `json:"quota_warning_threshold,omitempty"`              // Quota warning threshold
+	QuotaWarningEnabled              *bool   `json:"quota_warning_enabled,omitempty"`                // Receive low-balance warnings; enabled when unset.
+	WebhookUrl                       string  `json:"webhook_url,omitempty"`                          // Webhook URL
+	WebhookSecret                    string  `json:"webhook_secret,omitempty"`                       // Webhook secret
+	NotificationEmail                string  `json:"notification_email,omitempty"`                   // Email address for notifications
+	UpstreamModelUpdateNotifyEnabled bool    `json:"upstream_model_update_notify_enabled,omitempty"` // Receive notifications from scheduled upstream model checks (admins only).
+	ChannelNotifyEnabled             *bool   `json:"channel_notify_enabled,omitempty"`               // Receive channel notifications (admins only). When unset, only root receives them.
+	AcceptUnsetRatioModel            bool    `json:"accept_unset_model_ratio_model,omitempty"`       // Accept models with no configured price.
+	BillingPreference                string  `json:"billing_preference,omitempty"`                   // Billing preference (subscription or wallet)
+	Language                         string  `json:"language,omitempty"`                             // Preferred language
 }
 
 var (
-	NotifyTypeEmail   = "email"   // Email 邮件
+	NotifyTypeEmail   = "email"   // Email
 	NotifyTypeWebhook = "webhook" // Webhook
 )

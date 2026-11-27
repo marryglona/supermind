@@ -44,7 +44,7 @@ func renderGeminiTextParts(t *testing.T, texts []string) map[string]string {
 	}
 
 	return map[string]string{
-		"non-stream":            response.Choices[0].Message.StringContent(),
+		"non-stream":            response.Choices[0].StringContent(),
 		"one stream event":      event.Choices[0].Delta.GetContentString(),
 		"stream event per part": streamed.String(),
 	}
@@ -64,9 +64,9 @@ func TestGeminiToChatJoinsTextPartsVerbatim(t *testing.T) {
 		{name: "trailing newline", texts: []string{"a\n", "b"}, want: "a\nb"},
 		{name: "consecutive newline parts", texts: []string{"a", "\n", "\n", "b"}, want: "a\n\nb"},
 		{name: "crlf part", texts: []string{"a", "\r\n", "b"}, want: "a\r\nb"},
-		{name: "spaces backslashes and unicode", texts: []string{"  路径 C:\\", "temp\\n ", "😀\t"}, want: "  路径 C:\\temp\\n 😀\t"},
-		{name: "json split in key", texts: []string{`{"reply`, `":"你好","reactions":[]}`}, want: `{"reply":"你好","reactions":[]}`, json: true},
-		{name: "json split in chinese value", texts: []string{`{"reply":"你`, `好","reactions":[]}`}, want: `{"reply":"你好","reactions":[]}`, json: true},
+		{name: "spaces backslashes and unicode", texts: []string{"  \u8def\u5f84 C:\\", "temp\\n ", "😀\t"}, want: "  \u8def\u5f84 C:\\temp\\n 😀\t"},
+		{name: "json split in key", texts: []string{`{"reply`, "\":\"\u4f60\u597d\",\"reactions\":[]}"}, want: "{\"reply\":\"\u4f60\u597d\",\"reactions\":[]}", json: true},
+		{name: "json split in chinese value", texts: []string{"{\"reply\":\"\u4f60", "\u597d\",\"reactions\":[]}"}, want: "{\"reply\":\"\u4f60\u597d\",\"reactions\":[]}", json: true},
 		{name: "json split in number", texts: []string{`{"count":12`, `345}`}, want: `{"count":12345}`, json: true},
 		{name: "json split in escape", texts: []string{`{"quote":"say \`, `"hi\"\u4f`, `60"}`}, want: `{"quote":"say \"hi\"\u4f60"}`, json: true},
 		{name: "json split at whitespace boundary", texts: []string{`{"a":1,`, `"b":[1,2]}`}, want: `{"a":1,"b":[1,2]}`, json: true},
@@ -83,7 +83,7 @@ func TestGeminiToChatJoinsTextPartsVerbatim(t *testing.T) {
 }
 
 func TestGeminiToChatRestoresJSONSplitAtEveryCharacterBoundary(t *testing.T) {
-	const original = `{"reply":"你好，\"世界\"\n","reactions":[],"count":-12.5e3}`
+	const original = "{\"reply\":\"\u4f60\u597d\uff0c\\\"\u4e16\u754c\\\"\\n\",\"reactions\":[],\"count\":-12.5e3}"
 	require.True(t, kitutil.Valid([]byte(original)))
 	for offset := range original {
 		if offset == 0 {
@@ -140,8 +140,8 @@ func TestGeminiToChatSeparatesOnlyStructuredBlocks(t *testing.T) {
 			}}})
 			require.Len(t, response.Choices, 1)
 			choice := response.Choices[0]
-			assert.Equal(t, tt.want, choice.Message.StringContent())
-			assert.Len(t, choice.Message.ParseToolCalls(), tt.toolCalls)
+			assert.Equal(t, tt.want, choice.StringContent())
+			assert.Len(t, choice.ParseToolCalls(), tt.toolCalls)
 			wantFinish := types.FinishReasonStop
 			if tt.toolCalls > 0 {
 				wantFinish = types.FinishReasonToolCalls
@@ -205,9 +205,9 @@ func TestGeminiToChatGroundingMatchesVerbatimText(t *testing.T) {
 	}{
 		{
 			name:     "chinese parts",
-			parts:    []dto.GeminiPart{{Text: "你好"}, {Text: "世界"}},
-			supports: `[{"segment":{"partIndex":1,"startIndex":0,"endIndex":6,"text":"世界"},"groundingChunkIndices":[0]}]`,
-			want:     []groundingCitation{{start: 2, end: 4, text: "世界"}},
+			parts:    []dto.GeminiPart{{Text: "\u4f60\u597d"}, {Text: "\u4e16\u754c"}},
+			supports: "[{\"segment\":{\"partIndex\":1,\"startIndex\":0,\"endIndex\":6,\"text\":\"\u4e16\u754c\"},\"groundingChunkIndices\":[0]}]",
+			want:     []groundingCitation{{start: 2, end: 4, text: "\u4e16\u754c"}},
 		},
 		{
 			name:  "repeated text",
@@ -218,10 +218,10 @@ func TestGeminiToChatGroundingMatchesVerbatimText(t *testing.T) {
 		},
 		{
 			name:  "standalone newline",
-			parts: []dto.GeminiPart{{Text: "今天"}, {Text: "\n"}, {Text: "晴"}},
+			parts: []dto.GeminiPart{{Text: "\u4eca\u5929"}, {Text: "\n"}, {Text: "\u6674"}},
 			supports: `[{"segment":{"partIndex":1,"startIndex":0,"endIndex":1,"text":"\n"},"groundingChunkIndices":[0]},` +
-				`{"segment":{"partIndex":2,"startIndex":0,"endIndex":3,"text":"晴"},"groundingChunkIndices":[0]}]`,
-			want: []groundingCitation{{start: 2, end: 3, text: "\n"}, {start: 3, end: 4, text: "晴"}},
+				"{\"segment\":{\"partIndex\":2,\"startIndex\":0,\"endIndex\":3,\"text\":\"\u6674\"},\"groundingChunkIndices\":[0]}]",
+			want: []groundingCitation{{start: 2, end: 3, text: "\n"}, {start: 3, end: 4, text: "\u6674"}},
 		},
 		{
 			name:  "standalone newline after image",
@@ -278,7 +278,7 @@ func TestGeminiToChatKeepsCandidateTextIndependent(t *testing.T) {
 	response := ResponseGeminiChat2OpenAI("chatcmpl-test", 1, &dto.GeminiChatResponse{Candidates: candidates})
 	require.Len(t, response.Choices, 2)
 	for _, choice := range response.Choices {
-		assert.Equal(t, want[choice.Index], choice.Message.StringContent())
+		assert.Equal(t, want[choice.Index], choice.StringContent())
 	}
 
 	event, _ := StreamResponseGeminiChat2OpenAI(&dto.GeminiChatResponse{Candidates: candidates})
@@ -293,16 +293,16 @@ func TestGeminiToChatStreamGroundingArrivingLaterMatchesVerbatimText(t *testing.
 	var content strings.Builder
 	var citations []groundingCitation
 	for _, event := range []dto.GeminiChatCandidate{
-		{Content: dto.GeminiChatContent{Role: "model", Parts: []dto.GeminiPart{{Text: "今天"}}}},
+		{Content: dto.GeminiChatContent{Role: "model", Parts: []dto.GeminiPart{{Text: "\u4eca\u5929"}}}},
 		{Content: dto.GeminiChatContent{Role: "model", Parts: []dto.GeminiPart{{Text: "\n"}}}},
-		{Content: dto.GeminiChatContent{Role: "model", Parts: []dto.GeminiPart{{Text: "天气"}, {Text: "晴"}}}},
+		{Content: dto.GeminiChatContent{Role: "model", Parts: []dto.GeminiPart{{Text: "\u5929\u6c14"}, {Text: "\u6674"}}}},
 		{
 			Content:      dto.GeminiChatContent{Role: "model"},
 			FinishReason: kitutil.GetPointer("STOP"),
 			GroundingMetadata: geminiGroundingMetadata(`[` +
-				`{"segment":{"partIndex":0,"startIndex":0,"endIndex":7,"text":"今天\n"},"groundingChunkIndices":[0]},` +
-				`{"segment":{"partIndex":0,"startIndex":0,"endIndex":13,"text":"今天\n天气"},"groundingChunkIndices":[0]},` +
-				`{"segment":{"partIndex":1,"startIndex":0,"endIndex":3,"text":"晴"},"groundingChunkIndices":[0]}]`),
+				"{\"segment\":{\"partIndex\":0,\"startIndex\":0,\"endIndex\":7,\"text\":\"\u4eca\u5929\\n\"},\"groundingChunkIndices\":[0]}," +
+				"{\"segment\":{\"partIndex\":0,\"startIndex\":0,\"endIndex\":13,\"text\":\"\u4eca\u5929\\n\u5929\u6c14\"},\"groundingChunkIndices\":[0]}," +
+				"{\"segment\":{\"partIndex\":1,\"startIndex\":0,\"endIndex\":3,\"text\":\"\u6674\"},\"groundingChunkIndices\":[0]}]"),
 		},
 	} {
 		chunks, err := state.ConvertChunk(&dto.GeminiChatResponse{Candidates: []dto.GeminiChatCandidate{event}}, "gemini-test", nil)
@@ -317,10 +317,10 @@ func TestGeminiToChatStreamGroundingArrivingLaterMatchesVerbatimText(t *testing.
 		}
 	}
 
-	assert.Equal(t, "今天\n天气晴", content.String())
+	assert.Equal(t, "\u4eca\u5929\n\u5929\u6c14\u6674", content.String())
 	assert.Equal(t, []groundingCitation{
-		{start: 0, end: 3, text: "今天\n"},
-		{start: 0, end: 5, text: "今天\n天气"},
-		{start: 5, end: 6, text: "晴"},
+		{start: 0, end: 3, text: "\u4eca\u5929\n"},
+		{start: 0, end: 5, text: "\u4eca\u5929\n\u5929\u6c14"},
+		{start: 5, end: 6, text: "\u6674"},
 	}, citations)
 }

@@ -60,7 +60,7 @@ func TestGeminiToOpenAIStatefulStreamTerminal(t *testing.T) {
 			)
 			require.NoError(t, err)
 
-			results, err := ConvertStreamResponseChunk(nil, info, state, tt.chunk)
+			results, err := ConvertStreamResponseChunk(t.Context(), info, state, tt.chunk)
 			require.NoError(t, err)
 			chunkFinishes := terminalTestFinishedChatChunks(t, results)
 			if tt.wantFinishOnFinalize {
@@ -69,7 +69,7 @@ func TestGeminiToOpenAIStatefulStreamTerminal(t *testing.T) {
 				require.Len(t, chunkFinishes, 1)
 			}
 
-			finalResults, err := FinalizeStreamResponse(nil, info, state)
+			finalResults, err := FinalizeStreamResponse(t.Context(), info, state)
 			require.NoError(t, err)
 			finalFinishes := terminalTestFinishedChatChunks(t, finalResults)
 			if tt.wantFinishOnFinalize {
@@ -96,7 +96,7 @@ func TestGeminiToOpenAIStatefulStreamTerminal(t *testing.T) {
 				assert.Empty(t, finish.Choices[0].Delta.ToolCalls)
 			}
 
-			repeatedFinal, err := FinalizeStreamResponse(nil, info, state)
+			repeatedFinal, err := FinalizeStreamResponse(t.Context(), info, state)
 			require.NoError(t, err)
 			assert.Empty(t, repeatedFinal)
 		})
@@ -191,12 +191,12 @@ func TestClaudeTargetStatefulStreamTerminalTail(t *testing.T) {
 
 			var results []ResponseResult
 			for _, chunk := range tt.chunks {
-				chunkResults, err := ConvertStreamResponseChunk(nil, info, state, chunk)
+				chunkResults, err := ConvertStreamResponseChunk(t.Context(), info, state, chunk)
 				require.NoError(t, err)
 				results = append(results, chunkResults...)
 			}
 
-			finalResults, err := FinalizeStreamResponse(nil, info, state)
+			finalResults, err := FinalizeStreamResponse(t.Context(), info, state)
 			require.NoError(t, err)
 			if tt.wantFinalizerTerminals {
 				require.Len(t, finalResults, 3)
@@ -208,7 +208,7 @@ func TestClaudeTargetStatefulStreamTerminalTail(t *testing.T) {
 			terminalTestAssertClaudeTail(t, results, tt.wantStopReason)
 			assert.True(t, info.ClaudeConvertInfo.Done)
 
-			repeatedFinal, err := FinalizeStreamResponse(nil, info, state)
+			repeatedFinal, err := FinalizeStreamResponse(t.Context(), info, state)
 			require.NoError(t, err)
 			assert.Empty(t, repeatedFinal)
 		})
@@ -232,7 +232,7 @@ func TestClaudeTargetStatefulStreamTerminalTail(t *testing.T) {
 			Delta: "Hello",
 		}}
 		for _, chunk := range chunks {
-			_, err := ConvertStreamResponseChunk(nil, info, state, chunk)
+			_, err := ConvertStreamResponseChunk(t.Context(), info, state, chunk)
 			require.NoError(t, err)
 		}
 
@@ -242,7 +242,7 @@ func TestClaudeTargetStatefulStreamTerminalTail(t *testing.T) {
 			TotalTokens:      18,
 		}
 		info.ClaudeConvertInfo.Usage = preseeded
-		finalResults, err := FinalizeStreamResponse(nil, info, state)
+		finalResults, err := FinalizeStreamResponse(t.Context(), info, state)
 		require.NoError(t, err)
 		require.Len(t, finalResults, 3)
 		assert.Same(t, preseeded, info.ClaudeConvertInfo.Usage)
@@ -263,7 +263,7 @@ func TestConvertStreamResponseKeepsStatelessCompatibility(t *testing.T) {
 			UpstreamModelName:   "upstream-model",
 		}
 		result, err := ConvertStreamResponse(
-			nil,
+			t.Context(),
 			info,
 			types.RelayFormatOpenAI,
 			terminalTestGeminiChunk("Hello", "STOP", false),
@@ -291,7 +291,7 @@ func TestConvertStreamResponseKeepsStatelessCompatibility(t *testing.T) {
 			},
 		}
 		result, err := ConvertStreamResponse(
-			nil,
+			t.Context(),
 			info,
 			types.RelayFormatClaude,
 			&dto.ChatCompletionsStreamResponse{
