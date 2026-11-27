@@ -100,9 +100,7 @@ export function WorkerSettingsSection({
       })
     }
 
-    for (const update of updates) {
-      await updateOption.mutateAsync(update)
-    }
+    await updateOption.saveOptions(updates)
   }
 
   return (

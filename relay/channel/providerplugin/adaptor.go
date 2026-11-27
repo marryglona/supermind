@@ -217,7 +217,7 @@ func (a *Adaptor) DoRequest(c *gin.Context, info *relaycommon.RelayInfo, request
 		if form, err = common.ParseMultipartFormReusable(c); err != nil {
 			return nil, types.NewError(err, types.ErrorCodeReadRequestBodyFailed, types.ErrOptionWithSkipRetry())
 		}
-		defer form.RemoveAll()
+		defer func() { _ = form.RemoveAll() }()
 		input.Form, files = requestForm(form, info.UpstreamModelName)
 	} else if input.Body, err = io.ReadAll(requestBody); err != nil {
 		return nil, err
@@ -397,7 +397,7 @@ func copyFile(target io.Writer, header *multipart.FileHeader) error {
 	if err != nil {
 		return err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	_, err = io.Copy(target, file)
 	return err
 }
@@ -658,12 +658,12 @@ func (a *Adaptor) renew(c *gin.Context, info *relaycommon.RelayInfo) error {
 // key, so {api_key} in header overrides is empty while the request is built.
 func (a *Adaptor) send(c *gin.Context, info *relaycommon.RelayInfo, body io.Reader) (any, error) {
 	if a.credential == nil {
-		return a.Adaptor.DoRequestWith(a, c, info, body)
+		return a.DoRequestWith(a, c, info, body)
 	}
 	line := info.ApiKey
 	info.ApiKey = ""
 	defer func() { info.ApiKey = line }()
-	return a.Adaptor.DoRequestWith(a, c, info, body)
+	return a.DoRequestWith(a, c, info, body)
 }
 
 // protectedHeader reports the headers a header.patch effect must not touch

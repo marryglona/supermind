@@ -36,6 +36,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { Dialog } from '@/components/dialog'
+import { DraftNumberInput } from '@/components/draft-number-input'
 import { JsonCodeEditor } from '@/components/json-code-editor'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -712,6 +713,10 @@ type ReturnErrorDraft = {
   simpleMode: boolean
 }
 
+function normalizeStatusCode(value: number): number {
+  return Number.isInteger(value) && value >= 100 && value <= 599 ? value : 400
+}
+
 const parseReturnErrorDraft = (valueText: string): ReturnErrorDraft => {
   const defaults: ReturnErrorDraft = {
     message: '',
@@ -734,12 +739,7 @@ const parseReturnErrorDraft = (valueText: string): ReturnErrorDraft => {
         message: String(
           (parsed.message as string) || (parsed.msg as string) || ''
         ).trim(),
-        statusCode:
-          Number.isInteger(statusValue) &&
-          statusValue >= 100 &&
-          statusValue <= 599
-            ? statusValue
-            : 400,
+        statusCode: normalizeStatusCode(statusValue),
         code: String((parsed.code as string) || '').trim(),
         type: String((parsed.type as string) || '').trim(),
         skipRetry: parsed.skip_retry !== false,
@@ -760,10 +760,7 @@ const buildReturnErrorValueText = (
   const statusCode = Number(draft.statusCode)
   const payload: Record<string, unknown> = {
     message,
-    status_code:
-      Number.isInteger(statusCode) && statusCode >= 100 && statusCode <= 599
-        ? statusCode
-        : 400,
+    status_code: normalizeStatusCode(statusCode),
   }
   const code = String(draft.code || '').trim()
   const type = String(draft.type || '').trim()
@@ -2744,12 +2741,14 @@ function ReturnErrorEditor(returnErrorEditorProps: ReturnErrorEditorProps) {
           <div className='mt-3 grid gap-3 sm:grid-cols-3'>
             <div className='space-y-1'>
               <label className='text-xs font-medium'>{t('Status Code')}</label>
-              <Input
-                value={String(draft.statusCode ?? '')}
-                onChange={(e) =>
+              <DraftNumberInput
+                value={draft.statusCode}
+                emptyValue={400}
+                normalize={normalizeStatusCode}
+                onValueChange={(statusCode) =>
                   returnErrorEditorProps.updateDraft(
                     returnErrorEditorProps.operationId,
-                    { statusCode: Number.parseInt(e.target.value, 10) || 400 }
+                    { statusCode }
                   )
                 }
                 placeholder='400'

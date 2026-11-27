@@ -35,7 +35,6 @@ func TestStatus(c *gin.Context) {
 		"message":    "Server is running",
 		"http_stats": httpStats,
 	})
-	return
 }
 
 func GetStatus(c *gin.Context) {
@@ -47,7 +46,6 @@ func GetStatus(c *gin.Context) {
 	legalSetting := system_setting.GetLegalSettings()
 
 	data := gin.H{
-		"version":                   common.Version,
 		"start_time":                common.StartTime,
 		"email_verification":        common.EmailVerificationEnabled,
 		"telegram_oauth":            common.TelegramOAuthEnabled,
@@ -100,6 +98,7 @@ func GetStatus(c *gin.Context) {
 		"user_agreement_enabled": legalSetting.UserAgreement != "",
 		"privacy_policy_enabled": legalSetting.PrivacyPolicy != "",
 		"checkin_enabled":        operation_setting.GetCheckinSetting().Enabled,
+		"show_wallet_referrals":  operation_setting.GetGeneralSetting().ShowWalletReferrals,
 		"log_export_enabled":     operation_setting.GetLogSetting().UserExportEnabled,
 		"log_max_range_days":     operation_setting.GetLogSetting().MaxRangeDays,
 		"quota_remind_enabled":   common.QuotaRemindEnabled,
@@ -122,7 +121,6 @@ func GetStatus(c *gin.Context) {
 		"message": "",
 		"data":    data,
 	})
-	return
 }
 
 func GetNotice(c *gin.Context) {
@@ -186,7 +184,6 @@ func SendEmailVerification(c *gin.Context) {
 		"success": true,
 		"message": "",
 	})
-	return
 }
 
 func SendPasswordResetEmail(c *gin.Context) {
@@ -264,5 +261,4 @@ func ResetPassword(c *gin.Context) {
 		"message": "",
 		"data":    password,
 	})
-	return
 }

@@ -53,6 +53,7 @@ const quotaSchema = z.object({
   QuotaForNewUser: z.coerce.number().min(0),
   QuotaForInviter: z.coerce.number().min(0),
   QuotaForInvitee: z.coerce.number().min(0),
+  general_setting: z.object({ show_wallet_referrals: z.boolean() }),
   TopUpLink: z.string(),
   quota_setting: z.object({
     enable_free_model_pre_consume: z.boolean(),
@@ -102,12 +103,12 @@ export function QuotaSettingsSection({
       >,
       defaultValues,
       onSubmit: async (_data, changedFields) => {
-        for (const [key, value] of Object.entries(changedFields)) {
-          await updateOption.mutateAsync({
+        await updateOption.saveOptions(
+          Object.entries(changedFields).map(([key, value]) => ({
             key,
             value: value as string | number | boolean,
-          })
-        }
+          }))
+        )
       },
     })
 
@@ -207,6 +208,29 @@ export function QuotaSettingsSection({
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='general_setting.show_wallet_referrals'
+              render={({ field }) => (
+                <SettingsSwitchItem>
+                  <SettingsSwitchContent>
+                    <FormLabel>{t('Show referrals in the wallet')}</FormLabel>
+                    <FormDescription>
+                      {t(
+                        'Hiding this section keeps referral links valid and does not change rewards or balances.'
+                      )}
+                    </FormDescription>
+                  </SettingsSwitchContent>
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                </SettingsSwitchItem>
               )}
             />
 

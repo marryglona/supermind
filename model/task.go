@@ -35,13 +35,13 @@ func (t TaskStatus) ToVideoStatus() string {
 }
 
 const (
-	TaskStatusNotStart   TaskStatus = "NOT_START"
-	TaskStatusSubmitted             = "SUBMITTED"
-	TaskStatusQueued                = "QUEUED"
-	TaskStatusInProgress            = "IN_PROGRESS"
-	TaskStatusFailure               = "FAILURE"
-	TaskStatusSuccess               = "SUCCESS"
-	TaskStatusUnknown               = "UNKNOWN"
+	TaskStatusNotStart   = "NOT_START"
+	TaskStatusSubmitted  = "SUBMITTED"
+	TaskStatusQueued     = "QUEUED"
+	TaskStatusInProgress = "IN_PROGRESS"
+	TaskStatusFailure    = "FAILURE"
+	TaskStatusSuccess    = "SUCCESS"
+	TaskStatusUnknown    = "UNKNOWN"
 )
 
 // TaskRefundLegacyCutoff separates tasks created before timeout refunds were
@@ -272,13 +272,13 @@ func InitTask(platform constant.TaskPlatform, relayInfo *commonRelay.RelayInfo) 
 	if relayInfo != nil && relayInfo.ChannelMeta != nil {
 		// A SuperMind channel may rotate between several gateway tokens, so the
 		// task keeps the key that submitted it and polls with the same identity.
-		if relayInfo.ChannelMeta.ChannelType == constant.ChannelTypeGemini ||
-			relayInfo.ChannelMeta.ChannelType == constant.ChannelTypeVertexAi ||
-			relayInfo.ChannelMeta.ChannelType == constant.ChannelTypeSuperMind {
-			privateData.Key = relayInfo.ChannelMeta.ApiKey
+		if relayInfo.ChannelType == constant.ChannelTypeGemini ||
+			relayInfo.ChannelType == constant.ChannelTypeVertexAi ||
+			relayInfo.ChannelType == constant.ChannelTypeSuperMind {
+			privateData.Key = relayInfo.ApiKey
 		}
-		if relayInfo.ChannelMeta.ChannelType == constant.ChannelTypeTaskPlugin {
-			if credential, ok := jsplugin.ParseCredential(relayInfo.ChannelMeta.ApiKey); ok {
+		if relayInfo.ChannelType == constant.ChannelTypeTaskPlugin {
+			if credential, ok := jsplugin.ParseCredential(relayInfo.ApiKey); ok {
 				privateData.CredentialAccount = credential.AccountID
 			}
 		}
@@ -292,8 +292,8 @@ func InitTask(platform constant.TaskPlatform, relayInfo *commonRelay.RelayInfo) 
 
 	// 使用预生成的公开 ID（如果有），否则新生成
 	taskID := ""
-	if relayInfo.TaskRelayInfo != nil && relayInfo.TaskRelayInfo.PublicTaskID != "" {
-		taskID = relayInfo.TaskRelayInfo.PublicTaskID
+	if relayInfo.TaskRelayInfo != nil && relayInfo.PublicTaskID != "" {
+		taskID = relayInfo.PublicTaskID
 	} else {
 		taskID = GenerateTaskID()
 	}
@@ -411,9 +411,7 @@ func GetTimedOutUnfinishedTasks(cutoffUnix int64, limit int) []*Task {
 
 func GetAllUnFinishSyncTasks(limit int) []*Task {
 	var tasks []*Task
-	var err error
-	// Upstream progress can reach 100% before the task enters a terminal state.
-	err = DB.Where("status != ?", TaskStatusFailure).Where("status != ?", TaskStatusSuccess).Limit(limit).Order("id").Find(&tasks).Error
+	var err = DB.Where("status != ?", TaskStatusFailure).Where("status != ?", TaskStatusSuccess).Limit(limit).Order("id").Find(&tasks).Error
 	if err != nil {
 		return nil
 	}
@@ -567,8 +565,7 @@ func (t *Task) Snapshot() taskSnapshot {
 }
 
 func (Task *Task) Update() error {
-	var err error
-	err = DB.Save(Task).Error
+	var err = DB.Save(Task).Error
 	return err
 }
 
@@ -586,7 +583,11 @@ func (t *Task) UpdateQuota() error {
 // falls back to INSERT ON CONFLICT when the WHERE-guarded UPDATE matches
 // zero rows, which silently bypasses the CAS guard.
 func (t *Task) UpdateWithStatus(fromStatus TaskStatus) (bool, error) {
-	result := DB.Model(t).Where("status = ?", fromStatus).Select("*").Updates(t)
+	// GORM assigns scanned values back to the update destination. Keep that
+	// bookkeeping on a private copy so concurrent readers of the task do not
+	// race with the database update.
+	update := *t
+	result := DB.Model(&update).Where("status = ?", fromStatus).Select("*").Updates(&update)
 	if result.Error != nil {
 		return false, result.Error
 	}

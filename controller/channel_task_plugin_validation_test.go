@@ -26,7 +26,7 @@ export function parseTaskResult() { return {}; }
 `
 	_, err := jsplugin.DefaultRegistry.Register(source, jsplugin.Options{})
 	require.NoError(t, err)
-	t.Cleanup(func() { jsplugin.DefaultRegistry.Unregister("channel-validation") })
+	t.Cleanup(func() { _ = jsplugin.DefaultRegistry.Unregister("channel-validation") })
 	baseURL := "https://example.com"
 
 	channel := &model.Channel{Type: constant.ChannelTypeTaskPlugin, BaseURL: &baseURL}
@@ -56,7 +56,7 @@ export function parseTaskResult() { return {}; }
 `
 	_, err := jsplugin.DefaultRegistry.Register(source, jsplugin.Options{})
 	require.NoError(t, err)
-	t.Cleanup(func() { jsplugin.DefaultRegistry.Unregister("channel-default-url") })
+	t.Cleanup(func() { _ = jsplugin.DefaultRegistry.Unregister("channel-default-url") })
 	bound := `{"task_plugin_key":"channel-default-url"}`
 
 	empty := "  "
@@ -86,7 +86,7 @@ export function parseTaskResult() { return {}; }
 `
 		_, err := jsplugin.DefaultRegistry.Register(source, jsplugin.Options{})
 		require.NoError(t, err)
-		t.Cleanup(func() { jsplugin.DefaultRegistry.Unregister(key) })
+		t.Cleanup(func() { _ = jsplugin.DefaultRegistry.Unregister(key) })
 	}
 	baseURL := "https://gateway.example"
 	cases := []struct {

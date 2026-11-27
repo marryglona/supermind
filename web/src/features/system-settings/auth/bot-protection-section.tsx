@@ -84,9 +84,9 @@ export function BotProtectionSection({
         ]
       : updates
 
-    for (const [key, value] of orderedUpdates) {
-      await updateOption.mutateAsync({ key, value: value ?? '' })
-    }
+    await updateOption.saveOptions(
+      orderedUpdates.map(([key, value]) => ({ key, value: value ?? '' }))
+    )
   }
 
   return (

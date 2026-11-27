@@ -1140,16 +1140,16 @@ const benchComplexExpr = `len <= 200000 ? tier("standard", p * 3 + c * 15 + cr *
 func BenchmarkExprCompile(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		billingexpr.InvalidateCache()
-		billingexpr.CompileFromCache(benchComplexExpr)
+		_, _ = billingexpr.CompileFromCache(benchComplexExpr)
 	}
 }
 
 func BenchmarkExprRunCached(b *testing.B) {
-	billingexpr.CompileFromCache(benchComplexExpr)
+	_, _ = billingexpr.CompileFromCache(benchComplexExpr)
 	params := billingexpr.TokenParams{P: 150000, C: 10000, Len: 188000, CR: 30000, CC: 5000, Img: 2000, AI: 1000, AO: 500}
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		billingexpr.RunExpr(benchComplexExpr, params)
+		_, _, _ = billingexpr.RunExpr(benchComplexExpr, params)
 	}
 }
 

@@ -70,7 +70,8 @@ export function AccountBindings({ profile, onUpdate }: AccountBindingsProps) {
   const security = useAccountSecurity()
   const [preparedBinding, setPreparedBinding] =
     useState<PreparedOAuthBinding | null>(null)
-  const bindingsLocked = security.pending || Boolean(preparedBinding) || dialogs.hasAnyOpen
+  const bindingsLocked =
+    security.pending || Boolean(preparedBinding) || dialogs.hasAnyOpen
 
   const startOAuthBinding = async (provider: string) => {
     const prepared = await security.run(async (signal) => {
@@ -179,7 +180,7 @@ export function AccountBindings({ profile, onUpdate }: AccountBindingsProps) {
     <>
       <ul
         aria-label={t('Account Bindings')}
-        className='grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3'
+        className='grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-2'
       >
         {bindings.map((binding) => {
           let actionLabel = t('Bind')

@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { useEffect, useMemo } from 'react'
+import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
@@ -27,6 +27,10 @@ import {
   FormLabel,
 } from '@/components/ui/form'
 import { Switch } from '@/components/ui/switch'
+import {
+  SIDEBAR_MODULES_DEFAULT,
+  type SidebarModulesAdminConfig,
+} from '@/lib/sidebar-modules'
 
 import {
   SettingsControlChildren,
@@ -38,11 +42,6 @@ import {
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
-import {
-  SIDEBAR_MODULES_DEFAULT,
-  type SidebarModulesAdminConfig,
-  serializeSidebarModulesAdmin,
-} from './config'
 
 type SidebarModulesSectionProps = {
   config: SidebarModulesAdminConfig
@@ -164,26 +163,26 @@ export function SidebarModulesSection({
       },
     },
   }
-  const formDefaults = useMemo(() => config, [config])
-
   const form = useForm<SidebarFormValues>({
-    defaultValues: formDefaults,
+    defaultValues: config,
   })
 
   useEffect(() => {
-    form.reset(formDefaults)
-  }, [formDefaults, form])
+    form.reset(config)
+  }, [config, form])
 
   const onSubmit = async (values: SidebarFormValues) => {
-    const serialized = serializeSidebarModulesAdmin(values)
+    const serialized = JSON.stringify(values)
     if (serialized === initialSerialized) {
       return
     }
 
-    await updateOption.mutateAsync({
-      key: 'SidebarModulesAdmin',
-      value: serialized,
-    })
+    await updateOption.saveOptions([
+      {
+        key: 'SidebarModulesAdmin',
+        value: serialized,
+      },
+    ])
   }
 
   const resetToDefault = () => {

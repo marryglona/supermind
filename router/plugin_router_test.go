@@ -222,7 +222,7 @@ func TestPluginRouteCanCutOffItsClientStream(t *testing.T) {
 
 	response, err := http.Get(server.URL + "/vendor/stream")
 	require.NoError(t, err)
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	body, err := io.ReadAll(response.Body)
 	assert.Equal(t, "data: ready\n\n", string(body))
 	assert.ErrorIs(t, err, io.ErrUnexpectedEOF)

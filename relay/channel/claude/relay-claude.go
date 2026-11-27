@@ -89,15 +89,17 @@ func HandleStreamResponseData(c *gin.Context, info *relaycommon.RelayInfo, claud
 	if claudeResponse.Type == "message_stop" {
 		info.StreamStatus.MarkCompleted()
 	}
-	if info.RelayFormat == types.RelayFormatClaude {
+	switch info.RelayFormat {
+	case types.RelayFormatClaude:
 		FormatClaudeResponseInfo(&claudeResponse, nil, claudeInfo)
 
-		if claudeResponse.Type == "message_start" {
+		switch claudeResponse.Type {
+		case "message_start":
 			// message_start, 获取usage
 			if claudeResponse.Message != nil {
 				info.UpstreamModelName = claudeResponse.Message.Model
 			}
-		} else if claudeResponse.Type == "message_delta" {
+		case "message_delta":
 			// 确保 message_delta 的 usage 包含完整的 input_tokens 和 cache 相关字段
 			// 解决 AWS Bedrock 等上游返回的 message_delta 缺少这些字段的问题
 			if !shouldSkipClaudeMessageDeltaUsagePatch(info) {
@@ -106,7 +108,7 @@ func HandleStreamResponseData(c *gin.Context, info *relaycommon.RelayInfo, claud
 		}
 		countClaudeStreamBillableTools(info, &claudeResponse)
 		helper.ClaudeChunkData(c, claudeResponse, data)
-	} else if info.RelayFormat == types.RelayFormatOpenAI {
+	case types.RelayFormatOpenAI:
 		state, err := claudeToChatStreamState(info)
 		if err != nil {
 			return types.NewError(err, types.ErrorCodeBadResponseBody)
@@ -129,7 +131,7 @@ func HandleStreamResponseData(c *gin.Context, info *relaycommon.RelayInfo, claud
 		if err != nil {
 			logger.LogError(c, common.LogText("send_stream_response_failed: %s", err.Error()))
 		}
-	} else if info.RelayFormat == types.RelayFormatGemini {
+	case types.RelayFormatGemini:
 		state, err := claudeToGeminiStreamState(info)
 		if err != nil {
 			return types.NewError(err, types.ErrorCodeBadResponseBody)
@@ -283,9 +285,10 @@ func HandleStreamFinalResponse(c *gin.Context, info *relaycommon.RelayInfo, clau
 	}
 	relayconvert.FinalizeClaudeStreamBillingUsage(claudeInfo)
 
-	if info.RelayFormat == types.RelayFormatClaude {
+	switch info.RelayFormat {
+	case types.RelayFormatClaude:
 		//
-	} else if info.RelayFormat == types.RelayFormatOpenAI {
+	case types.RelayFormatOpenAI:
 		if info.ShouldIncludeUsage {
 			openAIUsage := buildOpenAIStyleUsageFromClaudeUsage(claudeInfo.Usage)
 			response := helper.GenerateFinalUsageResponse(claudeInfo.ResponseId, claudeInfo.Created, info.UpstreamModelName, openAIUsage)
@@ -295,7 +298,7 @@ func HandleStreamFinalResponse(c *gin.Context, info *relaycommon.RelayInfo, clau
 			}
 		}
 		helper.Done(c)
-	} else if info.RelayFormat == types.RelayFormatGemini {
+	case types.RelayFormatGemini:
 		state, err := claudeToGeminiStreamState(info)
 		if err != nil {
 			common.SysLog(common.LogText("error creating Gemini stream state: %s", err.Error()))

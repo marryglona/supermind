@@ -82,8 +82,7 @@ func RerankHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 		if err != nil {
 			return types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
 		}
-		defer closer.Close()
-		jsonData = nil
+		defer func() { _ = closer.Close() }()
 		requestBody = body
 	}
 

@@ -298,6 +298,9 @@ func mediaRef(index int) string {
 // parseMediaRef returns N of "[media:N]".
 func parseMediaRef(ref string) (int, bool) {
 	digits, found := strings.CutPrefix(ref, "[media:")
+	if !found {
+		return 0, false
+	}
 	if digits, found = strings.CutSuffix(digits, "]"); !found || digits == "" || len(digits) > 6 {
 		return 0, false
 	}
@@ -725,7 +728,7 @@ func safeMime(mime string) string {
 		return "application/octet-stream"
 	}
 	for index := 0; index < len(mime); index++ {
-		if char := mime[index]; !('a' <= char && char <= 'z' || 'A' <= char && char <= 'Z' || '0' <= char && char <= '9' || strings.IndexByte("/.+-_", char) >= 0) {
+		if char := mime[index]; ('a' > char || char > 'z') && ('A' > char || char > 'Z') && ('0' > char || char > '9') && strings.IndexByte("/.+-_", char) < 0 {
 			return "application/octet-stream"
 		}
 	}

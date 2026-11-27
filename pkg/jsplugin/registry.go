@@ -290,7 +290,7 @@ func cloneRelayRoutes(routes []dto.AdvancedCustomRoute) []dto.AdvancedCustomRout
 // points at another SuperMind gateway declares UpstreamKindSuperMind in
 // meta.upstreams, which is what makes it bindable to a type-60 channel.
 const (
-	UpstreamKindVendor = "vendor"
+	UpstreamKindVendor    = "vendor"
 	UpstreamKindSuperMind = "supermind"
 )
 
@@ -2236,9 +2236,10 @@ func validateUsageExampleValue(value any, field UsageFieldSchema) error {
 		return fmt.Errorf("must be a finite non-negative number")
 	}
 	limit := float64(relaycommon.MaxTaskDurationSeconds)
-	if field.Unit == "count" {
+	switch field.Unit {
+	case "count":
 		limit = float64(dto.MaxImageN)
-	} else if field.Unit == "token" || field.Unit == "credit" {
+	case "token", "credit":
 		limit = float64(common.MaxQuota)
 	}
 	if number > limit {

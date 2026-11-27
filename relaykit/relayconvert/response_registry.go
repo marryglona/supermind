@@ -1141,7 +1141,10 @@ func convertClaudeMessagesStreamResponseToOAIChat(_ context.Context, _ convmeta.
 	if err != nil {
 		return nil, nil, err
 	}
-	openAIResponse := StreamResponseClaude2OpenAI(claudeResponse)
+	openAIResponse, err := claudemessages.ConvertClaudeStreamEvent(claudeResponse)
+	if err != nil {
+		return nil, nil, err
+	}
 	usage := usageFromClaudeResponse(claudeResponse)
 	if openAIResponse != nil && usage != nil {
 		openAIResponse.Usage = usage

@@ -583,10 +583,6 @@ export function DetailsDialog(props: DetailsDialogProps) {
             label: t('Node Name'),
             value: adminInfo.node_name,
           },
-          adminInfo.version && {
-            label: t('System Version'),
-            value: adminInfo.version,
-          },
         ].filter(Boolean) as Array<{ label: string; value: string }>)
       : []
   const showLegacyTopupWarning = isTopup && props.isAdmin && !adminInfo
@@ -1039,7 +1035,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
                 <Info className='mt-0.5 size-3.5 shrink-0' aria-hidden='true' />
                 <span>
                   {t(
-                    'This historical record predates audit-info tracking and cannot be backfilled. The current instance already records server IP, callback IP, payment method, and system version for new top-ups going forward.'
+                    'This top-up was recorded before audit details were collected. Those details cannot be recovered.'
                   )}
                 </span>
               </div>

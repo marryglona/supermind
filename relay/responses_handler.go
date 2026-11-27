@@ -50,7 +50,7 @@ func ResponsesHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *
 	if apiErr != nil {
 		return apiErr
 	}
-	defer closer.Close()
+	defer func() { _ = closer.Close() }()
 
 	var httpResp *http.Response
 	resp, err := adaptor.DoRequest(c, info, requestBody)

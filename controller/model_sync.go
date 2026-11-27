@@ -21,12 +21,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// 上游地址
-const (
-	upstreamModelsURL  = "https://basellm.github.io/llm-metadata/api/supermind/models.json"
-	upstreamVendorsURL = "https://basellm.github.io/llm-metadata/api/supermind/vendors.json"
-)
-
 func normalizeLocale(locale string) (string, bool) {
 	switch strings.ToLower(strings.TrimSpace(locale)) {
 	case "", "zh", "zh-cn":
@@ -152,7 +146,7 @@ func fetchJSON[T any](ctx context.Context, url string, out *upstreamEnvelope[T])
 			continue
 		}
 		func() {
-			defer resp.Body.Close()
+			defer func() { _ = resp.Body.Close() }()
 			switch resp.StatusCode {
 			case http.StatusOK:
 				// read body into buffer for caching and flexible decode

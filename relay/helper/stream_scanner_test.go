@@ -394,12 +394,12 @@ func TestStreamScannerHandler_PingSentDuringSlowUpstream(t *testing.T) {
 
 	pr, pw := io.Pipe()
 	go func() {
-		defer pw.Close()
+		defer func() { _ = pw.Close() }()
 		for i := range 4 {
-			fmt.Fprintf(pw, "data: chunk_%d\n", i)
+			_, _ = fmt.Fprintf(pw, "data: chunk_%d\n", i)
 			time.Sleep(400 * time.Millisecond)
 		}
-		fmt.Fprint(pw, "data: [DONE]\n")
+		_, _ = fmt.Fprint(pw, "data: [DONE]\n")
 	}()
 
 	recorder := httptest.NewRecorder()
@@ -555,9 +555,9 @@ func TestStreamScannerHandler_StreamStatus_Timeout(t *testing.T) {
 
 	pr, pw := io.Pipe()
 	go func() {
-		fmt.Fprint(pw, "data: {\"id\":1}\n")
+		_, _ = fmt.Fprint(pw, "data: {\"id\":1}\n")
 		time.Sleep(2 * time.Second)
-		pw.Close()
+		_ = pw.Close()
 	}()
 
 	recorder := httptest.NewRecorder()

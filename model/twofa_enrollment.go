@@ -9,8 +9,8 @@ import (
 	"gorm.io/gorm"
 )
 
-var ErrTwoFASetupInvalid = errors.New("The two-factor setup has expired or changed. Start setup again.")
-var ErrTwoFACodeInvalid = errors.New("The authenticator code is incorrect.")
+var ErrTwoFASetupInvalid = errors.New("The two-factor setup has expired or changed. Start setup again.") //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
+var ErrTwoFACodeInvalid = errors.New("The authenticator code is incorrect.")                             //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
 
 type twoFAEnrollmentPayload struct {
 	TwoFAID       int                    `json:"twofa_id"`

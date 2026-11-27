@@ -60,7 +60,7 @@ func TestResponsesUsageAccumulatorTerminalAccounting(t *testing.T) {
 			require.NotNil(t, usage.BillingUsage)
 			assert.Equal(t, upstream.BillingUsage, usage.BillingUsage)
 			assert.NotSame(t, upstream.BillingUsage, usage.BillingUsage)
-			tools := info.ResponsesUsageInfo.BuiltInTools
+			tools := info.BuiltInTools
 			for _, name := range []string{dto.BuildInToolWebSearchPreview, dto.BuildInToolFileSearch, "responses_priced_fn"} {
 				require.Contains(t, tools, name)
 				assert.Equal(t, 1, tools[name].CallCount)
@@ -152,7 +152,7 @@ func TestResponsesUsageAccumulatorDisconnectBillsCompletedImage(t *testing.T) {
 	}, nil)
 	usage := accumulator.Finish()
 	assert.Zero(t, usage.TotalTokens)
-	require.Contains(t, info.ResponsesUsageInfo.BuiltInTools, dto.BuildInToolImageGeneration)
+	require.Contains(t, info.BuiltInTools, dto.BuildInToolImageGeneration)
 	assert.Equal(t, 1, info.ResponsesUsageInfo.BuiltInTools[dto.BuildInToolImageGeneration].CallCount)
 	accumulator.Finish()
 	assert.Equal(t, 1, info.ResponsesUsageInfo.BuiltInTools[dto.BuildInToolImageGeneration].CallCount)

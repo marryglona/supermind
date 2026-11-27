@@ -90,9 +90,10 @@ func TestMultiKeyEnableRestoresOnlyExhaustedChannels(t *testing.T) {
 					}
 					for _, operation := range operations {
 						if operation == action {
-							if tc.manualOverride == "status" {
+							switch tc.manualOverride {
+							case "status":
 								model.UpdateChannelStatus(channel.Id, "", common.ChannelStatusManuallyDisabled, "manual operation")
-							} else if tc.manualOverride == "tag" {
+							case "tag":
 								require.NoError(t, model.DisableChannelByTag(tag))
 							}
 						}

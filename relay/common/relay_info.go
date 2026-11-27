@@ -357,7 +357,7 @@ func (info *RelayInfo) InitChannelMeta(c *gin.Context) {
 	info.WebSearchBillingKey = ""
 	info.WebFetchBillingKey = ""
 	if info.requestInferredToolKey != "" && info.ResponsesUsageInfo != nil {
-		delete(info.ResponsesUsageInfo.BuiltInTools, info.requestInferredToolKey)
+		delete(info.BuiltInTools, info.requestInferredToolKey)
 	}
 	info.requestInferredToolKey = ""
 	if model_setting.GetGlobalSettings().PassThroughRequestEnabled || channelMeta.ChannelSetting.PassThroughBodyEnabled {
@@ -432,10 +432,10 @@ func (info *RelayInfo) ToString() string {
 	}
 
 	// Responses usage info (non-sensitive)
-	if info.ResponsesUsageInfo != nil && len(info.ResponsesUsageInfo.BuiltInTools) > 0 {
+	if info.ResponsesUsageInfo != nil && len(info.BuiltInTools) > 0 {
 		fmt.Fprintf(b, "ResponsesTools{ ")
 		first := true
-		for name, tool := range info.ResponsesUsageInfo.BuiltInTools {
+		for name, tool := range info.BuiltInTools {
 			if !first {
 				fmt.Fprintf(b, ", ")
 			}
@@ -536,7 +536,7 @@ func GenRelayInfoResponses(c *gin.Context, request *dto.OpenAIResponsesRequest) 
 	if len(request.Tools) > 0 {
 		for _, tool := range request.GetToolsMap() {
 			toolType := common.Interface2String(tool["type"])
-			info.ResponsesUsageInfo.BuiltInTools[toolType] = &BuildInToolInfo{
+			info.BuiltInTools[toolType] = &BuildInToolInfo{
 				ToolName:  toolType,
 				CallCount: 0,
 			}

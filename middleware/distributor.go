@@ -131,7 +131,7 @@ func Distribute() func(c *gin.Context) {
 			}
 		}
 		common.SetContextKey(c, constant.ContextKeyRequestStartTime, time.Now())
-		SetupContextForSelectedChannel(c, channel, modelRequest.Model)
+		_ = SetupContextForSelectedChannel(c, channel, modelRequest.Model)
 		c.Next()
 		if channel != nil && c.Writer != nil && c.Writer.Status() < http.StatusBadRequest {
 			service.RecordChannelAffinity(c, channel.Id)
@@ -295,7 +295,7 @@ func getModelFromJSONBody(c *gin.Context) (*ModelRequest, error) {
 		if err != nil {
 			return nil, err
 		}
-		defer reader.Close()
+		defer func() { _ = reader.Close() }()
 		valid, err := ojson.ValidReader(io.TeeReader(reader, &keys))
 		if err != nil {
 			return nil, err
@@ -465,7 +465,8 @@ func getModelRequest(c *gin.Context) (*ModelRequest, bool, error) {
 		//  -F "prompt=A calico cat playing a piano on stage"
 		//	-F input_reference="@image.jpg"
 		relayMode := relayconstant.RelayModeUnknown
-		if c.Request.Method == http.MethodPost {
+		switch c.Request.Method {
+		case http.MethodPost:
 			relayMode = relayconstant.RelayModeVideoSubmit
 			req, err := getModelFromRequest(c)
 			if err != nil {
@@ -474,7 +475,7 @@ func getModelRequest(c *gin.Context) (*ModelRequest, bool, error) {
 			if req != nil {
 				modelRequest.Model = req.Model
 			}
-		} else if c.Request.Method == http.MethodGet {
+		case http.MethodGet:
 			relayMode = relayconstant.RelayModeVideoFetchByID
 			shouldSelectChannel = false
 			modelRequest.Model = getTaskOriginModelName(c)
@@ -482,14 +483,15 @@ func getModelRequest(c *gin.Context) (*ModelRequest, bool, error) {
 		c.Set("relay_mode", relayMode)
 	} else if strings.Contains(c.Request.URL.Path, "/v1/video/generations") {
 		relayMode := relayconstant.RelayModeUnknown
-		if c.Request.Method == http.MethodPost {
+		switch c.Request.Method {
+		case http.MethodPost:
 			req, err := getModelFromRequest(c)
 			if err != nil {
 				return nil, false, err
 			}
 			modelRequest.Model = req.Model
 			relayMode = relayconstant.RelayModeVideoSubmit
-		} else if c.Request.Method == http.MethodGet {
+		case http.MethodGet:
 			relayMode = relayconstant.RelayModeVideoFetchByID
 			shouldSelectChannel = false
 			modelRequest.Model = getTaskOriginModelName(c)

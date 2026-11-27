@@ -48,12 +48,12 @@ const (
 var adminUserManageActions = []string{"disable", "enable", "promote", "demote"}
 
 var (
-	ErrVerificationFailed         = errors.New("Verification failed. Please try again.")
-	ErrVerificationUnavailable    = errors.New("This verification method is currently unavailable.")
-	ErrVerificationLocked         = errors.New("Two-factor authentication is temporarily locked.")
-	ErrVerificationFlowRequired   = errors.New("This verification method requires its dedicated verification flow.")
-	ErrVerificationContextInvalid = errors.New("The action details are invalid.")
-	ErrVerificationForbidden      = errors.New("You do not have permission to perform this action.")
+	ErrVerificationFailed         = errors.New("Verification failed. Please try again.")                             //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
+	ErrVerificationUnavailable    = errors.New("This verification method is currently unavailable.")                 //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
+	ErrVerificationLocked         = errors.New("Two-factor authentication is temporarily locked.")                   //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
+	ErrVerificationFlowRequired   = errors.New("This verification method requires its dedicated verification flow.") //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
+	ErrVerificationContextInvalid = errors.New("The action details are invalid.")                                    //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
+	ErrVerificationForbidden      = errors.New("You do not have permission to perform this action.")                 //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
 )
 
 // VerificationOperation describes the action being authorized, independently of

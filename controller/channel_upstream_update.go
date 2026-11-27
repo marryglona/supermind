@@ -340,7 +340,7 @@ func getFetchModelsResponseBody(method string, requestURL string, channel *model
 	if err != nil {
 		return nil, err
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	return readFetchModelsResponse(response)
 }
 
@@ -707,7 +707,7 @@ func buildUpstreamModelUpdateTaskNotificationContent(
 			"Total": len(channelSummaries),
 		}))
 		for _, summary := range channelSummaries[:displayCount] {
-			builder.WriteString(fmt.Sprintf("\n- %s (+%d / -%d)", summary.ChannelName, summary.AddCount, summary.RemoveCount))
+			fmt.Fprintf(&builder, "\n- %s (+%d / -%d)", summary.ChannelName, summary.AddCount, summary.RemoveCount)
 		}
 		if len(channelSummaries) > displayCount {
 			builder.WriteString("\n- ")
@@ -809,10 +809,8 @@ func runChannelUpstreamModelUpdateTaskOnce(ctx context.Context, force bool, allo
 
 	lastID := 0
 scanLoop:
-	for {
-		if ctx != nil && ctx.Err() != nil {
-			break
-		}
+	for ctx == nil || ctx.Err() == nil {
+
 		var channels []*model.Channel
 		query := model.DB.
 			Select(channelUpstreamModelUpdateSelectFields).

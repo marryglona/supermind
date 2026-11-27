@@ -238,13 +238,13 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
 
   const handleSaveAll = async () => {
     try {
-      const result = await updateOption.mutateAsync({
-        key: 'console_setting.api_info',
-        value: JSON.stringify(apiInfoList),
-      })
-      if (result.success) {
-        setDraftApiInfoList(null)
-      }
+      await updateOption.saveOptions([
+        {
+          key: 'console_setting.api_info',
+          value: JSON.stringify(apiInfoList),
+        },
+      ])
+      setDraftApiInfoList(null)
     } catch (error) {
       handleServerError(error, t('Failed to save API info'))
     }

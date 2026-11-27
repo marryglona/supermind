@@ -95,7 +95,7 @@ it('hides the mobile filter group while keeping reset and quick actions accessib
 
   const collapse = screen.getByRole('button', { name: 'Collapse' })
   expect(collapse).toHaveAttribute('aria-expanded', 'true')
-  expect(screen.getByPlaceholderText('Search channels')).toBeVisible()
+  expect(screen.getByRole('textbox', { name: 'Search channels' })).toBeVisible()
   expect(screen.getByRole('textbox', { name: 'Model' })).toBeVisible()
   expect(screen.getByRole('button', { name: /^Status/ })).toBeVisible()
   collapse.focus()

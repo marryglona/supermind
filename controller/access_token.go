@@ -72,7 +72,7 @@ func ListAccessTokens(c *gin.Context) {
 	}
 	var legacy gin.H
 	if !model.LegacyAccessTokensRetired(common.GetTimestamp()) {
-		status, err := model.GetUserAccessTokenStatus(identity.UserID)
+		status, err := model.GetUserAccessTokenStatus(identity.UserID) //nolint:staticcheck // legacy access token transition API
 		if err != nil {
 			writeSecurityOperationError(c, err)
 			return
@@ -314,7 +314,7 @@ func RevokeLegacyAccessToken(c *gin.Context) {
 		writeAccessTokenError(c, http.StatusNotFound, "ACCESS_TOKEN_NOT_FOUND", model.ErrAccessTokenNotFound.Error())
 		return
 	}
-	status, err := model.GetUserAccessTokenStatus(identity.UserID)
+	status, err := model.GetUserAccessTokenStatus(identity.UserID) //nolint:staticcheck // legacy access token transition API
 	if err != nil {
 		writeSecurityOperationError(c, err)
 		return
@@ -331,7 +331,7 @@ func RevokeLegacyAccessToken(c *gin.Context) {
 	if middleware.RequireSecurityProof(c, service.VerificationOperation{Scope: service.VerificationScopeAccessTokenRevoke, Context: proofContext}) == nil {
 		return
 	}
-	ref, err := model.RevokeUserAccessToken(identity.UserID)
+	ref, err := model.RevokeUserAccessToken(identity.UserID) //nolint:staticcheck // legacy access token transition API
 	if err != nil {
 		writeSecurityOperationError(c, err)
 		return

@@ -1,0 +1,57 @@
+/*
+Copyright (C) 2023-2026 SuperMind
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+*/
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from '@tanstack/react-router'
+import { render, screen, within } from '@testing-library/react'
+import { expect, it } from 'vitest'
+
+import { ThemeProvider } from '@/context/theme-provider'
+
+import { AuthLayout } from '../auth-layout'
+
+it('keeps credentials in the main landmark and gateway context in a separate desktop column', async () => {
+  const router = createRouter({
+    routeTree: createRootRoute({
+      component: () => (
+        <AuthLayout>
+          <input aria-label='Username' />
+        </AuthLayout>
+      ),
+    }),
+    history: createMemoryHistory({ initialEntries: ['/'] }),
+  })
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ThemeProvider>
+        <RouterProvider router={router} />
+      </ThemeProvider>
+    </QueryClientProvider>
+  )
+  const main = await screen.findByRole('main')
+  expect(within(main).getByRole('textbox', { name: 'Username' })).toBeVisible()
+  expect(within(main).getByRole('complementary')).toHaveClass(
+    'hidden',
+    'lg:block'
+  )
+  expect(screen.getByRole('button', { name: 'Change language' })).toBeVisible()
+})

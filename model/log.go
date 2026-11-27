@@ -259,7 +259,6 @@ func RecordTopupLog(userId int, content *common.Message, callerIp string, paymen
 		"caller_ip":               callerIp,
 		"payment_method":          paymentMethod,
 		"callback_payment_method": callbackPaymentMethod,
-		"version":                 common.Version,
 	})
 	log := &Log{
 		UserId:    userId,
@@ -647,7 +646,7 @@ func streamLogs(tx *gorm.DB, order string, fn func(*Log) error) error {
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var log Log
 		if err := LOG_DB.ScanRows(rows, &log); err != nil {

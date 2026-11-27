@@ -208,7 +208,7 @@ func (e *pdfExtractor) readStream(stream pdf.Value, limit int) (data []byte, ok 
 		return nil, false
 	}
 	reader := stream.Reader()
-	defer reader.Close()
+	defer func() { _ = reader.Close() }()
 	data, err := io.ReadAll(io.LimitReader(reader, int64(limit)))
 	return data, err == nil || len(data) > 0
 }
@@ -652,7 +652,7 @@ func (l *pdfLexer) hexString() pdfToken {
 			}
 			return pdfToken{kind: 's', text: text}
 		}
-		digit := -1
+		var digit int
 		switch {
 		case '0' <= char && char <= '9':
 			digit = int(char - '0')

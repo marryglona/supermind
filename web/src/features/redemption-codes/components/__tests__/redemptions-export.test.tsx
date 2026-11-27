@@ -184,7 +184,8 @@ test('successful batch creation opens export with returned codes and the configu
     currency: {
       ...DEFAULT_CURRENCY_CONFIG,
       quotaDisplayType: 'CUSTOM',
-      usdExchangeRate: 7.2,
+      customCurrencySymbol: '¥',
+      customCurrencyExchangeRate: 7.2,
     },
   })
   vi.spyOn(api, 'post').mockResolvedValue({
@@ -200,7 +201,7 @@ test('successful batch creation opens export with returned codes and the configu
   fireEvent.change(within(createDialog).getByLabelText('Quantity'), {
     target: { value: '2' },
   })
-  fireEvent.change(within(createDialog).getByLabelText('Quota (CNY)'), {
+  fireEvent.change(within(createDialog).getByLabelText('Quota (¥)'), {
     target: { value: '2000' },
   })
   await user.click(
@@ -231,7 +232,7 @@ test('successful batch creation opens export with returned codes and the configu
     ).not.toBeInTheDocument()
   )
   expect(await readDownload(downloads[0])).toBe(
-    'batch\tcreatedA\t¥2,000\nbatch\tcreatedB\t¥2,000\n'
+    'batch\tcreatedA\t¥ 2,000\nbatch\tcreatedB\t¥ 2,000\n'
   )
 })
 

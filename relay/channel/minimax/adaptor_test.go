@@ -84,10 +84,13 @@ func TestConvertImageRequest(t *testing.T) {
 	}
 }
 
+func init() {
+	gin.SetMode(gin.TestMode)
+}
+
 func TestDoResponseForImageGeneration(t *testing.T) {
 	t.Parallel()
 
-	gin.SetMode(gin.TestMode)
 	recorder := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(recorder)
 

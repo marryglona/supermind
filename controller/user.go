@@ -22,6 +22,7 @@ import (
 	"github.com/SuperMind/supermind/constant"
 
 	"github.com/gin-gonic/gin"
+	"github.com/go-playground/validator/v10"
 	"gorm.io/gorm"
 )
 
@@ -201,9 +202,21 @@ func writeLoginResponse(c *gin.Context, user *model.User, bundle *service.AuthBu
 			"token_type":        bundle.TokenType,
 			"access_expires_at": bundle.AccessExpiresAt,
 			"session":           bundle.Session,
-			"user":              buildSelfUserData(user),
+			"user":              buildSelfUserData(user, user.Role),
 		},
 	})
+}
+
+func userValidationError(c *gin.Context, err error) {
+	if fields, ok := err.(validator.ValidationErrors); ok {
+		for _, field := range fields {
+			if field.StructField() == "Username" && field.Tag() == "max" {
+				common.ApiErrorT(c, "Username must be {{max}} characters or fewer", map[string]any{"max": model.UserNameMaxLength})
+				return
+			}
+		}
+	}
+	common.ApiErrorT(c, "Invalid input {{error}}", map[string]any{"error": err.Error()})
 }
 
 func Register(c *gin.Context) {
@@ -228,7 +241,7 @@ func Register(c *gin.Context) {
 		return
 	}
 	if err := common.Validate.Struct(&user); err != nil {
-		common.ApiErrorT(c, "Invalid input {{error}}", map[string]any{"error": err.Error()})
+		userValidationError(c, err)
 		return
 	}
 	if common.EmailVerificationEnabled {
@@ -324,23 +337,10 @@ func Register(c *gin.Context) {
 		"success": true,
 		"message": "",
 	})
-	return
 }
 
 func GetAllUsers(c *gin.Context) {
-	pageInfo := common.GetPageQuery(c)
-	sortOptions := model.NewUserSortOptions(c.Query("sort_by"), c.Query("sort_order"))
-	users, total, err := model.GetAllUsers(pageInfo, sortOptions)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-
-	pageInfo.SetTotal(int(total))
-	pageInfo.SetItems(users)
-
-	common.ApiSuccess(c, pageInfo)
-	return
+	listUsers(c, model.UserListFilters{})
 }
 
 func SearchUsers(c *gin.Context) {
@@ -358,18 +358,32 @@ func SearchUsers(c *gin.Context) {
 			status = &parsed
 		}
 	}
+	listUsers(c, model.UserListFilters{Keyword: keyword, Group: group, Role: role, Status: status})
+}
+
+func listUsers(c *gin.Context, filters model.UserListFilters) {
+	if value := c.Query("active_subscription"); value != "" {
+		active, err := strconv.ParseBool(value)
+		if err != nil {
+			common.ApiErrorT(c, "Invalid parameters")
+			return
+		}
+		filters.ActiveSubscription = &active
+	}
 	pageInfo := common.GetPageQuery(c)
 	sortOptions := model.NewUserSortOptions(c.Query("sort_by"), c.Query("sort_order"))
-	users, total, err := model.SearchUsers(keyword, group, role, status, pageInfo.GetStartIdx(), pageInfo.GetPageSize(), sortOptions)
+	users, total, err := model.ListUsers(filters, pageInfo, sortOptions)
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
 
 	pageInfo.SetTotal(int(total))
+	for i := range users {
+		users[i].Setting = dashboardUserSetting(users[i].Setting)
+	}
 	pageInfo.SetItems(users)
 	common.ApiSuccess(c, pageInfo)
-	return
 }
 
 func canManageTargetRole(myRole int, targetRole int) bool {
@@ -393,12 +407,12 @@ func GetUser(c *gin.Context) {
 		return
 	}
 	user.AdminPermissions = authz.Capabilities(user.Id, user.Role)
+	user.Setting = dashboardUserSetting(user.Setting)
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
 		"data":    user,
 	})
-	return
 }
 
 type TransferAffQuotaRequest struct {
@@ -449,7 +463,6 @@ func GetAffCode(c *gin.Context) {
 		"message": "",
 		"data":    user.AffCode,
 	})
-	return
 }
 
 func GetSelf(c *gin.Context) {
@@ -460,29 +473,17 @@ func GetSelf(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	responseData := buildSelfUserData(user)
-	// The authenticated role is loaded from GetUserCache. It should equal the
-	// row role, but use it for capabilities so GetSelf and login/refresh remain
-	// consistent with the authorization decision made for this request.
-	permissions := calculateUserPermissions(userRole)
-	permissions["admin_permissions"] = authz.Capabilities(id, userRole)
-	responseData["permissions"] = permissions
-
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
-		"data":    responseData,
+		"data":    buildSelfUserData(user, userRole),
 	})
-	return
 }
 
 // buildSelfUserData is the single safe dashboard-user DTO used by GetSelf,
 // login and refresh. It intentionally excludes password, management PAT and
 // administrator-only remarks.
-func buildSelfUserData(user *model.User) map[string]any {
-	userSetting := user.GetSetting()
-	permissions := calculateUserPermissions(user.Role)
-	permissions["admin_permissions"] = authz.Capabilities(user.Id, user.Role)
+func buildSelfUserData(user *model.User, authenticatedRole int) map[string]any {
 	return map[string]any{
 		"id":                user.Id,
 		"username":          user.Username,
@@ -501,39 +502,30 @@ func buildSelfUserData(user *model.User) map[string]any {
 		"aff_quota":         user.AffQuota,
 		"aff_history_quota": user.AffHistoryQuota,
 		"inviter_id":        user.InviterId,
-		"setting":           user.Setting,
+		"setting":           dashboardUserSetting(user.Setting),
 		"stripe_customer":   user.StripeCustomer,
-		"sidebar_modules":   userSetting.SidebarModules, // 正确提取sidebar_modules字段
-		"permissions":       permissions,
+		"permissions":       gin.H{"admin_permissions": authz.Capabilities(user.Id, authenticatedRole)},
 	}
 }
 
-// 计算用户权限的辅助函数
-func calculateUserPermissions(userRole int) map[string]any {
-	permissions := map[string]any{}
-
-	// 根据用户角色计算权限
-	if userRole == common.RoleRootUser {
-		// 超级管理员不需要边栏设置功能
-		permissions["sidebar_settings"] = false
-		permissions["sidebar_modules"] = map[string]any{}
-	} else if userRole == common.RoleAdminUser {
-		// 管理员可以设置边栏，但不包含系统设置功能
-		permissions["sidebar_settings"] = true
-		permissions["sidebar_modules"] = map[string]any{
-			"admin": map[string]any{
-				"setting": false, // 管理员不能访问系统设置
-			},
-		}
-	} else {
-		// 普通用户只能设置个人功能，不包含管理员区域
-		permissions["sidebar_settings"] = true
-		permissions["sidebar_modules"] = map[string]any{
-			"admin": false, // 普通用户不能访问管理员区域
-		}
+// Older accounts may still have sidebar_modules in their stored settings.
+func dashboardUserSetting(raw string) string {
+	if raw == "" {
+		return ""
 	}
-
-	return permissions
+	var fields map[string]common.RawMessage
+	if err := common.UnmarshalJsonStr(raw, &fields); err != nil {
+		return ""
+	}
+	if _, legacy := fields["sidebar_modules"]; !legacy {
+		return raw
+	}
+	delete(fields, "sidebar_modules")
+	setting, err := common.Marshal(fields)
+	if err != nil {
+		return ""
+	}
+	return string(setting)
 }
 
 func GetUserModels(c *gin.Context) {
@@ -549,12 +541,12 @@ func GetUserModels(c *gin.Context) {
 	groups := service.GetUserUsableGroups(user.Group)
 	group := c.Query("group")
 	var groupsToQuery []string
-	switch {
-	case group == "":
+	switch group {
+	case "":
 		for g := range groups {
 			groupsToQuery = append(groupsToQuery, g)
 		}
-	case group == "auto":
+	case "auto":
 		if _, ok := groups[group]; ok {
 			groupsToQuery = service.GetUserAutoGroup(user.Group)
 		}
@@ -583,7 +575,7 @@ func UpdateUser(c *gin.Context) {
 		return
 	}
 	if err := common.Validate.StructExcept(&updatedUser, "Password"); err != nil {
-		common.ApiErrorT(c, "Invalid input {{error}}", map[string]any{"error": err.Error()})
+		userValidationError(c, err)
 		return
 	}
 	originUser, err := model.GetUserById(updatedUser.Id, false)
@@ -651,7 +643,6 @@ func UpdateUser(c *gin.Context) {
 		"success": true,
 		"message": "",
 	})
-	return
 }
 
 func AdminClearUserBinding(c *gin.Context) {
@@ -718,32 +709,6 @@ func UpdateSelf(c *gin.Context) {
 			recordUserSecurityAudit(c, c.GetInt("id"), "user.password_change", map[string]any{"success": succeeded, "notification_failed": notificationFailed})
 		}()
 	}
-	// 检查是否是用户设置更新请求 (sidebar_modules 或 language)
-	if sidebarModules, sidebarExists := requestData["sidebar_modules"]; sidebarExists && !passwordRequested {
-		userId := c.GetInt("id")
-		user, err := model.GetUserById(userId, false)
-		if err != nil {
-			common.ApiError(c, err)
-			return
-		}
-
-		// 获取当前用户设置
-		currentSetting := user.GetSetting()
-
-		// 更新sidebar_modules字段
-		if sidebarModulesStr, ok := sidebarModules.(string); ok {
-			currentSetting.SidebarModules = sidebarModulesStr
-		}
-
-		if err := model.UpdateUserSetting(user.Id, currentSetting); err != nil {
-			common.ApiErrorT(c, "Update failed")
-			return
-		}
-
-		common.ApiSuccessT(c, "Update successful", nil)
-		return
-	}
-
 	// 检查是否是语言偏好更新请求
 	if language, langExists := requestData["language"]; langExists && !passwordRequested {
 		userId := c.GetInt("id")
@@ -778,6 +743,10 @@ func UpdateSelf(c *gin.Context) {
 		return
 	}
 	if err = common.Unmarshal(requestDataBytes, &user); err != nil {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	if user.Username == "" && user.DisplayName == "" && user.Password == "" {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
@@ -844,7 +813,6 @@ func UpdateSelf(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"success": true, "message": ""})
-	return
 }
 
 func DeleteUser(c *gin.Context) {
@@ -882,7 +850,6 @@ func DeleteUser(c *gin.Context) {
 		"success": true,
 		"message": "",
 	})
-	return
 }
 
 func DeleteSelf(c *gin.Context) {
@@ -927,7 +894,7 @@ func CreateUser(c *gin.Context) {
 		return
 	}
 	if err := common.Validate.Struct(&user); err != nil {
-		common.ApiErrorT(c, "Invalid input {{error}}", map[string]any{"error": err.Error()})
+		userValidationError(c, err)
 		return
 	}
 	if !common.IsValidateRole(user.Role) {
@@ -985,7 +952,6 @@ func CreateUser(c *gin.Context) {
 		"success": true,
 		"message": "",
 	})
-	return
 }
 
 func updateAdminPermissionsForUserInTx(c *gin.Context, tx *gorm.DB, userID int, userRole int, permissions map[string]map[string]bool) (bool, error) {
@@ -1158,7 +1124,6 @@ func ManageUser(c *gin.Context) {
 		"message": "",
 		"data":    clearUser,
 	})
-	return
 }
 
 type topUpRequest struct {
@@ -1241,10 +1206,6 @@ type UpdateUserSettingRequest struct {
 	WebhookUrl                       string  `json:"webhook_url,omitempty"`
 	WebhookSecret                    string  `json:"webhook_secret,omitempty"`
 	NotificationEmail                string  `json:"notification_email,omitempty"`
-	BarkUrl                          string  `json:"bark_url,omitempty"`
-	GotifyUrl                        string  `json:"gotify_url,omitempty"`
-	GotifyToken                      string  `json:"gotify_token,omitempty"`
-	GotifyPriority                   int     `json:"gotify_priority,omitempty"`
 	UpstreamModelUpdateNotifyEnabled *bool   `json:"upstream_model_update_notify_enabled,omitempty"`
 	ChannelNotifyEnabled             *bool   `json:"channel_notify_enabled,omitempty"`
 	AcceptUnsetModelRatioModel       bool    `json:"accept_unset_model_ratio_model"`
@@ -1258,7 +1219,7 @@ func UpdateUserSetting(c *gin.Context) {
 	}
 
 	// 验证预警类型
-	if req.QuotaWarningType != dto.NotifyTypeEmail && req.QuotaWarningType != dto.NotifyTypeWebhook && req.QuotaWarningType != dto.NotifyTypeBark && req.QuotaWarningType != dto.NotifyTypeGotify {
+	if req.QuotaWarningType != dto.NotifyTypeEmail && req.QuotaWarningType != dto.NotifyTypeWebhook {
 		common.ApiErrorT(c, "Invalid warning type")
 		return
 	}
@@ -1291,46 +1252,6 @@ func UpdateUserSetting(c *gin.Context) {
 		}
 	}
 
-	// 如果是Bark类型，验证Bark URL
-	if req.QuotaWarningType == dto.NotifyTypeBark {
-		if req.BarkUrl == "" {
-			common.ApiErrorT(c, "Bark push URL cannot be empty")
-			return
-		}
-		// 验证URL格式
-		if _, err := url.ParseRequestURI(req.BarkUrl); err != nil {
-			common.ApiErrorT(c, "Invalid Bark push URL")
-			return
-		}
-		// 检查是否是HTTP或HTTPS
-		if !strings.HasPrefix(req.BarkUrl, "https://") && !strings.HasPrefix(req.BarkUrl, "http://") {
-			common.ApiErrorT(c, "URL must start with http:// or https://")
-			return
-		}
-	}
-
-	// 如果是Gotify类型，验证Gotify URL和Token
-	if req.QuotaWarningType == dto.NotifyTypeGotify {
-		if req.GotifyUrl == "" {
-			common.ApiErrorT(c, "Gotify server URL cannot be empty")
-			return
-		}
-		if req.GotifyToken == "" {
-			common.ApiErrorT(c, "Gotify token cannot be empty")
-			return
-		}
-		// 验证URL格式
-		if _, err := url.ParseRequestURI(req.GotifyUrl); err != nil {
-			common.ApiErrorT(c, "Invalid Gotify server URL")
-			return
-		}
-		// 检查是否是HTTP或HTTPS
-		if !strings.HasPrefix(req.GotifyUrl, "https://") && !strings.HasPrefix(req.GotifyUrl, "http://") {
-			common.ApiErrorT(c, "URL must start with http:// or https://")
-			return
-		}
-	}
-
 	userId := c.GetInt("id")
 	user, err := model.GetUserById(userId, true)
 	if err != nil {
@@ -1358,25 +1279,12 @@ func UpdateUserSetting(c *gin.Context) {
 	// 只保留所选通知方式的配置，其他方式的配置清空
 	settings.WebhookUrl, settings.WebhookSecret = "", ""
 	settings.NotificationEmail = ""
-	settings.BarkUrl = ""
-	settings.GotifyUrl, settings.GotifyToken, settings.GotifyPriority = "", "", 0
 	switch req.QuotaWarningType {
 	case dto.NotifyTypeWebhook:
 		settings.WebhookUrl = req.WebhookUrl
 		settings.WebhookSecret = req.WebhookSecret
 	case dto.NotifyTypeEmail:
 		settings.NotificationEmail = req.NotificationEmail
-	case dto.NotifyTypeBark:
-		settings.BarkUrl = req.BarkUrl
-	case dto.NotifyTypeGotify:
-		settings.GotifyUrl = req.GotifyUrl
-		settings.GotifyToken = req.GotifyToken
-		// Gotify优先级范围0-10，超出范围则使用默认值5
-		if req.GotifyPriority < 0 || req.GotifyPriority > 10 {
-			settings.GotifyPriority = 5
-		} else {
-			settings.GotifyPriority = req.GotifyPriority
-		}
 	}
 
 	// 更新用户设置

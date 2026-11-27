@@ -33,6 +33,14 @@ func StopReasonClaudeToOpenAI(reason string) string {
 }
 
 func StreamResponseClaude2OpenAI(claudeResponse *dto.ClaudeResponse) *dto.ChatCompletionsStreamResponse {
+	response, _ := ConvertClaudeStreamEvent(claudeResponse)
+	return response
+}
+
+func ConvertClaudeStreamEvent(claudeResponse *dto.ClaudeResponse) (*dto.ChatCompletionsStreamResponse, error) {
+	if claudeResponse == nil {
+		return nil, nil
+	}
 	var response dto.ChatCompletionsStreamResponse
 	response.Object = "chat.completion.chunk"
 	response.Model = claudeResponse.Model
@@ -71,13 +79,16 @@ func StreamResponseClaude2OpenAI(claudeResponse *dto.ClaudeResponse) *dto.ChatCo
 				})
 			}
 		} else {
-			return nil
+			return nil, nil
 		}
 	} else if claudeResponse.Type == "content_block_delta" {
 		if claudeResponse.Delta != nil {
 			choice.Delta.Content = claudeResponse.Delta.Text
 			switch claudeResponse.Delta.Type {
 			case "input_json_delta":
+				if claudeResponse.Delta.PartialJson == nil {
+					return nil, fmt.Errorf("tool-use stream delta is missing partial JSON")
+				}
 				tools = append(tools, dto.ToolCallResponse{
 					Type:  "function",
 					Index: kitutil.GetPointer(fcIdx),
@@ -108,9 +119,9 @@ func StreamResponseClaude2OpenAI(claudeResponse *dto.ClaudeResponse) *dto.ChatCo
 			}
 		}
 	} else if claudeResponse.Type == "message_stop" {
-		return nil
+		return nil, nil
 	} else {
-		return nil
+		return nil, nil
 	}
 	if len(tools) > 0 {
 		choice.Delta.Content = nil
@@ -118,7 +129,7 @@ func StreamResponseClaude2OpenAI(claudeResponse *dto.ClaudeResponse) *dto.ChatCo
 	}
 	response.Choices = append(response.Choices, choice)
 
-	return &response
+	return &response, nil
 }
 
 // ClaudeToChatStreamState translates Anthropic content block indexes into the
@@ -204,7 +215,7 @@ func (s *ClaudeToChatStreamState) ConvertChunk(claudeResponse *dto.ClaudeRespons
 		}
 	}
 
-	return StreamResponseClaude2OpenAI(&converted), nil
+	return ConvertClaudeStreamEvent(&converted)
 }
 
 func isClaudeHostedToolStreamBlock(blockType string) bool {
@@ -225,14 +236,8 @@ func ResponseClaude2OpenAI(claudeResponse *dto.ClaudeResponse) *dto.OpenAITextRe
 	}
 	var responseText strings.Builder
 	responseTextOffset := 0
-	var responseThinking string
-	if len(claudeResponse.Content) > 0 {
-		if claudeResponse.Content[0].Thinking != nil {
-			responseThinking = *claudeResponse.Content[0].Thinking
-		}
-	}
 	tools := make([]dto.ToolCallResponse, 0)
-	thinkingContent := ""
+	var thinkingContent strings.Builder
 	annotations := make([]any, 0)
 
 	fullTextResponse.Id = claudeResponse.Id
@@ -250,7 +255,7 @@ func ResponseClaude2OpenAI(claudeResponse *dto.ClaudeResponse) *dto.OpenAITextRe
 			})
 		case "thinking":
 			if message.Thinking != nil {
-				thinkingContent = *message.Thinking
+				thinkingContent.WriteString(*message.Thinking)
 			}
 		case "text":
 			text := message.GetText()
@@ -274,14 +279,11 @@ func ResponseClaude2OpenAI(claudeResponse *dto.ClaudeResponse) *dto.OpenAITextRe
 	if encodedAnnotations, err := marshalChatAnnotations(annotations); err == nil && len(encodedAnnotations) > 0 {
 		choice.Message.Annotations = encodedAnnotations
 	}
-	if len(responseThinking) > 0 {
-		choice.ReasoningContent = &responseThinking
-	}
 	if len(tools) > 0 {
 		choice.Message.SetToolCalls(tools)
 	}
-	if thinkingContent != "" {
-		choice.Message.ReasoningContent = &thinkingContent
+	if thinkingContent.Len() > 0 {
+		choice.ReasoningContent = kitutil.GetPointer(thinkingContent.String())
 	}
 	fullTextResponse.Model = claudeResponse.Model
 	choices = append(choices, choice)

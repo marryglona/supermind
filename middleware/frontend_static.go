@@ -58,7 +58,7 @@ func ServeFrontendFiles(frontendFS static.ServeFileSystem) gin.HandlerFunc {
 				file.err = err
 				return
 			}
-			defer f.Close()
+			defer func() { _ = f.Close() }()
 			info, err := f.Stat()
 			if err != nil {
 				file.err = err

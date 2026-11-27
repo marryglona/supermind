@@ -86,7 +86,10 @@ export function SystemTasksTable(props: SystemTasksTableProps) {
   const { t, i18n } = useTranslation()
 
   return (
-    <StaticDataTable tableClassName='min-w-[900px]'>
+    <StaticDataTable
+      scrollLabel={t('System Tasks')}
+      tableClassName='min-w-[900px]'
+    >
       <TableHeader>
         <TableRow className='bg-muted/40 hover:bg-muted/40'>
           <TableHead className='h-9 w-[260px] px-4 text-xs'>

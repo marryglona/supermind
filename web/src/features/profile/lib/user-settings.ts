@@ -46,10 +46,6 @@ export function normalizeUserSettings(
     notification_email: parsed.notification_email ?? '',
     webhook_url: parsed.webhook_url ?? '',
     webhook_secret: parsed.webhook_secret ?? '',
-    bark_url: parsed.bark_url ?? '',
-    gotify_url: parsed.gotify_url ?? '',
-    gotify_token: parsed.gotify_token ?? '',
-    gotify_priority: parsed.gotify_priority ?? 5,
     accept_unset_model_ratio_model:
       parsed.accept_unset_model_ratio_model || false,
     upstream_model_update_notify_enabled:

@@ -40,7 +40,7 @@ func TestPricingCarriesTaskUsageSchemaAndRefreshesWithPluginGeneration(t *testin
 }`)
 	_, err := jsplugin.DefaultRegistry.Register(initialSource, jsplugin.Options{})
 	require.NoError(t, err)
-	t.Cleanup(func() { jsplugin.DefaultRegistry.Unregister(pluginKey) })
+	t.Cleanup(func() { _ = jsplugin.DefaultRegistry.Unregister(pluginKey) })
 
 	insertPricingEndpointChannel(t, 901, constant.ChannelTypeTaskPlugin, dto.ChannelOtherSettings{})
 	insertPricingEndpointAbility(t, 901, "pricing-usage-model")
@@ -76,7 +76,7 @@ func TestPricingAliasCarriesPluginUsageSchemaAndTailExpr(t *testing.T) {
 }`)
 	_, err := jsplugin.DefaultRegistry.Register(source, jsplugin.Options{})
 	require.NoError(t, err)
-	t.Cleanup(func() { jsplugin.DefaultRegistry.Unregister(pluginKey) })
+	t.Cleanup(func() { _ = jsplugin.DefaultRegistry.Unregister(pluginKey) })
 
 	mapping := `{"alias-model":"pricing-usage-model"}`
 	channel := &Channel{
@@ -167,7 +167,7 @@ export function parseTaskResult(){return {};}
 `
 	_, err := jsplugin.DefaultRegistry.Register(source, jsplugin.Options{})
 	require.NoError(t, err)
-	t.Cleanup(func() { jsplugin.DefaultRegistry.Unregister(key) })
+	t.Cleanup(func() { _ = jsplugin.DefaultRegistry.Unregister(key) })
 	for index, mapping := range []string{
 		`{"image-alias":"profile-image","video-alias":"profile-video","ambiguous-alias":"profile-image"}`,
 		`{"ambiguous-alias":"profile-video"}`,
@@ -243,7 +243,7 @@ func TestPricingSharedPluginVariantsUseEachSchemaAndExpression(t *testing.T) {
 		source := strings.ReplaceAll(pricingUsagePluginSource("1.0.0", `{`+spec.field+`:{type:"number",unit:"`+spec.unit+`"}}`), "pricing-usage-probe", spec.key)
 		_, err := jsplugin.DefaultRegistry.Register(source, jsplugin.Options{})
 		require.NoError(t, err)
-		t.Cleanup(func() { jsplugin.DefaultRegistry.Unregister(spec.key) })
+		t.Cleanup(func() { _ = jsplugin.DefaultRegistry.Unregister(spec.key) })
 	}
 	insertPricingEndpointChannel(t, 930, constant.ChannelTypeTaskPlugin, dto.ChannelOtherSettings{})
 	insertPricingEndpointAbility(t, 930, "pricing-usage-model")
@@ -329,7 +329,6 @@ func TestPluginTaskPricesBesideAChatPrice(t *testing.T) {
 		require.NoError(t, ratio_setting.UpdateModelPriceByJSONString(savedPrices))
 		require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(savedRatios))
 	})
-	const tokenExpr = `tier("tokens", p * 2 + c * 8)`
 	const usageExpr = `tier("seconds", u("seconds") * 0.3)`
 	const seconds = `{seconds:{type:"number",unit:"second"}}`
 	for key, models := range map[string]string{
@@ -339,7 +338,7 @@ func TestPluginTaskPricesBesideAChatPrice(t *testing.T) {
 		source := strings.ReplaceAll(pricingUsagePluginSource("1.0.0", seconds), "pricing-usage-probe", key)
 		_, err := jsplugin.DefaultRegistry.Register(strings.Replace(source, `["pricing-usage-model"]`, models, 1), jsplugin.Options{})
 		require.NoError(t, err)
-		t.Cleanup(func() { jsplugin.DefaultRegistry.Unregister(key) })
+		t.Cleanup(func() { _ = jsplugin.DefaultRegistry.Unregister(key) })
 	}
 	insertPricingEndpointChannel(t, 940, constant.ChannelTypeTaskPlugin, dto.ChannelOtherSettings{})
 	// A legacy channel type pricing-task claims, and an ordinary channel.
@@ -475,7 +474,7 @@ func TestModelPricingIssuesFollowPluginChanges(t *testing.T) {
 	const seconds = `{seconds:{type:"number",unit:"second"}}`
 	_, err := jsplugin.DefaultRegistry.Register(pluginSource("issue-alpha", "Alpha", "1.0.0", `["issue-priced","issue-per-call","issue-unpriced","issue-ordinary","issue-shared","issue-dropped","issue-idle"]`, seconds), jsplugin.Options{})
 	require.NoError(t, err)
-	t.Cleanup(func() { jsplugin.DefaultRegistry.Unregister("issue-alpha") })
+	t.Cleanup(func() { _ = jsplugin.DefaultRegistry.Unregister("issue-alpha") })
 	savePricing(map[string]string{
 		"ModelPrice":                            `{"issue-per-call":0.3}`,
 		"billing_setting.billing_mode":          `{"issue-priced":"tiered_expr","issue-ordinary":"tiered_expr","issue-shared":"tiered_expr"}`,
@@ -514,7 +513,7 @@ func TestModelPricingIssuesFollowPluginChanges(t *testing.T) {
 	require.NoError(t, err)
 	_, err = jsplugin.DefaultRegistry.Register(pluginSource("issue-beta", "Beta", "1.0.0", `["issue-shared","issue-dropped"]`, `{credits:{type:"number",unit:"credit"}}`), jsplugin.Options{})
 	require.NoError(t, err)
-	t.Cleanup(func() { jsplugin.DefaultRegistry.Unregister("issue-beta") })
+	t.Cleanup(func() { _ = jsplugin.DefaultRegistry.Unregister("issue-beta") })
 	incompatible := ModelPricingIssue{ModelName: "issue-shared", PluginKey: "issue-beta", PluginName: "Beta", Reason: ModelPricingIssueIncompatible}
 
 	assert.Equal(t, []ModelPricingIssue{

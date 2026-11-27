@@ -37,7 +37,7 @@ func TestGetTaskAdaptorMapsMigratedPlatformsToFactoryPlugins(t *testing.T) {
 
 func TestGetTaskAdaptorUsesPlatformAsThirdPartyPluginKey(t *testing.T) {
 	t.Cleanup(func() {
-		pluginruntime.DefaultRegistry.Unregister("registry-fallback")
+		_ = pluginruntime.DefaultRegistry.Unregister("registry-fallback")
 	})
 	source := `
 export const meta = {apiVersion: 1, key: "registry-fallback", name: "Registry Fallback", version: "1.0.0", author: {name: "Test"}, channelTypes: [1999], models: ["fallback-v1"], fetchMode: "per_task"};

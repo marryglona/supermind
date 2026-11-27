@@ -20,6 +20,7 @@ import { BarChart3, Trophy } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ChartViewport } from '@/features/dashboard/components/ui/chart-viewport'
 import { useChartTheme } from '@/lib/use-chart-theme'
 import { VCHART_OPTION } from '@/lib/vchart'
 
@@ -29,7 +30,7 @@ import { ModelLeaderboard } from './model-leaderboard'
 
 const PERIOD_DESCRIPTIONS: Record<RankingPeriod, string> = {
   today: 'Hourly token usage by model across the last 24 hours',
-  week: 'Weekly token usage by model across the past few weeks',
+  week: '7 Days',
   month: 'Daily token usage by model across the past month',
   year: 'Weekly token usage by model across the past year',
 }
@@ -72,8 +73,8 @@ export function ModelsSection(props: ModelsSectionProps) {
   }, [props.history])
 
   const totalTokens = useMemo(
-    () => props.rows.reduce((s, r) => s + r.total_tokens, 0),
-    [props.rows]
+    () => props.history.models.reduce((s, model) => s + model.total, 0),
+    [props.history.models]
   )
 
   const spec = useMemo(() => {
@@ -163,12 +164,12 @@ export function ModelsSection(props: ModelsSectionProps) {
   }, [chartGridColor, chartTextColor, orderedPoints, t])
 
   return (
-    <section className='bg-card overflow-hidden rounded-lg border'>
+    <section className='bg-card min-w-0 overflow-hidden rounded-xl border'>
       {/* Chart block ----------------------------------------------------- */}
-      <header className='flex items-start justify-between gap-4 px-5 py-4'>
+      <header className='from-primary/6 via-card to-card flex flex-wrap items-center justify-between gap-4 border-b bg-linear-to-r p-4 sm:px-6 sm:py-5'>
         <div className='min-w-0 flex-1'>
-          <h2 className='text-foreground inline-flex items-center gap-2 text-base font-semibold'>
-            <BarChart3 className='text-primary size-4' />
+          <h2 className='text-foreground inline-flex items-center gap-2 text-xl font-semibold tracking-tight'>
+            <BarChart3 aria-hidden='true' className='text-primary size-5' />
             {t('Top Models')}
           </h2>
           <p className='text-muted-foreground mt-1 text-sm'>
@@ -176,7 +177,7 @@ export function ModelsSection(props: ModelsSectionProps) {
           </p>
         </div>
         <div className='shrink-0 text-right'>
-          <div className='text-foreground font-mono text-2xl font-semibold tabular-nums'>
+          <div className='text-foreground font-mono text-3xl font-semibold tracking-tighter tabular-nums'>
             {formatTokens(totalTokens)}
           </div>
           <div className='text-muted-foreground/80 text-[10px] font-medium tracking-widest uppercase'>
@@ -185,31 +186,31 @@ export function ModelsSection(props: ModelsSectionProps) {
         </div>
       </header>
 
-      <div className='px-5 pb-5'>
-        <div className='h-60 sm:h-72'>
-          {themeReady && spec ? (
-            <VChart
-              key={`models-history-${resolvedTheme}-${props.period}`}
-              spec={{
-                ...spec,
-                theme: resolvedTheme === 'dark' ? 'dark' : 'light',
-                background: 'transparent',
-              }}
-              option={VCHART_OPTION}
-            />
-          ) : (
-            <div className='text-muted-foreground/80 flex h-full items-center justify-center text-xs'>
-              {t('No history data available')}
-            </div>
-          )}
-        </div>
-      </div>
+      <ChartViewport
+        label={t('Top Models')}
+        loading={!themeReady && Boolean(spec)}
+        empty={!spec}
+        emptyMessage={t('No history data available')}
+        className='h-56 sm:h-72'
+      >
+        {themeReady && spec && (
+          <VChart
+            key={`models-history-${resolvedTheme}-${props.period}`}
+            spec={{
+              ...spec,
+              theme: resolvedTheme === 'dark' ? 'dark' : 'light',
+              background: 'transparent',
+            }}
+            option={VCHART_OPTION}
+          />
+        )}
+      </ChartViewport>
 
       {/* Leaderboard block ----------------------------------------------- */}
       <div className='border-t'>
         <header className='px-5 pt-4 pb-2'>
           <h3 className='text-foreground inline-flex items-center gap-2 text-sm font-semibold'>
-            <Trophy className='size-3.5 text-amber-500' />
+            <Trophy aria-hidden='true' className='text-primary size-3.5' />
             {t('LLM Leaderboard')}
           </h3>
           <p className='text-muted-foreground/80 mt-0.5 text-xs'>

@@ -145,7 +145,7 @@ func TestResponsesWSRequestRunnerRefreshesBillingContextAndCleansBody(t *testing
 		assert.Equal(t, 100, c.GetInt("token_quota"))
 		assert.Equal(t, "203.0.113.8", c.ClientIP())
 		assert.Equal(t, "ws-first", c.GetString(common.RequestIdKey))
-		assert.Equal(t, "ws-first", c.Request.Context().Value(common.RequestIdKey))
+		assert.Equal(t, "ws-first", c.Request.Context().Value(common.RequestIDContextKey))
 		for _, header := range []string{"Connection", "Upgrade", "Sec-WebSocket-Key", "Sec-WebSocket-Version", "Sec-WebSocket-Extensions", "Sec-WebSocket-Protocol", "Content-Length", "Content-Encoding"} {
 			assert.Empty(t, c.GetHeader(header))
 		}
@@ -384,7 +384,7 @@ func newResponsesWSBillingTest(t *testing.T, expression string, handle func(*web
 			return
 		}
 		fixture.connections.Add(1)
-		defer ws.Close()
+		defer func() { _ = ws.Close() }()
 		defer upstreamClosed.Do(func() { close(fixture.upstreamDone) })
 		handle(ws, r)
 	}))

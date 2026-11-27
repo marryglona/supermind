@@ -1765,7 +1765,7 @@ func TestTaskAdaptorBatchBridge(t *testing.T) {
 	}
 	resp, err := adaptor.FetchBatchTasks(server.URL, "secret", tasks, "")
 	require.NoError(t, err)
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	payload, err := io.ReadAll(resp.Body)
 	require.NoError(t, err)
 
@@ -2370,7 +2370,7 @@ func TestTaskSubmitStreamRelaysToNativeClients(t *testing.T) {
 			defer server.Close()
 			resp, err := http.Post(server.URL+"/compile", "application/json", nil)
 			require.NoError(t, err)
-			defer resp.Body.Close()
+			defer func() { _ = resp.Body.Close() }()
 			received, err := io.ReadAll(resp.Body)
 			assert.Equal(t, first, string(received))
 			if tc.wantErr == nil {
@@ -2425,7 +2425,7 @@ func TestTaskSubmitStreamCancellationClosesReader(t *testing.T) {
 	plugin, err := pluginruntime.CompilePlugin(documentStreamPlugin, pluginruntime.Options{})
 	require.NoError(t, err)
 	reader, writer := io.Pipe()
-	defer writer.Close()
+	defer func() { _ = writer.Close() }()
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	_, _, err = New(plugin).readSubmitEvents(ctx, &http.Response{Header: http.Header{"Content-Type": {"text/event-stream"}}, Body: reader}, nil, submitEventStream{frameLimit: maxTaskPluginPersistedJSONBytes})
@@ -2441,7 +2441,7 @@ func TestTaskSubmitStreamIdleTimeout(t *testing.T) {
 	plugin, err := pluginruntime.CompilePlugin(documentStreamPlugin, pluginruntime.Options{})
 	require.NoError(t, err)
 	reader, writer := io.Pipe()
-	defer writer.Close()
+	defer func() { _ = writer.Close() }()
 	_, _, err = New(plugin).readSubmitEvents(t.Context(), &http.Response{Header: http.Header{"Content-Type": {"text/event-stream"}}, Body: reader}, nil, submitEventStream{frameLimit: maxTaskPluginPersistedJSONBytes})
 	require.ErrorContains(t, err, "idle timeout")
 }

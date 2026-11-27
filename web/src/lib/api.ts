@@ -69,12 +69,12 @@ export async function getUserGroups(): Promise<{
 // System APIs
 // ============================================================================
 
-export async function getStatus() {
-  const res = await api.get('/api/status')
+export async function getStatus(signal: AbortSignal) {
+  const res = await api.get('/api/status', { signal, disableDuplicate: true })
   return requireServerSuccess(res.data)?.data as Record<string, unknown>
 }
 
-export async function getNotice(): Promise<{
+export async function getNotice(signal?: AbortSignal): Promise<{
   success: boolean
   message?: string
   data?: string
@@ -85,6 +85,8 @@ export async function getNotice(): Promise<{
   // server could never answer 304. The server sends `no-cache`, so the browser
   // still revalidates on every request and an admin edit shows up immediately.
   const res = await api.get('/api/notice', {
+    signal,
+    disableDuplicate: true,
     headers: { 'Cache-Control': null },
   })
   return res.data

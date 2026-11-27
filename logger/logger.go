@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/SuperMind/supermind/common"
@@ -26,9 +27,8 @@ const (
 
 const maxLogCount = 1000000
 
-var logCount int
+var logCount atomic.Uint64
 var setupLogLock sync.Mutex
-var setupLogWorking bool
 var currentLogPath string
 var currentLogPathMu sync.RWMutex
 var currentLogFile *os.File
@@ -40,20 +40,15 @@ func GetCurrentLogPath() string {
 }
 
 func SetupLogger() {
-	defer func() {
-		setupLogWorking = false
-	}()
 	if *common.LogDir != "" {
 		ok := setupLogLock.TryLock()
 		if !ok {
 			log.Println(common.LogText("setup log is already working"))
 			return
 		}
-		defer func() {
-			setupLogLock.Unlock()
-		}()
+		defer setupLogLock.Unlock()
 		logPath := filepath.Join(*common.LogDir, fmt.Sprintf("oneapi-%s.log", time.Now().Format("20060102150405")))
-		fd, err := os.OpenFile(logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+		fd, err := os.OpenFile(logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600)
 		if err != nil {
 			log.Fatal(common.LogText("failed to open log file"))
 		}
@@ -99,7 +94,10 @@ func LogDebug(ctx context.Context, msg string, args ...any) {
 func logHelper(ctx context.Context, level string, msg string) {
 	var id any = "SYSTEM"
 	if ctx != nil {
-		if requestID := ctx.Value(common.RequestIdKey); requestID != nil {
+		if requestID := ctx.Value(common.RequestIDContextKey); requestID != nil {
+			id = requestID
+		} else if requestID := ctx.Value(common.RequestIdKey); requestID != nil {
+			// *gin.Context resolves string keys from c.Keys.
 			id = requestID
 		}
 	}
@@ -111,13 +109,8 @@ func logHelper(ctx context.Context, level string, msg string) {
 	}
 	_, _ = fmt.Fprintf(writer, "[%s] %v | %s | %s \n", level, now.Format("2006/01/02 - 15:04:05"), id, msg)
 	common.LogWriterMu.RUnlock()
-	logCount++ // we don't need accurate count, so no lock here
-	if logCount > maxLogCount && !setupLogWorking {
-		logCount = 0
-		setupLogWorking = true
-		gopool.Go(func() {
-			SetupLogger()
-		})
+	if logCount.Add(1)%maxLogCount == 0 {
+		gopool.Go(SetupLogger)
 	}
 }
 

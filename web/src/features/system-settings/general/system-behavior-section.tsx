@@ -67,9 +67,9 @@ export function SystemBehaviorSection({
       ([key, value]) => value !== defaultValues[key as keyof BehaviorFormValues]
     )
 
-    for (const [key, value] of updates) {
-      await updateOption.mutateAsync({ key, value })
-    }
+    await updateOption.saveOptions(
+      updates.map(([key, value]) => ({ key, value }))
+    )
   }
 
   return (
@@ -100,7 +100,6 @@ export function SystemBehaviorSection({
               </SettingsSwitchItem>
             )}
           />
-
         </SettingsForm>
       </Form>
     </SettingsSection>

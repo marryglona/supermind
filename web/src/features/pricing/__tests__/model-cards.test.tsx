@@ -87,6 +87,16 @@ afterEach(() => {
 })
 
 describe('model cards', () => {
+  it('wraps performance metrics and the details action when a catalog card is narrow', () => {
+    render(<ModelCard model={pricingModel()} onClick={vi.fn()} />)
+    const metrics = screen.getByLabelText(
+      'Performance metrics for the last 24 hours'
+    )
+    expect(metrics).toHaveClass('flex-wrap')
+    expect(
+      within(metrics).getByRole('button', { name: 'Details' })
+    ).toBeVisible()
+  })
   it('shows separate generic and image cache prices including a free image cache', () => {
     render(
       <CachedPriceCell

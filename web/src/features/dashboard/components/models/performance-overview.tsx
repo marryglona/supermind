@@ -20,6 +20,7 @@ import { Gauge, HeartPulse, Timer } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ErrorState } from '@/components/error-state'
 import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getDashboardPerfMetricsSummary } from '@/features/performance-metrics/api'
@@ -58,7 +59,18 @@ export function PerformanceOverview() {
   const loading = metricsQuery.isLoading
   const hasData = models.length > 0
 
-  if (!loading && !hasData) {
+  if (metricsQuery.isError)
+    return (
+      <div role='alert' className='bg-card rounded-xl border'>
+        <ErrorState
+          className='min-h-32'
+          title={t('Failed to load')}
+          onRetry={() => void metricsQuery.refetch()}
+        />
+      </div>
+    )
+
+  if (!loading && !hasData && !summary) {
     return (
       <div className='text-muted-foreground overflow-hidden rounded-lg border px-4 py-3 text-center text-xs'>
         {t('No performance data available')}
@@ -67,7 +79,12 @@ export function PerformanceOverview() {
   }
 
   return (
-    <div className='overflow-hidden rounded-lg border'>
+    <div
+      aria-label={t('Performance health')}
+      role='group'
+      aria-busy={loading}
+      className='bg-card overflow-hidden rounded-xl border'
+    >
       <div className='flex flex-wrap items-center gap-x-5 gap-y-2.5 px-4 py-2.5 sm:px-5 sm:py-3'>
         {/* Title */}
         <div className='flex items-center gap-1.5'>

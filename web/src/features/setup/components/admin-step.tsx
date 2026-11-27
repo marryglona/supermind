@@ -34,6 +34,7 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { validateSetupUsername } from '@/lib/username-policy'
 
 import type { SetupFormValues } from '../types'
 
@@ -69,6 +70,7 @@ export function AdminStep({ form, rootInitialized }: AdminStepProps) {
       <FormField
         control={form.control}
         name='username'
+        rules={{ validate: validateSetupUsername }}
         render={({ field }) => (
           <FormItem>
             <FormLabel>{t('Administrator username')}</FormLabel>
@@ -77,10 +79,6 @@ export function AdminStep({ form, rootInitialized }: AdminStepProps) {
                 {...field}
                 placeholder={t('Choose a username')}
                 autoComplete='username'
-                onChange={(event) => {
-                  form.clearErrors('username')
-                  field.onChange(event)
-                }}
               />
             </FormControl>
             <FormMessage />

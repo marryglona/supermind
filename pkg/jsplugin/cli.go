@@ -12,49 +12,49 @@ import (
 // and replaying a golden fixture against it. It returns a process exit code.
 func RunCLI(args []string, stdout, stderr io.Writer) int {
 	if len(args) < 2 {
-		fmt.Fprintln(stderr, "usage: supermind plugin lint <plugin.js> | supermind plugin test <plugin.js> --fixture <fixture.json>")
+		_, _ = fmt.Fprintln(stderr, "usage: supermind plugin lint <plugin.js> | supermind plugin test <plugin.js> --fixture <fixture.json>")
 		return 2
 	}
 	command, sourcePath := args[0], args[1]
 	source, err := os.ReadFile(sourcePath)
 	if err != nil {
-		fmt.Fprintf(stderr, "read plugin: %v\n", err)
+		_, _ = fmt.Fprintf(stderr, "read plugin: %v\n", err)
 		return 1
 	}
 
 	switch command {
 	case "lint":
 		if len(args) != 2 {
-			fmt.Fprintln(stderr, "usage: supermind plugin lint <plugin.js>")
+			_, _ = fmt.Fprintln(stderr, "usage: supermind plugin lint <plugin.js>")
 			return 2
 		}
 		plugin, compileErr := NewRegistry().Register(string(source), Options{Key: sourcePath, Version: "lint"})
 		if compileErr != nil {
-			fmt.Fprintf(stderr, "plugin lint failed: %v\n", compileErr)
+			_, _ = fmt.Fprintf(stderr, "plugin lint failed: %v\n", compileErr)
 			return 1
 		}
 		warnParseTaskResultInProgressFallback(string(source), stderr)
-		fmt.Fprintf(stdout, "plugin %s@%s is valid\n", plugin.Meta.Key, plugin.Meta.Version)
+		_, _ = fmt.Fprintf(stdout, "plugin %s@%s is valid\n", plugin.Meta.Key, plugin.Meta.Version)
 		return 0
 	case "test":
 		if len(args) != 4 || args[2] != "--fixture" || strings.TrimSpace(args[3]) == "" {
-			fmt.Fprintln(stderr, "usage: supermind plugin test <plugin.js> --fixture <fixture.json>")
+			_, _ = fmt.Fprintln(stderr, "usage: supermind plugin test <plugin.js> --fixture <fixture.json>")
 			return 2
 		}
 		fixture, readErr := os.ReadFile(args[3])
 		if readErr != nil {
-			fmt.Fprintf(stderr, "read fixture: %v\n", readErr)
+			_, _ = fmt.Fprintf(stderr, "read fixture: %v\n", readErr)
 			return 1
 		}
 		report, replayErr := ReplayFixture(context.Background(), string(source), fixture)
 		if replayErr != nil {
-			fmt.Fprintf(stderr, "plugin fixture failed after %d/%d cases: %v\n", report.Passed, report.Total, replayErr)
+			_, _ = fmt.Fprintf(stderr, "plugin fixture failed after %d/%d cases: %v\n", report.Passed, report.Total, replayErr)
 			return 1
 		}
-		fmt.Fprintf(stdout, "plugin fixture passed: %d/%d cases\n", report.Passed, report.Total)
+		_, _ = fmt.Fprintf(stdout, "plugin fixture passed: %d/%d cases\n", report.Passed, report.Total)
 		return 0
 	default:
-		fmt.Fprintf(stderr, "unknown plugin command %q\n", command)
+		_, _ = fmt.Fprintf(stderr, "unknown plugin command %q\n", command)
 		return 2
 	}
 }
@@ -62,7 +62,7 @@ func RunCLI(args []string, stdout, stderr io.Writer) int {
 func warnParseTaskResultInProgressFallback(source string, stderr io.Writer) {
 	body := parseTaskResultFunctionBody(source)
 	if strings.Contains(body, `|| "IN_PROGRESS"`) || strings.Contains(body, `|| 'IN_PROGRESS'`) {
-		fmt.Fprintln(stderr, `warning: parseTaskResult uses || "IN_PROGRESS" fallback; return UNKNOWN for unrecognized statuses`)
+		_, _ = fmt.Fprintln(stderr, `warning: parseTaskResult uses || "IN_PROGRESS" fallback; return UNKNOWN for unrecognized statuses`)
 	}
 }
 

@@ -141,7 +141,7 @@ func docxText(data []byte, maxChars int, deadline time.Time) extractedText {
 	if err != nil {
 		return extractedText{unchecked: uncheckedUnreadable}
 	}
-	defer content.Close()
+	defer func() { _ = content.Close() }()
 	limited := &io.LimitedReader{R: content, N: maxDOCXXMLBytes}
 	decoder := xml.NewDecoder(limited)
 	sink := textSink{max: maxChars}

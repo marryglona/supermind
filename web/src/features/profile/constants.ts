@@ -25,6 +25,4 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 export const NOTIFICATION_METHODS = [
   { value: 'email' as const, label: 'Email' },
   { value: 'webhook' as const, label: 'Webhook' },
-  { value: 'bark' as const, label: 'Bark' },
-  { value: 'gotify' as const, label: 'Gotify' },
 ] as const

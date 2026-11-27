@@ -32,7 +32,7 @@ import (
 
 func modelManagementDB(t *testing.T, kind, dsn string) *gorm.DB {
 	t.Helper()
-	database, isolatedDSN := newAuditTestDatabase(t, kind, dsn)
+	_, isolatedDSN := newAuditTestDatabase(t, kind, dsn)
 	previousDB, previousLogDB := model.DB, model.LOG_DB
 	previousMain, previousLog := common.MainDatabaseType(), common.LogDatabaseType()
 	previousMaster, previousSQLite := common.IsMasterNode, common.SQLitePath
@@ -62,13 +62,13 @@ func modelManagementDB(t *testing.T, kind, dsn string) *gorm.DB {
 	t.Setenv("SQL_DSN", isolatedDSN)
 	t.Setenv("LOG_SQL_DSN", "")
 	require.NoError(t, model.InitDB())
-	database = model.DB
+	database := model.DB
 	model.LOG_DB = database
 	require.NoError(t, database.AutoMigrate(&model.Model{}, &model.Vendor{}, &model.Channel{}, &model.Ability{}, &model.Option{}, &model.User{}, &model.AuditLog{}))
 	for _, value := range restoreRatios {
 		require.NoError(t, value.restore("{}"))
 	}
-	config.UpdateConfigFromMap(config.GlobalConfig.Get("billing_setting"), map[string]string{"billing_mode": "{}", "billing_expr": "{}", "plugin_billing_expr": "{}"})
+	_ = config.UpdateConfigFromMap(config.GlobalConfig.Get("billing_setting"), map[string]string{"billing_mode": "{}", "billing_expr": "{}", "plugin_billing_expr": "{}"})
 	var version string
 	query := "SELECT version()"
 	if kind == "sqlite" {
@@ -80,7 +80,7 @@ func modelManagementDB(t *testing.T, kind, dsn string) *gorm.DB {
 		for _, value := range restoreRatios {
 			require.NoError(t, value.restore(value.value))
 		}
-		config.UpdateConfigFromMap(config.GlobalConfig.Get("billing_setting"), map[string]string{"billing_mode": previousConfig["billing_setting.billing_mode"], "billing_expr": previousConfig["billing_setting.billing_expr"], "plugin_billing_expr": previousConfig[billing_setting.PluginBillingExprOption]})
+		_ = config.UpdateConfigFromMap(config.GlobalConfig.Get("billing_setting"), map[string]string{"billing_mode": previousConfig["billing_setting.billing_mode"], "billing_expr": previousConfig["billing_setting.billing_expr"], "plugin_billing_expr": previousConfig[billing_setting.PluginBillingExprOption]})
 		common.OptionMap = previousOptions
 		common.IsMasterNode, common.SQLitePath = previousMaster, previousSQLite
 		common.RedisEnabled, common.MemoryCacheEnabled = previousRedis, previousMemory
@@ -489,7 +489,7 @@ export function buildQueryRequest() { return {}; }
 export function parseTaskResult() { return {}; }
 `, jsplugin.Options{})
 	require.NoError(t, err)
-	t.Cleanup(func() { jsplugin.DefaultRegistry.Unregister("model-management-task") })
+	t.Cleanup(func() { _ = jsplugin.DefaultRegistry.Unregister("model-management-task") })
 	for _, dialect := range []struct{ kind, env string }{{"sqlite", ""}, {"mysql", "TEST_MYSQL_DSN"}, {"postgres", "TEST_POSTGRES_DSN"}} {
 		t.Run(dialect.kind, func(t *testing.T) {
 			if dialect.env != "" && os.Getenv(dialect.env) == "" {
@@ -765,7 +765,7 @@ export function parseTaskResult() { return {}; }
 				assert.False(t, after.Data.Items[0].HasMetadata)
 				require.NoError(t, db.Callback().Query().Before("gorm:query").Register("fail_listing_channels", func(tx *gorm.DB) {
 					if tx.Statement.Table == "channels" {
-						tx.AddError(errors.New("channel lookup failed"))
+						_ = tx.AddError(errors.New("channel lookup failed"))
 					}
 				}))
 				var failed listingResponse
@@ -812,7 +812,7 @@ export function parseTaskResult() { return {}; }
 					if tx.Statement.Table == "options" {
 						writes++
 						if writes == 3 {
-							tx.AddError(errors.New("injected write failure"))
+							_ = tx.AddError(errors.New("injected write failure"))
 						}
 					}
 				}))
@@ -925,7 +925,7 @@ export function parseTaskResult() { return {}; }
 				exact := &model.Model{ModelName: "matrix-hidden-unpriced", Status: 0, SyncOfficial: 0}
 				require.NoError(t, exact.Insert())
 				rule := &model.Model{ModelName: "matrix-hidden-", NameRule: model.NameRulePrefix}
-				enrichModels([]*model.Model{exact, rule})
+				_ = enrichModels([]*model.Model{exact, rule})
 				assert.Equal(t, []string{"available"}, exact.EnableGroups)
 				assert.Equal(t, []model.BoundChannel{{Name: "Active route", Type: 1}}, exact.BoundChannels)
 				assert.Equal(t, []string{"matrix-hidden-unpriced"}, rule.MatchedModels)
@@ -939,7 +939,7 @@ export function parseTaskResult() { return {}; }
 				assert.Contains(t, response.Body.String(), `"success":true`)
 				var reloaded model.Model
 				require.NoError(t, db.First(&reloaded, exact.Id).Error)
-				enrichModels([]*model.Model{&reloaded})
+				_ = enrichModels([]*model.Model{&reloaded})
 				assert.Equal(t, exact.Endpoints, reloaded.Endpoints)
 				assert.Empty(t, reloaded.BoundChannels)
 				prices, err := model.GetModelPricingSnapshot([]string{"matrix-hidden-unpriced", "matrix-renamed"})
@@ -1016,7 +1016,7 @@ export function parseTaskResult() { return {}; }
 				// and the newly inserted supplier.
 				require.NoError(t, db.Callback().Create().Before("gorm:create").Register("fail_metadata_matrix", func(tx *gorm.DB) {
 					if tx.Statement.Table == "models" {
-						tx.AddError(errors.New("injected metadata failure"))
+						_ = tx.AddError(errors.New("injected metadata failure"))
 					}
 				}))
 				response = modelManagementRequest(t, SyncUpstreamModels, "POST", "/api/models/sync_upstream", body, nil)
@@ -1231,7 +1231,7 @@ func TestVendorManagementDatabaseMatrix(t *testing.T) {
 				merge.ExpectedVersion = preview.Version
 				require.NoError(t, db.Callback().Delete().Before("gorm:delete").Register("vendor_delete_failure", func(tx *gorm.DB) {
 					if tx.Statement.Table == "vendors" {
-						tx.AddError(errors.New("injected vendor delete failure"))
+						_ = tx.AddError(errors.New("injected vendor delete failure"))
 					}
 				}))
 				_, err = model.ApplyVendorOperation(merge)
@@ -1373,7 +1373,7 @@ func TestModelDeletionDatabaseMatrix(t *testing.T) {
 					// channel/ability write and keep the published cache intact.
 					require.NoError(t, db.Callback().Delete().Before("gorm:delete").Register("fail_model_deletion", func(tx *gorm.DB) {
 						if tx.Statement.Table == "models" {
-							tx.AddError(errors.New("injected model deletion failure"))
+							_ = tx.AddError(errors.New("injected model deletion failure"))
 						}
 					}))
 					result, err := model.DeleteModelMetadata([]int{first.Id, second.Id}, true, false)
@@ -1466,7 +1466,7 @@ func TestModelDeletionDatabaseMatrix(t *testing.T) {
 						if tx.Statement.Table == "options" {
 							updates++
 							if updates == 3 {
-								tx.AddError(errors.New("injected pricing deletion failure"))
+								_ = tx.AddError(errors.New("injected pricing deletion failure"))
 							}
 						}
 					}))
@@ -1531,7 +1531,7 @@ func TestSharedModelPluginPricingDatabaseMatrix(t *testing.T) {
 		`, spec.key, spec.key, name, spec.field, spec.unit)
 				_, err := jsplugin.DefaultRegistry.Register(source, jsplugin.Options{})
 				require.NoError(t, err)
-				t.Cleanup(func() { jsplugin.DefaultRegistry.Unregister(spec.key) })
+				t.Cleanup(func() { _ = jsplugin.DefaultRegistry.Unregister(spec.key) })
 				if spec.key == "matrix-alpha" {
 					single, err := model.GetModelPricingSnapshot([]string{name})
 					require.NoError(t, err)

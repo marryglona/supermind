@@ -167,7 +167,7 @@ func assertAccessTokensUnchanged(t *testing.T, userID int, scopedID int, legacy 
 	assert.Equal(t, scopedID, tokens[0].Id)
 	assert.Equal(t, "test token", tokens[0].Name)
 	assert.Equal(t, []string{"profile:read"}, tokens[0].GetScopes())
-	stored, err := model.ValidateAccessToken(legacy)
+	stored, err := model.ValidateAccessToken(legacy) //nolint:staticcheck // legacy access token transition API
 	require.NoError(t, err)
 	require.NotNil(t, stored)
 	assert.Equal(t, userID, stored.Id)
@@ -264,7 +264,7 @@ func TestSecurityEnrollmentAccessTokenLifecycleConsumesProofs(t *testing.T) {
 		assert.Contains(t, response.Body.String(), `"code":"SECURITY_PROOF_CONSUMED"`)
 		created = append(created, result.Token)
 	}
-	legacyUser, err := model.ValidateAccessToken("previous-token")
+	legacyUser, err := model.ValidateAccessToken("previous-token") //nolint:staticcheck // legacy access token transition API
 	require.NoError(t, err)
 	require.NotNil(t, legacyUser, "creating scoped tokens leaves the legacy token alone")
 	tokens, err := model.ListUserAccessTokens(user.Id)
@@ -291,7 +291,7 @@ func TestSecurityEnrollmentAccessTokenLifecycleConsumesProofs(t *testing.T) {
 	response = securityEnrollmentRequest("DELETE", "/api/user/access_tokens/legacy", "", legacyProof, identity, RevokeLegacyAccessToken)
 	require.NoError(t, common.Unmarshal(response.Body.Bytes(), &body))
 	require.True(t, body.Success, body.Message)
-	legacyUser, err = model.ValidateAccessToken("previous-token")
+	legacyUser, err = model.ValidateAccessToken("previous-token") //nolint:staticcheck // legacy access token transition API
 	require.NoError(t, err)
 	assert.Nil(t, legacyUser)
 	response = securityEnrollmentRequest("DELETE", "/api/user/access_tokens/legacy", "", legacyProof, identity, RevokeLegacyAccessToken)
@@ -346,7 +346,7 @@ func TestSecurityEnrollmentAccessTokenFailureDoesNotRestoreProof(t *testing.T) {
 	failWrite := func(table string) func(tx *gorm.DB) {
 		return func(tx *gorm.DB) {
 			if tx.Statement.Table == table {
-				tx.AddError(errors.New("private database failure"))
+				_ = tx.AddError(errors.New("private database failure"))
 			}
 		}
 	}
@@ -796,7 +796,7 @@ func TestSecurityEnrollmentProofIsBurnedAfterBusinessFailure(t *testing.T) {
 	proof := issueSecurityEnrollmentProof(t, identity, service.VerificationOperation{Scope: "2fa.setup"}, "password")
 	require.NoError(t, model.DB.Callback().Create().Before("gorm:create").Register("security_flow_creation_failure", func(tx *gorm.DB) {
 		if tx.Statement.Table == "auth_flows" {
-			tx.AddError(errors.New("injected creation failure"))
+			_ = tx.AddError(errors.New("injected creation failure"))
 		}
 	}))
 	response := securityEnrollmentRequest("POST", "/api/user/2fa/setup", "", proof, identity, Setup2FA)
@@ -817,7 +817,7 @@ func TestSecurityEnrollmentProofStorageErrorsFailClosed(t *testing.T) {
 			}
 			failure := func(tx *gorm.DB) {
 				if tx.Statement.Table == "auth_flows" {
-					tx.AddError(errors.New("private proof database failure"))
+					_ = tx.AddError(errors.New("private proof database failure"))
 				}
 			}
 			if stage == "issuance" {
@@ -964,7 +964,7 @@ func TestSecurityEnrollmentSetupAndEnableRollback(t *testing.T) {
 	authorization := authorizeSecurityEnrollment(t, identity)
 	require.NoError(t, model.DB.Callback().Create().Before("gorm:create").Register("security_setup_failure", func(tx *gorm.DB) {
 		if tx.Statement.Table == "auth_flows" {
-			tx.AddError(failure)
+			_ = tx.AddError(failure)
 		}
 	}))
 	_, err = service.StartTwoFASetup(identity, authorization)
@@ -980,7 +980,7 @@ func TestSecurityEnrollmentSetupAndEnableRollback(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, model.DB.Callback().Update().Before("gorm:update").Register("security_enable_failure", func(tx *gorm.DB) {
 		if tx.Statement.Table == "two_fas" {
-			tx.AddError(failure)
+			_ = tx.AddError(failure)
 		}
 	}))
 	assert.ErrorIs(t, service.FinishTwoFASetup(identity, setup.FlowToken, code), failure)
@@ -1150,7 +1150,7 @@ func TestSecurityEnrollmentTwoFAFailureAccountingAndStorageErrors(t *testing.T) 
 	failure := errors.New("usage storage failed")
 	require.NoError(t, model.DB.Callback().Update().Before("gorm:update").Register("security_usage_failure", func(tx *gorm.DB) {
 		if tx.Statement.Table == "two_fas" {
-			tx.AddError(failure)
+			_ = tx.AddError(failure)
 		}
 	}))
 	assert.ErrorIs(t, service.VerifyTwoFactorCode(stored, code), failure)
@@ -1182,7 +1182,7 @@ func TestSecurityEnrollmentDatabaseErrorsAreNotReturned(t *testing.T) {
 			privateError := errors.New("database connection failed: private-db-host private_table SELECT secret_column")
 			callback := func(tx *gorm.DB) {
 				if tx.Statement.Table == test.table {
-					tx.AddError(privateError)
+					_ = tx.AddError(privateError)
 				}
 			}
 			if test.create {
@@ -1394,7 +1394,7 @@ func TestSecurityEnrollmentMissingTargetsAreBusinessErrors(t *testing.T) {
 		}
 		require.NoError(t, model.DB.Callback().Query().Before("gorm:query").Register("target_query_failure", func(tx *gorm.DB) {
 			if tx.Statement.Table == "users" || tx.Statement.Table == "channels" {
-				tx.AddError(errors.New("private database failure"))
+				_ = tx.AddError(errors.New("private database failure"))
 			}
 		}))
 		failed := securityEnrollmentRequest("POST", target.path, "", "", identity, func(c *gin.Context) {

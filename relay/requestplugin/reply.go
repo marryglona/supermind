@@ -895,7 +895,7 @@ func (w *replyWriter) Unwrap() http.ResponseWriter {
 func (w *replyWriter) decide() {
 	w.check.call = attemptCall(w.c, w.info)
 	w.check.call.Format = string(w.format)
-	header := w.ResponseWriter.Header()
+	header := w.Header()
 	mediaType := strings.ToLower(strings.TrimSpace(strings.Split(header.Get("Content-Type"), ";")[0]))
 	status := cmp.Or(w.status, http.StatusOK)
 	encoding := strings.ToLower(header.Get("Content-Encoding"))
@@ -944,7 +944,7 @@ func (w *replyWriter) finishWhole() {
 		w.stopped = true
 		apiErr := w.stopError()
 		encoded, _ := common.Marshal(replyErrorBody(w.c, w.format, apiErr))
-		header := w.ResponseWriter.Header()
+		header := w.Header()
 		header.Set("Content-Type", "application/json; charset=utf-8")
 		header.Set("Content-Length", strconv.Itoa(len(encoded)))
 		w.ResponseWriter.WriteHeader(apiErr.StatusCode)

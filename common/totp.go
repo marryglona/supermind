@@ -88,7 +88,7 @@ func ValidateBackupCode(code string) bool {
 
 	// 检查字符是否合法
 	for _, char := range cleanCode {
-		if !((char >= 'A' && char <= 'Z') || (char >= '0' && char <= '9')) {
+		if (char < 'A' || char > 'Z') && (char < '0' || char > '9') {
 			return false
 		}
 	}

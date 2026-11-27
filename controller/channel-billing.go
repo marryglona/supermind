@@ -542,7 +542,7 @@ func fetchAdvancedCustomBalance(channel *model.Channel) (channelBalanceResult, e
 	if err != nil {
 		return channelBalanceResult{}, sanitizeAdvancedCustomRequestError(err, key, requestURL)
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK {
 		return channelBalanceResult{}, fmt.Errorf("status code: %d", response.StatusCode)
 	}

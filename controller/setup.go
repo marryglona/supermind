@@ -1,7 +1,9 @@
 package controller
 
 import (
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/constant"
@@ -62,8 +64,12 @@ func PostSetup(c *gin.Context) {
 
 	// If root doesn't exist, validate and create admin account
 	if !rootExists {
-		// Validate username length: max 12 characters to align with model.User validation
-		if len(req.Username) > 12 {
+		req.Username = strings.TrimSpace(req.Username)
+		if req.Username == "" {
+			common.ApiErrorT(c, "Please enter an administrator username")
+			return
+		}
+		if utf8.RuneCountInString(req.Username) > 12 {
 			common.ApiErrorT(c, "Username must be {{max}} characters or fewer", map[string]any{"max": 12})
 			return
 		}
@@ -124,7 +130,6 @@ func PostSetup(c *gin.Context) {
 	constant.Setup = true
 
 	setup := model.Setup{
-		Version:       common.Version,
 		InitializedAt: time.Now().Unix(),
 	}
 	err = model.DB.Create(&setup).Error

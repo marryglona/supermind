@@ -21,6 +21,7 @@ import {
   SecureVerificationDialog,
   useSecureVerification,
 } from '@/features/auth/secure-verification'
+import { UserSubscriptionsDialog } from '@/features/subscriptions/components/dialogs/user-subscriptions-dialog'
 import useDialogState from '@/hooks/use-dialog'
 
 import type { User, UsersDialogType } from '../types'
@@ -82,6 +83,14 @@ export function UsersProvider({ children }: { children: React.ReactNode }) {
   return (
     <UsersContext value={value}>
       {children}
+      {open === 'subscriptions' && currentRow && (
+        <UserSubscriptionsDialog
+          open
+          user={currentRow}
+          onOpenChange={(value) => !value && setOpen(null)}
+          onSuccess={triggerRefresh}
+        />
+      )}
       <SecureVerificationDialog {...verification.dialogProps} />
     </UsersContext>
   )

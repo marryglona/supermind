@@ -18,7 +18,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Skeleton } from '@/components/ui/skeleton'
+import { EmptyState } from '@/components/empty-state'
+import { ErrorState } from '@/components/error-state'
+import { LoadingState } from '@/components/loading-state'
 import { cn } from '@/lib/utils'
 
 interface PanelWrapperProps {
@@ -26,6 +28,7 @@ interface PanelWrapperProps {
   description?: ReactNode
   loading?: boolean
   empty?: boolean
+  error?: boolean
   emptyMessage?: string
   height?: string
   className?: string
@@ -41,7 +44,7 @@ function PanelHeader(props: {
 }) {
   const heading = (
     <div className='flex flex-col gap-1'>
-      <div className='text-sm font-semibold'>{props.title}</div>
+      <h3 className='text-sm font-semibold'>{props.title}</h3>
       {props.description != null && (
         <div className='text-muted-foreground text-xs'>{props.description}</div>
       )}
@@ -49,7 +52,7 @@ function PanelHeader(props: {
   )
 
   return (
-    <div className='border-b px-4 py-3 sm:px-5'>
+    <div className='bg-muted/20 border-b p-4 sm:px-5'>
       {props.actions != null ? (
         <div className='flex items-start justify-between gap-2'>
           {heading}
@@ -65,36 +68,32 @@ function PanelHeader(props: {
 export function PanelWrapper(props: PanelWrapperProps) {
   const { t } = useTranslation()
   const resolvedEmptyMessage = props.emptyMessage ?? t('No data available')
-  const height = props.height ?? 'h-64'
   const frameClassName = cn(
-    'overflow-hidden rounded-2xl border bg-card shadow-xs',
+    'min-w-0 overflow-hidden rounded-xl border bg-card',
     props.className
   )
 
+  let body = (
+    <div className={cn('p-4 sm:p-5', props.contentClassName)}>
+      {props.children}
+    </div>
+  )
   if (props.loading) {
-    return (
-      <div className={frameClassName}>
-        <PanelHeader title={props.title} description={props.description} />
-        <div className={cn('p-4 sm:p-5', props.contentClassName)}>
-          <Skeleton className={`w-full ${height}`} />
-        </div>
+    body = (
+      <div role='status'>
+        <LoadingState size='sm' className='min-h-32' />
       </div>
     )
-  }
-
-  if (props.empty) {
-    return (
-      <div className={frameClassName}>
-        <PanelHeader title={props.title} description={props.description} />
-        <div
-          className={cn(
-            'text-muted-foreground flex items-center justify-center px-4 text-sm',
-            height,
-            props.contentClassName
-          )}
-        >
-          {resolvedEmptyMessage}
-        </div>
+  } else if (props.error) {
+    body = (
+      <div role='alert'>
+        <ErrorState title={t('Failed to load')} className='min-h-32' />
+      </div>
+    )
+  } else if (props.empty) {
+    body = (
+      <div role='status'>
+        <EmptyState className='min-h-32' title={resolvedEmptyMessage} />
       </div>
     )
   }
@@ -106,9 +105,7 @@ export function PanelWrapper(props: PanelWrapperProps) {
         description={props.description}
         actions={props.headerActions}
       />
-      <div className={cn('p-4 sm:p-5', props.contentClassName)}>
-        {props.children}
-      </div>
+      {body}
     </div>
   )
 }

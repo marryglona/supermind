@@ -96,7 +96,14 @@ func runClassOf(r rune) runClass {
 // not GPT-4o, GPT-4.1, or GPT-4.5) and GPT-3.5. Every later model, including
 // GPT-5, GPT-6, and the o-series, uses o200k_base.
 func usesCl100k(model string) bool {
-	model = strings.TrimPrefix(model, "ft:")
+	// Ignore provider path segments and fine-tune metadata after the model ID.
+	for part := range strings.SplitSeq(model, "/") {
+		part = strings.TrimPrefix(part, "ft:")
+		if strings.HasPrefix(part, "gpt-") {
+			model, _, _ = strings.Cut(part, ":")
+			break
+		}
+	}
 	return model == "gpt-4" || strings.HasPrefix(model, "gpt-4-") ||
 		strings.HasPrefix(model, "gpt-3.5") || strings.HasPrefix(model, "gpt-35")
 }

@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { zodResolver } from '@hookform/resolvers/zod'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   fireEvent,
   render,
@@ -26,12 +27,16 @@ import {
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
+import { toast } from 'sonner'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
+
+import { api } from '@/lib/api'
 
 import { SettingsPageProvider } from '../../components/settings-page-context'
 import { positiveIntegerSchema } from '../../utils/numeric-field'
 import { GroupRatioForm } from '../group-ratio-form'
+import { RatioSettingsCard } from '../ratio-settings-card'
 
 const defaults = {
   GroupRatio: '{"default":1,"vip":0.8}',
@@ -78,6 +83,46 @@ function Fixture(props: {
 }
 
 describe('group settings workspace', () => {
+  it('shows one confirmation when adding a group saves both its ratio and visibility', async () => {
+    const put = vi
+      .spyOn(api, 'put')
+      .mockResolvedValue({ data: { success: true } })
+    const success = vi.spyOn(toast, 'success')
+    const actions = document.createElement('div')
+    const user = userEvent.setup()
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <SettingsPageProvider actionsContainer={actions}>
+          <RatioSettingsCard
+            visibleTabs={['groups']}
+            groupDefaults={defaults}
+            toolPricesDefault='{}'
+            modelDefaults={{
+              ModelPrice: '{}',
+              ModelRatio: '{}',
+              CacheRatio: '{}',
+              CreateCacheRatio: '{}',
+              CompletionRatio: '{}',
+              ImageRatio: '{}',
+              AudioRatio: '{}',
+              AudioCompletionRatio: '{}',
+              ExposeRatioEnabled: false,
+              BillingMode: '{}',
+              BillingExpr: '{}',
+              PluginBillingExpr: '{}',
+            }}
+          />
+        </SettingsPageProvider>
+      </QueryClientProvider>
+    )
+    await user.click(screen.getByRole('button', { name: 'Add group' }))
+    await user.click(
+      within(actions).getByRole('button', { name: 'Save group settings' })
+    )
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(2))
+    expect(success).toHaveBeenCalledTimes(1)
+  })
+
   it('filters by description and clears search without discarding edits', async () => {
     const user = userEvent.setup()
     render(<Fixture />)
@@ -127,7 +172,9 @@ describe('group settings workspace', () => {
         .map((input) => input.value)
     ).toEqual(['group_2', 'group_1', 'default', 'vip'])
 
-    await user.click(screen.getByRole('button', { name: 'Save group settings' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Save group settings' })
+    )
     await waitFor(() => expect(onSave).toHaveBeenCalled())
     const saved = onSave.mock.calls[0][0]
     expect(JSON.parse(saved.GroupRatio)).toEqual({
@@ -200,7 +247,9 @@ describe('group settings workspace', () => {
     expect(screen.getByRole('button', { name: 'Move vip up' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Move vip down' })).toBeDisabled()
     await user.click(screen.getByRole('tab', { name: 'Pricing groups' }))
-    await user.click(screen.getByRole('button', { name: 'Save group settings' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Save group settings' })
+    )
     await waitFor(() => expect(onSave).toHaveBeenCalled())
     expect(onSave.mock.calls[0]?.[0]).toEqual(
       expect.objectContaining({
@@ -243,7 +292,9 @@ describe('group settings workspace', () => {
     )
     expect(screen.getByText('Not in pricing table')).toBeVisible()
     await user.click(screen.getByRole('tab', { name: 'Pricing groups' }))
-    await user.click(screen.getByRole('button', { name: 'Save group settings' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Save group settings' })
+    )
     await waitFor(() => expect(onSave).toHaveBeenCalled())
     expect(JSON.parse(onSave.mock.calls[0][0].AutoGroups)).toEqual([
       'vip',
@@ -285,7 +336,9 @@ describe('group settings workspace', () => {
       { target: { value: '0' } }
     )
     await user.click(screen.getByRole('tab', { name: 'Pricing groups' }))
-    await user.click(screen.getByRole('button', { name: 'Save group settings' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Save group settings' })
+    )
     await waitFor(() =>
       expect(
         screen.getByRole('tab', { name: 'Auto group order' })

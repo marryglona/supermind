@@ -18,13 +18,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { useQuery } from '@tanstack/react-query'
 import { VChart } from '@visactor/react-vchart'
 import { Users, Loader2 } from 'lucide-react'
-import { useEffect, useMemo, useState, useRef, useCallback } from 'react'
+import { useMemo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { IconBadge } from '@/components/ui/icon-badge'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { useTheme } from '@/context/theme-provider'
 import { getUserQuotaDataByUsers } from '@/features/dashboard/api'
 import {
   TIME_GRANULARITY_OPTIONS,
@@ -41,11 +39,10 @@ import type {
 } from '@/features/dashboard/types'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { getRollingDateRange, type TimeGranularity } from '@/lib/time'
+import { useChartTheme } from '@/lib/use-chart-theme'
 import { VCHART_OPTION } from '@/lib/vchart'
 
-let themeManagerPromise: Promise<
-  (typeof import('@visactor/vchart'))['ThemeManager']
-> | null = null
+import { ChartViewport } from '../ui/chart-viewport'
 
 const USER_CHARTS: {
   value: string
@@ -73,11 +70,7 @@ interface UserChartsProps {
 
 export function UserCharts(props: UserChartsProps) {
   const { t } = useTranslation()
-  const { resolvedTheme } = useTheme()
-  const [themeReady, setThemeReady] = useState(false)
-  const themeManagerRef = useRef<
-    (typeof import('@visactor/vchart'))['ThemeManager'] | null
-  >(null)
+  const { resolvedTheme, themeReady } = useChartTheme()
 
   // The selection is owned by the dashboard parent so it persists across
   // sub-section switches; the rolling window is derived from the chosen range.
@@ -120,23 +113,11 @@ export function UserCharts(props: UserChartsProps) {
     [onFiltersChange, props.filters]
   )
 
-  useEffect(() => {
-    const updateTheme = async () => {
-      setThemeReady(false)
-      if (!themeManagerPromise) {
-        themeManagerPromise = import('@visactor/vchart').then(
-          (m) => m.ThemeManager
-        )
-      }
-      const ThemeManager = await themeManagerPromise
-      themeManagerRef.current = ThemeManager
-      ThemeManager.setCurrentTheme(resolvedTheme === 'dark' ? 'dark' : 'light')
-      setThemeReady(true)
-    }
-    updateTheme()
-  }, [resolvedTheme])
-
-  const { data: userData, isLoading } = useQuery({
+  const {
+    data: userData,
+    isPending,
+    isError,
+  } = useQuery({
     queryKey: ['dashboard', 'user-quota', timeRange],
     queryFn: async () =>
       requireServerSuccess(await getUserQuotaDataByUsers(timeRange)),
@@ -146,24 +127,19 @@ export function UserCharts(props: UserChartsProps) {
 
   const chartData = useMemo(
     () =>
-      processUserChartData(
-        isLoading ? [] : (userData ?? []),
-        timeGranularity,
-        t,
-        topUserLimit
-      ),
-    [userData, isLoading, timeGranularity, t, topUserLimit]
+      processUserChartData(userData ?? [], timeGranularity, t, topUserLimit),
+    [userData, timeGranularity, t, topUserLimit]
   )
 
   return (
     <div className='space-y-3'>
-      <div className='flex items-center gap-1.5 overflow-x-auto pb-1 sm:gap-2'>
+      <div className='flex flex-wrap items-center gap-2'>
         <Tabs
           value={String(selectedRange)}
           onValueChange={(value) => handleRangeChange(Number(value))}
           className='shrink-0'
         >
-          <TabsList>
+          <TabsList aria-label={t('Time range')}>
             {TIME_RANGE_PRESETS.map((preset) => (
               <TabsTrigger
                 key={preset.days}
@@ -183,7 +159,7 @@ export function UserCharts(props: UserChartsProps) {
           }
           className='shrink-0'
         >
-          <TabsList>
+          <TabsList aria-label={t('Time Granularity')}>
             {TIME_GRANULARITY_OPTIONS.map((opt) => (
               <TabsTrigger
                 key={opt.value}
@@ -199,9 +175,12 @@ export function UserCharts(props: UserChartsProps) {
         <Tabs
           value={String(topUserLimit)}
           onValueChange={(value) => handleTopUserLimitChange(Number(value))}
-          className='shrink-0'
+          className='max-w-full'
         >
-          <TabsList>
+          <TabsList
+            aria-label={t('Top Users')}
+            className='max-w-full flex-wrap group-data-horizontal/tabs:h-auto'
+          >
             <span className='text-muted-foreground px-2 text-xs font-medium whitespace-nowrap'>
               {t('Top Users')}
             </span>
@@ -217,45 +196,45 @@ export function UserCharts(props: UserChartsProps) {
           </TabsList>
         </Tabs>
 
-        {isLoading && (
+        {isPending && (
           <Loader2 className='text-muted-foreground size-4 animate-spin' />
         )}
       </div>
 
-      <div className='grid gap-3'>
+      <div className='grid min-w-0 gap-4 2xl:grid-cols-2'>
         {USER_CHARTS.map((chart) => {
           const spec = chartData[chart.specKey]
 
           return (
             <div
               key={chart.value}
-              className='overflow-hidden rounded-lg border'
+              className='bg-card min-w-0 overflow-hidden rounded-xl border'
             >
               <div className='flex w-full items-center gap-2 border-b px-3 py-2 sm:px-5 sm:py-3'>
-                <IconBadge tone='info' size='sm'>
+                <IconBadge tone='primary' size='sm'>
                   <Users />
                 </IconBadge>
-                <div className='text-sm font-semibold'>{t(chart.labelKey)}</div>
+                <h3 className='text-sm font-semibold'>{t(chart.labelKey)}</h3>
               </div>
 
-              <div className='h-[300px] p-1.5 sm:h-96 sm:p-2'>
-                {isLoading ? (
-                  <Skeleton className='h-full w-full' />
-                ) : (
-                  themeReady &&
-                  spec && (
-                    <VChart
-                      key={`user-${chart.value}-${topUserLimit}-${resolvedTheme}`}
-                      spec={{
-                        ...spec,
-                        theme: resolvedTheme === 'dark' ? 'dark' : 'light',
-                        background: 'transparent',
-                      }}
-                      option={VCHART_OPTION}
-                    />
-                  )
+              <ChartViewport
+                label={t(chart.labelKey)}
+                loading={isPending || !themeReady}
+                empty={!userData?.length}
+                error={isError}
+              >
+                {themeReady && spec && (
+                  <VChart
+                    key={`user-${chart.value}-${topUserLimit}-${resolvedTheme}`}
+                    spec={{
+                      ...spec,
+                      theme: resolvedTheme === 'dark' ? 'dark' : 'light',
+                      background: 'transparent',
+                    }}
+                    option={VCHART_OPTION}
+                  />
                 )}
-              </div>
+              </ChartViewport>
             </div>
           )
         })}

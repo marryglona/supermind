@@ -21,10 +21,7 @@ import (
 
 var commonGroupCol string
 var commonKeyCol string
-var commonTrueVal string
-var commonFalseVal string
 
-var logKeyCol string
 var logGroupCol string
 
 // jsonScanBytes 归一化 json 列的驱动返回值:不同驱动/协议模式下同一列可能
@@ -45,21 +42,15 @@ func initCol() {
 	if common.UsingMainDatabase(common.DatabaseTypePostgreSQL) {
 		commonGroupCol = `"group"`
 		commonKeyCol = `"key"`
-		commonTrueVal = "true"
-		commonFalseVal = "false"
 	} else {
 		commonGroupCol = "`group`"
 		commonKeyCol = "`key`"
-		commonTrueVal = "1"
-		commonFalseVal = "0"
 	}
 	switch common.LogDatabaseType() {
 	case common.DatabaseTypePostgreSQL:
 		logGroupCol = `"group"`
-		logKeyCol = `"key"`
 	default:
 		logGroupCol = "`group`"
-		logKeyCol = "`key`"
 	}
 }
 
@@ -75,7 +66,6 @@ func CheckSetup() {
 			common.SysLog(common.LogText("system is not initialized, but root user exists"))
 			// Create setup record
 			newSetup := Setup{
-				Version:       common.Version,
 				InitializedAt: time.Now().Unix(),
 			}
 			err := DB.Create(&newSetup).Error
@@ -197,9 +187,6 @@ func InitDB() (err error) {
 			}
 			return nil
 		}
-		if common.UsingMainDatabase(common.DatabaseTypeMySQL) {
-			//_, _ = sqlDB.Exec("ALTER TABLE channels MODIFY model_mapping TEXT;") // TODO: delete this line when most users have upgraded
-		}
 		common.SysLog(common.LogText("database migration started"))
 		err = migrateDB()
 		return err
@@ -307,13 +294,15 @@ func migrateDB() error {
 		return err
 	}
 	// Migrate price_amount column from float/double to decimal for existing tables
-	migrateSubscriptionPlanPriceAmount()
+	if err := migrateSubscriptionPlanPriceAmount(); err != nil {
+		return err
+	}
 	// Migrate model_limits column from varchar to text for existing tables
 	if err := migrateTokenModelLimitsToText(); err != nil {
 		return err
 	}
 	if err := migrateOptionPrimaryKey(DB); err != nil {
-		common.SysError(common.LogText("failed to migrate options primary key: %s", err.Error()))
+		return fmt.Errorf("migrate options primary key: %w", err)
 	}
 
 	err := DB.AutoMigrate(
@@ -353,6 +342,9 @@ func migrateDB() error {
 	)
 	if err != nil {
 		return err
+	}
+	if err := dropLegacySetupVersion(DB, DB.NamingStrategy.TableName("Setup")); err != nil {
+		return fmt.Errorf("drop legacy setups.version: %w", err)
 	}
 	if err := InitializeUserAuthVersions(); err != nil {
 		return err
@@ -583,7 +575,7 @@ func migrateTokenModelLimitsToText() error {
 		if err := DB.Raw(`SELECT data_type FROM information_schema.columns
 			WHERE table_schema = current_schema() AND table_name = ? AND column_name = ?`,
 			tableName, columnName).Scan(&dataType).Error; err != nil {
-			common.SysLog(common.LogText("Warning: failed to query metadata for %s.%s: %v", tableName, columnName, err))
+			return fmt.Errorf("inspect %s.%s metadata: %w", tableName, columnName, err)
 		} else if dataType == "text" {
 			return nil
 		}
@@ -593,7 +585,7 @@ func migrateTokenModelLimitsToText() error {
 		if err := DB.Raw(`SELECT COLUMN_TYPE FROM information_schema.columns
 				WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?`,
 			tableName, columnName).Scan(&columnType).Error; err != nil {
-			common.SysLog(common.LogText("Warning: failed to query metadata for %s.%s: %v", tableName, columnName, err))
+			return fmt.Errorf("inspect %s.%s metadata: %w", tableName, columnName, err)
 		} else if strings.ToLower(columnType) == "text" {
 			return nil
 		}
@@ -613,11 +605,11 @@ func migrateTokenModelLimitsToText() error {
 
 // migrateSubscriptionPlanPriceAmount migrates price_amount column from float/double to decimal(10,6)
 // This is safe to run multiple times - it checks the column type first
-func migrateSubscriptionPlanPriceAmount() {
+func migrateSubscriptionPlanPriceAmount() error {
 	// SQLite doesn't support ALTER COLUMN, and its type affinity handles this automatically
 	// Skip early to avoid GORM parsing the existing table DDL which may cause issues
 	if common.UsingMainDatabase(common.DatabaseTypeSQLite) {
-		return
+		return nil
 	}
 
 	tableName := "subscription_plans"
@@ -625,12 +617,12 @@ func migrateSubscriptionPlanPriceAmount() {
 
 	// Check if table exists first
 	if !DB.Migrator().HasTable(tableName) {
-		return
+		return nil
 	}
 
 	// Check if column exists
 	if !DB.Migrator().HasColumn(&SubscriptionPlan{}, columnName) {
-		return
+		return nil
 	}
 
 	var alterSQL string
@@ -640,9 +632,9 @@ func migrateSubscriptionPlanPriceAmount() {
 		if err := DB.Raw(`SELECT data_type FROM information_schema.columns
 			WHERE table_schema = current_schema() AND table_name = ? AND column_name = ?`,
 			tableName, columnName).Scan(&dataType).Error; err != nil {
-			common.SysLog(common.LogText("Warning: failed to query metadata for %s.%s: %v", tableName, columnName, err))
+			return fmt.Errorf("inspect %s.%s metadata: %w", tableName, columnName, err)
 		} else if dataType == "numeric" {
-			return // Already decimal/numeric
+			return nil
 		}
 		alterSQL = fmt.Sprintf(`ALTER TABLE %s ALTER COLUMN %s TYPE decimal(10,6) USING %s::decimal(10,6)`,
 			tableName, columnName, columnName)
@@ -650,25 +642,25 @@ func migrateSubscriptionPlanPriceAmount() {
 		// MySQL: Check if already decimal
 		var columnType string
 		if err := DB.Raw(`SELECT COLUMN_TYPE FROM information_schema.columns
-				WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?`,
+			WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?`,
 			tableName, columnName).Scan(&columnType).Error; err != nil {
-			common.SysLog(common.LogText("Warning: failed to query metadata for %s.%s: %v", tableName, columnName, err))
+			return fmt.Errorf("inspect %s.%s metadata: %w", tableName, columnName, err)
 		} else if strings.HasPrefix(strings.ToLower(columnType), "decimal") {
-			return // Already decimal
+			return nil
 		}
 		alterSQL = fmt.Sprintf("ALTER TABLE %s MODIFY COLUMN %s decimal(10,6) NOT NULL DEFAULT 0",
 			tableName, columnName)
 	} else {
-		return
+		return nil
 	}
 
 	if alterSQL != "" {
 		if err := DB.Exec(alterSQL).Error; err != nil {
-			common.SysLog(common.LogText("Warning: failed to migrate %s.%s to decimal: %v", tableName, columnName, err))
-		} else {
-			common.SysLog(common.LogText("Successfully migrated %s.%s to decimal(10,6)", tableName, columnName))
+			return fmt.Errorf("failed to migrate %s.%s to decimal: %w", tableName, columnName, err)
 		}
+		common.SysLog(common.LogText("Successfully migrated %s.%s to decimal(10,6)", tableName, columnName))
 	}
+	return nil
 }
 
 func closeDB(db *gorm.DB) error {
@@ -700,7 +692,7 @@ func checkMySQLChineseSupport(db *gorm.DB) error {
 	var schemaCharset, schemaCollation string
 	err := db.Raw("SELECT DEFAULT_CHARACTER_SET_NAME, DEFAULT_COLLATION_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = DATABASE()").Row().Scan(&schemaCharset, &schemaCollation)
 	if err != nil {
-		return fmt.Errorf("Failed to read schema default charset/collation: %v", err)
+		return fmt.Errorf("failed to read schema default charset/collation: %v", err)
 	}
 
 	toLower := func(s string) string { return strings.ToLower(s) }
@@ -732,7 +724,7 @@ func checkMySQLChineseSupport(db *gorm.DB) error {
 
 	// 1) 当前库默认值必须支持中文
 	if !isChineseCapable(schemaCharset, schemaCollation) {
-		return fmt.Errorf("Schema default charset/collation is not Chinese-capable: schema(%s/%s). Please set to utf8mb4/utf8/gbk/big5/gb18030",
+		return fmt.Errorf("schema default charset/collation is not Chinese-capable: schema(%s/%s). Please set to utf8mb4/utf8/gbk/big5/gb18030",
 			schemaCharset, schemaCollation)
 	}
 
@@ -743,7 +735,7 @@ func checkMySQLChineseSupport(db *gorm.DB) error {
 	}
 	var tables []tableInfo
 	if err := db.Raw("SELECT TABLE_NAME, TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'").Scan(&tables).Error; err != nil {
-		return fmt.Errorf("Failed to read table collations: %v", err)
+		return fmt.Errorf("failed to read table collations: %v", err)
 	}
 
 	var badTables []string
@@ -775,7 +767,7 @@ func checkMySQLChineseSupport(db *gorm.DB) error {
 			shown = shown[:maxShow]
 		}
 		return fmt.Errorf(
-			"Found tables not Chinese-capable. Please fix their collation/charset. Examples (showing up to %d): %v",
+			"found tables not Chinese-capable. Please fix their collation/charset. Examples (showing up to %d): %v",
 			maxShow, shown,
 		)
 	}

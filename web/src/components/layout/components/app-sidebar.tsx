@@ -17,13 +17,20 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 
-import { Sidebar, SidebarContent, SidebarRail } from '@/components/ui/sidebar'
+import { Search } from '@/components/search'
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarHeader,
+  SidebarRail,
+} from '@/components/ui/sidebar'
 import { useLayout } from '@/context/layout-provider'
 import { useSidebarView } from '@/hooks/use-sidebar-view'
 import { MOTION_TRANSITION, MOTION_VARIANTS } from '@/lib/motion'
 
 import { NavGroup } from './nav-group'
 import { SidebarViewHeader } from './sidebar-view-header'
+import { SystemBrand } from './system-brand'
 
 /**
  * Application sidebar.
@@ -49,9 +56,16 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible={collapsible} variant={variant}>
-      {view && <SidebarViewHeader view={view} />}
+      {view ? (
+        <SidebarViewHeader view={view} />
+      ) : (
+        <SidebarHeader className='border-sidebar-border/70 gap-3 border-b px-2.5 py-2.5'>
+          <SystemBrand />
+          <Search className='bg-sidebar-accent/40 hover:bg-sidebar-accent border-sidebar-border/70 hidden min-w-0 md:flex group-data-[collapsible=icon]:md:w-8 group-data-[collapsible=icon]:md:px-2 group-data-[collapsible=icon]:md:[&>span]:hidden' />
+        </SidebarHeader>
+      )}
 
-      <SidebarContent className='py-2'>
+      <SidebarContent className='py-1.5'>
         <AnimatePresence mode='wait' initial={false}>
           <motion.div
             key={key}

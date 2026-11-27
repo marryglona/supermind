@@ -4,14 +4,17 @@
 # sudo systemctl enable supermind
 # sudo systemctl status supermind
 [Unit]
-Description=One API Service
-After=network.target
+Description=SuperMind API gateway
+After=network-online.target
+Wants=network-online.target
 
 [Service]
-User=ubuntu  # 注意修改用户名
-WorkingDirectory=/path/to/supermind  # 注意修改路径
-ExecStart=/path/to/supermind/supermind --port 3000 --log-dir /path/to/supermind/logs  # 注意修改路径和端口号
-Restart=always
+DynamicUser=yes
+StateDirectory=supermind
+WorkingDirectory=/var/lib/supermind
+EnvironmentFile=-/etc/supermind/supermind.env
+ExecStart=/usr/local/bin/supermind --log-dir /var/lib/supermind/logs
+Restart=on-failure
 RestartSec=5
 
 [Install]

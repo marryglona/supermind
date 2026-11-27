@@ -119,5 +119,10 @@ func decodeSystemInstanceInfo(data string) any {
 	if err := common.UnmarshalJsonStr(data, &value); err != nil {
 		return data
 	}
+	// Older nodes may still have a stored heartbeat with the retired runtime field.
+	if info, ok := value.(map[string]any); ok {
+		runtime, _ := info["runtime"].(map[string]any)
+		delete(runtime, "version")
+	}
 	return value
 }

@@ -269,14 +269,15 @@ func (a *Adaptor) GetRequestURL(info *relaycommon.RelayInfo) (string, error) {
 func (a *Adaptor) SetupRequestHeader(c *gin.Context, req *http.Header, info *relaycommon.RelayInfo) error {
 	channel.SetupApiRequestHeader(info, c, req)
 
-	if info.RelayMode == constant.RelayModeAudioSpeech {
+	switch info.RelayMode {
+	case constant.RelayModeAudioSpeech:
 		parts := strings.Split(info.ApiKey, "|")
 		if len(parts) == 2 {
 			req.Set("Authorization", "Bearer;"+parts[1])
 		}
 		req.Set("Content-Type", "application/json")
 		return nil
-	} else if info.RelayMode == constant.RelayModeImagesEdits {
+	case constant.RelayModeImagesEdits:
 		req.Set("Content-Type", gin.MIMEJSON)
 	}
 

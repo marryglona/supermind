@@ -76,7 +76,7 @@ func sendResendEmail(apiKey, from, subject, receiver, content string) error {
 		SysError(LogText("Resend request failed: error=%q", err))
 		return NewMessage("Resend request failed")
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		// The reason (unverified domain, invalid key, quota) goes to the server
 		// log only, because the error may reach whoever asked for the email.

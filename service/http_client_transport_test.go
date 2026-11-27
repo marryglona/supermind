@@ -333,12 +333,12 @@ func TestChannelTLSInsecureSkipVerifyAcceptsUntrustedUpstream(t *testing.T) {
 			w.WriteHeader(http.StatusBadGateway)
 			return
 		}
-		defer target.Close()
+		defer func() { _ = target.Close() }()
 		conn, _, err := http.NewResponseController(w).Hijack()
 		if err != nil {
 			return
 		}
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 		_, _ = conn.Write([]byte("HTTP/1.1 200 Connection Established\r\n\r\n"))
 		go func() { _, _ = io.Copy(target, conn) }()
 		_, _ = io.Copy(conn, target)
@@ -581,7 +581,7 @@ func TestNormalizeHTTPTransportPolicyClampsWithoutPanic(t *testing.T) {
 // serveHTTP2ProbePeer can withhold PING acknowledgements without sending FIN or
 // RST, reproducing an upstream connection silently lost by an intermediary.
 func serveHTTP2ProbePeer(conn net.Conn, acknowledge bool, pings *atomic.Int32) error {
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	if err := conn.SetDeadline(time.Now().Add(10 * time.Second)); err != nil {
 		return err
 	}

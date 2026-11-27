@@ -162,7 +162,8 @@ it.each([
         <AuditLogViewer scope='self' />
       </QueryClientProvider>
     )
-    const cell = await screen.findByRole('cell', { name: new RegExp(headline) })
+    await screen.findByText(headline)
+    const cell = screen.getByRole('cell', { name: new RegExp(headline) })
     expect(cell).toHaveTextContent(headline)
     if ('id' in params || 'target_user_id' in params) {
       expect(cell).toHaveTextContent('(ID: 11)')
@@ -357,7 +358,8 @@ it.each([
         </QueryClientProvider>
       </I18nextProvider>
     )
-    expect(await screen.findByRole('cell', { name: single })).toBeVisible()
+    await screen.findByText(single)
+    expect(screen.getByRole('cell', { name: single })).toBeVisible()
     expect(screen.getByRole('cell', { name: batch })).toBeVisible()
     expect(
       screen.queryByRole('cell', { name: 'channel.status_update' })
@@ -442,7 +444,9 @@ it('filters own access history by result, generation and time and resets paginat
     })
   )
   expect(screen.queryByLabelText('Username')).not.toBeInTheDocument()
-  expect(screen.getByRole('table').style.minWidth).toMatch(/max\(100%, \d+px\)/)
+  const table = screen.getByRole('table')
+  expect(table.style.minWidth).toBe('')
+  expect(table.querySelector('colgroup col')).not.toBeNull()
 })
 
 it('opens on the current token when asked and resets back to it', async () => {
@@ -548,7 +552,7 @@ it('changing rows per page resets pagination and sends the selected page size', 
       params: expect.objectContaining({ p: 2 }),
     })
   )
-  await user.click(screen.getByRole('combobox', { name: '' }))
+  await user.click(screen.getByRole('combobox', { name: 'Rows per page' }))
   await user.click(await screen.findByRole('option', { name: '50' }))
   await waitFor(() =>
     expect(get).toHaveBeenLastCalledWith('/api/audit/self', {

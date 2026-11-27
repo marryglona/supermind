@@ -119,11 +119,6 @@ func (a *Adaptor) ConvertImageRequest(c *gin.Context, info *relaycommon.RelayInf
 			imageSize = "2K"
 		case "2K":
 			imageSize = "2K"
-		case "standard", "medium", "low", "auto", "1K":
-			imageSize = "1K"
-		default:
-			// unknown quality value, default to 1K
-			imageSize = "1K"
 		}
 		geminiRequest.Parameters.ImageSize = imageSize
 	}

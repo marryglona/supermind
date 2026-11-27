@@ -736,7 +736,8 @@ async function renderAdjustmentSync(
     currency: {
       ...DEFAULT_CURRENCY_CONFIG,
       quotaDisplayType: 'CUSTOM',
-      usdExchangeRate: 7,
+      customCurrencySymbol: '¥',
+      customCurrencyExchangeRate: 7,
     },
   })
   vi.spyOn(api, 'get').mockImplementation(async (url) => ({
@@ -870,12 +871,13 @@ it('applies bulk changes only to existing selections, allows row overrides and s
       currency: {
         ...DEFAULT_CURRENCY_CONFIG,
         quotaDisplayType: 'CUSTOM',
-        usdExchangeRate: 8,
+        customCurrencySymbol: '¥',
+        customCurrencyExchangeRate: 8,
       },
     })
   )
   expect(
-    within(dialog).getByText('Current exchange rate: 1 USD = 7 CNY')
+    within(dialog).getByText('Current exchange rate: 1 USD = 7 ¥')
   ).toBeVisible()
   await user.click(
     within(dialog).getByRole('button', { name: 'Confirm Changes' })
@@ -1047,7 +1049,7 @@ it('blocks unsupported expressions until restored and disables conversion for in
       currency: {
         ...DEFAULT_CURRENCY_CONFIG,
         quotaDisplayType: 'CUSTOM',
-        usdExchangeRate: 0,
+        customCurrencyExchangeRate: 0,
       },
     })
   )
@@ -1252,7 +1254,7 @@ it('disables both batch shortcuts when the configured exchange rate becomes inva
       currency: {
         ...DEFAULT_CURRENCY_CONFIG,
         quotaDisplayType: 'CUSTOM',
-        usdExchangeRate: 0,
+        customCurrencyExchangeRate: 0,
       },
     })
   )

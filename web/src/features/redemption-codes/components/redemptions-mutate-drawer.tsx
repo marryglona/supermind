@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { DateTimePicker } from '@/components/datetime-picker'
+import { DraftNumberInput } from '@/components/draft-number-input'
 import {
   SideDrawerSection,
   sideDrawerContentClassName,
@@ -314,16 +315,11 @@ export function RedemptionsMutateDrawer({
                       <FormItem>
                         <FormLabel>{quotaLabel}</FormLabel>
                         <FormControl>
-                          <Input
+                          <DraftNumberInput
                             {...field}
-                            type='number'
                             step={quotaStep}
                             placeholder={quotaPlaceholder}
-                            onChange={(e) =>
-                              field.onChange(
-                                Number.parseFloat(e.target.value) || 0
-                              )
-                            }
+                            onValueChange={field.onChange}
                           />
                         </FormControl>
                         <FormDescription>
@@ -403,17 +399,13 @@ export function RedemptionsMutateDrawer({
                         <FormItem>
                           <FormLabel>{t('Quantity')}</FormLabel>
                           <FormControl>
-                            <Input
+                            <DraftNumberInput
                               {...field}
-                              type='number'
                               min='1'
                               max='100'
                               placeholder={t('Number of codes to create')}
-                              onChange={(e) =>
-                                field.onChange(
-                                  Number.parseInt(e.target.value, 10) || 1
-                                )
-                              }
+                              emptyValue={1}
+                              onValueChange={field.onChange}
                             />
                           </FormControl>
                           <FormDescription>

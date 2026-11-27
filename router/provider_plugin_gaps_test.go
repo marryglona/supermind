@@ -210,7 +210,7 @@ func newWebSocketVendor(t *testing.T) *webSocketVendor {
 		if err != nil {
 			return
 		}
-		defer session.Close()
+		defer func() { _ = session.Close() }()
 		_ = session.SetReadDeadline(time.Now().Add(10 * time.Second))
 		vendor.protocol = session.Subprotocol()
 		// receive records the next message and reports whether the session

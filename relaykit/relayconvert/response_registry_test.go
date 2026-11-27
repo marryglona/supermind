@@ -11,6 +11,27 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestClaudeToolDeltaRequiresPartialJSON(t *testing.T) {
+	chunk := &dto.ClaudeResponse{Type: "content_block_delta", Delta: &dto.ClaudeMediaMessage{Type: "input_json_delta"}}
+	_, err := ConvertStreamResponse(t.Context(), nil, types.RelayFormatOpenAI, chunk)
+	require.ErrorContains(t, err, "partial JSON")
+	assert.Nil(t, StreamResponseClaude2OpenAI(chunk))
+	assert.Nil(t, StreamResponseClaude2OpenAI(nil))
+}
+
+func TestClaudeResponseKeepsAllThinkingBlocks(t *testing.T) {
+	a, b, c, text := "first", " second", " third", "answer"
+	response := &dto.ClaudeResponse{Content: []dto.ClaudeMediaMessage{
+		{Type: "thinking", Thinking: &a}, {Type: "thinking", Thinking: &b},
+		{Type: "text", Text: &text}, {Type: "thinking", Thinking: &c},
+	}}
+	result, err := ConvertResponse(t.Context(), nil, types.RelayFormatOpenAI, response)
+	require.NoError(t, err)
+	choice := result.Value.(*dto.OpenAITextResponse).Choices[0]
+	require.NotNil(t, choice.ReasoningContent)
+	assert.Equal(t, "first second third", *choice.ReasoningContent)
+}
+
 func TestLookupBuiltinResponseConverters(t *testing.T) {
 	tests := []struct {
 		lookupID       string

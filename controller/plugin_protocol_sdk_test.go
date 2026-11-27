@@ -118,7 +118,7 @@ func TestTaskPluginResponsesStreamDecodesWithOfficialGoSDK(t *testing.T) {
 			OfString: openai.String("create a video"),
 		},
 	})
-	defer stream.Close()
+	defer func() { _ = stream.Close() }()
 	eventTypes := make([]string, 0, 8)
 	sequenceNumbers := make([]int64, 0, 8)
 	var completedText string
@@ -192,7 +192,7 @@ func TestBuiltInKlingResponsesStreamDecodesWithOfficialGoSDK(t *testing.T) {
 			OfString: openai.String("camera orbit"),
 		},
 	})
-	defer stream.Close()
+	defer func() { _ = stream.Close() }()
 	eventTypes := make([]string, 0, 8)
 	sequenceNumbers := make([]int64, 0, 8)
 	var completedText string

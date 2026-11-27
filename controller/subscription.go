@@ -45,19 +45,26 @@ func GetSubscriptionPlans(c *gin.Context) {
 
 func GetSubscriptionSelf(c *gin.Context) {
 	userId := c.GetInt("id")
-	settingMap, _ := model.GetUserSetting(userId, false)
+	settingMap, err := model.GetUserSetting(userId, false)
+	if err != nil {
+		common.ApiErrorT(c, "Database error, please contact the administrator")
+		return
+	}
 	pref := common.NormalizeBillingPreference(settingMap.BillingPreference)
 
 	// Get all subscriptions (including expired)
 	allSubscriptions, err := model.GetAllUserSubscriptions(userId)
 	if err != nil {
-		allSubscriptions = []model.SubscriptionSummary{}
+		common.ApiErrorT(c, "Database error, please contact the administrator")
+		return
 	}
 
-	// Get active subscriptions for backward compatibility
-	activeSubscriptions, err := model.GetAllActiveUserSubscriptions(userId)
-	if err != nil {
-		activeSubscriptions = []model.SubscriptionSummary{}
+	activeSubscriptions := make([]model.SubscriptionSummary, 0)
+	now := common.GetTimestamp()
+	for _, summary := range allSubscriptions {
+		if sub := summary.Subscription; sub.Status == "active" && sub.EndTime > now {
+			activeSubscriptions = append(activeSubscriptions, summary)
+		}
 	}
 
 	common.ApiSuccess(c, gin.H{
@@ -129,6 +136,7 @@ type AdminUpsertSubscriptionPlanRequest struct {
 
 func AdminCreateSubscriptionPlan(c *gin.Context) {
 	var req AdminUpsertSubscriptionPlanRequest
+	req.Plan.Enabled = true
 	if err := c.ShouldBindJSON(&req); err != nil {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
@@ -189,7 +197,15 @@ func AdminCreateSubscriptionPlan(c *gin.Context) {
 		common.ApiErrorT(c, "Custom reset cycle must be greater than 0 seconds")
 		return
 	}
-	err := model.DB.Create(&req.Plan).Error
+	enabled := req.Plan.Enabled
+	err := model.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&req.Plan).Error; err != nil || enabled {
+			return err
+		}
+		// Create applies the column's default (true) to a zero bool. Keep
+		// explicitly disabled plans out of the catalog from the first commit.
+		return tx.Model(&req.Plan).UpdateColumn("enabled", false).Error
+	})
 	if err != nil {
 		common.ApiError(c, err)
 		return

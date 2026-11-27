@@ -62,9 +62,12 @@ import { cn } from '@/lib/utils'
 
 import type { PaymentMethod, TopupInfo } from '../types'
 
+const PLAN_PREVIEW_COUNT = 3
+const planGrid =
+  'grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-3'
+
 interface SubscriptionPlansCardProps {
   topupInfo: TopupInfo | null
-  onAvailabilityChange?: (available: boolean) => void
   userQuota?: number
   onPurchaseSuccess?: () => void | Promise<void>
 }
@@ -95,13 +98,14 @@ function getBillingPreferenceLabel(
 
 export function SubscriptionPlansCard({
   topupInfo,
-  onAvailabilityChange,
   userQuota,
   onPurchaseSuccess,
 }: SubscriptionPlansCardProps) {
   const { t } = useTranslation()
 
   const [plans, setPlans] = useState<PlanRecord[]>([])
+  const [showAllPlans, setShowAllPlans] = useState(false)
+  const visiblePlans = showAllPlans ? plans : plans.slice(0, PLAN_PREVIEW_COUNT)
   const [activeSubscriptions, setActiveSubscriptions] = useState<
     UserSubscriptionRecord[]
   >([])
@@ -191,7 +195,6 @@ export function SubscriptionPlansCard({
 
   const hasActive = activeSubscriptions.length > 0
   const hasAny = allSubscriptions.length > 0
-  const isAvailable = loading || plans.length > 0 || hasAny
   const disablePref = !hasActive
   const isSubPref =
     billingPreference === 'subscription_first' ||
@@ -206,10 +209,6 @@ export function SubscriptionPlansCard({
     }
     return map
   }, [allSubscriptions])
-
-  useEffect(() => {
-    onAvailabilityChange?.(isAvailable)
-  }, [isAvailable, onAvailabilityChange])
 
   const planTitleMap = useMemo(() => {
     const map = new Map<number, string>()
@@ -243,7 +242,7 @@ export function SubscriptionPlansCard({
         </CardHeader>
         <CardContent className='space-y-4 p-3 sm:p-5'>
           <Skeleton className='h-20 w-full' />
-          <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3'>
+          <div className={planGrid}>
             {['first', 'second', 'third'].map((key) => (
               <Skeleton key={key} className='h-48 w-full' />
             ))}
@@ -523,8 +522,8 @@ export function SubscriptionPlansCard({
 
         {/* Available plans grid */}
         {plans.length > 0 ? (
-          <div className='grid grid-cols-1 gap-3 2xl:grid-cols-2 2xl:gap-4'>
-            {plans.map((p, index) => {
+          <div className={planGrid} id='wallet-plan-list'>
+            {visiblePlans.map((p, index) => {
               const plan = p?.plan
               if (!plan) return null
               const totalAmount = Number(plan.total_amount || 0)
@@ -552,16 +551,19 @@ export function SubscriptionPlansCard({
                 <Card
                   key={plan.id}
                   data-card-hover='false'
-                  className={cn(isPopular && 'border-primary/70 shadow-sm')}
+                  className={cn(
+                    'min-w-0 gap-0 py-0',
+                    isPopular && 'border-primary/70 shadow-sm'
+                  )}
                 >
                   <CardContent className='flex h-full flex-col p-3.5 sm:p-4'>
-                    <div className='mb-2 flex items-start justify-between gap-3'>
+                    <div className='mb-2 flex flex-wrap items-start justify-between gap-2'>
                       <div className='min-w-0'>
-                        <h4 className='truncate font-semibold'>
+                        <h4 className='font-semibold wrap-anywhere'>
                           {plan.title || t('Subscription Plans')}
                         </h4>
                         {plan.subtitle && (
-                          <p className='text-muted-foreground truncate text-xs'>
+                          <p className='text-muted-foreground text-xs wrap-anywhere'>
                             {plan.subtitle}
                           </p>
                         )}
@@ -591,7 +593,7 @@ export function SubscriptionPlansCard({
                           className='text-muted-foreground flex items-center gap-2 text-xs'
                         >
                           <Check className='text-primary h-3 w-3 shrink-0' />
-                          <span>{label}</span>
+                          <span className='min-w-0 wrap-anywhere'>{label}</span>
                         </div>
                       ))}
                     </div>
@@ -630,6 +632,18 @@ export function SubscriptionPlansCard({
           <p className='text-muted-foreground py-4 text-center text-sm'>
             {t('No plans available')}
           </p>
+        )}
+        {plans.length > PLAN_PREVIEW_COUNT && (
+          <Button
+            variant='outline'
+            aria-expanded={showAllPlans}
+            aria-controls='wallet-plan-list'
+            onClick={() => setShowAllPlans(!showAllPlans)}
+          >
+            {showAllPlans
+              ? t('Show fewer plans')
+              : t('Show all plans ({{count}})', { count: plans.length })}
+          </Button>
         )}
       </TitledCard>
 

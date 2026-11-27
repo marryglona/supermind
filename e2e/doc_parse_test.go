@@ -11,12 +11,12 @@ import (
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/constant"
 	"github.com/SuperMind/supermind/controller"
-	"github.com/SuperMind/supermind/relaykit/dto"
 	"github.com/SuperMind/supermind/middleware"
 	"github.com/SuperMind/supermind/model"
 	"github.com/SuperMind/supermind/pkg/jsplugin"
 	"github.com/SuperMind/supermind/relay"
 	relaycommon "github.com/SuperMind/supermind/relay/common"
+	"github.com/SuperMind/supermind/relaykit/dto"
 	"github.com/SuperMind/supermind/service"
 	"github.com/SuperMind/supermind/setting/system_setting"
 	"github.com/gin-gonic/gin"
@@ -43,7 +43,7 @@ func TestDocumentPluginRunsGenericBatchArtifactChain(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, database.AutoMigrate(&model.TaskPlugin{}, &model.Channel{}, &model.Task{}))
 	model.DB = database
-	t.Cleanup(func() { model.DB = originalDB; jsplugin.DefaultRegistry.Unregister("doc-parse") })
+	t.Cleanup(func() { model.DB = originalDB; _ = jsplugin.DefaultRegistry.Unregister("doc-parse") })
 
 	source := docParsePluginSource
 	uploadBody, err := common.Marshal(map[string]any{"source": source, "remark": "phase 4 acceptance"})

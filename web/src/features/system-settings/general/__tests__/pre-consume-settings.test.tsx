@@ -43,6 +43,7 @@ function Fixture() {
             QuotaForNewUser: 0,
             QuotaForInviter: 0,
             QuotaForInvitee: 0,
+            general_setting: { show_wallet_referrals: true },
             TopUpLink: '',
             quota_setting: {
               enable_free_model_pre_consume: true,
@@ -76,6 +77,24 @@ async function renderSettings() {
 
 beforeEach(() => {
   vi.spyOn(api, 'put').mockResolvedValue({ data: { success: true } })
+})
+
+test('hiding wallet referrals saves only the display option', async () => {
+  const user = userEvent.setup()
+  await renderSettings()
+  const toggle = screen.getByRole('switch', {
+    name: 'Show referrals in the wallet',
+  })
+  expect(toggle).toBeChecked()
+  await user.click(toggle)
+  await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await waitFor(() =>
+    expect(api.put).toHaveBeenCalledWith('/api/option/', {
+      key: 'general_setting.show_wallet_referrals',
+      value: false,
+    })
+  )
+  expect(api.put).toHaveBeenCalledTimes(1)
 })
 
 test.each(['0.5', '1.5', '2.5', '0.0001'])(

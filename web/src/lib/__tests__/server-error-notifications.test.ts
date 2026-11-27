@@ -27,6 +27,7 @@ import { createElement, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { afterEach, expect, it, vi } from 'vitest'
 
+import { register } from '@/features/auth/api'
 import { saveModelPricing } from '@/features/model-pricing/api'
 import { useUpdateOption } from '@/features/system-settings/hooks/use-update-option'
 import { handleServerError } from '@/lib/handle-server-error'
@@ -180,7 +181,8 @@ it('only reports a query failure after retries are exhausted and stays silent wh
 })
 
 it('lets a local handler own notifications when automatic error toasts are disabled', async () => {
-  const client = createAppQueryClient()
+  const redirect = vi.fn()
+  const client = createAppQueryClient(redirect)
   const notify = vi.spyOn(toast, 'error').mockReturnValue('error')
   const failure = new Error('Inline error')
   const mutation = client.getMutationCache().build(client, {
@@ -195,7 +197,7 @@ it('lets a local handler own notifications when automatic error toasts are disab
   expect(notify.mock.calls.map(([message]) => message)).toEqual([
     'Inline error',
   ])
-  const queryError = new Error('Silent query')
+  const queryError = { response: { status: 500 } }
   await expect(
     client.fetchQuery({
       queryKey: ['silent'],
@@ -207,6 +209,7 @@ it('lets a local handler own notifications when automatic error toasts are disab
     })
   ).rejects.toBe(queryError)
   expect(notify).toHaveBeenCalledTimes(1)
+  expect(redirect).toHaveBeenCalledOnce()
   client.clear()
 })
 
@@ -240,6 +243,39 @@ it.each([
 ])('extracts a useful message or fallback from %j', (error, expected) => {
   expect(getServerErrorMessage(error, 'Operation failed')).toBe(expected)
 })
+
+it.each([
+  [{ 'retry-after': '30' }, 'Too many requests. Try again in 30 s.'],
+  [{}, 'Too many requests. Please try again later.'],
+] as const)(
+  'shows retry guidance for a registration 429 with headers %j',
+  async (headers, message) => {
+    api.defaults.adapter = async (config) => {
+      throw new AxiosError(
+        'Request failed with status code 429',
+        'ERR_BAD_REQUEST',
+        config,
+        undefined,
+        {
+          data: '',
+          status: 429,
+          statusText: 'Too Many Requests',
+          headers,
+          config,
+        }
+      )
+    }
+    const notify = vi.spyOn(toast, 'error').mockReturnValue('error')
+    await register({ username: 'sample', password: 'test-password' }).catch(
+      (error) => {
+        handleServerError(
+          AuthOperationError.from(error, 'Failed to create account')
+        )
+      }
+    )
+    expect(notify).toHaveBeenCalledExactlyOnceWith(message)
+  }
+)
 
 it('preserves safe authentication messages and recognizes their original failure without exposing its payload', () => {
   const notify = vi.spyOn(toast, 'error').mockReturnValue('error')
@@ -303,23 +339,23 @@ it.each([200, 401])(
       access_expires_at: 2_000_000_000,
     }
     const open = vi.spyOn(XMLHttpRequest.prototype, 'open')
-    vi.spyOn(XMLHttpRequest.prototype, 'send').mockImplementation(
-      function (this: XMLHttpRequest) {
-        Object.defineProperties(this, {
-          status: { value: refreshStatus, configurable: true },
-          statusText: { value: 'Refresh response', configurable: true },
-          responseText: {
-            value: JSON.stringify({
-              success: refreshStatus === 200,
-              data: fresh,
-            }),
-            configurable: true,
-          },
-          readyState: { value: 4, configurable: true },
-        })
-        this.onloadend?.(new ProgressEvent('loadend'))
-      }
-    )
+    vi.spyOn(XMLHttpRequest.prototype, 'send').mockImplementation(function (
+      this: XMLHttpRequest
+    ) {
+      Object.defineProperties(this, {
+        status: { value: refreshStatus, configurable: true },
+        statusText: { value: 'Refresh response', configurable: true },
+        responseText: {
+          value: JSON.stringify({
+            success: refreshStatus === 200,
+            data: fresh,
+          }),
+          configurable: true,
+        },
+        readyState: { value: 4, configurable: true },
+      })
+      this.onloadend?.(new ProgressEvent('loadend'))
+    })
     let requests = 0
     api.defaults.adapter = async (config) => {
       requests++

@@ -185,7 +185,7 @@ func TestRedisFixedWindowRepairsCounterWithoutTTL(t *testing.T) {
 	redisServer, _ := useRateLimitMiniRedis(t)
 	const duration = int64(29)
 	key := redisIPRateLimitKey("MISSING-TTL", "192.0.2.51")
-	redisServer.Set(key, "5")
+	_ = redisServer.Set(key, "5")
 
 	allowed, count, ttl, err := redisFixedWindowTake(context.Background(), key, 3, duration)
 	require.NoError(t, err)

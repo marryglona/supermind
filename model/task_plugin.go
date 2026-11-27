@@ -74,7 +74,7 @@ func UnbindTaskPlugin(channelID int, key string) (bool, error) {
 type LongText string
 
 func (LongText) GormDBDataType(db *gorm.DB, _ *schema.Field) string {
-	if db.Dialector.Name() == string(common.DatabaseTypeMySQL) {
+	if db.Name() == string(common.DatabaseTypeMySQL) {
 		return "longtext"
 	}
 	return "text"

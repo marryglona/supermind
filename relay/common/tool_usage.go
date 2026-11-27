@@ -42,7 +42,7 @@ func (info *RelayInfo) CountBillableToolCall(itemType string, functionName strin
 
 	switch itemType {
 	case dto.BuildInCallWebSearchCall:
-		info.incrementBillableToolCall(cmp.Or(info.WebSearchBillingKey, resolveWebSearchToolName(info.ResponsesUsageInfo.BuiltInTools)))
+		info.incrementBillableToolCall(cmp.Or(info.WebSearchBillingKey, resolveWebSearchToolName(info.BuiltInTools)))
 	case dto.BuildInCallFileSearchCall:
 		info.incrementBillableToolCall(dto.BuildInToolFileSearch)
 	case dto.BuildInCallFunctionCall, dto.BuildInCallToolUse:
@@ -72,11 +72,11 @@ func (info *RelayInfo) SetBillableToolCount(name string, count int) {
 		return
 	}
 	info.ensureBuiltInTools()
-	if existing, ok := info.ResponsesUsageInfo.BuiltInTools[name]; ok && existing != nil {
+	if existing, ok := info.BuiltInTools[name]; ok && existing != nil {
 		existing.CallCount = count
 		return
 	}
-	info.ResponsesUsageInfo.BuiltInTools[name] = &BuildInToolInfo{ToolName: name, CallCount: count}
+	info.BuiltInTools[name] = &BuildInToolInfo{ToolName: name, CallCount: count}
 }
 
 // ApplyVendorToolUsage writes the vendor-billed counts of one upstream
@@ -107,8 +107,8 @@ func (info *RelayInfo) ensureBuiltInTools() {
 	if info.ResponsesUsageInfo == nil {
 		info.ResponsesUsageInfo = &ResponsesUsageInfo{}
 	}
-	if info.ResponsesUsageInfo.BuiltInTools == nil {
-		info.ResponsesUsageInfo.BuiltInTools = make(map[string]*BuildInToolInfo)
+	if info.BuiltInTools == nil {
+		info.BuiltInTools = make(map[string]*BuildInToolInfo)
 	}
 }
 
@@ -123,11 +123,11 @@ func resolveWebSearchToolName(tools map[string]*BuildInToolInfo) string {
 }
 
 func (info *RelayInfo) incrementBillableToolCall(name string) {
-	if existing, ok := info.ResponsesUsageInfo.BuiltInTools[name]; ok && existing != nil {
+	if existing, ok := info.BuiltInTools[name]; ok && existing != nil {
 		existing.CallCount++
 		return
 	}
-	info.ResponsesUsageInfo.BuiltInTools[name] = &BuildInToolInfo{
+	info.BuiltInTools[name] = &BuildInToolInfo{
 		ToolName:  name,
 		CallCount: 1,
 	}
@@ -208,11 +208,11 @@ func (c *ImageGenerationCallCounter) Commit(info *RelayInfo) {
 		count = dto.MaxImageN
 	}
 
-	if existing, ok := info.ResponsesUsageInfo.BuiltInTools[dto.BuildInToolImageGeneration]; ok && existing != nil {
+	if existing, ok := info.BuiltInTools[dto.BuildInToolImageGeneration]; ok && existing != nil {
 		existing.CallCount = count
 		return
 	}
-	info.ResponsesUsageInfo.BuiltInTools[dto.BuildInToolImageGeneration] = &BuildInToolInfo{
+	info.BuiltInTools[dto.BuildInToolImageGeneration] = &BuildInToolInfo{
 		ToolName:  dto.BuildInToolImageGeneration,
 		CallCount: count,
 	}

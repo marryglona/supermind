@@ -15,9 +15,9 @@ const (
 )
 
 var (
-	ErrEmailBindingCodeInvalid = errors.New("Email verification code is incorrect.")
-	ErrEmailBindingLocked      = errors.New("Too many incorrect codes. Start email verification again.")
-	ErrEmailBindingResendWait  = errors.New("Please wait before requesting another verification code.")
+	ErrEmailBindingCodeInvalid = errors.New("Email verification code is incorrect.")                     //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
+	ErrEmailBindingLocked      = errors.New("Too many incorrect codes. Start email verification again.") //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
+	ErrEmailBindingResendWait  = errors.New("Please wait before requesting another verification code.")  //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
 )
 
 // EmailBindingState is server-owned payload. It deliberately contains only

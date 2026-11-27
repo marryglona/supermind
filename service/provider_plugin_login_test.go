@@ -32,7 +32,7 @@ func visitAuthorize(t *testing.T, stepURL string) url.Values {
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	response, err := client.Get(stepURL)
 	require.NoError(t, err)
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	require.Equal(t, http.StatusFound, response.StatusCode)
 	location, err := url.Parse(response.Header.Get("Location"))
 	require.NoError(t, err)

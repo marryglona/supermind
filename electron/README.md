@@ -5,7 +5,7 @@ This directory contains the Electron wrapper for SuperMind, providing a native d
 ## Prerequisites
 
 ### 1. Go Binary (Required)
-The Electron app requires the compiled Go binary to function. You have two options:
+Packaging requires a compiled Go binary for the target OS and architecture. Development mode uses a separately started backend instead.
 
 **Option A: Use existing binary (without Go installed)**
 ```bash
@@ -14,12 +14,12 @@ cp ../supermind-macos ../supermind
 ```
 
 **Option B: Build from source (requires Go)**
-TODO
+Follow the [repository build instructions](../README.md#build) through `go build`, without starting the binary. On Windows use `-o supermind.exe`. Alternatively, `./build.sh` from `electron/` builds the frontend, backend, and desktop package together.
 
 ### 2. Electron Dependencies
 ```bash
 cd electron
-npm install
+npm ci
 ```
 
 ## Development
@@ -27,7 +27,7 @@ npm install
 Start the backend, the frontend, and Electron in separate terminals:
 ```bash
 # Repository root
-go run main.go
+make dev-api
 
 # Repository root
 make dev-web
@@ -41,7 +41,7 @@ This will:
 - Use the Rsbuild frontend development server on port 5173
 - Open an Electron window with DevTools enabled
 - Create a system tray icon (menu bar on macOS)
-- Store database in `../data/supermind.db`
+- Use the dev Compose PostgreSQL volume (`dev_pg_data`); Electron does not start or configure a database in dev mode. The Compose build requires the distribution files listed in the [Docker Compose instructions](../README.md#docker-compose).
 
 ## Building for Production
 
@@ -68,14 +68,14 @@ npm run build:linux  # Creates .AppImage and .deb
 ## Configuration
 
 ### Port
-Default port is 3000. To change, edit `main.js`:
+The packaged backend binds to `127.0.0.1:3000` even if the parent environment sets `HOST`. To change the port, edit `main.js`:
 ```javascript
 const PORT = 3000; // Change to desired port
 ```
 
 ### Database Location
-- **Development**: `../data/supermind.db` (project directory)
-- **Production**:
+- **Development**: determined by the separately started backend (PostgreSQL with `make dev-api`).
+- **Production**: `data/supermind.db` under Electron's per-user `userData` directory. Backend logs are written to Electron's per-user `logs` directory, outside the installed application. Typical data directories:
   - macOS: `~/Library/Application Support/SuperMind/data/`
   - Windows: `%APPDATA%/SuperMind/data/`
   - Linux: `~/.config/SuperMind/data/`

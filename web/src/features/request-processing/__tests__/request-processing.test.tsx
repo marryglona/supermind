@@ -223,7 +223,10 @@ test('the page shows its title and each instance in order with its scope and plu
     screen.getByRole('heading', { name: 'Request processing' })
   ).toBeVisible()
 
-  const rows = screen.getAllByRole('row').slice(1)
+  const scroller = screen.getByRole('region', { name: 'Request processing' })
+  expect(scroller).toHaveClass('overflow-x-auto')
+  expect(scroller).toHaveAttribute('tabindex', '0')
+  const rows = within(scroller).getAllByRole('row').slice(1)
   expect(
     rows.map((row) => within(row).getAllByRole('cell')[1].textContent)
   ).toEqual(['Block secrets', 'VIP filter', 'Channel filter'])

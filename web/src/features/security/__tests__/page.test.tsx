@@ -67,9 +67,7 @@ beforeEach(() => {
     removeItem: () => undefined,
   })
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
-  useAuthStore
-    .getState()
-    .auth.setUser({ ...profile, permissions: { sidebar_settings: false } })
+  useAuthStore.getState().auth.setUser(profile)
   vi.spyOn(api, 'get').mockImplementation(async (url) => {
     if (url === '/api/user/access_tokens') {
       return { data: { success: true, data: { items: [], legacy: null } } }
@@ -189,9 +187,7 @@ describe('security page migration', () => {
     })
     expect(within(bindings).getAllByRole('listitem')).toHaveLength(2)
     expect(bindings).toHaveClass(
-      'grid-cols-1',
-      'sm:grid-cols-2',
-      'lg:grid-cols-3',
+      'grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]',
       'gap-2'
     )
     expect(screen.queryByText('Custom OAuth')).not.toBeInTheDocument()
@@ -232,6 +228,21 @@ describe('security page migration', () => {
     expect(api.get).not.toHaveBeenCalledWith('/api/user/2fa/status')
     expect(api.get).not.toHaveBeenCalledWith('/api/user/sessions')
   })
+
+  it.each([1, 10, 100])(
+    'profile settings use the full row without a personal sidebar editor for role %i',
+    async (role) => {
+      useAuthStore.getState().auth.setUser({ ...profile, role })
+      await renderPage('/profile')
+      const settings = await screen.findByRole('button', {
+        name: 'Save Settings',
+      })
+      expect(
+        screen.queryByText('Sidebar Personal Settings')
+      ).not.toBeInTheDocument()
+      expect(settings.closest('[class*="xl:grid-cols-"]')).toBeNull()
+    }
+  )
 
   it('a failed profile load offers retry before exposing account actions', async () => {
     vi.mocked(api.get).mockResolvedValueOnce({ data: { success: false } })

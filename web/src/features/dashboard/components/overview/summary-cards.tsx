@@ -17,12 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { ArrowRight, Flame, ShieldCheck, TrendingDown } from 'lucide-react'
+import { ArrowUpRight, WalletCards } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { StaggerContainer, StaggerItem } from '@/components/page-transition'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { getUserQuotaDates } from '@/features/dashboard/api'
 import { useSummaryCardsConfig } from '@/features/dashboard/hooks/use-dashboard-config'
 import type { QuotaDataItem } from '@/features/dashboard/types'
@@ -38,7 +39,7 @@ import { StatCard } from '../ui/stat-card'
 
 const SUMMARY_SPARKLINE_BUCKETS = 12
 
-type SummarySparklineKey = 'balance' | 'usage' | 'requests'
+type SummarySparklineKey = 'usage' | 'requests'
 
 function getBucketIndex(
   timestamp: number,
@@ -53,7 +54,6 @@ function getBucketIndex(
 
 function buildSummarySparklines(
   data: QuotaDataItem[],
-  currentBalance: number,
   start: number,
   end: number
 ): Record<SummarySparklineKey, number[]> {
@@ -72,19 +72,7 @@ function buildSummarySparklines(
     requests[index] += Number(item.count) || 0
   }
 
-  let balance = currentBalance
-  const balanceTrend = Array.from(
-    { length: SUMMARY_SPARKLINE_BUCKETS },
-    () => 0
-  )
-
-  for (let index = SUMMARY_SPARKLINE_BUCKETS - 1; index >= 0; index--) {
-    balanceTrend[index] = Math.max(0, balance)
-    balance += usage[index]
-  }
-
   return {
-    balance: balanceTrend,
     usage,
     requests,
   }
@@ -151,6 +139,7 @@ export function SummaryCards() {
       'dashboard',
       'overview',
       'summary-sparklines',
+      user?.id,
       summaryTimeRange.start_timestamp,
       summaryTimeRange.end_timestamp,
     ],
@@ -163,6 +152,7 @@ export function SummaryCards() {
         })
       ),
     staleTime: 60 * 1000,
+    enabled: Boolean(user),
   })
 
   const summaryValues = useMemo(() => {
@@ -187,12 +177,10 @@ export function SummaryCards() {
     () =>
       buildSummarySparklines(
         usageTrendQuery.data?.data ?? [],
-        remainQuota,
         summaryTimeRange.start_timestamp,
         summaryTimeRange.end_timestamp
       ),
     [
-      remainQuota,
       summaryTimeRange.end_timestamp,
       summaryTimeRange.start_timestamp,
       usageTrendQuery.data?.data,
@@ -212,9 +200,14 @@ export function SummaryCards() {
   const healthCfg = HEALTH_CONFIG[healthLevel]
   const runwayDays = getRunwayDays(remainQuota, recentUsage)
 
-  const todayUsageDisplay = formatQuota(recentUsage)
+  const hasRecentUsage = usageTrendQuery.isSuccess
+  const hasBalance = user?.quota != null
+  const hasHealth = hasBalance && (remainQuota <= 0 || hasRecentUsage)
+  const todayUsageDisplay = hasRecentUsage ? formatQuota(recentUsage) : '—'
   let runwayDisplay: string
-  if (runwayDays !== null) {
+  if (!hasHealth) {
+    runwayDisplay = t('Unavailable')
+  } else if (runwayDays !== null) {
     if (runwayDays < 1) {
       runwayDisplay = t('Less than 1 day left')
     } else if (runwayDays > 999) {
@@ -252,9 +245,55 @@ export function SummaryCards() {
   })
 
   return (
-    <div className='bg-card overflow-hidden rounded-2xl border shadow-xs'>
-      <div className='grid xl:grid-cols-[minmax(0,1fr)_19rem]'>
-        <div className='flex flex-col gap-2.5 p-3 sm:gap-3 sm:p-5'>
+    <section className='bg-card overflow-hidden rounded-xl border'>
+      <div className='grid lg:grid-cols-[minmax(15rem,.42fr)_minmax(0,1fr)]'>
+        <div className='from-primary/12 via-muted/50 to-card relative isolate flex min-w-0 flex-col justify-between gap-4 overflow-hidden border-b bg-linear-to-br p-5 sm:p-6 lg:border-r lg:border-b-0'>
+          <div
+            aria-hidden='true'
+            className='text-primary/15 pointer-events-none absolute inset-y-0 right-0 -z-10 w-2/3 bg-[radial-gradient(currentColor_1px,transparent_1px)] mask-l-from-0% bg-size-[12px_12px]'
+          />
+          <div className='flex flex-wrap items-center justify-between gap-2'>
+            <h3 className='flex items-center gap-2 text-sm font-medium'>
+              <WalletCards aria-hidden='true' className='text-primary size-4' />
+              {t('Credit remaining')}
+            </h3>
+            {hasHealth && (
+              <span className='bg-card/80 text-muted-foreground inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs'>
+                <span
+                  aria-hidden='true'
+                  className={cn('size-1.5 rounded-full', healthCfg.dotClass)}
+                />
+                {t(healthCfg.labelKey)}
+              </span>
+            )}
+          </div>
+          <div>
+            <div className='font-mono text-3xl font-semibold tracking-tighter break-all tabular-nums sm:text-4xl'>
+              {hasBalance ? formatQuota(remainQuota) : '—'}
+            </div>
+            <div className='text-muted-foreground mt-2 flex items-center gap-2 text-xs'>
+              {t('Runway')}
+              <span aria-hidden='true'>/</span>
+              {usageTrendQuery.isLoading ? (
+                <span role='status' aria-label={t('Loading...')}>
+                  <Skeleton className='h-3 w-16' />
+                </span>
+              ) : (
+                <span>{runwayDisplay}</span>
+              )}
+            </div>
+          </div>
+          <Button
+            size='sm'
+            variant='outline'
+            className='w-fit gap-3'
+            render={<Link to='/wallet' />}
+          >
+            {t('Wallet')}
+            <ArrowUpRight aria-hidden='true' data-icon='inline-end' />
+          </Button>
+        </div>
+        <div className='flex min-w-0 flex-col justify-between gap-4 p-4 sm:p-6'>
           <div className='flex flex-wrap items-start justify-between gap-3'>
             <div className='flex flex-col gap-1'>
               <h3 className='text-sm font-semibold sm:text-base'>
@@ -265,11 +304,11 @@ export function SummaryCards() {
               </p>
             </div>
           </div>
-          <StaggerContainer className='grid grid-cols-3 gap-1.5 sm:gap-3'>
+          <StaggerContainer className='grid grid-cols-1 divide-y sm:grid-cols-3 sm:divide-x sm:divide-y-0'>
             {items.map((it) => (
               <StaggerItem
                 key={it.key}
-                className='bg-background/60 rounded-lg border px-2 py-1.5 sm:rounded-xl sm:p-3'
+                className='min-w-0 py-2.5 sm:px-3 sm:py-0 sm:first:pl-0 sm:last:pr-0'
               >
                 <StatCard
                   title={it.title}
@@ -277,81 +316,29 @@ export function SummaryCards() {
                   description={it.desc}
                   icon={it.icon}
                   tone={it.tone}
-                  sparkline={it.sparkline}
+                  sparkline={
+                    hasRecentUsage && usageTrendQuery.data.data?.length
+                      ? it.sparkline
+                      : undefined
+                  }
                   sparklineVariant={it.sparklineVariant}
-                  loading={loading}
+                  loading={
+                    loading ||
+                    (it.key === 'todayUsage' && usageTrendQuery.isLoading)
+                  }
+                  error={
+                    (it.key === 'todayUsage' && !hasRecentUsage) ||
+                    (it.key === 'usage' && user?.used_quota == null) ||
+                    (it.key === 'requests' && user?.request_count == null)
+                  }
+                  iconTone='neutral'
                   compactMobile
                 />
               </StaggerItem>
             ))}
           </StaggerContainer>
         </div>
-
-        <div className='bg-muted/30 flex flex-col justify-between gap-3 border-t p-3 sm:gap-4 sm:p-5 xl:border-t-0 xl:border-l'>
-          <div className='flex flex-col gap-2 sm:gap-3'>
-            <div className='flex items-center justify-between'>
-              <span className='text-muted-foreground text-xs font-medium'>
-                {t('Credit remaining')}
-              </span>
-              <span className='flex items-center gap-1.5'>
-                <span
-                  className={cn('size-1.5 rounded-full', healthCfg.dotClass)}
-                  aria-hidden='true'
-                />
-                <span className='text-muted-foreground text-[11px] font-medium'>
-                  {t(healthCfg.labelKey)}
-                </span>
-              </span>
-            </div>
-
-            <div className='font-mono text-xl font-semibold tracking-tight sm:text-2xl'>
-              {formatQuota(remainQuota)}
-            </div>
-
-            <div className='grid grid-cols-2 gap-2'>
-              <div className='bg-background/60 rounded-lg px-2.5 py-2'>
-                <div className='text-muted-foreground flex items-center gap-1 text-[11px] leading-none font-medium'>
-                  <Flame className='size-3 shrink-0' aria-hidden='true' />
-                  <span className='truncate'>{t('Last 24h usage')}</span>
-                </div>
-                <div className='text-foreground mt-1.5 truncate text-xs font-semibold tabular-nums'>
-                  {formatQuota(recentUsage)}
-                </div>
-              </div>
-              <div className='bg-background/60 rounded-lg px-2.5 py-2'>
-                <div className='text-muted-foreground flex items-center gap-1 text-[11px] leading-none font-medium'>
-                  {runwayDays !== null && runwayDays < 3 ? (
-                    <TrendingDown
-                      className='size-3 shrink-0'
-                      aria-hidden='true'
-                    />
-                  ) : (
-                    <ShieldCheck
-                      className='size-3 shrink-0'
-                      aria-hidden='true'
-                    />
-                  )}
-                  <span className='truncate'>{t('Runway')}</span>
-                </div>
-                <div
-                  className={cn(
-                    'mt-1.5 truncate text-xs font-semibold tabular-nums',
-                    healthLevel === 'critical' && 'text-destructive',
-                    healthLevel === 'caution' && 'text-warning'
-                  )}
-                >
-                  {runwayDisplay}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <Button className='justify-between' render={<Link to='/wallet' />}>
-            <span>{t('Wallet')}</span>
-            <ArrowRight data-icon='inline-end' />
-          </Button>
-        </div>
       </div>
-    </div>
+    </section>
   )
 }

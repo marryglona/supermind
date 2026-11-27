@@ -191,6 +191,9 @@ func TestOutboundEffectsAndAudit(t *testing.T) {
 }
 
 func TestStageGuardsAndFailures(t *testing.T) {
+	previous := constant.PluginMemoryLimitMB
+	t.Cleanup(func() { constant.PluginMemoryLimitMB = previous })
+	constant.PluginMemoryLimitMB = 8
 	tests := map[string]struct {
 		stage  string
 		config string

@@ -633,7 +633,8 @@ it('shows task tier ranges in the schema unit and converts site currency only on
     currency: {
       ...DEFAULT_CURRENCY_CONFIG,
       quotaDisplayType: 'CUSTOM',
-      usdExchangeRate: 7,
+      customCurrencySymbol: 'CNY',
+      customCurrencyExchangeRate: 7,
     },
   })
   const expression =

@@ -95,7 +95,7 @@ func FetchModelList(ctx context.Context, plugin *jsplugin.LoadedPlugin, info *re
 	renewed := false
 	for followUps := 0; ; {
 		a.useTarget(step.Path, step.URL)
-		requestURL, header, err := a.Adaptor.BuildModelListRequest(info)
+		requestURL, header, err := a.BuildModelListRequest(info)
 		if err != nil {
 			return nil, err
 		}
@@ -297,7 +297,7 @@ func (a *Adaptor) sendManagement(ctx context.Context, info *relaycommon.RelayInf
 }
 
 func readLimited(resp *http.Response, limit int64) ([]byte, error) {
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
 		return nil, err

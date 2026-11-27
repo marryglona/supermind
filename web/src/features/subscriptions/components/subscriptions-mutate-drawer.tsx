@@ -22,6 +22,7 @@ import { useForm, type Resolver } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { DraftNumberInput } from '@/components/draft-number-input'
 import {
   SideDrawerSection,
   sideDrawerContentClassName,
@@ -338,16 +339,11 @@ export function SubscriptionsMutateDrawer({
                     <FormItem>
                       <FormLabel>{t('Plan Price')}</FormLabel>
                       <FormControl>
-                        <Input
+                        <DraftNumberInput
                           {...field}
-                          type='number'
                           step='0.01'
                           min={0}
-                          onChange={(e) =>
-                            field.onChange(
-                              Number.parseFloat(e.target.value) || 0
-                            )
-                          }
+                          onValueChange={field.onChange}
                         />
                       </FormControl>
                       <FormDescription>
@@ -369,9 +365,8 @@ export function SubscriptionsMutateDrawer({
                         {t('Quota ({{currency}})', { currency: currencyLabel })}
                       </FormLabel>
                       <FormControl>
-                        <Input
+                        <DraftNumberInput
                           {...field}
-                          type='number'
                           min={0}
                           step={tokensOnly ? 1 : 0.01}
                           placeholder={
@@ -381,11 +376,7 @@ export function SubscriptionsMutateDrawer({
                                   currency: currencyLabel,
                                 })
                           }
-                          onChange={(e) =>
-                            field.onChange(
-                              Number.parseFloat(e.target.value) || 0
-                            )
-                          }
+                          onValueChange={field.onChange}
                         />
                       </FormControl>
                       <FormDescription>
@@ -471,15 +462,10 @@ export function SubscriptionsMutateDrawer({
                     <FormItem>
                       <FormLabel>{t('Purchase Limit')}</FormLabel>
                       <FormControl>
-                        <Input
+                        <DraftNumberInput
                           {...field}
-                          type='number'
                           min={0}
-                          onChange={(e) =>
-                            field.onChange(
-                              Number.parseInt(e.target.value, 10) || 0
-                            )
-                          }
+                          onValueChange={field.onChange}
                         />
                       </FormControl>
                       <FormDescription>
@@ -498,14 +484,9 @@ export function SubscriptionsMutateDrawer({
                   <FormItem>
                     <FormLabel>{t('Sort Order')}</FormLabel>
                     <FormControl>
-                      <Input
+                      <DraftNumberInput
                         {...field}
-                        type='number'
-                        onChange={(e) =>
-                          field.onChange(
-                            Number.parseInt(e.target.value, 10) || 0
-                          )
-                        }
+                        onValueChange={field.onChange}
                       />
                     </FormControl>
                     <FormMessage />
@@ -622,15 +603,10 @@ export function SubscriptionsMutateDrawer({
                       <FormItem>
                         <FormLabel>{t('Custom Seconds')}</FormLabel>
                         <FormControl>
-                          <Input
+                          <DraftNumberInput
                             {...field}
-                            type='number'
                             min={1}
-                            onChange={(e) =>
-                              field.onChange(
-                                Number.parseInt(e.target.value, 10) || 0
-                              )
-                            }
+                            onValueChange={field.onChange}
                           />
                         </FormControl>
                         <FormMessage />
@@ -645,15 +621,10 @@ export function SubscriptionsMutateDrawer({
                       <FormItem>
                         <FormLabel>{t('Duration Value')}</FormLabel>
                         <FormControl>
-                          <Input
+                          <DraftNumberInput
                             {...field}
-                            type='number'
                             min={1}
-                            onChange={(e) =>
-                              field.onChange(
-                                Number.parseInt(e.target.value, 10) || 0
-                              )
-                            }
+                            onValueChange={field.onChange}
                           />
                         </FormControl>
                         <FormMessage />
@@ -715,16 +686,11 @@ export function SubscriptionsMutateDrawer({
                     <FormItem>
                       <FormLabel>{t('Custom Seconds')}</FormLabel>
                       <FormControl>
-                        <Input
+                        <DraftNumberInput
                           {...field}
-                          type='number'
                           min={0}
                           disabled={resetPeriod !== 'custom'}
-                          onChange={(e) =>
-                            field.onChange(
-                              Number.parseInt(e.target.value, 10) || 0
-                            )
-                          }
+                          onValueChange={field.onChange}
                         />
                       </FormControl>
                       <FormMessage />

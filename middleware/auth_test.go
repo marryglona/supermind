@@ -222,10 +222,10 @@ func TestDashboardAuthRejectsRedisRoleTampering(t *testing.T) {
 				const callbackName = "test:dashboard-auth-user-read-failure"
 				require.NoError(t, model.DB.Callback().Query().Before("gorm:query").Register(callbackName, func(tx *gorm.DB) {
 					if tx.Statement.Table == "users" {
-						tx.AddError(errors.New("forced user database read failure"))
+						_ = tx.AddError(errors.New("forced user database read failure"))
 					}
 				}))
-				t.Cleanup(func() { model.DB.Callback().Query().Remove(callbackName) })
+				t.Cleanup(func() { _ = model.DB.Callback().Query().Remove(callbackName) })
 				response := middlewareBearerRequest(router, "/api/user/self", bundle.AccessToken)
 				assert.Equal(t, http.StatusOK, response.Code, "a valid cache hit must not query the user table")
 				require.NoError(t, redisClient.HSet(t.Context(), fmt.Sprintf("user:%d", user.Id), "CacheMAC", "tampered", "Role", common.RoleRootUser).Err())
@@ -344,14 +344,14 @@ func TestTryUserAuthCredentialClassification(t *testing.T) {
 		}
 		patUserQueries++
 		if patUserQueries == 2 {
-			tx.AddError(forcedCacheError)
+			_ = tx.AddError(forcedCacheError)
 		}
 	}))
 	cacheFailureRequest := httptest.NewRequest(http.MethodGet, "/optional", nil)
 	cacheFailureRequest.Header.Set("Authorization", "Bearer optional.pat.with-dots")
 	cacheFailureResponse := httptest.NewRecorder()
 	router.ServeHTTP(cacheFailureResponse, cacheFailureRequest)
-	model.DB.Callback().Query().Remove(callbackName)
+	_ = model.DB.Callback().Query().Remove(callbackName)
 	assert.Equal(t, http.StatusInternalServerError, cacheFailureResponse.Code)
 	assert.Contains(t, cacheFailureResponse.Body.String(), "AUTH_INTERNAL_ERROR")
 
@@ -543,7 +543,7 @@ func TestAccessTokenIdentityAndSingleLookup(t *testing.T) {
 	require.NoError(t, model.DB.Callback().Query().After("gorm:query").Register(callbackName, func(tx *gorm.DB) {
 		queries = append(queries, tx.Statement.Table+" "+tx.Statement.SQL.String())
 	}))
-	t.Cleanup(func() { model.DB.Callback().Query().Remove(callbackName) })
+	t.Cleanup(func() { _ = model.DB.Callback().Query().Remove(callbackName) })
 	countQueries := func(table, fragment string) int {
 		count := 0
 		for _, query := range queries {

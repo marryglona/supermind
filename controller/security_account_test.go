@@ -106,7 +106,7 @@ func TestSecurityAccountDeletionAcceptsEitherFactorAndRevokesSessions(t *testing
 				_, err = service.RequireVerificationMethod(identity, service.VerificationScopeAccountDelete, "password")
 				assert.ErrorIs(t, err, service.ErrProofMethod)
 			}
-			proof := issueSecurityEnrollmentProof(t, identity, service.VerificationOperation{Scope: service.VerificationScopeAccountDelete}, method)
+			issueSecurityEnrollmentProof(t, identity, service.VerificationOperation{Scope: service.VerificationScopeAccountDelete}, method)
 			input := service.VerificationInput{Scope: service.VerificationScopeAccountDelete, Method: method, Password: "enrollment-password"}
 			if method == "2fa" {
 				input.Code, err = totp.GenerateCode("JBSWY3DPEHPK3PXP", time.Now())
@@ -114,7 +114,7 @@ func TestSecurityAccountDeletionAcceptsEitherFactorAndRevokesSessions(t *testing
 			}
 			verified, err := service.VerifySecurityInput(identity, input)
 			require.NoError(t, err)
-			proof = verified.ProofToken
+			proof := verified.ProofToken
 			otherSession, err := service.CreateLoginSession(user.Id, "password", "127.0.0.1", "second-session")
 			require.NoError(t, err)
 			require.NoError(t, model.DB.Model(&model.User{}).Where("id = ?", user.Id).Update("access_token", "account-delete-access-token").Error)
@@ -139,7 +139,7 @@ func TestSecurityAccountDeletionAcceptsEitherFactorAndRevokesSessions(t *testing
 			count, err := model.CountActiveUserSessions(user.Id, time.Now().Unix())
 			require.NoError(t, err)
 			assert.Zero(t, count)
-			tokenUser, err := model.ValidateAccessToken("account-delete-access-token")
+			tokenUser, err := model.ValidateAccessToken("account-delete-access-token") //nolint:staticcheck // legacy access token transition API
 			require.NoError(t, err)
 			assert.Nil(t, tokenUser)
 			var audit model.AuditLog
@@ -268,7 +268,7 @@ func newSecurityMailbox(t *testing.T) *securityMailbox {
 }
 
 func (mailbox *securityMailbox) receive(connection net.Conn) {
-	defer connection.Close()
+	defer func() { _ = connection.Close() }()
 	_ = connection.SetDeadline(time.Now().Add(10 * time.Second))
 	client := textproto.NewConn(connection)
 	if client.PrintfLine("220 localhost ESMTP") != nil {

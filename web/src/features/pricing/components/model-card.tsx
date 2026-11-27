@@ -273,7 +273,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
       <CardHeader className='flex flex-row items-start gap-3'>
         <div
           aria-hidden
-          className='bg-muted/50 flex size-10 shrink-0 items-center justify-center rounded-lg'
+          className='border-primary/15 bg-primary/5 flex size-10 shrink-0 items-center justify-center rounded-xl border'
         >
           {modelIcon || (
             <span className='text-muted-foreground text-sm font-bold'>
@@ -330,7 +330,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
         <div
           role='group'
           aria-label={t('Pricing')}
-          className='mt-auto flex min-w-0 flex-col gap-1.5'
+          className='bg-muted/45 mt-auto flex min-w-0 flex-col gap-2 rounded-lg border p-3'
         >
           <ModelBillingModeBadge model={props.model} appearance='caption' />
           {dynamicSummary?.providerCount && (

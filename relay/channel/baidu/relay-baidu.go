@@ -159,7 +159,9 @@ func baiduHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Respon
 	}
 	c.Writer.Header().Set("Content-Type", "application/json")
 	c.Writer.WriteHeader(resp.StatusCode)
-	_, err = c.Writer.Write(jsonResponse)
+	if _, err = c.Writer.Write(jsonResponse); err != nil {
+		return types.NewError(err, types.ErrorCodeBadResponseBody), nil
+	}
 	return nil, &fullTextResponse.Usage
 }
 
@@ -184,7 +186,9 @@ func baiduEmbeddingHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *ht
 	}
 	c.Writer.Header().Set("Content-Type", "application/json")
 	c.Writer.WriteHeader(resp.StatusCode)
-	_, err = c.Writer.Write(jsonResponse)
+	if _, err = c.Writer.Write(jsonResponse); err != nil {
+		return types.NewError(err, types.ErrorCodeBadResponseBody), nil
+	}
 	return nil, &fullTextResponse.Usage
 }
 
@@ -227,7 +231,7 @@ func getBaiduAccessTokenHelper(apiKey string) (*BaiduAccessToken, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 
 	var accessToken BaiduAccessToken
 	err = json.NewDecoder(res.Body).Decode(&accessToken)

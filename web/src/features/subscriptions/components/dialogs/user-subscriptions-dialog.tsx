@@ -246,7 +246,7 @@ export function UserSubscriptionsDialog(props: Props) {
   return (
     <>
       <Sheet open={props.open} onOpenChange={props.onOpenChange}>
-        <SheetContent className={sideDrawerContentClassName('sm:max-w-2xl')}>
+        <SheetContent className={sideDrawerContentClassName('sm:max-w-4xl')}>
           <SheetHeader className={sideDrawerHeaderClassName()}>
             <SheetTitle>{t('User Subscription Management')}</SheetTitle>
             <SheetDescription>
@@ -255,7 +255,7 @@ export function UserSubscriptionsDialog(props: Props) {
           </SheetHeader>
 
           <div className={sideDrawerFormClassName()}>
-            <div className='flex gap-2'>
+            <div className='flex flex-col gap-2 sm:flex-row'>
               <Combobox
                 options={plans.map((p) => ({
                   value: String(p.plan.id),
@@ -263,7 +263,7 @@ export function UserSubscriptionsDialog(props: Props) {
                 }))}
                 value={selectedPlanId}
                 onValueChange={(v) => v !== null && setSelectedPlanId(v)}
-                className='flex-1'
+                className='min-w-0 sm:flex-1'
                 placeholder={t('Select subscription plan')}
               />
               <Button
@@ -276,6 +276,8 @@ export function UserSubscriptionsDialog(props: Props) {
             </div>
 
             <StaticDataTable
+              className='shrink-0'
+              tableClassName='md:table-fixed max-md:block max-md:[&_thead]:sr-only max-md:[&_tbody]:block max-md:[&_tbody_tr]:grid max-md:[&_tbody_tr]:h-auto max-md:[&_tbody_tr]:grid-cols-[minmax(0,1fr)_auto] max-md:[&_tbody_tr]:p-2 max-md:[&_tbody_td]:block max-md:[&_tbody_td]:min-w-0 [&_th]:whitespace-normal [&_td]:whitespace-normal'
               data={loading ? [] : subs}
               getRowKey={(record) => record.subscription.id}
               emptyClassName={loading ? 'py-8' : 'text-muted-foreground py-8'}
@@ -286,20 +288,23 @@ export function UserSubscriptionsDialog(props: Props) {
                 {
                   id: 'id',
                   header: t('ID'),
+                  className: 'w-16',
+                  cellClassName: 'max-md:col-start-2 max-md:row-start-2 max-md:text-right',
                   cell: (record) => <TableId value={record.subscription.id} />,
                 },
                 {
                   id: 'plan',
                   header: t('Plan'),
+                  cellClassName: 'max-md:col-start-1 max-md:row-start-1',
                   cell: (record) => {
                     const sub = record.subscription
 
                     return (
                       <div>
-                        <div className='font-medium'>
+                        <div className='font-medium wrap-anywhere'>
                           {planTitleMap.get(sub.plan_id) || `#${sub.plan_id}`}
                         </div>
-                        <div className='text-muted-foreground text-sm'>
+                        <div className='text-muted-foreground text-sm wrap-anywhere'>
                           {t('Source')}: {sub.source || '-'}
                         </div>
                       </div>
@@ -309,6 +314,7 @@ export function UserSubscriptionsDialog(props: Props) {
                 {
                   id: 'status',
                   header: t('Status'),
+                  cellClassName: 'max-md:col-start-1 max-md:row-start-2',
                   cell: (record) => (
                     <SubscriptionStatusBadge sub={record.subscription} t={t} />
                   ),
@@ -316,6 +322,7 @@ export function UserSubscriptionsDialog(props: Props) {
                 {
                   id: 'validity',
                   header: t('Validity'),
+                  cellClassName: 'max-md:col-span-2',
                   cell: (record) => {
                     const sub = record.subscription
 
@@ -334,20 +341,22 @@ export function UserSubscriptionsDialog(props: Props) {
                 {
                   id: 'quota',
                   header: t('Total Quota'),
+                  cellClassName: 'max-md:col-span-2',
                   cell: (record) => {
                     const sub = record.subscription
                     const total = Number(sub.amount_total || 0)
                     const used = Number(sub.amount_used || 0)
-                    return total > 0
-                      ? `${formatQuota(used)}/${formatQuota(total)}`
-                      : t('Unlimited')
+                    return <div className='wrap-anywhere'>
+                      <span className='md:hidden'>{t('Total Quota')}: </span>
+                      {total > 0 ? `${formatQuota(used)}/${formatQuota(total)}` : t('Unlimited')}
+                    </div>
                   },
                 },
                 {
                   id: 'actions',
                   header: t('Actions'),
-                  className: 'text-right',
-                  cellClassName: 'text-right',
+                  className: 'w-24 text-right',
+                  cellClassName: 'text-right max-md:col-start-2 max-md:row-start-1',
                   cell: (record) => {
                     const sub = record.subscription
                     const now = Date.now() / 1000

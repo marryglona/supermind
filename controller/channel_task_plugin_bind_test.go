@@ -68,7 +68,7 @@ export function parseTaskResult() { return {}; }
 `
 	_, err := jsplugin.DefaultRegistry.Register(source, jsplugin.Options{})
 	require.NoError(t, err)
-	t.Cleanup(func() { jsplugin.DefaultRegistry.Unregister(key) })
+	t.Cleanup(func() { _ = jsplugin.DefaultRegistry.Unregister(key) })
 
 	taskPluginBody := `{"mode":"single","channel":{"type":61,"name":"plugin-channel","key":"sk","models":"doc","group":"default","base_url":"https://example.com","setting":"{\"task_plugin_key\":\"channel-bind\"}"}}`
 	openaiBody := `{"mode":"single","channel":{"type":1,"name":"openai-channel","key":"sk","models":"gpt","group":"default"}}`
@@ -98,7 +98,7 @@ export function parseTaskResult() { return {}; }
 `
 	_, err := jsplugin.DefaultRegistry.Register(source, jsplugin.Options{})
 	require.NoError(t, err)
-	t.Cleanup(func() { jsplugin.DefaultRegistry.Unregister(key) })
+	t.Cleanup(func() { _ = jsplugin.DefaultRegistry.Unregister(key) })
 
 	baseURL := "https://example.com"
 	setting := `{"task_plugin_key":"channel-bind-update"}`
@@ -142,7 +142,7 @@ export function parseTaskResult() { return {}; }
 `, key, baseURLField)
 		_, err := jsplugin.DefaultRegistry.Register(source, jsplugin.Options{})
 		require.NoError(t, err)
-		t.Cleanup(func() { jsplugin.DefaultRegistry.Unregister(key) })
+		t.Cleanup(func() { _ = jsplugin.DefaultRegistry.Unregister(key) })
 	}
 	body := func(pluginKey string) string {
 		return fmt.Sprintf(`{"mode":"single","channel":{"type":61,"name":"%s","key":"sk","models":"doc","group":"default","setting":"{\"task_plugin_key\":\"%s\"}"}}`, pluginKey, pluginKey)
@@ -190,7 +190,7 @@ export function parseTaskResult() { return {}; }
 `
 	_, err := jsplugin.DefaultRegistry.Register(source, jsplugin.Options{})
 	require.NoError(t, err)
-	t.Cleanup(func() { jsplugin.DefaultRegistry.Unregister(key) })
+	t.Cleanup(func() { _ = jsplugin.DefaultRegistry.Unregister(key) })
 
 	bound := `{"mode":"single","channel":{"type":60,"name":"gateway","key":"sk","models":"gateway-doc","group":"default","base_url":"https://gateway.example","setting":"{\"task_extend_plugin_keys\":[\"gateway-bind\"]}"}}`
 	unbound := `{"mode":"single","channel":{"type":60,"name":"plain-gateway","key":"sk","models":"gpt","group":"default","base_url":"https://gateway.example"}}`

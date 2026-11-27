@@ -84,10 +84,10 @@ func GetGeminiSafetySetting(key string) string {
 func ValidateGeminiSafetySettings(value string) error {
 	var settings map[string]string
 	if err := common.UnmarshalJsonStr(value, &settings); err != nil {
-		return fmt.Errorf("Gemini safety settings must be a JSON string map: %w", err)
+		return fmt.Errorf("gemini safety settings must be a JSON string map: %w", err)
 	}
 	if settings == nil {
-		return fmt.Errorf("Gemini safety settings must be a JSON string map")
+		return fmt.Errorf("gemini safety settings must be a JSON string map")
 	}
 	for category, threshold := range settings {
 		if threshold == "" {

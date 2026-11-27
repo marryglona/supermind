@@ -1,7 +1,7 @@
 # Frontend Development - Backend built from local source
 #
 # Usage:
-#   1. docker compose -f docker-compose.dev.yml up -d
+#   1. DEV_POSTGRES_PASSWORD=... DEV_REDIS_PASSWORD=... docker compose -f docker-compose.dev.yml up -d
 #   2. make dev-web
 #   3. Open http://localhost:5173 (Rsbuild dev server, API auto-proxied to :3000)
 #
@@ -23,12 +23,12 @@ services:
     container_name: supermind-dev
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     volumes:
       - dev_data:/data
     environment:
-      - SQL_DSN=postgresql://root:123456@postgres:5432/supermind
-      - REDIS_CONN_STRING=redis://redis
+      - SQL_DSN=postgresql://root:${DEV_POSTGRES_PASSWORD:?Set DEV_POSTGRES_PASSWORD}@postgres:5432/supermind
+      - REDIS_CONN_STRING=redis://:${DEV_REDIS_PASSWORD:?Set DEV_REDIS_PASSWORD}@redis:6379
       - TZ=Asia/Shanghai
       - BATCH_UPDATE_ENABLED=true
       # Local HTTP dev mode: keep Secure=false and leave TRUSTED_URL unset. This disables the refresh/logout OriginGuard so the :5173 -> :3000 dev proxy works.
@@ -38,18 +38,26 @@ services:
       # - SESSION_COOKIE_TRUSTED_URL=https://example.com,https://admin.example.com
     depends_on:
       redis:
-        condition: service_started
+        condition: service_healthy
       postgres:
         condition: service_healthy
     networks:
       - dev-network
 
   redis:
-    image: redis:7-alpine
+    image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     container_name: supermind-dev-redis
     restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${DEV_REDIS_PASSWORD:?Set DEV_REDIS_PASSWORD}"]
+    environment:
+      REDISCLI_AUTH: ${DEV_REDIS_PASSWORD:?Set DEV_REDIS_PASSWORD}
     networks:
       - dev-network
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -qx PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
 
   postgres:
     image: postgres:15-alpine
@@ -57,7 +65,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: root
-      POSTGRES_PASSWORD: 123456
+      POSTGRES_PASSWORD: ${DEV_POSTGRES_PASSWORD:?Set DEV_POSTGRES_PASSWORD}
       POSTGRES_DB: supermind
     volumes:
       - dev_pg_data:/var/lib/postgresql/data

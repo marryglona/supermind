@@ -22,8 +22,8 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { Dialog } from '@/components/dialog'
+import { DraftNumberInput } from '@/components/draft-number-input'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
@@ -201,11 +201,10 @@ export function ExtendDeploymentDialog({
 
           <div className='space-y-2'>
             <div className='text-sm font-medium'>{t('Duration (hours)')}</div>
-            <Input
-              type='number'
+            <DraftNumberInput
               min={1}
               value={hours}
-              onChange={(e) => setHours(toInt(e.target.value, 1))}
+              onValueChange={(value) => setHours(toInt(value, 1))}
             />
             <div className='text-muted-foreground text-xs'>
               {t('This will extend the deployment by the specified hours.')}

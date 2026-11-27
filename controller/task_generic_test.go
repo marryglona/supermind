@@ -593,7 +593,7 @@ func TestTaskMediaResponseHeaderTimeoutDoesNotTruncateBody(t *testing.T) {
 	require.NoError(t, err)
 	response, err := doTaskMediaRequest(upstream.Client(), request, 20*time.Millisecond)
 	require.NoError(t, err)
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	body, err := io.ReadAll(response.Body)
 	require.NoError(t, err)
 	assert.Equal(t, "complete-body", string(body))

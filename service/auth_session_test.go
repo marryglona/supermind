@@ -192,7 +192,7 @@ func TestCreateLoginSessionFailsClosedWhenLimitCountFails(t *testing.T) {
 	callbackRegistered := true
 	require.NoError(t, model.DB.Callback().Query().Before("gorm:query").Register(callbackName, func(tx *gorm.DB) {
 		if tx.Statement != nil && tx.Statement.Table == "user_sessions" {
-			tx.AddError(forcedErr)
+			_ = tx.AddError(forcedErr)
 		}
 	}))
 	t.Cleanup(func() {
@@ -324,7 +324,7 @@ func TestCleanupAuthArtifactsContinuesWithRevokedCleanupAfterExpiredBatchFailure
 	require.NoError(t, model.DB.Callback().Delete().Before("gorm:delete").Register(callbackName, func(tx *gorm.DB) {
 		if tx.Statement != nil && tx.Statement.Table == "user_sessions" && !failedFirstDelete {
 			failedFirstDelete = true
-			tx.AddError(forcedErr)
+			_ = tx.AddError(forcedErr)
 		}
 	}))
 	t.Cleanup(func() { _ = model.DB.Callback().Delete().Remove(callbackName) })

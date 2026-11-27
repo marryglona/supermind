@@ -21,11 +21,11 @@ func testPrefillGroupMigrationNonPostgreSQL(t *testing.T, db *gorm.DB) {
 	t.Helper()
 	var version string
 	versionQuery := "SELECT version()"
-	if db.Dialector.Name() == "sqlite" {
+	if db.Name() == "sqlite" {
 		versionQuery = "SELECT sqlite_version()"
 	}
 	require.NoError(t, db.Raw(versionQuery).Scan(&version).Error)
-	t.Logf("%s version: %s", db.Dialector.Name(), version)
+	t.Logf("%s version: %s", db.Name(), version)
 	tableName := fmt.Sprintf("prefill_group_migration_%d", time.Now().UnixNano())
 	t.Cleanup(func() { _ = db.Migrator().DropTable(tableName) })
 

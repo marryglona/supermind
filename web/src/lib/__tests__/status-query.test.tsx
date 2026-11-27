@@ -89,6 +89,12 @@ afterEach(() => {
 })
 
 describe('shared status query deduplication', () => {
+  test('a refreshed system name reaches the browser tab without a reload', async () => {
+    const client = createQueryClient()
+    stubStatusEndpoint('New console name')
+    await ensureStatus(client)
+    expect(document.title).toBe('New console name')
+  })
   test.each(['cold', 'stale'] as const)(
     'deduplicates %s cache requests across guards and hook consumers',
     async (cacheState) => {

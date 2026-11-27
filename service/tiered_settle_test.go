@@ -1108,7 +1108,7 @@ func BenchmarkTieredBilling_ComplexExpr(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		usage := usages[i%len(usages)]
 		params := BuildTieredTokenParams(usage, false, usedVars)
-		billingexpr.RunExpr(complexTieredExpr, params)
+		_, _, _ = billingexpr.RunExpr(complexTieredExpr, params)
 	}
 }
 
@@ -1134,7 +1134,7 @@ func BenchmarkTieredBilling_Parallel(b *testing.B) {
 		for pb.Next() {
 			usage := randomUsage(rng)
 			params := BuildTieredTokenParams(usage, false, usedVars)
-			billingexpr.RunExpr(complexTieredExpr, params)
+			_, _, _ = billingexpr.RunExpr(complexTieredExpr, params)
 		}
 	})
 }

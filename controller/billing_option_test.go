@@ -25,6 +25,53 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestBillingStatLookupErrors(t *testing.T) {
+	previous := common.DisplayTokenStatEnabled
+	t.Cleanup(func() { common.DisplayTokenStatEnabled = previous })
+	common.DisplayTokenStatEnabled = true
+	for name, handler := range map[string]gin.HandlerFunc{"subscription": GetSubscription, "usage": GetUsage} {
+		t.Run(name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			ctx, _ := gin.CreateTestContext(rec)
+			require.NotPanics(t, func() { handler(ctx) })
+			var result struct{ Error types.OpenAIError }
+			require.NoError(t, common.Unmarshal(rec.Body.Bytes(), &result))
+			require.NotEmpty(t, result.Error.Type)
+		})
+	}
+}
+
+func TestWalletReferralDisplayOption(t *testing.T) {
+	database := modelManagementDB(t, "sqlite", "")
+	settings := operation_setting.GetGeneralSetting()
+	previous := settings.ShowWalletReferrals
+	t.Cleanup(func() { settings.ShowWalletReferrals = previous })
+	const key = "general_setting.show_wallet_referrals"
+	assert.Equal(t, "true", config.GlobalConfig.ExportAllConfigs()[key])
+	require.Error(t, model.UpdateOption(key, "not-a-boolean"))
+	user := model.User{Username: "referrer", AffCode: "referrer", AffQuota: 400, AffHistoryQuota: 600}
+	require.NoError(t, database.Create(&user).Error)
+	for _, visible := range []bool{false, true} {
+		require.NoError(t, model.UpdateOption(key, strconv.FormatBool(visible)))
+		var saved model.Option
+		require.NoError(t, database.First(&saved, &model.Option{Key: key}).Error)
+		assert.Equal(t, strconv.FormatBool(visible), saved.Value)
+		recorder := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(recorder)
+		ctx.Request = httptest.NewRequest(http.MethodGet, "/api/status", nil)
+		GetStatus(ctx)
+		var payload struct {
+			Data map[string]any `json:"data"`
+		}
+		require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &payload))
+		assert.Equal(t, visible, payload.Data["show_wallet_referrals"])
+		var current model.User
+		require.NoError(t, database.First(&current, user.Id).Error)
+		assert.Equal(t, 400, current.AffQuota)
+		assert.Equal(t, 600, current.AffHistoryQuota)
+	}
+}
+
 func TestUpdateOptionRejectsInvalidTaskBillingExpressions(t *testing.T) {
 	const pluginKey = "billing-save-probe"
 	const modelName = "billing-save-model"
@@ -41,7 +88,7 @@ export function parseTaskResult() { return {}; }
 `
 	_, err := jsplugin.DefaultRegistry.Register(source, jsplugin.Options{})
 	require.NoError(t, err)
-	t.Cleanup(func() { jsplugin.DefaultRegistry.Unregister(pluginKey) })
+	t.Cleanup(func() { _ = jsplugin.DefaultRegistry.Unregister(pluginKey) })
 
 	tests := []struct {
 		name       string
@@ -129,7 +176,7 @@ export function parseTaskResult() { return {}; }
 `
 	_, err := jsplugin.DefaultRegistry.Register(source, jsplugin.Options{})
 	require.NoError(t, err)
-	t.Cleanup(func() { jsplugin.DefaultRegistry.Unregister(pluginKey) })
+	t.Cleanup(func() { _ = jsplugin.DefaultRegistry.Unregister(pluginKey) })
 
 	mapping := `{"alias-model":"declared-model"}`
 	require.NoError(t, model.DB.Create(&model.Channel{

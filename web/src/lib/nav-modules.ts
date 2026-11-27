@@ -17,67 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import type { QueryClient } from '@tanstack/react-query'
 
+import { parseSidebarModulesAdmin } from '@/lib/sidebar-modules'
 import { readCachedStatus, statusQueryOptions } from '@/lib/status-query'
 
 export type ModuleAccess = { enabled: boolean; requireAuth: boolean }
 
 export type HeaderNavModule = 'rankings' | 'pricing'
-
-export function parseHeaderNavBoolean(
-  raw: unknown,
-  fallback: boolean
-): boolean {
-  if (typeof raw === 'boolean') return raw
-  if (typeof raw === 'number') {
-    if (raw === 1) return true
-    if (raw === 0) return false
-    return fallback
-  }
-  if (typeof raw === 'string') {
-    const normalized = raw.trim().toLowerCase()
-    if (normalized === 'true' || normalized === '1') return true
-    if (normalized === 'false' || normalized === '0') return false
-  }
-  return fallback
-}
-
-/**
- * Resolve one module's access flags from an already-loaded status payload.
- *
- * Falls back to the module's default when status is missing or does not carry
- * a `SidebarModulesAdmin` entry for it. Both modules always require login.
- */
-export function getModuleAccessFromStatus(
-  status: Record<string, unknown> | null,
-  module: HeaderNavModule
-): ModuleAccess {
-  const raw = status?.SidebarModulesAdmin
-  try {
-    const parsed: unknown =
-      typeof raw === 'string' ? JSON.parse(raw || '{}') : raw
-    const section = (parsed as Record<string, Record<string, unknown>> | null)
-      ?.console
-    return {
-      enabled:
-        parseHeaderNavBoolean(section?.enabled, true) &&
-        parseHeaderNavBoolean(section?.[module], true),
-      requireAuth: true,
-    }
-  } catch {
-    return { enabled: true, requireAuth: true }
-  }
-}
-
-/**
- * Read module access synchronously from the persisted status snapshot.
- *
- * For render paths that cannot await, such as deciding whether to show a nav
- * item. Never issues a request; use {@link getModuleAccessForGuard} when the
- * caller can await.
- */
-export function getModuleAccess(module: HeaderNavModule): ModuleAccess {
-  return getModuleAccessFromStatus(readCachedStatus(), module)
-}
 
 /**
  * Resolve module access for a router `beforeLoad` guard.
@@ -98,7 +43,10 @@ export async function getModuleAccessForGuard(
 ): Promise<ModuleAccess> {
   try {
     const status = await queryClient.fetchQuery(statusQueryOptions)
-    return getModuleAccessFromStatus(status, module)
+    const section = parseSidebarModulesAdmin(
+      status?.SidebarModulesAdmin
+    ).console
+    return { enabled: section.enabled && section[module], requireAuth: true }
   } catch {
     return { enabled: false, requireAuth: true }
   }
@@ -114,23 +62,10 @@ export function isSidebarModuleEnabled(
   section: string,
   module: string
 ): boolean {
-  const status = readCachedStatus()
-  if (!status) return true
-
-  const raw = status.SidebarModulesAdmin
-  if (!raw || String(raw).trim() === '') return true
-
-  try {
-    const parsed = JSON.parse(String(raw)) as Record<
-      string,
-      Record<string, boolean>
-    >
-    const sectionConfig = parsed[section]
-    if (!sectionConfig) return true
-    if (sectionConfig.enabled === false) return false
-    if (sectionConfig[module] === false) return false
-    return true
-  } catch {
-    return true
-  }
+  const config = parseSidebarModulesAdmin(
+    readCachedStatus()?.SidebarModulesAdmin
+  )
+  return (
+    config[section]?.enabled !== false && config[section]?.[module] !== false
+  )
 }

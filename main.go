@@ -53,7 +53,7 @@ func main() {
 	}
 	startTime := time.Now()
 	kitutil.SetLogging(common.SysLog, func(message string) {
-		logger.LogError(nil, message)
+		logger.LogError(context.Background(), message)
 	})
 	kitutil.SetSystemErrorLogging(common.SysError)
 
@@ -63,7 +63,7 @@ func main() {
 		return
 	}
 
-	common.SysLog(common.LogText("SuperMind %s started", common.Version))
+	common.SysLog(common.LogText("SuperMind started"))
 	if os.Getenv("GIN_MODE") != "debug" {
 		gin.SetMode(gin.ReleaseMode)
 	}
@@ -198,7 +198,11 @@ func main() {
 	host := os.Getenv("HOST")
 	if os.Getenv("ENABLE_PPROF") == "true" {
 		gopool.Go(func() {
-			log.Println(http.ListenAndServe(net.JoinHostPort(host, "8005"), nil))
+			addr := common.GetEnvOrDefaultString("PPROF_ADDR", "127.0.0.1:8005")
+			profiler := &http.Server{Addr: addr, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
+			if err := profiler.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				log.Printf("pprof server failed: %v", err)
+			}
 		})
 		go common.Monitor()
 		common.SysLog(common.LogText("pprof enabled"))
@@ -216,10 +220,7 @@ func main() {
 		return
 	}
 	server.Use(middleware.PanicRecover())
-	// This will cause SSE not to work!!!
-	//server.Use(gzip.Gzip(gzip.DefaultCompression))
 	server.Use(middleware.RequestId())
-	server.Use(middleware.Version())
 	server.Use(middleware.I18n())
 	middleware.SetUpLogger(server)
 	InjectUmamiAnalytics()
@@ -236,22 +237,27 @@ func main() {
 	}
 
 	srv := &http.Server{
-		Addr:    net.JoinHostPort(host, port),
-		Handler: server,
+		Addr:              net.JoinHostPort(host, port),
+		Handler:           server,
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       2 * time.Minute,
 	}
 
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	defer signal.Stop(quit)
+	listener, err := net.Listen("tcp", srv.Addr)
+	if err != nil {
+		common.FatalLog(common.LogText("failed to start HTTP server: %s", err.Error()))
+	}
 	go func() {
-		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := srv.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			common.FatalLog(common.LogText("failed to start HTTP server: %s", err.Error()))
 		}
 	}()
 
-	time.Sleep(100 * time.Millisecond)
-
 	common.LogStartupSuccess(startTime, host, port)
 
-	quit := make(chan os.Signal, 1)
-	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	sig := <-quit
 	common.SysLog(common.LogText("received signal: %v, shutting down...", sig))
 
@@ -313,8 +319,6 @@ func InjectGoogleAnalytics() {
 }
 
 func InitResources() error {
-	// Initialize resources here if needed
-	// This is a placeholder function for future resource initialization
 	err := godotenv.Load(".env")
 	if err != nil {
 		if common.DebugEnabled {

@@ -257,7 +257,6 @@ func PreviewModelPricingConversion(name string, draft PricingValues) (*ModelPric
 				return &ModelPricingConversion{UnsupportedReason: "This OpenRouter Claude price derives cache-write usage from upstream cost and must be converted manually."}, nil
 			}
 		}
-		upstream := name
 		if channel.ModelMapping != nil && *channel.ModelMapping != "" {
 			var mapping map[string]string
 			if err := common.UnmarshalJsonStr(*channel.ModelMapping, &mapping); err != nil {
@@ -273,8 +272,7 @@ func PreviewModelPricingConversion(name string, draft PricingValues) (*ModelPric
 					mapping[candidate] = mapping[hostreasoning.BaseModelName(candidate)]
 				}
 			}
-			var cycle bool
-			upstream, cycle = followChannelModelMapping(mapping, name)
+			upstream, cycle := followChannelModelMapping(mapping, name)
 			if cycle {
 				return &ModelPricingConversion{UnsupportedReason: "The model routing configuration could not be verified."}, nil
 			}

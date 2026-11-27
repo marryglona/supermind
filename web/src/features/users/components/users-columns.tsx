@@ -20,7 +20,7 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ActivityTimeCell } from '@/components/activity-time-cell'
-import { BadgeCell } from '@/components/data-table'
+import { BadgeCell, BadgeListCell } from '@/components/data-table'
 import { GroupBadge } from '@/components/group-badge'
 import { LongText } from '@/components/long-text'
 import { StatusBadge } from '@/components/status-badge'
@@ -213,6 +213,35 @@ export function useUsersColumns(): ColumnDef<User>[] {
         },
         size: 140,
         meta: { mobileOrder: 30 },
+      },
+      {
+        accessorKey: 'active_subscriptions',
+        header: t('Active subscriptions'),
+        cell: ({ row }) => {
+          const subscriptions = row.original.active_subscriptions ?? []
+          if (!subscriptions.length) {
+            return (
+              <span className='text-muted-foreground text-sm'>{t('None')}</span>
+            )
+          }
+          return (
+            <BadgeListCell
+              expandable
+              expandLabel={t('Active subscriptions')}
+              items={subscriptions.map((sub) => (
+                <StatusBadge
+                  key={sub.id}
+                  variant='success'
+                  copyable={false}
+                  label={sub.title || `#${sub.plan_id}`}
+                />
+              ))}
+            />
+          )
+        },
+        enableSorting: false,
+        size: 200,
+        meta: { mobileOrder: 35 },
       },
       {
         accessorKey: 'role',

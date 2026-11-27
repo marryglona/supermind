@@ -154,13 +154,13 @@ export function Pricing() {
           <LoadingSkeleton viewMode={viewMode} />
         ) : (
           <div className='flex flex-col gap-4'>
-            <div className='max-w-3xl'>
-              <p className='text-muted-foreground/80 text-sm'>
+            <div className='border-primary/40 max-w-3xl border-l-2 pl-4'>
+              <p className='text-foreground text-sm font-medium'>
                 {t('This site currently has {{count}} models enabled', {
                   count: models?.length || 0,
                 })}
               </p>
-              <p className='text-muted-foreground/60 mt-1 text-xs leading-relaxed sm:text-sm'>
+              <p className='text-muted-foreground mt-1 text-xs leading-relaxed sm:text-sm'>
                 {t(
                   'Discover curated AI models, compare pricing and capabilities, and choose the right model for every scenario.'
                 )}
@@ -199,7 +199,7 @@ export function Pricing() {
                 className='hover-scrollbar sticky top-0 hidden max-h-[calc(100dvh-6rem)] self-start overflow-y-auto xl:block'
               />
 
-              <main className='min-w-0 space-y-4'>
+              <div className='min-w-0 space-y-4'>
                 <PricingToolbar
                   filteredCount={filteredModels.length}
                   totalCount={models?.length}
@@ -232,7 +232,7 @@ export function Pricing() {
                 />
 
                 {renderPricingContent()}
-              </main>
+              </div>
             </div>
 
             {selectedModel && (

@@ -358,7 +358,7 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 	}
 
 	if info.RelayFormat == types.RelayFormatClaude && info.ClaudeConvertInfo != nil {
-		info.ClaudeConvertInfo.Usage = usage
+		info.Usage = usage
 	}
 	finalResults, err := service.FinalizeStreamResponse(c, info, state)
 	if err != nil {

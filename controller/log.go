@@ -69,7 +69,6 @@ func GetAllLogs(c *gin.Context) {
 	pageInfo.SetTotal(int(total))
 	pageInfo.SetItems(logs)
 	common.ApiSuccess(c, pageInfo)
-	return
 }
 
 func GetUserLogs(c *gin.Context) {
@@ -91,7 +90,6 @@ func GetUserLogs(c *gin.Context) {
 	pageInfo.SetTotal(int(total))
 	pageInfo.SetItems(logs)
 	common.ApiSuccess(c, pageInfo)
-	return
 }
 
 // ExportAllLogs streams every user's logs matching the search.
@@ -169,12 +167,12 @@ func exportLogs(c *gin.Context, all bool) {
 	common.ApiSuccess(c, gin.H{"count": count})
 }
 
-// Deprecated: SearchAllLogs 已废弃，前端未使用该接口。
+// SearchAllLogs keeps the retired search route answering with a deprecation error.
 func SearchAllLogs(c *gin.Context) {
 	common.ApiErrorT(c, "This API is deprecated")
 }
 
-// Deprecated: SearchUserLogs 已废弃，前端未使用该接口。
+// SearchUserLogs keeps the retired search route answering with a deprecation error.
 func SearchUserLogs(c *gin.Context) {
 	common.ApiErrorT(c, "This API is deprecated")
 }
@@ -224,7 +222,6 @@ func GetLogsStat(c *gin.Context) {
 			"tpm":   stat.Tpm,
 		},
 	})
-	return
 }
 
 func GetLogsSelfStat(c *gin.Context) {
@@ -259,5 +256,4 @@ func GetLogsSelfStat(c *gin.Context) {
 			//"token": tokenNum,
 		},
 	})
-	return
 }

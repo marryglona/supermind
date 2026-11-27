@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/SuperMind/supermind/common"
@@ -47,18 +48,27 @@ func convertCozeChatRequest(c *gin.Context, request dto.GeneralOpenAIRequest) *C
 }
 
 func cozeChatHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Response) (*dto.Usage, *types.SuperMindError) {
+	if resp == nil {
+		return nil, types.NewError(errors.New("nil response"), types.ErrorCodeBadResponseBody)
+	}
+	if resp.Body == nil {
+		return nil, types.NewError(errors.New("nil response body"), types.ErrorCodeBadResponseBody)
+	}
+	defer service.CloseResponseBodyGracefully(resp)
 	responseBody, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return nil, types.NewError(err, types.ErrorCodeBadResponseBody)
 	}
-	service.CloseResponseBodyGracefully(resp)
 	// convert coze response to openai response
 	var response dto.TextResponse
 	var cozeResponse CozeChatDetailResponse
 	response.Model = info.UpstreamModelName
-	err = json.Unmarshal(responseBody, &cozeResponse)
+	err = common.Unmarshal(responseBody, &cozeResponse)
 	if err != nil {
 		return nil, types.NewError(err, types.ErrorCodeBadResponseBody)
+	}
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		return nil, types.NewError(fmt.Errorf("coze response status: %d", resp.StatusCode), types.ErrorCodeBadResponseBody)
 	}
 	if cozeResponse.Code != 0 {
 		return nil, types.NewError(errors.New(cozeResponse.Msg), types.ErrorCodeBadResponseBody)
@@ -86,7 +96,7 @@ func cozeChatHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Res
 			FinishReason: "stop",
 		},
 	}
-	jsonResponse, err := json.Marshal(response)
+	jsonResponse, err := common.Marshal(response)
 	if err != nil {
 		return nil, types.NewError(err, types.ErrorCodeBadResponseBody)
 	}
@@ -154,7 +164,7 @@ func handleCozeEvent(c *gin.Context, event string, data string, responseText *st
 	case "conversation.chat.completed":
 		// 将 data 解析为 CozeChatResponseData
 		var chatData CozeChatResponseData
-		err := json.Unmarshal([]byte(data), &chatData)
+		err := common.Unmarshal([]byte(data), &chatData)
 		if err != nil {
 			common.SysLog(common.LogText("error_unmarshalling_stream_response: %s", err.Error()))
 			return
@@ -166,19 +176,19 @@ func handleCozeEvent(c *gin.Context, event string, data string, responseText *st
 
 		finishReason := "stop"
 		stopResponse := helper.GenerateStopResponse(id, common.GetTimestamp(), info.UpstreamModelName, finishReason)
-		helper.ObjectData(c, stopResponse)
+		_ = helper.ObjectData(c, stopResponse)
 
 	case "conversation.message.delta":
 		// 将 data 解析为 CozeChatV3MessageDetail
 		var messageData CozeChatV3MessageDetail
-		err := json.Unmarshal([]byte(data), &messageData)
+		err := common.Unmarshal([]byte(data), &messageData)
 		if err != nil {
 			common.SysLog(common.LogText("error_unmarshalling_stream_response: %s", err.Error()))
 			return
 		}
 
 		var content string
-		err = json.Unmarshal(messageData.Content, &content)
+		err = common.Unmarshal(messageData.Content, &content)
 		if err != nil {
 			common.SysLog(common.LogText("error_unmarshalling_stream_response: %s", err.Error()))
 			return
@@ -199,11 +209,11 @@ func handleCozeEvent(c *gin.Context, event string, data string, responseText *st
 		choice.Delta.SetContentString(content)
 		openaiResponse.Choices = append(openaiResponse.Choices, choice)
 
-		helper.ObjectData(c, openaiResponse)
+		_ = helper.ObjectData(c, openaiResponse)
 
 	case "error":
 		var errorData CozeError
-		err := json.Unmarshal([]byte(data), &errorData)
+		err := common.Unmarshal([]byte(data), &errorData)
 		if err != nil {
 			common.SysLog(common.LogText("error_unmarshalling_stream_response: %s", err.Error()))
 			return
@@ -215,10 +225,12 @@ func handleCozeEvent(c *gin.Context, event string, data string, responseText *st
 
 func checkIfChatComplete(a *Adaptor, c *gin.Context, info *relaycommon.RelayInfo) (error, bool) {
 	requestURL := fmt.Sprintf("%s/v3/chat/retrieve", info.ChannelBaseUrl)
-
-	requestURL = requestURL + "?conversation_id=" + c.GetString("coze_conversation_id") + "&chat_id=" + c.GetString("coze_chat_id")
+	query := url.Values{}
+	query.Set("conversation_id", c.GetString("coze_conversation_id"))
+	query.Set("chat_id", c.GetString("coze_chat_id"))
+	requestURL += "?" + query.Encode()
 	// 将 conversationId和chatId作为参数发送get请求
-	req, err := http.NewRequest("GET", requestURL, nil)
+	req, err := http.NewRequestWithContext(c.Request.Context(), http.MethodGet, requestURL, nil)
 	if err != nil {
 		return err, false
 	}
@@ -234,7 +246,10 @@ func checkIfChatComplete(a *Adaptor, c *gin.Context, info *relaycommon.RelayInfo
 	if resp == nil { // 确保在 doRequest 失败时 resp 不为 nil 导致 panic
 		return fmt.Errorf("resp is nil"), false
 	}
-	defer resp.Body.Close() // 确保响应体被关闭
+	if resp.Body == nil {
+		return fmt.Errorf("resp body is nil"), false
+	}
+	defer func() { _ = resp.Body.Close() }() // 确保响应体被关闭
 
 	// 解析 resp 到 CozeChatResponse
 	var cozeResponse CozeChatResponse
@@ -242,28 +257,48 @@ func checkIfChatComplete(a *Adaptor, c *gin.Context, info *relaycommon.RelayInfo
 	if err != nil {
 		return fmt.Errorf("read response body failed: %w", err), false
 	}
-	err = json.Unmarshal(responseBody, &cozeResponse)
+	err = common.Unmarshal(responseBody, &cozeResponse)
 	if err != nil {
 		return fmt.Errorf("unmarshal response body failed: %w", err), false
 	}
-	if cozeResponse.Data.Status == "completed" {
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		if cozeResponse.Msg != "" {
+			return fmt.Errorf("retrieve chat failed with status %d: %s", resp.StatusCode, cozeResponse.Msg), false
+		}
+		return fmt.Errorf("retrieve chat failed with status %d", resp.StatusCode), false
+	}
+	if cozeResponse.Code != 0 {
+		if cozeResponse.Msg != "" {
+			return fmt.Errorf("retrieve chat failed with code %d: %s", cozeResponse.Code, cozeResponse.Msg), false
+		}
+		return fmt.Errorf("retrieve chat failed with code %d", cozeResponse.Code), false
+	}
+	switch cozeResponse.Data.Status {
+	case "completed":
 		// 在上下文设置 usage
 		c.Set("coze_token_count", cozeResponse.Data.Usage.TokenCount)
 		c.Set("coze_output_count", cozeResponse.Data.Usage.OutputCount)
 		c.Set("coze_input_count", cozeResponse.Data.Usage.InputCount)
 		return nil, true
-	} else if cozeResponse.Data.Status == "failed" || cozeResponse.Data.Status == "canceled" || cozeResponse.Data.Status == "requires_action" {
+	case "failed", "canceled", "requires_action":
+		if cozeResponse.Data.LastError.Message != "" {
+			return fmt.Errorf("chat status: %s: %s", cozeResponse.Data.Status, cozeResponse.Data.LastError.Message), false
+		}
 		return fmt.Errorf("chat status: %s", cozeResponse.Data.Status), false
-	} else {
+	case "":
+		return errors.New("retrieve chat response missing status"), false
+	default:
 		return nil, false
 	}
 }
 
 func getChatDetail(a *Adaptor, c *gin.Context, info *relaycommon.RelayInfo) (*http.Response, error) {
 	requestURL := fmt.Sprintf("%s/v3/chat/message/list", info.ChannelBaseUrl)
-
-	requestURL = requestURL + "?conversation_id=" + c.GetString("coze_conversation_id") + "&chat_id=" + c.GetString("coze_chat_id")
-	req, err := http.NewRequest("GET", requestURL, nil)
+	query := url.Values{}
+	query.Set("conversation_id", c.GetString("coze_conversation_id"))
+	query.Set("chat_id", c.GetString("coze_chat_id"))
+	requestURL += "?" + query.Encode()
+	req, err := http.NewRequestWithContext(c.Request.Context(), http.MethodGet, requestURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("new request failed: %w", err)
 	}
@@ -274,6 +309,12 @@ func getChatDetail(a *Adaptor, c *gin.Context, info *relaycommon.RelayInfo) (*ht
 	resp, err := doRequest(req, info)
 	if err != nil {
 		return nil, fmt.Errorf("do request failed: %w", err)
+	}
+	if resp == nil || resp.Body == nil {
+		if resp == nil {
+			return nil, errors.New("message list returned nil response")
+		}
+		return nil, errors.New("message list returned nil response body")
 	}
 	return resp, nil
 }

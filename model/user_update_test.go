@@ -131,6 +131,41 @@ func TestUsageAccountingSupportsSignedDirectAndBatchDeltas(t *testing.T) {
 	assert.Equal(t, int64(1150), gotChannel.UsedQuota)
 }
 
+func TestBatchUpdateRequeuesUsageWhenDatabaseWriteFails(t *testing.T) {
+	setupUserUpdateTestState(t)
+	resetBatchUpdateTestState(t)
+
+	user := User{
+		Id:       11,
+		Username: "batch-retry-user",
+		Password: "password",
+		Status:   common.UserStatusEnabled,
+	}
+	require.NoError(t, DB.Create(&user).Error)
+
+	common.BatchUpdateEnabled = true
+	UpdateUserUsedQuotaAndRequestCount(user.Id, 10)
+
+	writeFailure := errors.New("batch user update failed")
+	require.NoError(t, DB.Callback().Update().Before("gorm:update").Register("test:fail_batch_user_update", func(tx *gorm.DB) {
+		if tx.Statement.Table == "users" {
+			_ = tx.AddError(writeFailure)
+		}
+	}))
+	t.Cleanup(func() {
+		require.NoError(t, DB.Callback().Update().Remove("test:fail_batch_user_update"))
+	})
+
+	batchUpdate()
+
+	batchUpdateLocks[BatchUpdateTypeUsedQuota].Lock()
+	assert.Equal(t, 10, batchUpdateStores[BatchUpdateTypeUsedQuota][user.Id])
+	batchUpdateLocks[BatchUpdateTypeUsedQuota].Unlock()
+	batchUpdateLocks[BatchUpdateTypeRequestCount].Lock()
+	assert.Equal(t, 1, batchUpdateStores[BatchUpdateTypeRequestCount][user.Id])
+	batchUpdateLocks[BatchUpdateTypeRequestCount].Unlock()
+}
+
 func TestRevokeUserAccessTokenOnlyClearsLegacyToken(t *testing.T) {
 	setupUserUpdateTestState(t)
 

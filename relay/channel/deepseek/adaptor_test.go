@@ -133,7 +133,7 @@ func TestServerSideSearchBillingKeys(t *testing.T) {
 
 func toolCounts(info *relaycommon.RelayInfo) map[string]int {
 	counts := map[string]int{}
-	for name, tool := range info.ResponsesUsageInfo.BuiltInTools {
+	for name, tool := range info.BuiltInTools {
 		counts[name] = tool.CallCount
 	}
 	return counts

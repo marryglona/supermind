@@ -24,6 +24,7 @@ import {
   PricingToolbar,
   type PricingToolbarProps,
 } from '../components/pricing-toolbar'
+import { SearchBar } from '../components/search-bar'
 import { filterByQuotaType } from '../lib/filters'
 import type { PricingModel } from '../types'
 
@@ -61,6 +62,17 @@ function toolbarProps(): PricingToolbarProps {
 }
 
 describe('pricing controls', () => {
+  it('leaves browser shortcuts alone and releases model-search focus on Escape', async () => {
+    render(<SearchBar value='' onChange={vi.fn()} onClear={vi.fn()} />)
+    const field = screen.getByRole('textbox', { name: 'Search models' })
+    await userEvent.keyboard('{Control>}k{/Control}{Meta>}k{/Meta}')
+    expect(field).not.toHaveFocus()
+    await userEvent.click(field)
+    expect(field).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    expect(field).not.toHaveFocus()
+  })
+
   it.each<{
     name: string
     pricing: Partial<PricingModel>

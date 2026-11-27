@@ -199,7 +199,7 @@ func TestOaiResponsesStreamHandlerCompletionLifecycle(t *testing.T) {
 				assert.Equal(t, 5, usage.CompletionTokens)
 				assert.Equal(t, 12, usage.TotalTokens)
 				require.NotNil(t, info.ResponsesUsageInfo)
-				require.Contains(t, info.ResponsesUsageInfo.BuiltInTools, dto.BuildInToolImageGeneration)
+				require.Contains(t, info.BuiltInTools, dto.BuildInToolImageGeneration)
 				assert.Equal(t, 1, info.ResponsesUsageInfo.BuiltInTools[dto.BuildInToolImageGeneration].CallCount)
 			}
 			if tc.failWrite == 0 {
@@ -267,9 +267,9 @@ func TestOaiResponsesHandlerCountsOutputCallsNotDeclarations(t *testing.T) {
 	require.NotNil(t, usage)
 	assert.Equal(t, 2, info.ResponsesUsageInfo.BuiltInTools[dto.BuildInToolWebSearchPreview].CallCount)
 	assert.Equal(t, 0, info.ResponsesUsageInfo.BuiltInTools[dto.BuildInToolFileSearch].CallCount)
-	require.Contains(t, info.ResponsesUsageInfo.BuiltInTools, "priced_fn")
+	require.Contains(t, info.BuiltInTools, "priced_fn")
 	assert.Equal(t, 1, info.ResponsesUsageInfo.BuiltInTools["priced_fn"].CallCount)
-	assert.NotContains(t, info.ResponsesUsageInfo.BuiltInTools, "unpriced_fn")
+	assert.NotContains(t, info.BuiltInTools, "unpriced_fn")
 }
 
 func TestOaiResponsesHandlerDeclaredToolsWithoutOutputCountZero(t *testing.T) {
@@ -353,7 +353,7 @@ func TestOaiResponsesHandlerCountsCompletedImageGenerationOutputs(t *testing.T) 
 
 	_, apiErr := OaiResponsesHandler(c, info, resp)
 	require.Nil(t, apiErr)
-	require.Contains(t, info.ResponsesUsageInfo.BuiltInTools, dto.BuildInToolImageGeneration)
+	require.Contains(t, info.BuiltInTools, dto.BuildInToolImageGeneration)
 	assert.Equal(t, 2, info.ResponsesUsageInfo.BuiltInTools[dto.BuildInToolImageGeneration].CallCount)
 	assert.False(t, c.GetBool("image_generation_call"))
 }
@@ -434,7 +434,7 @@ func runResponsesImageBillingStream(t *testing.T, events ...string) *relaycommon
 	_, apiErr := OaiResponsesStreamHandler(c, info, resp)
 	require.Nil(t, apiErr)
 	require.NotNil(t, info.ResponsesUsageInfo)
-	require.Contains(t, info.ResponsesUsageInfo.BuiltInTools, dto.BuildInToolImageGeneration)
+	require.Contains(t, info.BuiltInTools, dto.BuildInToolImageGeneration)
 	return info
 }
 
@@ -697,7 +697,7 @@ func TestAzureHostedWebSearch(t *testing.T) {
 			}
 			require.Nil(t, apiErr)
 			billed := map[string]int{}
-			for name, tool := range info.ResponsesUsageInfo.BuiltInTools {
+			for name, tool := range info.BuiltInTools {
 				if tool.CallCount > 0 {
 					billed[name] = tool.CallCount
 				}

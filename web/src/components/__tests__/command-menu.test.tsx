@@ -34,7 +34,7 @@ import { useAuthStore } from '@/stores/auth-store'
 import { CommandMenu } from '../command-menu'
 import { Search } from '../search'
 
-const adminEntries = ['Channels', 'Models', 'Users', 'Redemption Codes']
+const adminEntries = ['Channels', 'Model metadata', 'Users', 'Redemption Codes']
 const superAdminEntries = [
   'System Info',
   'Plugins',
@@ -103,11 +103,40 @@ async function searchEntriesFor(role: number, sidebarModulesAdmin = '') {
   return options.map((option) => option.textContent)
 }
 
+test('search stays keyboard reachable without reserving a browser shortcut', async () => {
+  render(
+    <SearchProvider>
+      <Search />
+    </SearchProvider>
+  )
+
+  const trigger = screen.getByRole('button', { name: 'Search' })
+  expect(trigger).not.toHaveAttribute('aria-keyshortcuts')
+  expect(trigger).toHaveTextContent(/^Search$/)
+  for (const modifier of ['ctrlKey', 'metaKey']) {
+    const event = new KeyboardEvent('keydown', {
+      key: 'k',
+      [modifier]: true,
+      cancelable: true,
+    })
+    expect(document.dispatchEvent(event)).toBe(true)
+  }
+  expect(trigger).toHaveAttribute('title', 'Search')
+  await userEvent.tab()
+  expect(trigger).toHaveFocus()
+})
+
 test('regular users only find their own console pages in search', async () => {
   const entries = await searchEntriesFor(ROLE.USER)
 
   expect(entries).toEqual(
-    expect.arrayContaining(['API Keys', 'Usage Logs', 'Wallet', 'Profile'])
+    expect.arrayContaining([
+      'API Keys',
+      'Models',
+      'Usage Logs',
+      'Wallet',
+      'Profile',
+    ])
   )
   for (const entry of [...adminEntries, ...superAdminEntries]) {
     expect(entries).not.toContain(entry)

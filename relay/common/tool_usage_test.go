@@ -23,9 +23,9 @@ func TestCountBillableToolCallWebSearchPrefersDeclaredWebSearch(t *testing.T) {
 	}
 
 	info.CountBillableToolCall(dto.BuildInCallWebSearchCall, "")
-	require.Contains(t, info.ResponsesUsageInfo.BuiltInTools, dto.BuildInToolWebSearch)
+	require.Contains(t, info.BuiltInTools, dto.BuildInToolWebSearch)
 	assert.Equal(t, 1, info.ResponsesUsageInfo.BuiltInTools[dto.BuildInToolWebSearch].CallCount)
-	assert.NotContains(t, info.ResponsesUsageInfo.BuiltInTools, dto.BuildInToolWebSearchPreview)
+	assert.NotContains(t, info.BuiltInTools, dto.BuildInToolWebSearchPreview)
 }
 
 func TestCountBillableToolCallWebSearchDefaultsToPreview(t *testing.T) {
@@ -33,7 +33,7 @@ func TestCountBillableToolCallWebSearchDefaultsToPreview(t *testing.T) {
 
 	info.CountBillableToolCall(dto.BuildInCallWebSearchCall, "")
 	require.NotNil(t, info.ResponsesUsageInfo)
-	require.Contains(t, info.ResponsesUsageInfo.BuiltInTools, dto.BuildInToolWebSearchPreview)
+	require.Contains(t, info.BuiltInTools, dto.BuildInToolWebSearchPreview)
 	assert.Equal(t, 1, info.ResponsesUsageInfo.BuiltInTools[dto.BuildInToolWebSearchPreview].CallCount)
 }
 
@@ -51,7 +51,7 @@ func TestCountBillableToolCallWebSearchUsesChannelBillingKey(t *testing.T) {
 	}
 
 	info.CountBillableToolCall(dto.BuildInCallWebSearchCall, "")
-	require.Contains(t, info.ResponsesUsageInfo.BuiltInTools, "deepseek_search")
+	require.Contains(t, info.BuiltInTools, "deepseek_search")
 	assert.Equal(t, 1, info.ResponsesUsageInfo.BuiltInTools["deepseek_search"].CallCount)
 	assert.Equal(t, 0, info.ResponsesUsageInfo.BuiltInTools[dto.BuildInToolWebSearch].CallCount)
 }
@@ -64,11 +64,11 @@ func TestCountBillableToolCallFunctionCallRequiresPrice(t *testing.T) {
 
 	info := &RelayInfo{OriginModelName: "gpt-5.1"}
 	info.CountBillableToolCall(dto.BuildInCallFunctionCall, "my_priced_fn")
-	require.Contains(t, info.ResponsesUsageInfo.BuiltInTools, "my_priced_fn")
+	require.Contains(t, info.BuiltInTools, "my_priced_fn")
 	assert.Equal(t, 1, info.ResponsesUsageInfo.BuiltInTools["my_priced_fn"].CallCount)
 
 	info.CountBillableToolCall(dto.BuildInCallFunctionCall, "unpriced_fn")
-	assert.NotContains(t, info.ResponsesUsageInfo.BuiltInTools, "unpriced_fn")
+	assert.NotContains(t, info.BuiltInTools, "unpriced_fn")
 }
 
 // Hosted-tool price keys bill hosted tools only: a client function or
@@ -100,11 +100,11 @@ func TestCountBillableToolCallFunctionCallSkipsReservedNames(t *testing.T) {
 		info.CountBillableToolCall(dto.BuildInCallFunctionCall, name)
 		info.CountBillableToolCall(dto.BuildInCallToolUse, name)
 		if billed {
-			require.Contains(t, info.ResponsesUsageInfo.BuiltInTools, name)
+			require.Contains(t, info.BuiltInTools, name)
 			assert.Equal(t, 2, info.ResponsesUsageInfo.BuiltInTools[name].CallCount, name)
 			continue
 		}
-		assert.NotContains(t, info.ResponsesUsageInfo.BuiltInTools, name)
+		assert.NotContains(t, info.BuiltInTools, name)
 	}
 }
 
@@ -162,7 +162,7 @@ func TestBillableToolCountSources(t *testing.T) {
 			info := &RelayInfo{OriginModelName: "gpt-5.1"}
 			tt.record(c, info)
 			counts := map[string]int{}
-			for name, tool := range info.ResponsesUsageInfo.BuiltInTools {
+			for name, tool := range info.BuiltInTools {
 				counts[name] = tool.CallCount
 			}
 			assert.Equal(t, tt.want, counts)
@@ -408,7 +408,7 @@ func TestImageGenerationCallCounterCommitCapsAtMaxImageN(t *testing.T) {
 
 	info := &RelayInfo{}
 	counter.Commit(info)
-	require.Contains(t, info.ResponsesUsageInfo.BuiltInTools, dto.BuildInToolImageGeneration)
+	require.Contains(t, info.BuiltInTools, dto.BuildInToolImageGeneration)
 	assert.Equal(t, dto.MaxImageN, info.ResponsesUsageInfo.BuiltInTools[dto.BuildInToolImageGeneration].CallCount)
 }
 

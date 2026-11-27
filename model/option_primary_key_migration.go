@@ -59,7 +59,7 @@ func optionsKeyIsUnique(db *gorm.DB) (bool, error) {
 			return true, nil
 		}
 	}
-	if db.Dialector.Name() != "postgres" {
+	if db.Name() != "postgres" {
 		return false, nil
 	}
 	// PostgreSQL GetIndexes omits constraint-backed primary/unique keys.
@@ -80,7 +80,7 @@ WHERE constraint_meta.conrelid = to_regclass('options')
 }
 
 func withOptionPrimaryKeyLock(db *gorm.DB, fn func(*gorm.DB) error) error {
-	switch db.Dialector.Name() {
+	switch db.Name() {
 	case "mysql":
 		sqlDB, err := db.DB()
 		if err != nil {
@@ -91,7 +91,7 @@ func withOptionPrimaryKeyLock(db *gorm.DB, fn func(*gorm.DB) error) error {
 		if err != nil {
 			return fmt.Errorf("lock options table: %w", err)
 		}
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 		var acquired int
 		if err := conn.QueryRowContext(ctx, "SELECT GET_LOCK(?, 60)", optionPrimaryKeyLockName).Scan(&acquired); err != nil {
 			return fmt.Errorf("lock options table: %w", err)
@@ -99,7 +99,7 @@ func withOptionPrimaryKeyLock(db *gorm.DB, fn func(*gorm.DB) error) error {
 		if acquired != 1 {
 			return fmt.Errorf("lock options table: timeout")
 		}
-		defer conn.ExecContext(ctx, "SELECT RELEASE_LOCK(?)", optionPrimaryKeyLockName)
+		defer func() { _, _ = conn.ExecContext(ctx, "SELECT RELEASE_LOCK(?)", optionPrimaryKeyLockName) }()
 		return fn(db)
 	case "postgres":
 		return db.Transaction(func(tx *gorm.DB) error {
@@ -192,7 +192,7 @@ func swapOptionTables(db *gorm.DB, tmp, backup string) error {
 	if !optionSafeIdent(tmp) || !optionSafeIdent(backup) {
 		return fmt.Errorf("unsafe options table name")
 	}
-	if db.Dialector.Name() == "mysql" {
+	if db.Name() == "mysql" {
 		sql := "RENAME TABLE `options` TO `" + backup + "`, `" + tmp + "` TO `options`"
 		if err := db.Exec(sql).Error; err != nil {
 			return fmt.Errorf("rename options tables: %w", err)

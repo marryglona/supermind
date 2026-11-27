@@ -1,24 +1,18 @@
-# New-API Docker Compose Configuration
-# 
-# Quick Start:
-#   1. docker-compose up -d
-#   2. Access at http://localhost:3000
+# SuperMind Docker Compose configuration
+# Set POSTGRES_PASSWORD and REDIS_PASSWORD before starting. See README.md
+# (Docker Compose) for source builds and migration of existing volumes.
 #
 # Using MySQL instead of PostgreSQL:
-#   1. Comment out the postgres service and SQL_DSN line 15
-#   2. Uncomment the mysql service and SQL_DSN line 16
-#   3. Uncomment mysql in depends_on (line 28)
-#   4. Uncomment mysql_data in volumes section (line 64)
-#
-# ⚠️  IMPORTANT: Change all default passwords before deploying to production!
-
-version: '3.4' # For compatibility with older Docker versions
+#   Replace the postgres service, SQL_DSN, depends_on entry and volume with
+#   the mysql examples below and set MYSQL_ROOT_PASSWORD.
 
 services:
   supermind:
-    image: supermind:latest
+    build: ${SUPERMIND_BUILD_CONTEXT:-.}
     container_name: supermind
     restart: always
+    # Matches the fixed non-root user created by Dockerfile.
+    user: "10001:10001"
     command: --log-dir /app/logs
     ports:
       - "3000:3000"
@@ -26,15 +20,16 @@ services:
       - ./data:/data
       - ./logs:/app/logs
     environment:
-      - SQL_DSN=postgresql://root:123456@postgres:5432/supermind # ⚠️ IMPORTANT: Change the password in production!
-#      - SQL_DSN=root:123456@tcp(mysql:3306)/supermind  # Point to the mysql service, uncomment if using MySQL
-#      - LOG_SQL_DSN=postgresql://root:123456@postgres:5432/supermind-log # OPTIONAL: If you want a separate database for logging, uncomment and set this
-#      - LOG_SQL_DSN=clickhouse://default:123456@clickhouse:9000/supermind_logs # OPTIONAL: Use ClickHouse for logs only; also uncomment clickhouse in depends_on and the clickhouse service below
+      - SQL_DSN=postgresql://root:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/supermind
+#      - SQL_DSN=root:${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD}@tcp(mysql:3306)/supermind
+#      - LOG_SQL_DSN=postgresql://root:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/supermind-log # OPTIONAL: separate database for logging
+#      - LOG_SQL_DSN=clickhouse://default:${CLICKHOUSE_PASSWORD:?Set CLICKHOUSE_PASSWORD}@clickhouse:9000/supermind_logs # OPTIONAL: also enable the clickhouse service and dependency below
 #      - LOG_SQL_CLICKHOUSE_TTL_DAYS=0 # OPTIONAL: ClickHouse log retention days. Unset or 0 disables automatic deletion; set to e.g. 30 to keep 30 days
-      - REDIS_CONN_STRING=redis://:123456@redis:6379 # ⚠️ IMPORTANT: Change the password in production!
+      - REDIS_CONN_STRING=redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD}@redis:6379
       - TZ=Asia/Shanghai
       - ERROR_LOG_ENABLED=true # 是否启用错误日志记录 (Whether to enable error log recording)
-      - BATCH_UPDATE_ENABLED=true  # 是否启用批量更新 (Whether to enable batch update)
+      # In-memory quota batches do not survive a process or database failure.
+      - BATCH_UPDATE_ENABLED=${BATCH_UPDATE_ENABLED:-false}
       - NODE_NAME=supermind-node-1  # 节点名称，用于审计日志中标识节点身份；多节点/容器部署时建议设置 (Node name used in audit logs; recommended when running multiple instances or in containers)
 #      - DEFAULT_LANGUAGE=en  # 默认语言：对方没有指定语言时返回的提示、邮件和通知；en (Language of messages, emails and notifications when the reader states none; en if unset)
 #      - STREAMING_TIMEOUT=300  # 流模式无响应超时时间，单位秒，默认120秒，如果出现空补全可以尝试改为更大值 （Streaming timeout in seconds, default is 120s. Increase if experiencing empty completions）
@@ -54,10 +49,12 @@ services:
 #      - UMAMI_SCRIPT_URL=https://analytics.umami.is/script.js  # Umami 脚本 URL，默认为官方地址 (Umami Script URL, defaults to official URL)
 
     depends_on:
-      - redis
-      - postgres
-#      - mysql  # Uncomment if using MySQL
-#      - clickhouse  # Uncomment if using ClickHouse for LOG_SQL_DSN
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+#      mysql: {condition: service_started}  # Use instead of postgres for MySQL
+#      clickhouse: {condition: service_started}  # If using ClickHouse for LOG_SQL_DSN
     networks:
       - supermind-network
     healthcheck:
@@ -67,10 +64,17 @@ services:
       retries: 3
 
   redis:
-    image: redis:latest
+    image: redis:8.12.0@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed
     container_name: redis
     restart: always
-    command: ["redis-server", "--requirepass", "123456"]  # ⚠️ IMPORTANT: Change this password in production!
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?Set REDIS_PASSWORD}"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -qx PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
     networks:
       - supermind-network
 
@@ -80,8 +84,13 @@ services:
     restart: always
     environment:
       POSTGRES_USER: root
-      POSTGRES_PASSWORD: 123456  # ⚠️ IMPORTANT: Change this password in production!
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
       POSTGRES_DB: supermind
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "root", "-d", "supermind"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
     volumes:
       - pg_data:/var/lib/postgresql/data
     networks:
@@ -94,7 +103,7 @@ services:
 #    container_name: mysql
 #    restart: always
 #    environment:
-#      MYSQL_ROOT_PASSWORD: 123456  # ⚠️ IMPORTANT: Change this password in production!
+#      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD}
 #      MYSQL_DATABASE: supermind
 #    volumes:
 #      - mysql_data:/var/lib/mysql
@@ -110,7 +119,7 @@ services:
 #    environment:
 #      CLICKHOUSE_DB: supermind_logs
 #      CLICKHOUSE_USER: default
-#      CLICKHOUSE_PASSWORD: 123456  # ⚠️ IMPORTANT: Change this password in production!
+#      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?Set CLICKHOUSE_PASSWORD}
 #      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
 #    volumes:
 #      - clickhouse_data:/var/lib/clickhouse

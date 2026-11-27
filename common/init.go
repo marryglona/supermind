@@ -16,29 +16,18 @@ import (
 )
 
 var (
-	Port         = flag.Int("port", 3000, "the listening port")
-	PrintVersion = flag.Bool("version", false, "print version and exit")
-	PrintHelp    = flag.Bool("help", false, "print help and exit")
-	LogDir       = flag.String("log-dir", "./logs", "specify the log directory")
+	Port      = flag.Int("port", 3000, "the listening port")
+	PrintHelp = flag.Bool("help", false, "print help and exit")
+	LogDir    = flag.String("log-dir", "./logs", "specify the log directory")
 )
 
 func printHelp() {
-	fmt.Println("SuperMind " + Version + " - Your workspace for AI. One API for leading models.")
-	fmt.Println("Usage: supermind [--port <port>] [--log-dir <log directory>] [--version] [--help]")
+	fmt.Println("SuperMind - Your workspace for AI. One API for leading models.")
+	fmt.Println("Usage: supermind [--port <port>] [--log-dir <log directory>] [--help]")
 }
 
 func InitEnv() {
 	flag.Parse()
-
-	envVersion := os.Getenv("VERSION")
-	if envVersion != "" {
-		Version = envVersion
-	}
-
-	if *PrintVersion {
-		fmt.Println(Version)
-		os.Exit(0)
-	}
 
 	if *PrintHelp {
 		printHelp()
@@ -75,7 +64,7 @@ func InitEnv() {
 			log.Fatal(err)
 		}
 		if _, err := os.Stat(*LogDir); os.IsNotExist(err) {
-			err = os.Mkdir(*LogDir, 0777)
+			err = os.Mkdir(*LogDir, 0750)
 			if err != nil {
 				log.Fatal(err)
 			}

@@ -110,7 +110,7 @@ func GetBodyStorage(c *gin.Context) (BodyStorage, error) {
 func CleanupBodyStorage(c *gin.Context) {
 	if storage, exists := c.Get(KeyBodyStorage); exists && storage != nil {
 		if bs, ok := storage.(BodyStorage); ok {
-			bs.Close()
+			_ = bs.Close()
 		}
 		c.Set(KeyBodyStorage, nil)
 	}
@@ -142,7 +142,7 @@ func unmarshalBodyReusable(c *gin.Context, v any, noCopy bool) error {
 			if readErr != nil {
 				return readErr
 			}
-			defer reader.Close()
+			defer func() { _ = reader.Close() }()
 			err = DecodeJsonBody(reader, v)
 		} else {
 			requestBody, readErr := storage.Bytes()
@@ -373,7 +373,7 @@ func ParseMultipartFormReusable(c *gin.Context) (*multipart.Form, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer body.Close()
+	defer func() { _ = body.Close() }()
 	reader := multipart.NewReader(body, boundary)
 	form, err := reader.ReadForm(multipartMemoryLimit())
 	if err != nil {
@@ -432,12 +432,12 @@ func parseMultipartFormData(c *gin.Context, v any) error {
 			if err != nil {
 				return err
 			}
-			defer reader.Close()
+			defer func() { _ = reader.Close() }()
 			return DecodeJsonBody(reader, v)
 		}
 		return err
 	}
-	defer form.RemoveAll()
+	defer func() { _ = form.RemoveAll() }()
 	formMap := make(map[string]any)
 	for key, vals := range form.Value {
 		if len(vals) == 1 {

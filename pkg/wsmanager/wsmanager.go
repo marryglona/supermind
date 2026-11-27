@@ -121,7 +121,7 @@ func StartSubscriber(ctx context.Context) {
 	subscriberOnce.Do(func() {
 		go func() {
 			pubsub := rdb.Subscribe(ctx, channelCloseTopic(rdb.Options().DB))
-			defer pubsub.Close()
+			defer func() { _ = pubsub.Close() }()
 			receiveChannelCloseEvents(ctx, pubsub.Channel(), getOriginID())
 		}()
 	})

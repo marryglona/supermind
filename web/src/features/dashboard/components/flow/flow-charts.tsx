@@ -40,8 +40,10 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { LoadingState } from '@/components/loading-state'
 import { MultiSelect } from '@/components/multi-select'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 import {
   Empty,
   EmptyDescription,
@@ -50,7 +52,6 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { IconBadge } from '@/components/ui/icon-badge'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Toggle } from '@/components/ui/toggle'
 import {
@@ -514,7 +515,11 @@ export function FlowCharts(props: FlowChartsProps) {
     />
   )
   if (displayState === 'loading') {
-    chartContent = <Skeleton className='h-full w-full' />
+    chartContent = (
+      <div role='status'>
+        <LoadingState />
+      </div>
+    )
   } else if (displayState === 'error') {
     chartContent = (
       <div className='flex h-full items-center justify-center p-4'>
@@ -552,9 +557,9 @@ export function FlowCharts(props: FlowChartsProps) {
                 <Tooltip>
                   <TooltipTrigger
                     render={
-                      <button
-                        type='button'
-                        className='text-muted-foreground/60 hover:text-foreground flex size-5 shrink-0 items-center justify-center rounded-md'
+                      <Button
+                        variant='ghost'
+                        size='icon-sm'
                         aria-label={t('Flow width metric')}
                       />
                     }
@@ -673,22 +678,22 @@ export function FlowCharts(props: FlowChartsProps) {
         </div>
       </div>
 
-      <div className='overflow-hidden rounded-lg border'>
-        <div className='flex w-full flex-col gap-2 border-b px-3 py-2 sm:px-5 sm:py-3 lg:flex-row lg:items-center lg:justify-between'>
+      <div className='bg-card overflow-hidden rounded-xl border'>
+        <div className='bg-muted/20 flex w-full flex-col gap-2 border-b px-4 py-3 sm:px-5 lg:flex-row lg:items-center lg:justify-between'>
           <div className='flex min-w-0 items-center gap-2'>
-            <IconBadge tone='info' size='sm'>
+            <IconBadge tone='primary' size='sm'>
               <GitBranch />
             </IconBadge>
-            <div className='text-sm font-semibold'>{chartTitle}</div>
+            <h3 className='text-sm font-semibold'>{chartTitle}</h3>
           </div>
           <TooltipProvider>
             <div className='flex min-w-0 items-center gap-1 overflow-x-auto pb-1 lg:justify-end lg:pb-0'>
               <Tooltip>
                 <TooltipTrigger
                   render={
-                    <button
-                      type='button'
-                      className='text-muted-foreground/60 hover:text-foreground flex size-6 shrink-0 items-center justify-center rounded-md'
+                    <Button
+                      variant='ghost'
+                      size='icon-sm'
                       aria-label={t('Show or hide flow columns')}
                     />
                   }
@@ -731,7 +736,16 @@ export function FlowCharts(props: FlowChartsProps) {
             </div>
           </TooltipProvider>
         </div>
-        <div className='h-[560px] p-1.5 sm:h-[680px] sm:p-2 2xl:h-[760px]'>
+        <div
+          role='group'
+          aria-label={chartTitle}
+          className={cn(
+            'p-2',
+            displayState === 'chart'
+              ? 'h-[560px] sm:h-[680px] 2xl:h-[760px]'
+              : 'min-h-36'
+          )}
+        >
           {chartContent}
         </div>
       </div>

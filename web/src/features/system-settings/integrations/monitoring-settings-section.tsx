@@ -155,12 +155,9 @@ export function MonitoringSettingsSection({
       return
     }
 
-    for (const key of updates) {
-      await updateOption.mutateAsync({
-        key,
-        value: normalized[key],
-      })
-    }
+    await updateOption.saveOptions(
+      updates.map((key) => ({ key, value: normalized[key] }))
+    )
 
     baselineRef.current = normalized
     baselineSerializedRef.current = JSON.stringify(normalized)

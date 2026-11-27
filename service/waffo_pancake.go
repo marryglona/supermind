@@ -136,7 +136,7 @@ func CreateWaffoPancakeCheckoutSession(ctx context.Context, params *WaffoPancake
 		return nil, err
 	}
 	if session == nil || strings.TrimSpace(session.CheckoutURL) == "" || strings.TrimSpace(session.SessionID) == "" {
-		return nil, fmt.Errorf("Waffo Pancake returned empty checkout session")
+		return nil, fmt.Errorf("waffo Pancake returned empty checkout session")
 	}
 	return &WaffoPancakeCheckoutSession{
 		SessionID:      session.SessionID,
@@ -170,7 +170,7 @@ func VerifyConfiguredWaffoPancakeWebhook(payload string, signatureHeader string)
 		return nil, err
 	}
 	if storeID := strings.TrimSpace(setting.WaffoPancakeStoreID); storeID == "" || evt.StoreID != storeID {
-		return nil, fmt.Errorf("Waffo Pancake webhook store mismatch")
+		return nil, fmt.Errorf("waffo Pancake webhook store mismatch")
 	}
 	identity := ""
 	if evt.Data.MerchantProvidedBuyerIdentity != nil {

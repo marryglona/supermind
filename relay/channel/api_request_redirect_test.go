@@ -16,9 +16,12 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func init() {
+	gin.SetMode(gin.TestMode)
+}
+
 func TestDoRequestReturnsUpstreamRedirectWithoutFollowing(t *testing.T) {
 	service.InitHttpClient()
-	gin.SetMode(gin.TestMode)
 	sharedClient := service.GetHttpClient()
 	require.NotNil(t, sharedClient)
 	require.NotNil(t, sharedClient.CheckRedirect)
@@ -69,7 +72,7 @@ func TestDoRequestReturnsUpstreamRedirectWithoutFollowing(t *testing.T) {
 
 			resp, err := doRequest(ctx, req, info)
 			require.NoError(t, err)
-			defer resp.Body.Close()
+			defer func() { _ = resp.Body.Close() }()
 			body, err := io.ReadAll(resp.Body)
 			require.NoError(t, err)
 			gotSource := <-sourceResultCh

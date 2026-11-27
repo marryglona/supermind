@@ -20,6 +20,7 @@ import { useTranslation } from 'react-i18next'
 
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { ThemeSwitch } from '@/components/theme-switch'
+import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSystemConfig } from '@/hooks/use-system-config'
 
@@ -32,21 +33,14 @@ export function AuthLayout({ children }: AuthLayoutProps) {
   const { systemName, logo, loading } = useSystemConfig()
 
   return (
-    <div className='bg-background relative flex min-h-svh flex-col'>
-      {/* One soft accent wash behind the card, not decoration: it grounds the
-          page the way a rack LED lights a dark room. */}
-      <div
-        aria-hidden='true'
-        className='pointer-events-none absolute inset-x-0 top-0 h-[26rem] bg-[radial-gradient(58%_60%_at_50%_0%,color-mix(in_oklch,var(--primary)_16%,transparent),transparent_72%)]'
-      />
-
-      <header className='relative z-10 flex items-center justify-between px-4 py-4 sm:px-6'>
+    <div className='bg-background flex min-h-svh flex-col'>
+      <header className='flex items-center justify-between gap-4 border-b px-4 py-3 sm:px-8'>
         <Link
           to='/'
           aria-label={t('Go to home')}
-          className='inline-flex items-center gap-2.5 transition-opacity hover:opacity-80'
+          className='focus-visible:ring-ring inline-flex min-w-0 items-center gap-2.5 rounded-md transition-opacity hover:opacity-80 focus-visible:ring-2'
         >
-          <div className='border-border bg-card relative size-9 overflow-hidden rounded-xl border'>
+          <div className='bg-card relative size-9 shrink-0 overflow-hidden rounded-lg border'>
             {loading ? (
               <Skeleton className='absolute inset-0 rounded-xl' />
             ) : (
@@ -56,7 +50,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
           {loading ? (
             <Skeleton className='h-5 w-28' />
           ) : (
-            <span className='text-[0.95rem] font-medium tracking-tight'>
+            <span className='truncate text-base font-semibold tracking-tight'>
               {systemName}
             </span>
           )}
@@ -68,38 +62,28 @@ export function AuthLayout({ children }: AuthLayoutProps) {
         </div>
       </header>
 
-      <main className='relative z-10 flex flex-1 items-center justify-center px-4 pb-16'>
-        <div className='w-full max-w-[26rem]'>
-          <div className='mb-6 space-y-2 text-center'>
-            <p className='text-muted-foreground font-mono text-[0.7rem] tracking-[0.22em] uppercase'>
-              {t('API gateway')}
-            </p>
-            <h1 className='text-3xl font-semibold tracking-[-0.03em] text-balance'>
-              {t('One key. Every model.')}
-            </h1>
-            <p className='text-muted-foreground text-sm leading-relaxed text-pretty'>
-              {t(
-                'Every provider behind a single endpoint, with usage tracked down to the request.'
-              )}
-            </p>
-          </div>
+      <main className='mx-auto grid w-full max-w-md flex-1 items-center gap-8 px-4 py-8 lg:max-w-5xl lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:gap-16 lg:px-8'>
+        <aside className='hidden space-y-5 lg:block'>
+          <p className='text-primary flex items-center gap-3 font-mono text-xs tracking-widest uppercase before:h-px before:w-8 before:bg-current'>
+            {t('API gateway')}
+          </p>
+          <p className='max-w-sm text-5xl leading-tight font-semibold tracking-tight text-balance'>
+            {t('One key. Every model.')}
+          </p>
+          <p className='text-muted-foreground text-sm leading-relaxed text-pretty'>
+            {t(
+              'Every provider behind a single endpoint, with usage tracked down to the request.'
+            )}
+          </p>
+        </aside>
 
-          {/* Auth forms get roomier controls than the dense console: the OAuth
+        {/* Auth forms get roomier controls than the dense console: the OAuth
               and social buttons are already h-11, so bare h-8 inputs looked
               shrunken. FormControl overwrites data-slot="input", hence the
               element-level selector. */}
-          <div className='border-border bg-card rounded-2xl border p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-7 [&_input:not([type=checkbox]):not([type=radio])]:h-11 [&_input:not([type=checkbox]):not([type=radio])]:text-base [&_button[type=submit]]:h-11'>
-            {children}
-          </div>
-
-          <p className='text-muted-foreground mt-6 flex items-center justify-center gap-2 font-mono text-[0.72rem]'>
-            <span
-              className='bg-success size-1.5 rounded-full'
-              aria-hidden='true'
-            />
-            {t('Encrypted session')}
-          </p>
-        </div>
+        <Card className='border-t-primary min-w-0 gap-0 overflow-visible border-t-2 p-5 sm:p-8 [&_button[type=submit]]:h-11 [&_input:not([type=checkbox]):not([type=radio])]:h-11 [&_input:not([type=checkbox]):not([type=radio])]:text-base'>
+          {children}
+        </Card>
       </main>
     </div>
   )

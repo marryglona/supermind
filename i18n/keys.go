@@ -93,8 +93,6 @@ const (
 const (
 	MsgNotifyQuotaLowTitle             = "notify.quota_low_title"
 	MsgNotifySubscriptionQuotaLowTitle = "notify.subscription_quota_low_title"
-	MsgNotifyQuotaLowBark              = "notify.quota_low_bark"
-	MsgNotifyQuotaLowGotify            = "notify.quota_low_gotify"
 	MsgNotifyQuotaLowEmail             = "notify.quota_low_email"
 )
 

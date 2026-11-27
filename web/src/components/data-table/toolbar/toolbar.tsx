@@ -16,13 +16,17 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import type { Table } from '@tanstack/react-table'
-import { ChevronDown, Loader2, X as Cross2Icon } from 'lucide-react'
+import { ChevronDown, Loader2, Search, X as Cross2Icon } from 'lucide-react'
 import * as React from 'react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '@/components/ui/input-group'
 import { useDebounce, useMediaQuery } from '@/hooks'
 import { cn } from '@/lib/utils'
 
@@ -141,20 +145,10 @@ export type DataTableToolbarProps<TData> = {
   className?: string
 }
 
-/**
- * Unified data-table filter panel — Ant Design Pro inspired.
- *
- * Layout (single flex-wrap row):
- * - Filters (search input + additional inputs + filter chips + expandable
- *   inputs) flow horizontally and wrap as needed.
- * - The action cluster (Reset / Search / View / Expand) hugs the right
- *   edge via `ms-auto`. When filters fill a row, the cluster naturally
- *   wraps to the next line — still right-aligned — matching the
- *   collapsed/expanded states from the user's reference design.
- *
- * No background panel, no row separators — relies on whitespace and the
- * adjacent table border for visual hierarchy.
- */
+const filterPanelClass = 'bg-card min-w-0 rounded-xl border p-2.5 sm:p-3'
+const actionGroupClass =
+  'ms-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5 sm:gap-2'
+
 export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
   const { t } = useTranslation()
   const [expanded, setExpanded] = useState(false)
@@ -249,14 +243,19 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
   }
 
   const searchInput = (
-    <Input
-      placeholder={placeholder}
-      value={searchValue}
-      onChange={handleSearchChange}
-      onCompositionStart={handleSearchCompositionStart}
-      onCompositionEnd={handleSearchCompositionEnd}
-      className='w-full sm:w-[200px] lg:w-[240px]'
-    />
+    <InputGroup className='bg-background h-9 w-full sm:w-56 lg:w-72'>
+      <InputGroupAddon aria-hidden='true'>
+        <Search />
+      </InputGroupAddon>
+      <InputGroupInput
+        aria-label={placeholder}
+        placeholder={placeholder}
+        value={searchValue}
+        onChange={handleSearchChange}
+        onCompositionStart={handleSearchCompositionStart}
+        onCompositionEnd={handleSearchCompositionEnd}
+      />
+    </InputGroup>
   )
 
   const filterChips = React.useMemo(
@@ -375,14 +374,16 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
 
   if (hasLeftActions) {
     return (
-      <div className={cn('flex flex-col gap-2', props.className)}>
+      <div
+        role='group'
+        aria-label={t('Filters')}
+        className={cn(filterPanelClass, 'flex flex-col gap-2', props.className)}
+      >
         <div className='flex flex-wrap items-center gap-2 sm:gap-3'>
           {props.customSearch !== undefined ? props.customSearch : searchInput}
           {props.additionalSearch}
           {filterChips}
-          <div className='ms-auto flex shrink-0 items-center gap-1.5 sm:gap-2'>
-            {expandToggle}
-          </div>
+          <div className={actionGroupClass}>{expandToggle}</div>
         </div>
 
         {expanded && hasExpandable && (
@@ -391,9 +392,9 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
           </div>
         )}
 
-        <div className='flex flex-wrap items-center gap-2 sm:gap-3'>
+        <div className='flex flex-wrap items-center gap-2 border-t pt-2 sm:gap-3'>
           {props.leftActions}
-          <div className='ms-auto flex shrink-0 items-center gap-1.5 sm:gap-2'>
+          <div className={actionGroupClass}>
             {props.preActions}
             {resetButton}
             {searchButton}
@@ -407,8 +408,11 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
 
   return (
     <div
+      role='group'
+      aria-label={t('Filters')}
       className={cn(
-        'flex flex-wrap items-center gap-2 sm:gap-3',
+        filterPanelClass,
+        'flex flex-wrap items-center gap-2',
         props.className
       )}
     >
@@ -417,7 +421,7 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
       {filterChips}
       {expanded && hasExpandable && props.expandable}
 
-      <div className='ms-auto flex shrink-0 items-center gap-1.5 sm:gap-2'>
+      <div className={actionGroupClass}>
         {props.preActions}
         {resetButton}
         {searchButton}

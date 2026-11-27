@@ -67,7 +67,7 @@ func TestRelayKeepAliveDuringImagePreparation(t *testing.T) {
 	client := &http.Client{Timeout: 4 * time.Second}
 	response, err := client.Post(gateway.URL+"/v1/messages", "application/json", strings.NewReader(body))
 	require.NoError(t, err, "the gateway must send keepalive while its image download is blocked")
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	require.Equal(t, http.StatusOK, response.StatusCode)
 	require.Equal(t, "text/event-stream", response.Header.Get("Content-Type"))
 	reader := bufio.NewReader(response.Body)
@@ -134,11 +134,11 @@ func TestRelayKeepAliveAcrossUpstreamRetries(t *testing.T) {
 				return
 			}
 			if response.StatusCode == http.StatusTooManyRequests {
-				response.Body.Close()
+				_ = response.Body.Close()
 				continue
 			}
 			_, _ = io.Copy(c.Writer, response.Body)
-			response.Body.Close()
+			_ = response.Body.Close()
 		}
 	})
 	gateway := httptest.NewServer(engine)
@@ -147,7 +147,7 @@ func TestRelayKeepAliveAcrossUpstreamRetries(t *testing.T) {
 	client := &http.Client{Timeout: 4 * time.Second}
 	response, err := client.Post(gateway.URL+"/v1/messages", "application/json", strings.NewReader("{}"))
 	require.NoError(t, err)
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	select {
 	case <-retryStarted:
 	case <-time.After(time.Second):
@@ -213,7 +213,7 @@ func TestStreamKeepAlivePreservesFastHTTPFailures(t *testing.T) {
 				if !assert.NoError(t, err) {
 					return
 				}
-				defer response.Body.Close()
+				defer func() { _ = response.Body.Close() }()
 				body, err := io.ReadAll(response.Body)
 				if assert.NoError(t, err) {
 					c.Header("Content-Type", "application/json")
@@ -225,7 +225,7 @@ func TestStreamKeepAlivePreservesFastHTTPFailures(t *testing.T) {
 			client := &http.Client{Timeout: 4 * time.Second}
 			response, err := client.Post(gateway.URL+"/v1/messages", "application/json", strings.NewReader("{}"))
 			require.NoError(t, err)
-			defer response.Body.Close()
+			defer func() { _ = response.Body.Close() }()
 			body, err := io.ReadAll(response.Body)
 			require.NoError(t, err)
 			require.Equal(t, status, response.StatusCode)

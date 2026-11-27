@@ -45,7 +45,7 @@ func getAndDecode(ctx context.Context, client *http.Client, url string, dest any
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		return errors.New("non-200 status")
@@ -149,6 +149,6 @@ func GetUptimeKumaStatus(c *gin.Context) {
 		})
 	}
 
-	g.Wait()
+	_ = g.Wait()
 	c.JSON(http.StatusOK, gin.H{"success": true, "message": "", "data": results})
 }

@@ -163,8 +163,7 @@ function expandDotPaths<T extends FieldValues>(
  * Unified hook for system settings forms
  *
  * Key features:
- * - Initializes form with defaultValues only on mount
- * - No automatic resets that could overwrite user input
+ * - Applies refreshed defaults without discarding unsaved edits
  * - Tracks changed fields to minimize API calls
  * - Provides manual reset functionality
  *
@@ -173,11 +172,9 @@ function expandDotPaths<T extends FieldValues>(
  * const { form, handleSubmit, handleReset } = useSettingsForm({
  *   resolver: zodResolver(schema),
  *   defaultValues,
- *   onSubmit: async (data, changed) => {
- *     for (const [key, value] of Object.entries(changed)) {
- *       await updateOption.mutateAsync({ key, value })
- *     }
- *   }
+ *   onSubmit: (_data, changed) => updateOption.saveOptions(
+ *     Object.entries(changed).map(([key, value]) => ({ key, value: String(value) }))
+ *   ),
  * })
  * ```
  */
@@ -218,7 +215,7 @@ export function useSettingsForm<T extends FieldValues>({
     baselineRef.current = flattened
     defaultValuesRef.current = expandedDefaults as T
     serializedDefaultsRef.current = serialized
-    form.reset(expandedDefaults as T)
+    form.reset(expandedDefaults as T, { keepDirtyValues: true })
   }, [expandedDefaults, form])
 
   const defaultCompare = (a: unknown, b: unknown): boolean => {
@@ -262,11 +259,17 @@ export function useSettingsForm<T extends FieldValues>({
 
     await onSubmit(data, changedFields)
 
-    const flattenedValues = flattenValues(data)
-    baselineRef.current = flattenedValues
-    defaultValuesRef.current = data
-    serializedDefaultsRef.current = JSON.stringify(flattenedValues)
-    form.reset(data)
+    const submittedValues = flattenValues(data)
+    Object.entries(changedFields).forEach(([key, value]) => {
+      if (compare(form.getValues(key as never), value)) {
+        baselineRef.current[key] = submittedValues[key]
+      }
+    })
+    const currentValues = form.getValues()
+    const nextDefaults = expandDotPaths(currentValues)
+    defaultValuesRef.current = form.getValues()
+    serializedDefaultsRef.current = JSON.stringify(baselineRef.current)
+    form.reset(nextDefaults, { keepDirtyValues: true })
   }
 
   const handleReset = () => {

@@ -273,12 +273,12 @@ func (channel *Channel) GetNextEnabledKey() (string, int, *types.SuperMindError)
 		}
 		defer func() {
 			if common.DebugEnabled {
-				logger.LogDebug(nil, "channel %d polling index: %d", channel.Id, channel.ChannelInfo.MultiKeyPollingIndex)
+				logger.LogDebug(context.Background(), "channel %d polling index: %d", channel.Id, channel.ChannelInfo.MultiKeyPollingIndex)
 			}
 			if !common.MemoryCacheEnabled {
-				_ = channel.SaveChannelInfo()
-			} else {
-				// CacheUpdateChannel(channel)
+				if err := channel.SaveChannelInfo(); err != nil {
+					common.SysLog(common.LogText("failed to persist channel polling index: channel_id=%d, error=%v", channel.Id, err))
+				}
 			}
 		}()
 		// Start from the saved polling index and look for the next enabled key
@@ -490,7 +490,7 @@ func SearchChannels(keyword string, group string, model string, idSort bool, sor
 // state is required, e.g. admin CRUD, channel testing, or cache (re)building.
 func GetChannelById(id int, selectAll bool) (*Channel, error) {
 	channel := &Channel{Id: id}
-	var err error = nil
+	var err error
 	if selectAll {
 		err = DB.First(channel, "id = ?", id).Error
 	} else {
@@ -1054,14 +1054,15 @@ func UpdateChannelUsedQuota(id int, quota int) {
 		addNewRecord(BatchUpdateTypeChannelUsedQuota, id, quota)
 		return
 	}
-	updateChannelUsedQuota(id, quota)
+	_ = updateChannelUsedQuota(id, quota)
 }
 
-func updateChannelUsedQuota(id int, quota int) {
+func updateChannelUsedQuota(id int, quota int) error {
 	err := DB.Model(&Channel{}).Where("id = ?", id).Update("used_quota", gorm.Expr("used_quota + ?", quota)).Error
 	if err != nil {
 		common.SysLog(common.LogText("failed to update channel used quota: channel_id=%d, delta_quota=%d, error=%v", id, quota, err))
 	}
+	return err
 }
 
 func DeleteDisabledChannel() (int64, error) {

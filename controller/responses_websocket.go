@@ -84,7 +84,7 @@ func newResponsesWSRequestRunner(c *gin.Context) relay.ResponsesWSRequestRunner 
 	return func(request *http.Request, requestID string, handle func(*gin.Context) *types.SuperMindError) *types.SuperMindError {
 		state := &responsesWSRequestState{requestID: requestID, handle: handle}
 		ctx := context.WithValue(request.Context(), responsesWSRequestContextKey{}, state)
-		ctx = context.WithValue(ctx, common.RequestIdKey, requestID)
+		ctx = context.WithValue(ctx, common.RequestIDContextKey, requestID)
 		request = request.Clone(ctx)
 		request.Method = http.MethodPost
 		request.URL.Path = "/v1/responses"
@@ -118,7 +118,7 @@ func ResponsesWebSocket(c *gin.Context) {
 	if err != nil {
 		return
 	}
-	defer ws.Close()
+	defer func() { _ = ws.Close() }()
 
 	if apiError := relay.ResponsesWebSocketHelper(c, ws, runner); apiError != nil {
 		logger.LogError(c, common.LogText("responses websocket relay error: %s", common.LocalLogPreview(apiError.Error())))

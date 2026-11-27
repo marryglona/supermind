@@ -74,7 +74,7 @@ export function parseTaskResult() { return {}; }
 func cleanupTaskPluginControllerRuntime(t *testing.T, key string) {
 	t.Helper()
 	t.Cleanup(func() {
-		jsplugin.DefaultRegistry.Unregister(key)
+		_ = jsplugin.DefaultRegistry.Unregister(key)
 		taskPluginSyncState.Lock()
 		delete(taskPluginSyncState.hashes, key)
 		delete(taskPluginSyncState.errors, key)
@@ -86,7 +86,7 @@ func TestDeleteThirdPartyPluginReportsAssociatedChannelsAndInFlightTasks(t *test
 	setupTaskPluginControllerTest(t)
 	loaded, err := jsplugin.DefaultRegistry.Register(lifecyclePluginSource, jsplugin.Options{})
 	require.NoError(t, err)
-	t.Cleanup(func() { jsplugin.DefaultRegistry.Unregister("lifecycle-only") })
+	t.Cleanup(func() { _ = jsplugin.DefaultRegistry.Unregister("lifecycle-only") })
 	require.NoError(t, model.SaveTaskPlugin(&model.TaskPlugin{Key: loaded.Meta.Key, APIVersion: 1, Version: "1", Source: lifecyclePluginSource, SourceHash: "hash", Enabled: true}))
 	baseURL := "https://example.com"
 	setting := `{"task_plugin_key":"lifecycle-only"}`
@@ -108,7 +108,7 @@ func TestDisableThirdPartyPluginSupportsCascadeAndForce(t *testing.T) {
 	setupTaskPluginControllerTest(t)
 	loaded, err := jsplugin.DefaultRegistry.Register(lifecyclePluginSource, jsplugin.Options{})
 	require.NoError(t, err)
-	t.Cleanup(func() { jsplugin.DefaultRegistry.Unregister("lifecycle-only") })
+	t.Cleanup(func() { _ = jsplugin.DefaultRegistry.Unregister("lifecycle-only") })
 	require.NoError(t, model.SaveTaskPlugin(&model.TaskPlugin{Key: loaded.Meta.Key, APIVersion: 1, Version: "1", Source: lifecyclePluginSource, SourceHash: "hash", Enabled: true}))
 	baseURL := "https://example.com"
 	setting := `{"task_plugin_key":"lifecycle-only"}`
@@ -277,7 +277,7 @@ func TestDisableFactoryOverrideRowSuppressesBothLayers(t *testing.T) {
 	require.NotEqual(t, factorySource, overrideSource, "factory version marker must be found in kling source")
 	loaded, err := jsplugin.DefaultRegistry.Register(overrideSource, jsplugin.Options{})
 	require.NoError(t, err)
-	t.Cleanup(func() { jsplugin.DefaultRegistry.Unregister("kling") })
+	t.Cleanup(func() { _ = jsplugin.DefaultRegistry.Unregister("kling") })
 	plugin := model.TaskPlugin{
 		Key: "kling", APIVersion: loaded.Meta.APIVersion, Version: loaded.Meta.Version,
 		Source: model.LongText(overrideSource), SourceHash: "test-hash", Enabled: true,
@@ -539,7 +539,7 @@ export function parseTaskResult() { return {}; }
 `
 	_, err := jsplugin.DefaultRegistry.Register(source, jsplugin.Options{})
 	require.NoError(t, err)
-	t.Cleanup(func() { jsplugin.DefaultRegistry.Unregister(key) })
+	t.Cleanup(func() { _ = jsplugin.DefaultRegistry.Unregister(key) })
 
 	recorder := httptest.NewRecorder()
 	context, _ := gin.CreateTestContext(recorder)
@@ -590,7 +590,7 @@ func TestGetTaskPluginOptionsReportChannelCapabilities(t *testing.T) {
 	register := func(key, relay, extra, exports string) {
 		_, err := jsplugin.DefaultRegistry.Register(fmt.Sprintf(head, key, relay, extra)+exports, jsplugin.Options{})
 		require.NoError(t, err)
-		t.Cleanup(func() { jsplugin.DefaultRegistry.Unregister(key) })
+		t.Cleanup(func() { _ = jsplugin.DefaultRegistry.Unregister(key) })
 	}
 	register("caps-full", `[
   {incoming_path: "/v1/responses", upstream_path: "/responses"},
@@ -819,7 +819,7 @@ func TestDeleteActiveOverrideFallsBackToFactoryAndDeletesRecord(t *testing.T) {
 	require.NotEqual(t, factorySource, overrideSource, "factory version marker must be found in kling source")
 	loaded, err := jsplugin.DefaultRegistry.Register(overrideSource, jsplugin.Options{Key: "kling", Version: "test-override"})
 	require.NoError(t, err)
-	t.Cleanup(func() { jsplugin.DefaultRegistry.Unregister("kling") })
+	t.Cleanup(func() { _ = jsplugin.DefaultRegistry.Unregister("kling") })
 	plugin := model.TaskPlugin{
 		Key: "kling", APIVersion: loaded.Meta.APIVersion, Version: loaded.Meta.Version,
 		Source: model.LongText(overrideSource), SourceHash: "test-hash", Enabled: true,
@@ -1959,7 +1959,7 @@ func TestUploadTaskPluginStoresSidecarIconAndServesIt(t *testing.T) {
 	setupTaskPluginControllerTest(t)
 	const key = "icon-sidecar"
 	source := taskPluginControllerTestSource(key, "1.0.0")
-	t.Cleanup(func() { jsplugin.DefaultRegistry.Unregister(key) })
+	t.Cleanup(func() { _ = jsplugin.DefaultRegistry.Unregister(key) })
 	svgIcon := "data:image/svg+xml;base64," + base64.StdEncoding.EncodeToString([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><circle cx="4" cy="4" r="4"/></svg>`))
 	upload := func(icon string) *httptest.ResponseRecorder {
 		body, err := common.Marshal(map[string]any{"source": source, "icon": icon})

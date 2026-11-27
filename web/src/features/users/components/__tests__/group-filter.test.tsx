@@ -56,6 +56,9 @@ async function renderUsers(initialEntry = '/users/') {
     if (url === '/api/group/') {
       return { data: { success: true, data: ['default', 'premium'] } }
     }
+    if (url.startsWith('/api/subscription/admin/')) {
+      return { data: { success: true, data: [] } }
+    }
     return {
       data: {
         success: true,
@@ -71,6 +74,10 @@ async function renderUsers(initialEntry = '/users/') {
               used_quota: 0,
               request_count: 0,
               group: 'premium',
+              active_subscriptions: [
+                { id: 10, plan_id: 3, title: 'Team monthly' },
+                { id: 11, plan_id: 4, title: '' },
+              ],
             },
           ],
           total: 1,
@@ -151,3 +158,46 @@ it('restores the user group filter from the page URL on load', async () => {
   expect(get).not.toHaveBeenCalledWith('/api/user/', expect.anything())
   expect(getGroupFilterTrigger()).toHaveTextContent('premium')
 })
+
+it('combines an active subscription filter with the existing group filter on the server', async () => {
+  const { get } = await renderUsers('/users/?group=%5B%22premium%22%5D')
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Active subscriptions' })
+  )
+  await userEvent.click(
+    await screen.findByRole('option', { name: 'With active subscriptions' })
+  )
+  await waitFor(() =>
+    expect(get).toHaveBeenLastCalledWith(
+      '/api/user/search?keyword=&group=premium&active_subscription=true&p=1&page_size=20'
+    )
+  )
+})
+
+it.each(['desktop', 'mobile'])(
+  'shows active plans and opens management for the selected user on %s',
+  async (layout) => {
+    const matchMedia = window.matchMedia.bind(window)
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+      ...matchMedia(query),
+      matches: layout === 'mobile' && query === '(max-width: 640px)',
+    }))
+    const { get } = await renderUsers()
+    expect(screen.getByText('Team monthly')).toBeVisible()
+    expect(screen.getByText('#4')).toBeVisible()
+    expect(get).not.toHaveBeenCalledWith(
+      '/api/subscription/admin/users/2/subscriptions'
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Manage Subscriptions' })
+    )
+    expect(
+      await screen.findByRole('dialog', {
+        name: 'User Subscription Management',
+      })
+    ).toBeVisible()
+    expect(get).toHaveBeenCalledWith(
+      '/api/subscription/admin/users/2/subscriptions'
+    )
+  }
+)

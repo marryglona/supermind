@@ -25,12 +25,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   --font-mono:
     'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas,
     'Liberation Mono', monospace;
-  --font-inter:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu',
-    'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
-  --font-manrope:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu',
-    'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+  --font-inter: var(--font-ui-sans);
+  --font-manrope: var(--font-ui-sans);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -58,6 +54,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   --color-neutral-foreground: var(--neutral-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
+  --color-control: var(--control);
+  --color-signal: var(--signal);
   --color-ring: var(--ring);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
@@ -87,29 +85,31 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 :root {
   --radius: 0.5rem;
-  --app-header-height: 3rem;
-  /* Larger type and looser spacing, taken from the former Simple Large preset. */
-  --text-xs: 0.9rem;
-  --text-sm: 1rem;
-  --text-base: 1.125rem;
-  --text-lg: 1.25rem;
-  --text-xl: 1.45rem;
+  --app-header-height: 3.5rem;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  --text-base: 1rem;
+  --text-lg: 1.1875rem;
+  --text-xl: 1.375rem;
   --text-2xl: 1.75rem;
-  --text-3xl: 2.15rem;
-  --spacing: 0.3rem;
-  /* Static build-channel fallback consumed when JS hasn't booted yet. */
-  --app-rev: '2k6e8r7p';
-  --font-ui-sans: sans-serif;
+  --text-3xl: 2rem;
+  --spacing: 0.25rem;
+  --motion-feedback: 130ms;
+  --font-ui-sans:
+    'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui,
+    sans-serif;
   --font-body: var(--font-ui-sans);
-  --background: oklch(0.985 0.002 60);
+  color-scheme: light;
+  --background: #f7f7f8;
   --foreground: oklch(0.16 0.006 270);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.16 0.006 270);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.16 0.006 270);
-  /* One operational accent: coral. It marks actions, active state and the
-   * single number that matters per view — never decoration. */
-  --primary: oklch(0.585 0.215 22);
+  /* Solid action and readable foreground versions of the same signal. */
+  --primary: #c32351;
+  --signal: #ae1945;
+  --control: #fff;
   --primary-foreground: oklch(0.995 0 0);
   --secondary: oklch(0.955 0.004 270);
   --secondary-foreground: oklch(0.24 0.01 270);
@@ -129,24 +129,24 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   --neutral-foreground: oklch(0.16 0.006 270);
   --border: oklch(0.912 0.004 270);
   --input: oklch(0.925 0.004 270);
-  --ring: oklch(0.585 0.215 22);
-  --chart-1: oklch(0.62 0.21 22);
+  --ring: var(--signal);
+  --chart-1: var(--signal);
   --chart-2: oklch(0.75 0.15 72);
   --chart-3: oklch(0.62 0.15 240);
   --chart-4: oklch(0.66 0.15 155);
   --chart-5: oklch(0.62 0.15 300);
-  --overview-accent-1: oklch(0.62 0.21 22);
-  --overview-accent-2: oklch(0.75 0.15 72);
-  --overview-accent-3: oklch(0.62 0.15 240);
+  --overview-accent-1: var(--chart-1);
+  --overview-accent-2: var(--chart-2);
+  --overview-accent-3: var(--chart-3);
   /* Sidebar shares the canvas: navigation is structure, not a separate world. */
   --sidebar: var(--background);
   --sidebar-foreground: oklch(0.16 0.006 270);
-  --sidebar-primary: oklch(0.585 0.215 22);
+  --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: oklch(0.995 0 0);
   --sidebar-accent: color-mix(in oklch, var(--primary) 9%, var(--background));
   --sidebar-accent-foreground: oklch(0.16 0.006 270);
   --sidebar-border: oklch(0.912 0.004 270);
-  --sidebar-ring: oklch(0.585 0.215 22);
+  --sidebar-ring: var(--ring);
   --skeleton-base: oklch(0.97 0 0);
   --skeleton-highlight: oklch(0.985 0 0);
   --table-row: var(--background);
@@ -184,18 +184,20 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
      the built-in dark theme. */
   color-scheme: dark;
   /* Near-black operator console: one neutral hue, lightness carries depth. */
-  --background: oklch(0.145 0.004 265);
+  --background: #101114;
   --foreground: oklch(0.965 0.002 265);
-  --card: oklch(0.185 0.004 265);
+  --card: #191a1e;
   --card-foreground: oklch(0.965 0.002 265);
-  --popover: oklch(0.215 0.005 265);
+  --popover: #24252b;
   --popover-foreground: oklch(0.97 0.002 265);
-  --primary: oklch(0.6 0.22 22);
+  --primary: #cb2857;
+  --signal: #ff82a1;
+  --control: #131417;
   --primary-foreground: oklch(0.99 0 0);
   --secondary: oklch(0.25 0.005 265);
   --secondary-foreground: oklch(0.93 0.004 265);
   --muted: oklch(0.24 0.004 265);
-  --muted-foreground: oklch(0.68 0.01 270);
+  --muted-foreground: #aaabb5;
   --accent: color-mix(in oklch, var(--primary) 16%, var(--background));
   --accent-foreground: oklch(0.98 0 0);
   --destructive: oklch(0.66 0.2 25);
@@ -210,20 +212,20 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   --neutral-foreground: oklch(0.16 0 0);
   --border: oklch(1 0 0 / 9%);
   --input: oklch(1 0 0 / 13%);
-  --ring: oklch(0.6 0.22 22);
-  --chart-1: oklch(0.72 0.19 22);
+  --ring: var(--signal);
+  --chart-1: #f26991;
   --chart-2: oklch(0.82 0.15 78);
   --chart-3: oklch(0.72 0.15 240);
   --chart-4: oklch(0.74 0.15 158);
   --chart-5: oklch(0.74 0.14 300);
-  --sidebar: var(--background);
+  --sidebar: #0e0f12;
   --sidebar-foreground: oklch(0.95 0.002 265);
-  --sidebar-primary: oklch(0.6 0.22 22);
+  --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: oklch(0.99 0 0);
   --sidebar-accent: color-mix(in oklch, var(--primary) 16%, var(--background));
   --sidebar-accent-foreground: oklch(0.98 0 0);
   --sidebar-border: oklch(1 0 0 / 9%);
-  --sidebar-ring: oklch(0.6 0.22 22);
+  --sidebar-ring: var(--ring);
   --skeleton-base: oklch(0.335 0 0);
   --skeleton-highlight: oklch(0.44 0 0);
   --table-row: var(--background);

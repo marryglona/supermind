@@ -60,6 +60,10 @@ func TestCountUsesTiktokenForOpenAIModels(t *testing.T) {
 	assert.Equal(t, o200k, Count("gpt-4o-mini", text))
 	assert.Equal(t, cl100k, Count("gpt-4", text))
 	assert.Equal(t, cl100k, Count("gpt-3.5-turbo", text))
+	for _, model := range []string{"openai/gpt-4", "OpenAI/GPT-4-0613", "azure/gpt-35-turbo", "openai/ft:gpt-3.5-turbo:org:id", "ft:gpt-4-0613:org:custom/name"} {
+		assert.Equal(t, cl100k, Count(model, text), model)
+	}
+	assert.Equal(t, o200k, Count("openai/gpt-4.1", text))
 	assert.Equal(t, Estimate("claude-sonnet-5", text), Count("claude-sonnet-5", text))
 }
 

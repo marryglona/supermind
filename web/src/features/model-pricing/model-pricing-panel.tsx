@@ -189,9 +189,9 @@ export function ModelPricingPanel(props: {
             </div>
             <section
               aria-label={t('Current Billing')}
-              className='space-y-3 border-b pb-3'
+              className='bg-muted/30 flex min-w-0 flex-col gap-3 rounded-xl border p-3 sm:p-4'
             >
-              <h3 className='text-muted-foreground text-xs'>
+              <h3 className='text-sm font-semibold'>
                 {!effectivePricing.billing_usage_schema &&
                 entry.plugin_variants?.length ? (
                   <>{t('Default price')} · </>
@@ -215,7 +215,7 @@ export function ModelPricingPanel(props: {
               ) : (
                 effectivePricing.quota_type === 0 &&
                 Number.isFinite(effectivePricing.model_ratio) && (
-                  <dl className='grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-3'>
+                  <dl className='grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-x-4 gap-y-2 border-t pt-3 text-xs'>
                     {details.map((row) => (
                       <div key={row.key}>
                         <dt className='text-muted-foreground'>{row.label}</dt>

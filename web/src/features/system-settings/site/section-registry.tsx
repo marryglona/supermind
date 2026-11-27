@@ -15,11 +15,9 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { parseSidebarModulesAdmin } from '@/lib/sidebar-modules'
+
 import { SystemInfoSection } from '../general/system-info-section'
-import {
-  parseSidebarModulesAdmin,
-  serializeSidebarModulesAdmin,
-} from '../maintenance/config'
 import { NoticeSection } from '../maintenance/notice-section'
 import { SidebarModulesSection } from '../maintenance/sidebar-modules-section'
 import type { SiteSettings } from '../types'
@@ -64,11 +62,10 @@ const SITE_SECTIONS = [
       const sidebarConfig = parseSidebarModulesAdmin(
         settings.SidebarModulesAdmin
       )
-      const sidebarSerialized = serializeSidebarModulesAdmin(sidebarConfig)
       return (
         <SidebarModulesSection
           config={sidebarConfig}
-          initialSerialized={sidebarSerialized}
+          initialSerialized={JSON.stringify(sidebarConfig)}
         />
       )
     },

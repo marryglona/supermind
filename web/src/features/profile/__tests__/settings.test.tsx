@@ -46,10 +46,6 @@ const settings = {
   notification_email: '',
   webhook_url: 'https://example.com/notify',
   webhook_secret: 'webhook-secret',
-  bark_url: '',
-  gotify_url: '',
-  gotify_token: '',
-  gotify_priority: 5,
   accept_unset_model_ratio_model: true,
   upstream_model_update_notify_enabled: true,
 }
@@ -95,10 +91,6 @@ describe('user settings saves across profile and security', () => {
       notification_email: '',
       webhook_url: '',
       webhook_secret: '',
-      bark_url: '',
-      gotify_url: '',
-      gotify_token: '',
-      gotify_priority: 5,
       accept_unset_model_ratio_model: true,
       upstream_model_update_notify_enabled: false,
     })

@@ -121,7 +121,7 @@ func TestSecurityLoginSessionFailureRollsBackChallengeConsumption(t *testing.T) 
 	require.NoError(t, err)
 	require.NoError(t, model.DB.Callback().Create().Before("gorm:create").Register("login_session_failure", func(tx *gorm.DB) {
 		if tx.Statement.Table == "user_sessions" {
-			tx.AddError(errors.New("private session creation failure"))
+			_ = tx.AddError(errors.New("private session creation failure"))
 		}
 	}))
 	t.Cleanup(func() { _ = model.DB.Callback().Create().Remove("login_session_failure") })

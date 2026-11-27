@@ -518,7 +518,7 @@ func TestAwsStreamHandlerStopsAtClientCancellation(t *testing.T) {
 		upstreamContexts <- request.Context()
 		reader, writer := io.Pipe()
 		go func() {
-			defer writer.Close()
+			defer func() { _ = writer.Close() }()
 			initialEvents := []string{
 				`{"type":"message_start","message":{"id":"msg_test","type":"message","role":"assistant","model":"claude-test","content":[],"usage":{"input_tokens":100,"output_tokens":1}}}`,
 				`{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`,
@@ -633,7 +633,7 @@ func TestMantleRequestPreservesNativeFieldsAndSignsFinalPayload(t *testing.T) {
 			assert.NotContains(t, data, "anthropic_version")
 			replay, err := req.GetBody()
 			require.NoError(t, err)
-			defer replay.Close()
+			defer func() { _ = replay.Close() }()
 			replayed, err := io.ReadAll(replay)
 			require.NoError(t, err)
 			assert.Equal(t, payload, replayed)
@@ -704,14 +704,14 @@ func TestMantleHTTPResponsesPreserveCacheUsage(t *testing.T) {
 				server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					if stream {
 						w.Header().Set("Content-Type", "text/event-stream")
-						fmt.Fprintf(w, "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_mantle\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"anthropic.claude-opus-4-7\",\"content\":[],\"usage\":%s}}\n\n", usageJSON)
-						fmt.Fprint(w, "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"hello\"}}\n\n")
-						fmt.Fprint(w, "event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":23}}\n\n")
-						fmt.Fprint(w, "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n")
+						_, _ = fmt.Fprintf(w, "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_mantle\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"anthropic.claude-opus-4-7\",\"content\":[],\"usage\":%s}}\n\n", usageJSON)
+						_, _ = fmt.Fprint(w, "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"hello\"}}\n\n")
+						_, _ = fmt.Fprint(w, "event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":23}}\n\n")
+						_, _ = fmt.Fprint(w, "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n")
 						return
 					}
 					w.Header().Set("Content-Type", "application/json")
-					fmt.Fprintf(w, `{"id":"msg_mantle","type":"message","role":"assistant","model":"anthropic.claude-opus-4-7","content":[{"type":"text","text":"hello"}],"stop_reason":"end_turn","usage":%s}`, usageJSON)
+					_, _ = fmt.Fprintf(w, `{"id":"msg_mantle","type":"message","role":"assistant","model":"anthropic.claude-opus-4-7","content":[{"type":"text","text":"hello"}],"stop_reason":"end_turn","usage":%s}`, usageJSON)
 				}))
 				defer server.Close()
 				original := http.DefaultClient
@@ -775,7 +775,7 @@ func TestMantleDoesNotFollowRedirectsOrFallbackOnAuthFailure(t *testing.T) {
 			response, err := (&Adaptor{}).DoRequest(c, info, strings.NewReader(`{"messages":[]}`))
 			require.NoError(t, err)
 			httpResponse := response.(*http.Response)
-			defer httpResponse.Body.Close()
+			defer func() { _ = httpResponse.Body.Close() }()
 			assert.Equal(t, status, httpResponse.StatusCode)
 			assert.Equal(t, 1, calls)
 		})
@@ -844,7 +844,7 @@ func TestMantleRejectsInvalidRequestsAndPreservesExplicitModelIDs(t *testing.T) 
 				return
 			}
 			require.NoError(t, err)
-			defer req.Body.Close()
+			defer func() { _ = req.Body.Close() }()
 			var payload map[string]any
 			require.NoError(t, common.DecodeJson(req.Body, &payload))
 			wantModel := test.wantModel
@@ -914,7 +914,7 @@ func TestMantleSignatureMatchesWireHeaders(t *testing.T) {
 			require.NoError(t, err)
 			httpResponse, ok := response.(*http.Response)
 			require.True(t, ok)
-			defer httpResponse.Body.Close()
+			defer func() { _ = httpResponse.Body.Close() }()
 			wire := <-received
 			require.NoError(t, wire.err)
 			wantProtocol := 1

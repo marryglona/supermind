@@ -68,7 +68,7 @@ func fetchLatestCodexClientVersion(ctx context.Context, client *http.Client, rel
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
 		return "", fmt.Errorf("codex release lookup failed: status=%d", resp.StatusCode)
@@ -144,7 +144,7 @@ func FetchCodexModels(
 	if err != nil {
 		return 0, nil, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {

@@ -176,10 +176,10 @@ func (a *Adaptor) sendStep(c *gin.Context, info *relaycommon.RelayInfo, step jsp
 // address when both are empty.
 func (a *Adaptor) useTarget(path, target string) {
 	if target != "" {
-		a.Adaptor.UseUpstreamURL(target)
+		a.UseUpstreamURL(target)
 		return
 	}
-	a.Adaptor.UseUpstreamPath(path)
+	a.UseUpstreamPath(path)
 }
 
 // applyStepHeaders sets the headers a hook gave a request. They cannot touch

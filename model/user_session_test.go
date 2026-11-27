@@ -474,7 +474,7 @@ func TestRevokeUserSessionsReturnsCumulativeProgressAndSupportsRetry(t *testing.
 		if tx.Statement != nil && tx.Statement.Table == "user_sessions" {
 			updateCalls++
 			if updateCalls == 2 {
-				tx.AddError(forcedErr)
+				_ = tx.AddError(forcedErr)
 			}
 		}
 	}))

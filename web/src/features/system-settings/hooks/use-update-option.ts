@@ -21,61 +21,86 @@ import { toast } from 'sonner'
 
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
+import { STATUS_QUERY_KEY } from '@/lib/status-query'
 
 import { updateSystemOption } from '../api'
-import type { UpdateOptionRequest } from '../types'
+import type { SystemOptionsResponse, UpdateOptionRequest } from '../types'
 
-// Configuration keys that require status refresh
-const STATUS_RELATED_KEYS = new Set([
-  'SidebarModulesAdmin',
-  'Notice',
-  'LogConsumeEnabled',
-  'log_setting.user_export_enabled',
-  'log_setting.max_range_days',
-  'QuotaPerUnit',
-  'USDExchangeRate',
-  'DisplayInCurrencyEnabled',
-  'DisplayTokenStatEnabled',
-  'general_setting.quota_display_type',
-  'general_setting.custom_currency_symbol',
-  'general_setting.custom_currency_exchange_rate',
-  'ServerAddress',
-  'QuotaRemindEnabled',
-  'QuotaRemindThreshold',
-])
+// These resources have independent caches in addition to the shared status.
+function dependentQueries(key: string): readonly (readonly string[])[] {
+  if (key === 'Notice') return [['notice']]
+  if (key === 'legal.user_agreement') return [['user-agreement']]
+  if (key === 'legal.privacy_policy') return [['privacy-policy']]
+  if (key.startsWith('checkin_setting.')) return [['checkin-status']]
+  if (key.startsWith('console_setting.uptime_kuma'))
+    return [['dashboard', 'uptime']]
+  if (/group/i.test(key)) {
+    return [
+      ['groups'],
+      ['user-groups'],
+      ['token-auto-groups'],
+      ['playground-groups'],
+      ['playground-models'],
+      ['user-models'],
+      ['user-models-ccswitch'],
+    ]
+  }
+  return []
+}
 
 export function useUpdateOption() {
   const queryClient = useQueryClient()
 
-  return useMutation({
+  const mutation = useMutation({
     mutationFn: async (request: UpdateOptionRequest) =>
       requireServerSuccess(await updateSystemOption(request)),
-    onSuccess: (data, variables) => {
-      if (data.success) {
-        // Always refresh system-options
-        queryClient.invalidateQueries({ queryKey: ['system-options'] })
-        // Pricing reads ratios and groups from its own query, so a settings
-        // change must not wait for its staleTime to expire.
-        queryClient.invalidateQueries({ queryKey: ['pricing'] })
-
-        // If updating frontend-display-related config, also refresh status
-        if (STATUS_RELATED_KEYS.has(variables.key)) {
-          queryClient.invalidateQueries({ queryKey: ['status'] })
-          try {
-            window.localStorage.removeItem('status')
-          } catch {
-            /* empty */
+    onSuccess: async (_, { key, value }) => {
+      // PUT acknowledges the write. Only patch options GET already exposed;
+      // write-only credentials must never be added to the shared cache.
+      queryClient.setQueryData<SystemOptionsResponse>(
+        ['system-options'],
+        (cached) => {
+          if (!cached) return cached
+          const nextValue = String(value)
+          const found = cached.data.some((option) => option.key === key)
+          if (!found) return cached
+          return {
+            ...cached,
+            data: cached.data.map((option) =>
+              option.key === key ? { ...option, value: nextValue } : option
+            ),
           }
         }
-
-        toast.success(i18next.t('Setting updated successfully'))
-      } else {
-        handleServerError(data, i18next.t('Failed to update setting'))
-      }
+      )
+      await Promise.all(
+        [
+          ['system-options'],
+          STATUS_QUERY_KEY,
+          ...(key.includes('Ratio') || key.includes('Pricing')
+            ? [['pricing']]
+            : []),
+          ...(key.startsWith('Pay') ||
+          key.startsWith('Epay') ||
+          key.startsWith('Stripe') ||
+          key.startsWith('Creem') ||
+          key.startsWith('Waffo') ||
+          key.includes('TopUp')
+            ? [['wallet-topup-info']]
+            : []),
+          ...dependentQueries(key),
+        ].map((queryKey) => queryClient.invalidateQueries({ queryKey }))
+      )
     },
     onError: (error: Error) => {
       handleServerError(error, i18next.t('Failed to update setting'))
     },
   })
-}
 
+  async function saveOptions(updates: UpdateOptionRequest[]) {
+    if (!updates.length) return
+    for (const update of updates) await mutation.mutateAsync(update)
+    toast.success(i18next.t('Setting updated successfully'))
+  }
+
+  return { ...mutation, saveOptions }
+}

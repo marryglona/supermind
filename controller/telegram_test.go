@@ -302,7 +302,7 @@ func TestTelegramOAuthBindingIsAtomicAndSessionBound(t *testing.T) {
 	failure := errors.New("private Telegram bind storage failure")
 	require.NoError(t, model.DB.Callback().Update().Before("gorm:update").Register("telegram_bind_failure", func(tx *gorm.DB) {
 		if tx.Statement.Table == "users" {
-			tx.AddError(failure)
+			_ = tx.AddError(failure)
 		}
 	}))
 	response := telegramOAuthCallback(state, code, fixture.identity)

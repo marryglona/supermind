@@ -248,10 +248,12 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
       toast.error(t('Please fix JSON errors before saving'))
       return
     }
-    await updateOption.mutateAsync({
-      key: OPTION_KEY,
-      value: JSON.stringify(currentPrices),
-    })
+    await updateOption.saveOptions([
+      {
+        key: OPTION_KEY,
+        value: JSON.stringify(currentPrices),
+      },
+    ])
   }, [currentPrices, editMode, invalidRowIds.size, jsonError, t, updateOption])
 
   const toggleEditMode = useCallback(() => {

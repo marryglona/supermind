@@ -178,7 +178,7 @@ func TestChannelPriorityDatabaseMatrix(t *testing.T) {
 			// An ability write failure must roll back every channel change too.
 			require.NoError(t, db.Callback().Update().Before("gorm:update").Register("priority_test_failure", func(tx *gorm.DB) {
 				if tx.Statement.Table == "priority_test_abilities" {
-					tx.AddError(errors.New("forced routing write failure"))
+					_ = tx.AddError(errors.New("forced routing write failure"))
 				}
 			}))
 			_, err = ReorderChannelPriority(move)

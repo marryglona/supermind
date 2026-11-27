@@ -39,11 +39,21 @@ export function LoadingState(props: LoadingStateProps) {
 
   if (props.inline) {
     return (
-      <span className={cn('inline-flex items-center gap-2', props.className)}>
-        <Loader2 className={cn(iconSize, 'animate-spin')} />
-        {props.message != null && (
-          <span className='text-muted-foreground text-sm'>{props.message}</span>
-        )}
+      <span
+        role='status'
+        className={cn('inline-flex items-center gap-2', props.className)}
+      >
+        <Loader2
+          aria-hidden='true'
+          className={cn(iconSize, 'motion-safe:animate-spin')}
+        />
+        <span
+          className={
+            props.message == null ? 'sr-only' : 'text-muted-foreground text-sm'
+          }
+        >
+          {props.message ?? t('Loading...')}
+        </span>
       </span>
     )
   }
@@ -55,7 +65,7 @@ export function LoadingState(props: LoadingStateProps) {
         props.className
       )}
     >
-      <div className='animate-spin'>
+      <div aria-hidden='true' className='motion-safe:animate-spin'>
         <Loader2 className={iconSize} />
       </div>
       <p className='text-muted-foreground text-sm'>

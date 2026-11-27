@@ -327,13 +327,16 @@ export function PaymentSettingsSection({
   React.useEffect(() => {
     const parsedDefaults = JSON.parse(defaultsSignature) as PaymentFormValues
     initialRef.current = parsedDefaults
-    form.reset({
-      ...parsedDefaults,
-      PayMethods: formatJsonForEditor(parsedDefaults.PayMethods),
-      AmountOptions: formatJsonForEditor(parsedDefaults.AmountOptions),
-      AmountDiscount: formatJsonForEditor(parsedDefaults.AmountDiscount),
-      CreemProducts: formatJsonForEditor(parsedDefaults.CreemProducts),
-    })
+    form.reset(
+      {
+        ...parsedDefaults,
+        PayMethods: formatJsonForEditor(parsedDefaults.PayMethods),
+        AmountOptions: formatJsonForEditor(parsedDefaults.AmountOptions),
+        AmountDiscount: formatJsonForEditor(parsedDefaults.AmountDiscount),
+        CreemProducts: formatJsonForEditor(parsedDefaults.CreemProducts),
+      },
+      { keepDirtyValues: true }
+    )
   }, [defaultsSignature, form])
 
   const onSubmit = async (values: PaymentFormValues) => {
@@ -654,11 +657,25 @@ export function PaymentSettingsSection({
 
     const hasWaffoPancakeChanges =
       sanitized.WaffoPancakeMerchantID !== initial.WaffoPancakeMerchantID ||
-      sanitized.WaffoPancakePrivateKey.length > 0 ||
+      (sanitized.WaffoPancakePrivateKey.length > 0 &&
+        sanitized.WaffoPancakePrivateKey !== initial.WaffoPancakePrivateKey) ||
       sanitized.WaffoPancakeReturnURL !== initial.WaffoPancakeReturnURL ||
       waffoPancakeSelection.storeID !== waffoPancakeSavedBinding.storeID ||
       waffoPancakeSelection.productID !== waffoPancakeSavedBinding.productID
 
+    if (
+      hasWaffoPancakeChanges &&
+      (!sanitized.WaffoPancakeMerchantID ||
+        !waffoPancakeSelection.storeID ||
+        !waffoPancakeSelection.productID)
+    ) {
+      toast.error(
+        !sanitized.WaffoPancakeMerchantID
+          ? t('Merchant ID is required')
+          : t('Pick or create both a store and a product before saving.')
+      )
+      return
+    }
     if (updates.length === 0 && !hasWaffoPancakeChanges) {
       toast.info(t('No changes to save'))
       return
@@ -669,16 +686,7 @@ export function PaymentSettingsSection({
     }
 
     if (!hasWaffoPancakeChanges) {
-      return
-    }
-
-    if (!sanitized.WaffoPancakeMerchantID) {
-      toast.error(t('Merchant ID is required'))
-      return
-    }
-
-    if (!waffoPancakeSelection.storeID || !waffoPancakeSelection.productID) {
-      toast.error(t('Pick or create both a store and a product before saving.'))
+      toast.success(t('Setting updated successfully'))
       return
     }
 
@@ -703,7 +711,10 @@ export function PaymentSettingsSection({
         }
         setWaffoPancakeSavedBinding(savedBinding)
         setWaffoPancakeSelection(savedBinding)
-        queryClient.invalidateQueries({ queryKey: ['system-options'] })
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['system-options'] }),
+          queryClient.invalidateQueries({ queryKey: ['wallet-topup-info'] }),
+        ])
         toast.success(t('Waffo Pancake settings saved'))
         return
       }

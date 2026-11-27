@@ -67,7 +67,7 @@ func getInferenceChannelStatus(c *gin.Context, channelType int) {
 		return
 	}
 	if channel.Type != channelType {
-		common.ApiError(c, errors.New("Channel type does not match the status endpoint"))
+		common.ApiError(c, errors.New("Channel type does not match the status endpoint")) //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
 		return
 	}
 	status, err := fetchInferenceStatus(c.Request.Context(), channel)
@@ -82,21 +82,21 @@ func getInferenceChannelStatus(c *gin.Context, channelType int) {
 // Each endpoint can fail independently; upstream errors never echo credentials.
 func fetchInferenceStatus(ctx context.Context, channel *model.Channel) (*inferenceStatus, error) {
 	if channel.Type != constant.ChannelTypeVLLM && channel.Type != constant.ChannelTypeSGLang {
-		return nil, errors.New("This operation is only supported for vLLM or SGLang channels")
+		return nil, errors.New("This operation is only supported for vLLM or SGLang channels") //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
 	}
 	baseURL := strings.TrimRight(strings.TrimSpace(channel.GetBaseURL()), "/")
 	parsedURL, err := url.Parse(baseURL)
 	if err != nil || parsedURL.Host == "" || parsedURL.User != nil || parsedURL.RawQuery != "" || parsedURL.Fragment != "" || (parsedURL.Scheme != "http" && parsedURL.Scheme != "https") {
-		return nil, errors.New("Invalid inference server address")
+		return nil, errors.New("Invalid inference server address") //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
 	}
 	key, _, keyErr := channel.GetNextEnabledKey()
 	if keyErr != nil {
-		return nil, errors.New("No enabled channel key")
+		return nil, errors.New("No enabled channel key") //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
 	}
 	key = strings.TrimSpace(key)
 	headers, err := buildFetchModelsHeaders(channel, key)
 	if err != nil {
-		return nil, errors.New("Invalid channel header override")
+		return nil, errors.New("Invalid channel header override") //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
 	}
 	if (key == "" || key == "EMPTY") && headers.Get("Authorization") == "Bearer "+key {
 		headers.Del("Authorization")
@@ -104,7 +104,7 @@ func fetchInferenceStatus(ctx context.Context, channel *model.Channel) (*inferen
 	settings := channel.GetSetting()
 	client, err := service.GetHttpClientWithProxySettings(settings.Proxy, settings)
 	if err != nil {
-		return nil, errors.New("Invalid channel proxy")
+		return nil, errors.New("Invalid channel proxy") //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
 	}
 	// Do not mutate the shared client or forward channel credentials on redirects.
 	statusClient := *client
@@ -138,7 +138,7 @@ func fetchInferenceStatus(ctx context.Context, channel *model.Channel) (*inferen
 				result.Error = "request_failed"
 				return
 			}
-			defer resp.Body.Close()
+			defer func() { _ = resp.Body.Close() }()
 			result.Status = resp.StatusCode
 			if resp.StatusCode != http.StatusOK {
 				result.Error = "http_error"

@@ -297,7 +297,7 @@ func TestConvertClaudeRequestWebSearch(t *testing.T) {
 				assert.NotContains(t, codes, code)
 			}
 			turbo := 0
-			if info.ResponsesUsageInfo != nil && info.ResponsesUsageInfo.BuiltInTools[aliSearchTurboKey] != nil {
+			if info.ResponsesUsageInfo != nil && info.BuiltInTools[aliSearchTurboKey] != nil {
 				turbo = info.ResponsesUsageInfo.BuiltInTools[aliSearchTurboKey].CallCount
 			}
 			assert.Equal(t, tt.wantTurbo, turbo)
@@ -332,7 +332,7 @@ func TestAliResponsesWebSearchUsage(t *testing.T) {
 		info.CountBillableToolCall(dto.BuildInCallWebSearchCall, "")
 		info.ApplyVendorToolUsage([]byte(raw))
 		counts := map[string]int{}
-		for name, tool := range info.ResponsesUsageInfo.BuiltInTools {
+		for name, tool := range info.BuiltInTools {
 			counts[name] = tool.CallCount
 		}
 		assert.Equal(t, map[string]int{aliSearchAgentKey: 2, dto.BuildInToolWebSearch: 0, dto.BuildInToolWebSearchPreview: 0}, counts, raw)

@@ -24,6 +24,11 @@ import { formatQuota } from '@/lib/format'
 
 import type { UserWalletData } from '../types'
 
+const statsGrid =
+  'grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3'
+const statCell = 'min-w-0 bg-card px-4 py-4 sm:px-5'
+const balanceCell = 'col-span-2 sm:col-span-1'
+
 interface WalletStatsCardProps {
   user: UserWalletData | null
   loading?: boolean
@@ -33,9 +38,12 @@ export function WalletStatsCard(props: WalletStatsCardProps) {
   const { t } = useTranslation()
   if (props.loading) {
     return (
-      <div className='grid grid-cols-3 divide-x rounded-lg border'>
+      <div className={statsGrid} aria-busy='true'>
         {['balance', 'usage', 'requests'].map((key) => (
-          <div key={key} className='min-w-0 px-2.5 py-2.5 sm:px-5 sm:py-4'>
+          <div
+            key={key}
+            className={`${statCell} ${key === 'balance' ? balanceCell : ''}`}
+          >
             <Skeleton className='h-3.5 w-full' />
             <Skeleton className='mt-2 h-6 w-full sm:h-7' />
             <Skeleton className='mt-1.5 hidden h-3.5 w-24 md:block' />
@@ -57,45 +65,48 @@ export function WalletStatsCard(props: WalletStatsCardProps) {
       value: formatQuota(props.user?.quota ?? 0),
       description: t('Remaining quota'),
       icon: WalletCards,
-      tone: 'success',
+      tone: 'primary',
     },
     {
       label: t('Total Usage'),
       value: formatQuota(props.user?.used_quota ?? 0),
       description: t('Total consumed quota'),
       icon: BarChart3,
-      tone: 'info',
+      tone: 'neutral',
     },
     {
       label: t('API Requests'),
       value: (props.user?.request_count ?? 0).toLocaleString(),
       description: t('Total requests made'),
       icon: Activity,
-      tone: 'chart-4',
+      tone: 'neutral',
     },
   ]
 
   return (
-    <div className='grid grid-cols-3 divide-x rounded-lg border'>
+    <dl className={statsGrid}>
       {stats.map((item) => (
-        <div key={item.label} className='min-w-0 px-2.5 py-2.5 sm:px-5 sm:py-4'>
-          <div className='flex items-center gap-1.5 sm:gap-2.5'>
+        <div
+          key={item.label}
+          className={`${statCell} ${item.tone === 'primary' ? balanceCell : ''}`}
+        >
+          <dt className='flex items-center gap-2'>
             <IconBadge tone={item.tone} size='stat'>
               <item.icon />
             </IconBadge>
-            <div className='text-muted-foreground truncate text-[11px] font-medium tracking-wider uppercase sm:text-xs'>
+            <span className='text-muted-foreground text-xs font-medium'>
               {item.label}
-            </div>
-          </div>
+            </span>
+          </dt>
 
-          <div className='text-foreground mt-1.5 font-mono text-sm font-bold tracking-tight break-all tabular-nums sm:mt-2.5 sm:text-2xl'>
+          <dd className='mt-2 font-mono text-xl font-semibold tracking-tight break-all tabular-nums sm:text-2xl'>
             {item.value}
-          </div>
-          <div className='text-muted-foreground/60 mt-1 hidden text-xs md:block'>
-            {item.description}
-          </div>
+            <span className='text-muted-foreground mt-1 hidden font-sans text-xs font-normal tracking-normal md:block'>
+              {item.description}
+            </span>
+          </dd>
         </div>
       ))}
-    </div>
+    </dl>
   )
 }

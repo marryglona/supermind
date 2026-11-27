@@ -164,8 +164,7 @@ func relayResponsesRequest(c *gin.Context, info *relaycommon.RelayInfo, adaptor 
 	if err != nil {
 		return nil, types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
 	}
-	defer closer.Close()
-	jsonData = nil
+	defer func() { _ = closer.Close() }()
 	var requestBody io.Reader = body
 
 	var httpResp *http.Response

@@ -88,7 +88,7 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 			helper.WssError(c, ws, types.NewError(err, types.ErrorCodeGetChannelFailed, types.ErrOptionWithSkipRetry()).ToOpenAIError())
 			return
 		}
-		defer ws.Close()
+		defer func() { _ = ws.Close() }()
 	}
 
 	var relayInfo *relaycommon.RelayInfo
@@ -367,7 +367,7 @@ func RelayMidjourney(c *gin.Context) {
 	policy := service.RequestPolicy(c)
 	defer func() {
 		if policy.Attempts > 0 && !policy.Successful {
-			service.RecordRequestPolicyTermination(c, types.NewErrorWithStatusCode(errors.New("Midjourney submission failed"), types.ErrorCodeBadResponseStatusCode, http.StatusBadGateway, types.ErrOptionWithSkipRetry()))
+			service.RecordRequestPolicyTermination(c, types.NewErrorWithStatusCode(errors.New("midjourney submission failed"), types.ErrorCodeBadResponseStatusCode, http.StatusBadGateway, types.ErrOptionWithSkipRetry()))
 		}
 	}()
 	var relayInfo *relaycommon.RelayInfo

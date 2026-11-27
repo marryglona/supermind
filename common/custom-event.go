@@ -21,7 +21,7 @@ type stringWrapper struct {
 }
 
 func (w stringWrapper) writeString(str string) (int, error) {
-	return w.Writer.Write([]byte(str))
+	return w.Write([]byte(str))
 }
 
 func checkWriter(writer io.Writer) stringWriter {
@@ -38,10 +38,6 @@ func checkWriter(writer io.Writer) stringWriter {
 
 var writeContentType = []string{"text/event-stream"}
 var noCache = []string{"no-cache"}
-
-var fieldReplacer = strings.NewReplacer(
-	"\n", "\\n",
-	"\r", "\\r")
 
 var dataReplacer = strings.NewReplacer(
 	"\n", "\n",

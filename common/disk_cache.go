@@ -33,7 +33,7 @@ func GetDiskCacheDir() string {
 // EnsureDiskCacheDir 确保缓存目录存在
 func EnsureDiskCacheDir() error {
 	dir := GetDiskCacheDir()
-	return os.MkdirAll(dir, 0755)
+	return os.MkdirAll(dir, 0750)
 }
 
 // CreateDiskCacheFile 创建磁盘缓存文件
@@ -66,13 +66,13 @@ func WriteDiskCacheFile(cacheType DiskCacheType, data []byte) (string, error) {
 
 	_, err = file.Write(data)
 	if err != nil {
-		file.Close()
-		os.Remove(filePath)
+		_ = file.Close()
+		_ = os.Remove(filePath)
 		return "", fmt.Errorf("failed to write cache file: %w", err)
 	}
 
 	if err := file.Close(); err != nil {
-		os.Remove(filePath)
+		_ = os.Remove(filePath)
 		return "", fmt.Errorf("failed to close cache file: %w", err)
 	}
 

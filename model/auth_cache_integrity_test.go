@@ -258,7 +258,7 @@ func TestAuthCacheIntegrityDatabaseMatrix(t *testing.T) {
 				_, err = GetUserSessionCached("unknown-session")
 				assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
 				require.NoError(t, DB.Callback().Query().Before("gorm:query").Register("auth_cache_db_failure", func(tx *gorm.DB) {
-					tx.AddError(errors.New("database unavailable"))
+					_ = tx.AddError(errors.New("database unavailable"))
 				}))
 				defer func() { require.NoError(t, DB.Callback().Query().Remove("auth_cache_db_failure")) }()
 				_, err = GetTokenByKey(token.Key, false)

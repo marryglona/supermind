@@ -1341,7 +1341,7 @@ func TestScheduledSyncRetriesFailedQuery(t *testing.T) {
 	fail := true
 	require.NoError(t, database.Callback().Query().Before("gorm:query").Register("scheduled_query_error", func(tx *gorm.DB) {
 		if fail && tx.Statement.Schema != nil && tx.Statement.Schema.Name == "Channel" {
-			tx.AddError(errors.New("scheduled channel query failed"))
+			_ = tx.AddError(errors.New("scheduled channel query failed"))
 		}
 	}))
 	t.Cleanup(func() { require.NoError(t, database.Callback().Query().Remove("scheduled_query_error")) })

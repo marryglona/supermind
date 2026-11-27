@@ -95,21 +95,21 @@ export function ProfileHeader({ profile, loading }: ProfileHeaderProps) {
       value: formatQuota(profile.quota),
       description: t('Remaining quota'),
       icon: WalletCards,
-      tone: 'success',
+      tone: 'primary',
     },
     {
       label: t('Total Usage'),
       value: formatQuota(profile.used_quota),
       description: t('Total consumed quota'),
       icon: BarChart3,
-      tone: 'info',
+      tone: 'neutral',
     },
     {
       label: t('API Requests'),
       value: formatCompactNumber(profile.request_count),
       description: t('Total requests made'),
       icon: Activity,
-      tone: 'chart-4',
+      tone: 'neutral',
     },
   ]
 
@@ -127,8 +127,8 @@ export function ProfileHeader({ profile, loading }: ProfileHeaderProps) {
           </Avatar>
 
           <div className='min-w-0 flex-1 space-y-1.5 sm:space-y-3'>
-            <div className='flex min-w-0 items-center gap-2'>
-              <h1 className='truncate text-xl font-semibold tracking-tight sm:text-2xl'>
+            <div className='flex min-w-0 flex-wrap items-center gap-2'>
+              <h1 className='basis-full text-xl font-semibold tracking-tight [overflow-wrap:anywhere] sm:basis-auto sm:text-2xl'>
                 {displayName}
               </h1>
               <StatusBadge

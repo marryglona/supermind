@@ -376,10 +376,6 @@ func TestGoldenStreamConversionMatrix(t *testing.T) {
 // Fixture helpers
 // ---------------------------------------------------------------------------
 
-func rawJSON(s string) json.RawMessage {
-	return json.RawMessage(s)
-}
-
 // deepCopyFixture guards against converters mutating shared fixture state
 // between subtests (JSON round-trip through the concrete type).
 func deepCopyFixture(t *testing.T, v any) any {

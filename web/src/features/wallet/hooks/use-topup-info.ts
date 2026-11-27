@@ -15,9 +15,10 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { useState, useEffect, useCallback } from 'react'
+import { useCallback, useMemo } from 'react'
+import { useQuery } from '@tanstack/react-query'
 
-import { handleServerError } from '@/lib/handle-server-error'
+import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { getTopupInfo } from '../api'
 import {
@@ -27,7 +28,6 @@ import {
 } from '../lib'
 import type {
   TopupInfo,
-  PresetAmount,
   CreemProduct,
   PaymentMethod,
   WaffoPayMethod,
@@ -165,21 +165,11 @@ function parseDiscountMap(data: unknown): Record<number, number> {
 }
 
 export function useTopupInfo() {
-  const [topupInfo, setTopupInfo] = useState<TopupInfo | null>(null)
-  const [presetAmounts, setPresetAmounts] = useState<PresetAmount[]>([])
-  const [loading, setLoading] = useState(true)
-
-  const fetchTopupInfo = useCallback(async () => {
-    try {
-      setLoading(true)
-
-      const response = await getTopupInfo()
-
-      if (!response.success || !response.data) {
-        handleServerError(response)
-        return
-      }
-
+  const query = useQuery({
+    queryKey: ['wallet-topup-info'],
+    queryFn: async ({ signal }) => {
+      const response = requireServerSuccess(await getTopupInfo(signal))
+      if (!response.data) throw new Error('Top-up info unavailable')
       const processedData: TopupInfo = {
         ...response.data,
         pay_methods: parsePaymentMethods(
@@ -194,42 +184,23 @@ export function useTopupInfo() {
         ),
       }
 
-      setTopupInfo(processedData)
-
-      if (processedData.amount_options.length > 0) {
-        const customPresets = mergePresetAmounts(
-          processedData.amount_options,
-          processedData.discount || {}
-        )
-        setPresetAmounts(customPresets)
-      } else {
-        const minTopup = getMinTopupAmount(processedData)
-        const defaultPresets = generatePresetAmounts(minTopup)
-        setPresetAmounts(defaultPresets)
-      }
-    } catch (err) {
-      handleServerError(err)
-    } finally {
-      setLoading(false)
+      return processedData
+    },
+  })
+  const fetchTopupInfo = useCallback(async () => query.refetch(), [query.refetch])
+  const presetAmounts = useMemo(() => {
+    const topupInfo = query.data
+    if (!topupInfo) return []
+    if (topupInfo.amount_options.length > 0) {
+      return mergePresetAmounts(topupInfo.amount_options, topupInfo.discount || {})
     }
-  }, [])
-
-  useEffect(() => {
-    let cancelled = false
-
-    queueMicrotask(() => {
-      if (!cancelled) void fetchTopupInfo()
-    })
-
-    return () => {
-      cancelled = true
-    }
-  }, [fetchTopupInfo])
+    return generatePresetAmounts(getMinTopupAmount(topupInfo))
+  }, [query.data])
 
   return {
-    topupInfo,
+    topupInfo: query.data ?? null,
     presetAmounts,
-    loading,
+    loading: query.isLoading,
     refetch: fetchTopupInfo,
   }
 }

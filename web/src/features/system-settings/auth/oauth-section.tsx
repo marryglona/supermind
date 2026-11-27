@@ -123,12 +123,9 @@ export function OAuthSection(props: OAuthSectionProps) {
       return
     }
 
-    for (const key of changedKeys) {
-      await updateOption.mutateAsync({
-        key,
-        value: normalized[key],
-      })
-    }
+    await updateOption.saveOptions(
+      changedKeys.map((key) => ({ key, value: normalized[key] }))
+    )
 
     baselineRef.current = normalized
     baselineSerializedRef.current = JSON.stringify(normalized)
@@ -238,7 +235,9 @@ export function OAuthSection(props: OAuthSectionProps) {
                     <FormLabel>{t('Client ID')}</FormLabel>
                     <FormControl>
                       <Input
-                        placeholder={t('Telegram OAuth Client ID from BotFather')}
+                        placeholder={t(
+                          'Telegram OAuth Client ID from BotFather'
+                        )}
                         autoComplete='off'
                         value={field.value ?? ''}
                         onChange={(event) => field.onChange(event.target.value)}

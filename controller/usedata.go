@@ -42,7 +42,6 @@ func GetAllQuotaDates(c *gin.Context) {
 		"message": "",
 		"data":    dates,
 	})
-	return
 }
 
 func GetQuotaDatesByUser(c *gin.Context) {
@@ -79,7 +78,6 @@ func GetUserQuotaDates(c *gin.Context) {
 		"message": "",
 		"data":    dates,
 	})
-	return
 }
 
 func GetAllFlowQuotaDates(c *gin.Context) {
@@ -98,7 +96,6 @@ func GetAllFlowQuotaDates(c *gin.Context) {
 		"message": "",
 		"data":    dates,
 	})
-	return
 }
 
 func GetUserFlowQuotaDates(c *gin.Context) {
@@ -121,5 +118,4 @@ func GetUserFlowQuotaDates(c *gin.Context) {
 		"message": "",
 		"data":    dates,
 	})
-	return
 }

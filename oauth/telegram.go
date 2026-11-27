@@ -26,10 +26,10 @@ const (
 )
 
 var (
-	ErrTelegramOAuthNotConfigured = errors.New("Telegram OAuth is not configured or enabled. Please contact your administrator.")
-	ErrTelegramOAuthConflict      = errors.New("The telegram OAuth provider name is reserved. Ask your administrator to rename the conflicting custom provider.")
-	ErrTelegramOAuthFailed        = errors.New("Telegram authorization failed. Please try again.")
-	ErrTelegramAccountNotBound    = errors.New("This Telegram account is not linked. Sign in using another method and link it first.")
+	ErrTelegramOAuthNotConfigured = errors.New("Telegram OAuth is not configured or enabled. Please contact your administrator.")                                 //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
+	ErrTelegramOAuthConflict      = errors.New("The telegram OAuth provider name is reserved. Ask your administrator to rename the conflicting custom provider.") //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
+	ErrTelegramOAuthFailed        = errors.New("Telegram authorization failed. Please try again.")                                                                //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
+	ErrTelegramAccountNotBound    = errors.New("This Telegram account is not linked. Sign in using another method and link it first.")                            //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
 )
 
 // TelegramOAuthFlow keeps the PKCE secret and original client configuration on
@@ -130,7 +130,7 @@ func (p *TelegramProvider) ExchangeToken(ctx context.Context, code string, c *gi
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrTelegramOAuthFailed, err)
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("%w: token endpoint status %d", ErrTelegramOAuthFailed, response.StatusCode)
 	}

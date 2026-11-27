@@ -90,7 +90,6 @@ export interface SystemStatus {
   success?: boolean
   message?: string
   data?: {
-    version?: string
     system_name?: string
     logo?: string
     telegram_oauth?: boolean
@@ -116,7 +115,6 @@ export interface SystemStatus {
     [key: string]: unknown
   }
   // Allow direct access to common properties
-  version?: string
   system_name?: string
   logo?: string
   telegram_oauth?: boolean
@@ -140,6 +138,7 @@ export interface SystemStatus {
   password_login_encryption_enabled?: boolean
   password_register_enabled?: boolean
   log_export_enabled?: boolean
+  show_wallet_referrals?: boolean
   log_max_range_days?: number
   quota_remind_enabled?: boolean
   /** Site default low balance reminder threshold, in quota units */

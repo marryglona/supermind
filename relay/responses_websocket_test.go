@@ -618,7 +618,7 @@ func TestResponsesWSMessageSizeLimit(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		ResponsesWebSocketHelper(c, server, func(*http.Request, string, func(*gin.Context) *types.SuperMindError) *types.SuperMindError {
+		_ = ResponsesWebSocketHelper(c, server, func(*http.Request, string, func(*gin.Context) *types.SuperMindError) *types.SuperMindError {
 			admitted.Store(true)
 			return nil
 		})

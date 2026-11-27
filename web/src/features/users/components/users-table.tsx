@@ -85,6 +85,11 @@ export function UsersTable() {
       { columnId: 'status', searchKey: 'status', type: 'array' },
       { columnId: 'role', searchKey: 'role', type: 'array' },
       { columnId: 'group', searchKey: 'group', type: 'array' },
+      {
+        columnId: 'active_subscriptions',
+        searchKey: 'active_subscription',
+        type: 'array',
+      },
     ],
   })
   const statusFilter =
@@ -105,6 +110,11 @@ export function UsersTable() {
     queryFn: async () => requireServerSuccess(await getGroups()),
     staleTime: 5 * 60 * 1000,
   })
+
+  const activeSubscription = (
+    columnFilters.find((filter) => filter.id === 'active_subscriptions')
+      ?.value as string[] | undefined
+  )?.[0]
 
   const sortParams = useMemo(() => {
     const activeSort = sorting[0]
@@ -138,6 +148,7 @@ export function UsersTable() {
       statusFilter,
       roleFilter,
       groupFilter,
+      activeSubscription,
       sortParams,
       refreshTrigger,
     ],
@@ -146,7 +157,8 @@ export function UsersTable() {
       const hasColumnFilter =
         statusFilter.length > 0 ||
         roleFilter.length > 0 ||
-        groupFilter.length > 0
+        groupFilter.length > 0 ||
+        activeSubscription !== undefined
       const params = {
         p: pagination.pageIndex + 1,
         page_size: pagination.pageSize,
@@ -161,6 +173,7 @@ export function UsersTable() {
               status: statusFilter[0] ?? '',
               role: roleFilter[0] ?? '',
               group: groupFilter[0] ?? '',
+              active_subscription: activeSubscription,
             })
           : await getUsers(params)
 
@@ -226,6 +239,7 @@ export function UsersTable() {
       skeletonKeyPrefix='users-skeleton'
       applyHeaderSize
       toolbarProps={{
+        collapsibleOnMobile: true,
         searchPlaceholder: t('Filter by username, name or email...'),
         searchDebounceMs: 500,
         filters: [
@@ -248,6 +262,15 @@ export function UsersTable() {
               label: group,
               value: group,
             })),
+            singleSelect: true,
+          },
+          {
+            columnId: 'active_subscriptions',
+            title: t('Active subscriptions'),
+            options: [
+              { value: 'true', label: t('With active subscriptions') },
+              { value: 'false', label: t('Without active subscriptions') },
+            ],
             singleSelect: true,
           },
         ],

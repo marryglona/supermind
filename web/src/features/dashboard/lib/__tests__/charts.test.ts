@@ -105,6 +105,16 @@ function unorderedUsage(start: string, interval: number): QuotaDataItem[] {
 }
 
 describe.each(cases)('dashboard $granularity chart chronology', (scenario) => {
+  test('retains the earliest measured bucket even when the displayed series is sparse', () => {
+    const rows = unorderedUsage(scenario.start, scenario.interval)
+    const result = processChartData([rows[0], rows[4]], scenario.granularity)
+    expect(result.spec_model_line.data[0].values).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ Time: scenario.labels[0], Count: 1 }),
+        expect.objectContaining({ Time: scenario.labels[7], Count: 8 }),
+      ])
+    )
+  })
   test('orders model buckets across New Year while aggregating repeated labels', () => {
     const data = unorderedUsage(scenario.start, scenario.interval)
     const original = structuredClone(data)

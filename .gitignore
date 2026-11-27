@@ -15,7 +15,7 @@ web/dist
 web/node_modules
 .env
 one-api
-supermind
+/supermind
 /__debug_bin*
 .DS_Store
 tiktoken_cache
@@ -30,7 +30,6 @@ tiktoken_cache
 electron/node_modules
 electron/dist
 /data/
-.gomodcache/
 .gocache-temp
 .gopath
 .test

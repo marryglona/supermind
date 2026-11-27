@@ -150,7 +150,8 @@ func openAIChatToOllamaChat(c *gin.Context, r *dto.GeneralOpenAIRequest) (*Ollam
 		} else {
 			parts := m.ParseContent()
 			for _, part := range parts {
-				if part.Type == dto.ContentTypeImageURL {
+				switch part.Type {
+				case dto.ContentTypeImageURL:
 					source := part.ToFileSource()
 					if source != nil {
 						base64Data, _, err := service.GetBase64Data(c, source, "fetch image for ollama chat")
@@ -161,7 +162,7 @@ func openAIChatToOllamaChat(c *gin.Context, r *dto.GeneralOpenAIRequest) (*Ollam
 							images = append(images, base64Data)
 						}
 					}
-				} else if part.Type == dto.ContentTypeText {
+				case dto.ContentTypeText:
 					textBuilder.WriteString(part.Text)
 				}
 			}
@@ -183,7 +184,7 @@ func openAIChatToOllamaChat(c *gin.Context, r *dto.GeneralOpenAIRequest) (*Ollam
 			cm.ToolCallID = m.ToolCallId
 			cm.ToolName = lo.CoalesceOrEmpty(lo.FromPtr(m.Name), toolNamesByCallID[m.ToolCallId])
 		}
-		if m.ToolCalls != nil && len(m.ToolCalls) > 0 {
+		if len(m.ToolCalls) > 0 {
 			parsed := m.ParseToolCalls()
 			if len(parsed) > 0 {
 				calls := make([]OllamaToolCall, 0, len(parsed))
@@ -356,7 +357,7 @@ func FetchOllamaModels(baseURL, apiKey string) ([]OllamaModel, error) {
 	if err != nil {
 		return nil, fmt.Errorf("request failed: %v", err)
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 
 	if response.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(response.Body)
@@ -408,7 +409,7 @@ func PullOllamaModel(baseURL, apiKey, modelName string) error {
 	if err != nil {
 		return fmt.Errorf("request failed: %v", err)
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 
 	if response.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(response.Body)
@@ -449,7 +450,7 @@ func PullOllamaModelStream(baseURL, apiKey, modelName string, progressCallback f
 	if err != nil {
 		return fmt.Errorf("request failed: %v", err)
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 
 	if response.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(response.Body)
@@ -523,7 +524,7 @@ func DeleteOllamaModel(baseURL, apiKey, modelName string) error {
 	if err != nil {
 		return fmt.Errorf("request failed: %v", err)
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 
 	if response.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(response.Body)
@@ -555,7 +556,7 @@ func FetchOllamaVersion(baseURL, apiKey string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("request failed: %v", err)
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 
 	body, err := io.ReadAll(response.Body)
 	if err != nil {

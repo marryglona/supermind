@@ -29,6 +29,37 @@ import (
 	"gorm.io/gorm"
 )
 
+func TestAccountCreationUsernameLimit(t *testing.T) {
+	for name, handler := range map[string]gin.HandlerFunc{"registration": Register, "admin": CreateUser} {
+		t.Run(name, func(t *testing.T) {
+			recorder := httptest.NewRecorder()
+			ctx, _ := gin.CreateTestContext(recorder)
+			ctx.Request = httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"username":"abcdefghijklmnopqrstuvwx","password":"test-password"}`))
+			handler(ctx)
+			require.JSONEq(t, `{"success":false,"message":"Username must be 20 characters or fewer","message_key":"Username must be {{max}} characters or fewer","message_params":{"max":20}}`, recorder.Body.String())
+		})
+	}
+}
+
+func TestSetupUsernameLimitCountsCharacters(t *testing.T) {
+	setupManageUserTestDB(t)
+	for _, tc := range []struct {
+		length  int
+		message string
+	}{
+		{12, "Passwords do not match"},
+		{13, "Username must be 12 characters or fewer"},
+	} {
+		body, err := common.Marshal(SetupRequest{Username: strings.Repeat("я", tc.length), Password: "sample-password"})
+		require.NoError(t, err)
+		recorder := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(recorder)
+		ctx.Request = httptest.NewRequest(http.MethodPost, "/api/setup", strings.NewReader(string(body)))
+		PostSetup(ctx)
+		require.Contains(t, recorder.Body.String(), tc.message)
+	}
+}
+
 func setupManageUserTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
 	require.NoError(t, i18n.Init())
@@ -336,7 +367,7 @@ func TestManageUserQuotaFailuresDoNotRecordTopup(t *testing.T) {
 			if tc.failUpdate {
 				require.NoError(t, db.Callback().Update().Before("gorm:update").Register("test:fail_quota_update", func(tx *gorm.DB) {
 					if tx.Statement.Table == "users" {
-						tx.AddError(errors.New("quota update unavailable"))
+						_ = tx.AddError(errors.New("quota update unavailable"))
 					}
 				}))
 			}
@@ -377,7 +408,7 @@ func TestManageUserQuotaLogFailureKeepsSuccessfulAdjustment(t *testing.T) {
 			require.NoError(t, db.Create(&user).Error)
 			require.NoError(t, model.LOG_DB.Callback().Create().Before("gorm:create").Register("test:fail_quota_log", func(tx *gorm.DB) {
 				if tx.Statement.Table == failedTable {
-					tx.AddError(errors.New("quota log unavailable"))
+					_ = tx.AddError(errors.New("quota log unavailable"))
 				}
 			}))
 			recorder := performManageUserRequest(t, fmt.Sprintf(`{"id":%d,"action":"add_quota","mode":"add","value":500}`, user.Id))
@@ -428,7 +459,7 @@ func TestManageUserQuotaTargetsAndWalletBounds(t *testing.T) {
 			if tc.failRead {
 				require.NoError(t, db.Callback().Query().Before("gorm:query").Register("test:quota_read_error", func(tx *gorm.DB) {
 					if tx.Statement.Table == "users" && len(tx.Statement.Selects) == 0 {
-						tx.AddError(errors.New("private database error"))
+						_ = tx.AddError(errors.New("private database error"))
 					}
 				}))
 			}
@@ -621,7 +652,7 @@ func TestManageUserQuotaCacheUsesCommittedIntegerDifference(t *testing.T) {
 			if tc.failUpdate {
 				require.NoError(t, db.Callback().Update().After("gorm:update").Register("test:cache_quota_rollback", func(tx *gorm.DB) {
 					if tx.Statement.Table == "users" {
-						tx.AddError(errors.New("quota rollback"))
+						_ = tx.AddError(errors.New("quota rollback"))
 					}
 				}))
 			}
@@ -643,6 +674,40 @@ func TestManageUserQuotaCacheUsesCommittedIntegerDifference(t *testing.T) {
 	}
 }
 
+func TestSelfUserDataOmitsLegacySidebar(t *testing.T) {
+	user := model.User{Id: 1, Role: common.RoleRootUser, Setting: `{"sidebar_modules":"legacy","language":"ru","quota_warning_enabled":false,"billing_preference":"wallet_only","future_option":0}`}
+	data := buildSelfUserData(&user, user.Role)
+	assert.NotContains(t, data, "sidebar_modules")
+	assert.NotContains(t, data["permissions"], "sidebar_settings")
+	assert.NotContains(t, data["permissions"], "sidebar_modules")
+	assert.Contains(t, data["permissions"], "admin_permissions")
+	require.IsType(t, "", data["setting"])
+	assert.JSONEq(t, `{"language":"ru","quota_warning_enabled":false,"billing_preference":"wallet_only","future_option":0}`, data["setting"].(string))
+}
+
+func TestUpdateSelfRejectsSidebarOnlyRequest(t *testing.T) {
+	recorder := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(recorder)
+	c.Set("id", 1)
+	c.Request = httptest.NewRequest(http.MethodPut, "/api/user/self", strings.NewReader(`{"sidebar_modules":"legacy"}`))
+	UpdateSelf(c)
+	var response struct {
+		Success bool   `json:"success"`
+		Message string `json:"message"`
+	}
+	require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
+	assert.False(t, response.Success)
+	assert.Equal(t, "Invalid parameters", response.Message)
+}
+
+func TestLegacySidebarDroppedOnSettingsWrite(t *testing.T) {
+	user := model.User{Setting: `{"sidebar_modules":"legacy","language":"ru","quota_warning_enabled":false}`}
+	settings := user.GetSetting()
+	settings.Language = "en"
+	user.SetSetting(settings)
+	assert.JSONEq(t, `{"language":"en","quota_warning_enabled":false}`, user.Setting)
+}
+
 // Saving notification settings starts from what the user stored: fields the
 // form does not manage stay, and switches an older client leaves out keep
 // their stored values. Only administrators change the channel and upstream
@@ -650,18 +715,17 @@ func TestManageUserQuotaCacheUsesCommittedIntegerDifference(t *testing.T) {
 func TestUpdateUserSettingKeepsWhatTheRequestLeavesOut(t *testing.T) {
 	on, off := true, false
 	stored := dto.UserSetting{
-		NotifyType:                       dto.NotifyTypeBark,
-		BarkUrl:                          "https://api.day.app/key/{{title}}/{{content}}",
+		NotifyType:                       dto.NotifyTypeEmail,
+		NotificationEmail:                "stored@example.com",
 		QuotaWarningThreshold:            500000,
 		QuotaWarningEnabled:              &off,
 		ChannelNotifyEnabled:             &on,
 		UpstreamModelUpdateNotifyEnabled: true,
 		Language:                         "zhCN",
-		SidebarModules:                   `{"chat":{"enabled":true}}`,
 		BillingPreference:                "wallet_only",
 	}
 	kept := func(setting dto.UserSetting) dto.UserSetting {
-		setting.Language, setting.SidebarModules, setting.BillingPreference = stored.Language, stored.SidebarModules, stored.BillingPreference
+		setting.Language, setting.BillingPreference = stored.Language, stored.BillingPreference
 		return setting
 	}
 	switchesChanged := `{"notify_type":"email","quota_warning_threshold":0,"quota_warning_enabled":true,"channel_notify_enabled":false,"upstream_model_update_notify_enabled":false}`

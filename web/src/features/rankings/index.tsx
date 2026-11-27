@@ -18,8 +18,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
+import { ErrorState } from '@/components/error-state'
 import { SectionPageLayout } from '@/components/layout'
-import { Skeleton } from '@/components/ui/skeleton'
+import { LoadingState } from '@/components/loading-state'
 
 import {
   MarketShareSection,
@@ -61,15 +62,21 @@ export function Rankings() {
           <RankingsHero period={period} onPeriodChange={handlePeriodChange} />
 
           {rankingsQuery.isLoading ? (
-            <RankingsLoading />
+            <div role='status' className='bg-card rounded-xl border'>
+              <LoadingState />
+            </div>
           ) : !snapshot ? (
-            <RankingsError
-              message={
-                rankingsQuery.error instanceof Error
-                  ? rankingsQuery.error.message
-                  : t('Unable to load rankings data')
-              }
-            />
+            <div role='alert' className='bg-card rounded-xl border'>
+              <ErrorState
+                title={t('Unable to load rankings')}
+                onRetry={() => void rankingsQuery.refetch()}
+                description={
+                  rankingsQuery.error instanceof Error
+                    ? rankingsQuery.error.message
+                    : t('Unable to load rankings data')
+                }
+              />
+            </div>
           ) : (
             <>
               <ModelsSection
@@ -93,29 +100,5 @@ export function Rankings() {
         </div>
       </SectionPageLayout.Content>
     </SectionPageLayout>
-  )
-}
-
-function RankingsLoading() {
-  return (
-    <div className='space-y-6'>
-      <Skeleton className='h-[420px] w-full rounded-xl' />
-      <Skeleton className='h-[360px] w-full rounded-xl' />
-      <Skeleton className='h-[180px] w-full rounded-xl' />
-    </div>
-  )
-}
-
-function RankingsError(props: { message: string }) {
-  const { t } = useTranslation()
-  return (
-    <div className='bg-card rounded-xl border border-dashed px-6 py-12 text-center'>
-      <h2 className='text-foreground text-base font-semibold'>
-        {t('Unable to load rankings')}
-      </h2>
-      <p className='text-muted-foreground mx-auto mt-2 max-w-md text-sm'>
-        {props.message}
-      </p>
-    </div>
   )
 }

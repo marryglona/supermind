@@ -29,7 +29,7 @@ func newPDFWriter() *pdfWriter {
 
 func (w *pdfWriter) object(number int, body string) {
 	w.offsets[number] = w.Len()
-	fmt.Fprintf(w, "%d 0 obj\n%s\nendobj\n", number, body)
+	_, _ = fmt.Fprintf(w, "%d 0 obj\n%s\nendobj\n", number, body)
 }
 
 // rows are the cross-reference stream rows of the objects written in the
@@ -57,7 +57,7 @@ func (w *pdfWriter) xref(number int, rows map[int][3]int64, dictionary string, e
 	if encode != nil {
 		data = encode(data)
 	}
-	fmt.Fprintf(w, "%d 0 obj\n<< /Type /XRef /Size %d /W [1 4 2] /Index [%s] /Root 1 0 R %s /Length %d >>\nstream\n", number, numbers[len(numbers)-1]+1, index.String(), dictionary, len(data))
+	_, _ = fmt.Fprintf(w, "%d 0 obj\n<< /Type /XRef /Size %d /W [1 4 2] /Index [%s] /Root 1 0 R %s /Length %d >>\nstream\n", number, numbers[len(numbers)-1]+1, index.String(), dictionary, len(data))
 	w.Write(data)
 	w.WriteString("\nendstream\nendobj\n")
 	return offset
@@ -69,14 +69,14 @@ func (w *pdfWriter) table(rows map[int]string, trailer string) int {
 	offset := w.Len()
 	w.WriteString("xref\n")
 	for _, number := range slices.Sorted(maps.Keys(rows)) {
-		fmt.Fprintf(w, "%d 1\n%s \n", number, rows[number])
+		_, _ = fmt.Fprintf(w, "%d 1\n%s \n", number, rows[number])
 	}
-	fmt.Fprintf(w, "trailer\n<< /Size 10 /Root 1 0 R %s >>\n", trailer)
+	_, _ = fmt.Fprintf(w, "trailer\n<< /Size 10 /Root 1 0 R %s >>\n", trailer)
 	return offset
 }
 
 func (w *pdfWriter) finish(startxref int) []byte {
-	fmt.Fprintf(w, "startxref\n%d\n%%%%EOF\n", startxref)
+	_, _ = fmt.Fprintf(w, "startxref\n%d\n%%%%EOF\n", startxref)
 	return w.Bytes()
 }
 

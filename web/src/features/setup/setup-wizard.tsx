@@ -39,6 +39,7 @@ import { useSystemConfig } from '@/hooks/use-system-config'
 import { handleServerError } from '@/lib/handle-server-error'
 import { accountPasswordSchema } from '@/lib/password-policy'
 import { requireServerSuccess } from '@/lib/server-error-message'
+import { validateSetupUsername } from '@/lib/username-policy'
 import { cn } from '@/lib/utils'
 
 import { getSetupStatus, submitSetup } from './api'
@@ -80,7 +81,7 @@ export function SetupWizard() {
 
   const form = useForm<SetupFormValues>({
     defaultValues: DEFAULT_FORM_VALUES,
-    mode: 'onBlur',
+    mode: 'onChange',
   })
 
   const watchedValues = form.watch()
@@ -180,16 +181,15 @@ export function SetupWizard() {
   const validateAdminStep = () => {
     if (setupStatus?.root_init) return true
 
-    const username = form.getValues('username')?.trim()
+    const usernameValidation = validateSetupUsername(form.getValues('username'))
     const password = form.getValues('password')
     const confirmPassword = form.getValues('confirmPassword')
 
-    if (!username) {
+    if (usernameValidation !== true) {
       form.setError('username', {
         type: 'manual',
-        message: t('Please enter an administrator username'),
+        message: usernameValidation,
       })
-      toast.error(t('Please enter an administrator username'))
       return false
     }
 
@@ -263,7 +263,7 @@ export function SetupWizard() {
           </p>
         </div>
 
-        <Card className='shadow-lg'>
+        <Card className='border-t-primary border-t-2'>
           <CardHeader className='space-y-2'>
             <CardTitle className='text-xl font-semibold'>
               {t('System setup wizard')}
@@ -281,6 +281,7 @@ export function SetupWizard() {
                 return (
                   <li
                     key={step.titleKey}
+                    aria-current={isActive ? 'step' : undefined}
                     className={cn('rounded-xl border p-3', {
                       'border-primary ring-primary/20 ring-2': isActive,
                       'border-primary/40 bg-primary/5':

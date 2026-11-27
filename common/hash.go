@@ -7,7 +7,7 @@ import (
 
 func Sha1Raw(data []byte) []byte {
 	h := sha1.New()
-	h.Write(data)
+	_, _ = h.Write(data)
 	return h.Sum(nil)
 }
 

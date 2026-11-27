@@ -2,7 +2,7 @@ package service
 
 import "errors"
 
-var ErrOAuthAccountMismatch = errors.New("The OAuth account does not match the account linked to your profile.")
+var ErrOAuthAccountMismatch = errors.New("The OAuth account does not match the account linked to your profile.") //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
 
 type OAuthVerificationFlow struct {
 	Scope           string `json:"scope"`

@@ -16,7 +16,7 @@ func TestNewOutboundJSONBody_GetBodyReplaysFullBody(t *testing.T) {
 
 	body, closer, err := NewOutboundJSONBody(payload)
 	require.NoError(t, err)
-	defer closer.Close()
+	defer func() { _ = closer.Close() }()
 
 	assert.EqualValues(t, len(payload), body.Size())
 
@@ -44,7 +44,7 @@ func TestNewOutboundJSONBody_GetBodyAfterPartialRead(t *testing.T) {
 
 	body, closer, err := NewOutboundJSONBody(payload)
 	require.NoError(t, err)
-	defer closer.Close()
+	defer func() { _ = closer.Close() }()
 
 	// Simulate an aborted first attempt that only wrote part of the body.
 	partial := make([]byte, 10)
@@ -119,7 +119,7 @@ func TestNewOutboundJSONBody_GetBodyReadersAreIndependent(t *testing.T) {
 
 	body, closer, err := NewOutboundJSONBody(payload)
 	require.NoError(t, err)
-	defer closer.Close()
+	defer func() { _ = closer.Close() }()
 
 	assertIndependentReplayReaders(t, payload, body)
 
@@ -148,7 +148,7 @@ func TestNewOutboundJSONBody_GetBodyReadersAreIndependent_DiskStorage(t *testing
 
 	body, closer, err := NewOutboundJSONBody(payload)
 	require.NoError(t, err)
-	defer closer.Close()
+	defer func() { _ = closer.Close() }()
 
 	storage, ok := closer.(common.BodyStorage)
 	require.True(t, ok)

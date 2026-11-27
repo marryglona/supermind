@@ -23,9 +23,9 @@ const (
 )
 
 var (
-	ErrAccountPasswordLength = errors.New("Password must contain between 8 and 128 characters.")
-	ErrAccountPasswordSame   = errors.New("New password must be different from current password")
-	ErrPasswordLegacyLimit   = errors.New("Long passwords are unavailable until the password storage upgrade is complete.")
+	ErrAccountPasswordLength = errors.New("password must contain between 8 and 128 characters")
+	ErrAccountPasswordSame   = errors.New("new password must be different from current password")
+	ErrPasswordLegacyLimit   = errors.New("long passwords are unavailable until the password storage upgrade is complete")
 )
 
 // ValidateNewAccountPassword applies only when a user chooses a new password.
@@ -53,7 +53,7 @@ func HashAccountPassword(password string) (string, error) {
 		return Password2Hash(password)
 	case "", "argon2id":
 	default:
-		return "", errors.New("Unsupported account password hashing configuration.")
+		return "", errors.New("unsupported account password hashing configuration")
 	}
 	salt := make([]byte, accountPasswordSaltBytes)
 	if _, err := rand.Read(salt); err != nil {

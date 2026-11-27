@@ -130,7 +130,7 @@ func migrateTokenKeyUniqueness(db *gorm.DB) error {
 	if db == nil {
 		return fmt.Errorf("migrate token key uniqueness: database is nil")
 	}
-	if db.Dialector.Name() != "postgres" {
+	if db.Name() != "postgres" {
 		return nil
 	}
 

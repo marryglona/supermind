@@ -76,7 +76,7 @@ func CountRequestToken(c *gin.Context, meta *types.TokenCountMeta, info *relayco
 			if err != nil {
 				return 0, fmt.Errorf("error opening audio file: %v", err)
 			}
-			defer file.Close()
+			defer func() { _ = file.Close() }()
 			// get ext and io.seeker
 			ext := filepath.Ext(fileHeader.Filename)
 			duration, err := common.GetAudioDuration(c.Request.Context(), file, ext)
@@ -110,11 +110,7 @@ func CountRequestToken(c *gin.Context, meta *types.TokenCountMeta, info *relayco
 		tkm += 3
 	}
 
-	shouldFetchFiles := true
-
-	if info.RelayFormat == types.RelayFormatGemini {
-		shouldFetchFiles = false
-	}
+	shouldFetchFiles := info.RelayFormat != types.RelayFormatGemini
 
 	// 是否本地计算媒体token数量
 	if !constant.GetMediaToken {
@@ -213,7 +209,7 @@ func CountTokenRealtime(info *relaycommon.RelayInfo, request dto.RealtimeEvent, 
 	case dto.RealtimeEventTypeResponseDone:
 		// count tools token
 		if !info.IsFirstRequest {
-			if info.RealtimeTools != nil && len(info.RealtimeTools) > 0 {
+			if len(info.RealtimeTools) > 0 {
 				for _, tool := range info.RealtimeTools {
 					toolTokens := CountTokenInput(tool, model)
 					textToken += 8
@@ -238,7 +234,7 @@ func CountTokenInput(input any, model string) int {
 	case []any:
 		var text strings.Builder
 		for _, item := range v {
-			text.WriteString(fmt.Sprintf("%v", item))
+			fmt.Fprintf(&text, "%v", item)
 		}
 		return tokenkit.Count(model, text.String())
 	}

@@ -601,19 +601,19 @@ export function parseTaskResult() { return {status: "SUCCESS"}; }
 	require.NoError(t, err)
 	engine := plugin.Engine
 
-	disabledContext := context.WithValue(context.Background(), common.RequestIdKey, "plugin-console-disabled")
+	disabledContext := context.WithValue(context.Background(), common.RequestIDContextKey, "plugin-console-disabled")
 	_, err = engine.Call(disabledContext, "run", "disabled")
 	require.NoError(t, err)
 	assert.Empty(t, output.String())
 
 	common.DebugEnabled = true
-	contextA := context.WithValue(context.Background(), common.RequestIdKey, "plugin-console-request-a")
+	contextA := context.WithValue(context.Background(), common.RequestIDContextKey, "plugin-console-request-a")
 	_, err = engine.Call(contextA, "run", "context-a")
 	require.NoError(t, err)
 	logA := output.String()
 	output.Reset()
 
-	contextB := context.WithValue(context.Background(), common.RequestIdKey, "plugin-console-request-b")
+	contextB := context.WithValue(context.Background(), common.RequestIDContextKey, "plugin-console-request-b")
 	_, err = engine.Call(contextB, "run", "context-b")
 	require.NoError(t, err)
 	logB := output.String()
@@ -704,6 +704,7 @@ func TestEngineInterruptsLongRunningHook(t *testing.T) {
 }
 
 func TestEngineMemoryLimitIsPerHookCall(t *testing.T) {
+	useSmallPluginMemoryBudget(t)
 	engine, err := Compile(`let calls = 0;
 export function run(mib) {
   calls++;
@@ -730,6 +731,14 @@ export function run(mib) {
 	value, err := engine.Call(t.Context(), "run", 0)
 	require.NoError(t, err)
 	assert.Equal(t, int64(1), value, "a runtime stopped by the memory limit is discarded")
+}
+
+// Exercise exhaustion before the watchdog even under race instrumentation.
+func useSmallPluginMemoryBudget(t *testing.T) {
+	t.Helper()
+	previous := constant.PluginMemoryLimitMB
+	t.Cleanup(func() { constant.PluginMemoryLimitMB = previous })
+	constant.PluginMemoryLimitMB = 8
 }
 
 func TestEngineMemoryLimitFollowsSetting(t *testing.T) {

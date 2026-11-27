@@ -97,10 +97,10 @@ func (c *ClaudeSettings) GetDefaultMaxTokens(model string) int {
 func ValidateClaudeDefaultMaxTokens(value string) error {
 	var settings map[string]int
 	if err := common.UnmarshalJsonStr(value, &settings); err != nil {
-		return fmt.Errorf("Claude default max tokens must be a JSON map of model to integer: %w", err)
+		return fmt.Errorf("claude default max tokens must be a JSON map of model to integer: %w", err)
 	}
 	if settings == nil {
-		return fmt.Errorf("Claude default max tokens must be a JSON map of model to integer")
+		return fmt.Errorf("claude default max tokens must be a JSON map of model to integer")
 	}
 	for model, maxTokens := range settings {
 		if maxTokens < 0 {

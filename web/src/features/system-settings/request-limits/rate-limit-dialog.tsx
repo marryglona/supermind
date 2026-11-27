@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next'
 import * as z from 'zod'
 
 import { Dialog } from '@/components/dialog'
+import { DraftNumberInput } from '@/components/draft-number-input'
 import { Button } from '@/components/ui/button'
 import {
   Form,
@@ -38,10 +39,12 @@ const rateLimitDialogSchema = z.object({
   groupName: z.string().min(1, 'Group name is required'),
   maxRequests: z
     .number()
+    .int()
     .min(0, 'Must be ≥ 0')
     .max(2147483647, 'Must be ≤ 2,147,483,647'),
   maxSuccess: z
     .number()
+    .int()
     .min(1, 'Must be ≥ 1')
     .max(2147483647, 'Must be ≤ 2,147,483,647'),
 })
@@ -164,15 +167,12 @@ export function RateLimitDialog({
                 <FormLabel>{t('Max Requests (including failures)')}</FormLabel>
                 <FormControl>
                   <div className='flex items-center gap-2'>
-                    <Input
-                      type='number'
+                    <DraftNumberInput
                       min={0}
                       max={2147483647}
                       step={1}
                       {...field}
-                      onChange={(e) =>
-                        field.onChange(parseInt(e.target.value) || 0)
-                      }
+                      onValueChange={field.onChange}
                     />
                     <span className='text-muted-foreground text-sm'>
                       {t('times')}
@@ -195,15 +195,13 @@ export function RateLimitDialog({
                 <FormLabel>{t('Max Successful Requests')}</FormLabel>
                 <FormControl>
                   <div className='flex items-center gap-2'>
-                    <Input
-                      type='number'
+                    <DraftNumberInput
                       min={1}
                       max={2147483647}
                       step={1}
                       {...field}
-                      onChange={(e) =>
-                        field.onChange(parseInt(e.target.value) || 1)
-                      }
+                      emptyValue={1}
+                      onValueChange={field.onChange}
                     />
                     <span className='text-muted-foreground text-sm'>
                       {t('times')}

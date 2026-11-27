@@ -49,7 +49,9 @@ func (b *baseFileSource) HasCache() bool {
 
 func (b *baseFileSource) ClearCache() {
 	if b.cachedData != nil {
-		b.cachedData.Close()
+		if err := b.cachedData.Close(); err != nil {
+			return // retain the handle so cleanup can retry
+		}
 	}
 	b.cachedData = nil
 	b.cacheLoaded = false
@@ -150,11 +152,10 @@ type CachedFileData struct {
 	ImageConfig *image.Config // 图片配置（如果是图片）
 	ImageFormat string        // 图片格式（如果是图片）
 
-	diskPath        string     // 磁盘缓存文件路径（大文件）
-	isDisk          bool       // 是否使用磁盘缓存
-	diskMu          sync.Mutex // 磁盘操作锁（保护磁盘文件的读取和删除）
-	diskClosed      bool       // 是否已关闭/清理
-	statDecremented bool       // 是否已扣减统计
+	diskPath   string     // 磁盘缓存文件路径（大文件）
+	isDisk     bool       // 是否使用磁盘缓存
+	diskMu     sync.Mutex // 磁盘操作锁（保护磁盘文件的读取和删除）
+	diskClosed bool       // 是否已关闭/清理
 
 	OnClose func(size int64)
 }
@@ -219,14 +220,16 @@ func (c *CachedFileData) Close() error {
 		return nil
 	}
 
-	c.diskClosed = true
 	if c.diskPath != "" {
 		err := os.Remove(c.diskPath)
-		if err == nil && !c.statDecremented && c.OnClose != nil {
-			c.OnClose(c.DiskSize)
-			c.statDecremented = true
+		if err != nil && !os.IsNotExist(err) {
+			return err
 		}
-		return err
+		// Only the remover accounts for the file; the host sweeper can win here.
+		if err == nil && c.OnClose != nil {
+			c.OnClose(c.DiskSize)
+		}
 	}
+	c.diskClosed = true
 	return nil
 }

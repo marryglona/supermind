@@ -271,7 +271,7 @@ func GetLatestSystemTaskIDs(taskTypes []string) (map[string]int64, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	latest := make([]sql.NullInt64, len(taskTypes))
 	dest := make([]any, len(latest))
 	for i := range latest {
@@ -281,6 +281,9 @@ func GetLatestSystemTaskIDs(taskTypes []string) (map[string]int64, error) {
 		if err := rows.Scan(dest...); err != nil {
 			return nil, err
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

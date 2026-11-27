@@ -113,8 +113,6 @@ export function SignUpForm({
     true
   const turnstileReady = !isTurnstileEnabled || Boolean(turnstileToken)
 
-
-
   useEffect(() => {
     if (requiresLegalConsent) {
       setAgreedToLegal(false)
@@ -207,7 +205,16 @@ export function SignUpForm({
             <FormItem>
               <FormLabel>{t('Username')}</FormLabel>
               <FormControl>
-                <Input placeholder={t('Enter your username')} {...field} />
+                <Input
+                  placeholder={t('Enter your username')}
+                  {...field}
+                  onChange={(event) =>
+                    form.setValue('username', event.target.value, {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    })
+                  }
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -357,7 +364,6 @@ export function SignUpForm({
           />
         )}
       </form>
-
     </Form>
   )
 }

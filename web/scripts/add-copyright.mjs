@@ -65,8 +65,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 `
 
-const PROJECT_COPYRIGHT_BLOCK_PATTERN =
-  /^\/\*\r?\nCopyright \(C\) .+? SuperMind\r?\n[\s\S]*?For commercial licensing, please contact support@supermind\.com\r?\n\*\/\r?\n?/
+const COPYRIGHT_HEADER_CRLF = COPYRIGHT_HEADER.replaceAll('\n', '\r\n')
+const LEGACY_COPYRIGHT_BLOCK_PATTERN =
+  /^\/\*\r?\nCopyright \(C\) .+? SuperMind\r?\n(?:(?!\*\/)[\s\S])*?For commercial licensing, please contact support@supermind\.com\r?\n\*\/\r?\n?/
 const THIRD_PARTY_COPYRIGHT_PATTERN =
   /^\/\*[\s\S]*?Copyright[\s\S]*?\*\/\r?\n?/i
 
@@ -80,11 +81,10 @@ function hasGeneratedMarker(text) {
   return GENERATED_FILE_MARKERS.some((marker) => text.includes(marker))
 }
 
-function hasThirdPartyCopyright(text) {
-  return (
-    THIRD_PARTY_COPYRIGHT_PATTERN.test(text) &&
-    !PROJECT_COPYRIGHT_BLOCK_PATTERN.test(text)
-  )
+function projectHeader(text) {
+  if (text.startsWith(COPYRIGHT_HEADER)) return COPYRIGHT_HEADER
+  if (text.startsWith(COPYRIGHT_HEADER_CRLF)) return COPYRIGHT_HEADER_CRLF
+  return text.match(LEGACY_COPYRIGHT_BLOCK_PATTERN)?.[0] ?? ''
 }
 
 async function collectSourceFiles(dir) {
@@ -151,19 +151,14 @@ function applyHeader(text) {
   const newline = text.includes('\r\n') ? '\r\n' : '\n'
   const header = COPYRIGHT_HEADER.replaceAll('\n', newline)
   const [shebang, body] = splitShebang(text)
-  const hadHeader = PROJECT_COPYRIGHT_BLOCK_PATTERN.test(body)
+  let existing = projectHeader(body)
+  const hadHeader = Boolean(existing)
   let strippedBody = body
-  while (PROJECT_COPYRIGHT_BLOCK_PATTERN.test(strippedBody)) {
-    strippedBody = strippedBody
-      .replace(PROJECT_COPYRIGHT_BLOCK_PATTERN, '')
-      .replace(/^(?:\r?\n)+/, '')
-  }
-
-  if (strippedBody.length === 0) {
-    return {
-      action: hadHeader ? 'updated' : 'added',
-      text: shebang + header,
-    }
+  while (existing) {
+    strippedBody = strippedBody.slice(existing.length)
+    const withoutBlankLines = strippedBody.replace(/^(?:\r?\n)+/, '')
+    existing = projectHeader(withoutBlankLines)
+    if (existing) strippedBody = withoutBlankLines
   }
 
   return {
@@ -201,7 +196,7 @@ async function main() {
       continue
     }
 
-    if (hasThirdPartyCopyright(body)) {
+    if (!projectHeader(body) && THIRD_PARTY_COPYRIGHT_PATTERN.test(body)) {
       stats.skippedThirdParty += 1
       continue
     }

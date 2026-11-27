@@ -16,8 +16,17 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { spawnSync } from 'node:child_process'
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, relative } from 'node:path'
 
 const mode = process.argv[2]
 
@@ -72,23 +81,7 @@ function walk(dir, files = []) {
   return files
 }
 
-function snapshotFiles(files) {
-  const snapshot = new Map()
-  for (const file of files) {
-    snapshot.set(file, readFileSync(file))
-  }
-  return snapshot
-}
-
-function restoreSnapshot(snapshot) {
-  for (const [file, content] of snapshot) {
-    writeFileSync(file, content)
-  }
-}
-
-function stripProtectedHeaders(files) {
-  const headers = new Map()
-
+function stripProtectedHeaders(files, headers) {
   for (const file of files) {
     if (!headerExtensions.has(extensionOf(file))) {
       continue
@@ -103,8 +96,6 @@ function stripProtectedHeaders(files) {
     headers.set(file, match[0])
     writeFileSync(file, content.slice(match[0].length))
   }
-
-  return headers
 }
 
 function restoreProtectedHeaders(headers) {
@@ -116,56 +107,58 @@ function restoreProtectedHeaders(headers) {
   }
 }
 
-function listChangedFiles(before, files) {
-  const changed = []
-
-  for (const file of files) {
-    const previous = before.get(file)
-    const current = readFileSync(file)
-    if (!previous || !previous.equals(current)) {
-      changed.push(relative(root, file))
-    }
-  }
-
-  return changed
-}
-
 const files = walk(root).filter(
   (file) => statSync(file).size < 10 * 1024 * 1024
 )
-const before = mode === '--check' ? snapshotFiles(files) : null
-let headers = new Map()
-let exitCode = 0
+const checking = mode === '--check'
+const workingRoot = checking
+  ? mkdtempSync(join(tmpdir(), 'supermind-format-check-'))
+  : root
 
 try {
-  headers = stripProtectedHeaders(files)
-  const result = spawnSync(
-    'oxfmt',
-    ['-c', '.oxfmtrc.json', '--ignore-path', '.gitignore', '--write', '.'],
-    {
-      cwd: root,
-      stdio: 'inherit',
-    }
-  )
-  exitCode = result.status ?? 1
-  restoreProtectedHeaders(headers)
+  const before = new Map()
+  let workingFiles = files
+  if (checking) {
+    workingFiles = files.map((file) => {
+      const copy = join(workingRoot, relative(root, file))
+      const content = readFileSync(file)
+      mkdirSync(dirname(copy), { recursive: true })
+      writeFileSync(copy, content)
+      before.set(copy, content)
+      return copy
+    })
+  }
 
-  if (mode === '--check' && exitCode === 0) {
-    const changed = listChangedFiles(before, files)
+  const headers = new Map()
+  try {
+    stripProtectedHeaders(workingFiles, headers)
+    const result = spawnSync(
+      'oxfmt',
+      ['-c', '.oxfmtrc.json', '--ignore-path', '.gitignore', '--write', '.'],
+      { cwd: workingRoot, stdio: 'inherit' }
+    )
+    process.exitCode = result.status ?? 1
+  } finally {
+    restoreProtectedHeaders(headers)
+  }
+
+  if (checking && process.exitCode === 0) {
+    const changed = []
+    for (const [file, content] of before) {
+      if (!readFileSync(file).equals(content)) {
+        changed.push(relative(workingRoot, file))
+      }
+    }
     if (changed.length > 0) {
       console.error('Format issues found in protected-header-safe check:')
       for (const file of changed) {
         console.error(file)
       }
-      exitCode = 1
+      process.exitCode = 1
     }
   }
 } finally {
-  if (mode === '--check' && before) {
-    restoreSnapshot(before)
-  } else {
-    restoreProtectedHeaders(headers)
+  if (checking) {
+    rmSync(workingRoot, { recursive: true, force: true })
   }
 }
-
-process.exit(exitCode)

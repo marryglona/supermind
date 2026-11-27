@@ -79,7 +79,7 @@ export interface UserProfile {
 /**
  * Notification type
  */
-export type NotifyType = 'email' | 'webhook' | 'bark' | 'gotify'
+export type NotifyType = 'email' | 'webhook'
 
 /**
  * Parsed user settings
@@ -97,14 +97,6 @@ export interface UserSettings {
   webhook_secret?: string
   /** Notification email */
   notification_email?: string
-  /** Bark URL */
-  bark_url?: string
-  /** Gotify server URL */
-  gotify_url?: string
-  /** Gotify application token */
-  gotify_token?: string
-  /** Gotify message priority (0-10) */
-  gotify_priority?: number
   /** Accept unset model ratio model */
   accept_unset_model_ratio_model?: boolean
   /** Receive upstream model update notifications (admin only) */
@@ -147,10 +139,6 @@ export interface UpdateUserSettingsRequest {
   webhook_url?: string
   webhook_secret?: string
   notification_email?: string
-  bark_url?: string
-  gotify_url?: string
-  gotify_token?: string
-  gotify_priority?: number
   accept_unset_model_ratio_model?: boolean
   upstream_model_update_notify_enabled?: boolean
   channel_notify_enabled?: boolean

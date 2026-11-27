@@ -24,6 +24,7 @@ import {
 } from '@/lib/admin-permissions'
 import { quotaUnitsToDollars } from '@/lib/format'
 import { ROLE } from '@/lib/roles'
+import { usernameSchema } from '@/lib/username-policy'
 
 import { DEFAULT_GROUP } from '../constants'
 import { type UserFormData, type User } from '../types'
@@ -33,7 +34,7 @@ import { type UserFormData, type User } from '../types'
 // ============================================================================
 
 export const userFormSchema = z.object({
-  username: z.string().min(1, 'Username is required'),
+  username: usernameSchema,
   display_name: z.string().optional(),
   password: z.string().optional(),
   role: z.number().optional(),

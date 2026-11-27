@@ -15,96 +15,68 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { useQuery } from '@tanstack/react-query'
 import { Activity, RotateCw } from 'lucide-react'
-import { memo, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 import { IconBadge } from '@/components/ui/icon-badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { getUptimeStatus } from '@/features/dashboard/api'
-import type {
-  UptimeGroupResult,
-  UptimeMonitor,
-} from '@/features/dashboard/types'
+import type { UptimeMonitor } from '@/features/dashboard/types'
+import { requireServerSuccess } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 
 import { PanelWrapper } from '../ui/panel-wrapper'
 
-const STATUS_COLOR_MAP: Record<number, string> = {
-  1: 'bg-emerald-500',
-  0: 'bg-red-500',
-  2: 'bg-amber-500',
-  3: 'bg-blue-500',
+const MONITOR_STATES: Record<number, { label: string; dot: string }> = {
+  0: { label: 'Unavailable', dot: 'bg-destructive' },
+  1: { label: 'Online', dot: 'bg-success' },
+  2: { label: 'Pending', dot: 'bg-warning' },
+  3: { label: 'Maintenance', dot: 'bg-info' },
 }
-const DEFAULT_STATUS_COLOR = 'bg-muted-foreground/40'
 
-const StatusDot = memo(function StatusDot(props: { status: number }) {
-  const color = STATUS_COLOR_MAP[props.status] ?? DEFAULT_STATUS_COLOR
-  return <span className={cn('inline-block size-2 rounded-full', color)} />
-})
+function MonitorState(props: { status: number }) {
+  const { t } = useTranslation()
+  const state = MONITOR_STATES[props.status]
+  return (
+    <span className='inline-flex items-center gap-1.5'>
+      <span
+        aria-hidden='true'
+        className={cn(
+          'size-1.5 rounded-full',
+          state?.dot ?? 'bg-muted-foreground'
+        )}
+      />
+      {t(state?.label ?? 'Unknown')}
+    </span>
+  )
+}
 
 export function UptimePanel() {
   const { t } = useTranslation()
-  const [groups, setGroups] = useState<UptimeGroupResult[]>([])
-  const [loading, setLoading] = useState(true)
-  const [refreshing, setRefreshing] = useState(false)
-
-  useEffect(() => {
-    const abortController = new AbortController()
-
-    void getUptimeStatus()
-      .then((res) => {
-        if (abortController.signal.aborted) return
-        setGroups(res?.data || [])
-      })
-      .catch(() => {
-        if (abortController.signal.aborted) return
-        setGroups([])
-      })
-      .finally(() => {
-        if (!abortController.signal.aborted) {
-          setLoading(false)
-        }
-      })
-
-    return () => {
-      abortController.abort()
-    }
-  }, [])
-
-  const handleRefresh = () => {
-    const abortController = new AbortController()
-    setRefreshing(true)
-
-    void getUptimeStatus()
-      .then((res) => {
-        if (abortController.signal.aborted) return
-        setGroups(res?.data || [])
-      })
-      .catch(() => {
-        if (abortController.signal.aborted) return
-        setGroups([])
-      })
-      .finally(() => {
-        if (!abortController.signal.aborted) {
-          setRefreshing(false)
-        }
-      })
-  }
+  const query = useQuery({
+    queryKey: ['dashboard', 'uptime'],
+    queryFn: async () => requireServerSuccess(await getUptimeStatus()).data,
+    staleTime: 60_000,
+    retry: false,
+    meta: { redirectOn500: false },
+  })
+  const groups = query.data ?? []
 
   return (
     <PanelWrapper
       title={
         <span className='flex items-center gap-2'>
-          <IconBadge tone='success' size='sm'>
+          <IconBadge tone='neutral' size='sm'>
             <Activity />
           </IconBadge>
           {t('Uptime')}
         </span>
       }
       description={t('Grouped monitor status from Uptime Kuma')}
-      loading={loading}
+      loading={query.isPending}
+      error={query.isError}
       empty={!groups.length}
       emptyMessage={t('No uptime monitoring configured')}
       height='h-80'
@@ -113,13 +85,14 @@ export function UptimePanel() {
         <Button
           variant='ghost'
           size='sm'
-          onClick={handleRefresh}
-          disabled={refreshing}
-          className='size-7 p-0'
+          onClick={() => void query.refetch()}
+          aria-label={t('Refresh')}
+          disabled={query.isFetching}
+          className='size-9 p-0'
         >
           <RotateCw
-            className={cn('size-3.5', refreshing && 'animate-spin')}
-            aria-label={t('Refresh')}
+            className={cn('size-3.5', query.isFetching && 'animate-spin')}
+            aria-hidden='true'
           />
         </Button>
       }
@@ -144,7 +117,7 @@ export function UptimePanel() {
                   <div
                     key={monitor.name}
                     className={cn(
-                      'hover:bg-muted/40 flex items-center justify-between gap-2 px-3 py-2 transition-colors sm:px-5 sm:py-2.5',
+                      'flex items-center justify-between gap-3 px-3 py-2.5 sm:px-5',
                       monitorIdx < (group.monitors?.length || 0) - 1 &&
                         'border-border/40 border-b',
                       groupIdx < groups.length - 1 &&
@@ -152,14 +125,16 @@ export function UptimePanel() {
                         'border-border/60 border-b'
                     )}
                   >
-                    <div className='flex min-w-0 items-center gap-2.5'>
-                      <StatusDot status={monitor.status} />
-                      <span className='truncate text-sm'>{monitor.name}</span>
-                      {monitor.group && (
-                        <span className='text-muted-foreground/40 shrink-0 text-xs'>
-                          ({monitor.group})
-                        </span>
-                      )}
+                    <div className='min-w-0 space-y-1'>
+                      <div className='text-sm font-medium wrap-anywhere'>
+                        {monitor.name}
+                      </div>
+                      <div className='text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs'>
+                        <MonitorState status={monitor.status} />
+                        {monitor.group && (
+                          <span className='wrap-anywhere'>{monitor.group}</span>
+                        )}
+                      </div>
                     </div>
                     <span className='text-foreground shrink-0 font-mono text-sm font-semibold tabular-nums'>
                       {((monitor.uptime ?? 0) * 100).toFixed(2)}%

@@ -1148,7 +1148,7 @@ func buildTaskPluginRouteRequest(c *gin.Context) (pluginruntime.RouteRequestCont
 		if readErr != nil {
 			return requestContext, readErr
 		}
-		defer body.Close()
+		defer func() { _ = body.Close() }()
 		reader := multipart.NewReader(body, boundary)
 		partCount := 0
 		fileCount := 0
@@ -1167,32 +1167,32 @@ func buildTaskPluginRouteRequest(c *gin.Context) (pluginruntime.RouteRequestCont
 			}
 			partCount++
 			if partCount > maxTaskPluginMultipartParts {
-				part.Close()
+				_ = part.Close()
 				return requestContext, fmt.Errorf("multipart body exceeds %d parts", maxTaskPluginMultipartParts)
 			}
 			name := part.FormName()
 			if !utf8.ValidString(name) || len(name) == 0 || len(name) > maxTaskPluginFieldNameBytes {
-				part.Close()
+				_ = part.Close()
 				return requestContext, fmt.Errorf("invalid multipart field name")
 			}
 			partMediaType, _, partMediaErr := mime.ParseMediaType(part.Header.Get("Content-Type"))
 			if partMediaErr != nil && part.Header.Get("Content-Type") != "" {
-				part.Close()
+				_ = part.Close()
 				return requestContext, fmt.Errorf("invalid multipart part Content-Type")
 			}
 			if strings.HasPrefix(strings.ToLower(partMediaType), "multipart/") {
-				part.Close()
+				_ = part.Close()
 				return requestContext, fmt.Errorf("nested multipart is not supported")
 			}
 			filename := part.FileName()
 			if filename == "" {
 				fieldCount++
 				if fieldCount > maxTaskPluginFormFields {
-					part.Close()
+					_ = part.Close()
 					return requestContext, fmt.Errorf("request body exceeds %d fields", maxTaskPluginFormFields)
 				}
 				value, readErr := io.ReadAll(part)
-				part.Close()
+				_ = part.Close()
 				if readErr != nil {
 					return requestContext, readErr
 				}
@@ -1203,15 +1203,15 @@ func buildTaskPluginRouteRequest(c *gin.Context) (pluginruntime.RouteRequestCont
 			}
 			fileCount++
 			if fileCount > maxTaskPluginFiles {
-				part.Close()
+				_ = part.Close()
 				return requestContext, fmt.Errorf("multipart body exceeds %d files", maxTaskPluginFiles)
 			}
 			if !utf8.ValidString(filename) || len(filename) > maxTaskPluginFilenameBytes {
-				part.Close()
+				_ = part.Close()
 				return requestContext, fmt.Errorf("invalid multipart filename")
 			}
 			written, copyErr := io.Copy(io.Discard, io.LimitReader(part, (int64(fileLimitMB)<<20)+1))
-			part.Close()
+			_ = part.Close()
 			if copyErr != nil {
 				return requestContext, copyErr
 			}
@@ -1223,7 +1223,7 @@ func buildTaskPluginRouteRequest(c *gin.Context) (pluginruntime.RouteRequestCont
 		if parseErr != nil {
 			return requestContext, parseErr
 		}
-		defer form.RemoveAll()
+		defer func() { _ = form.RemoveAll() }()
 		if err = validateTaskPluginFields(form.Value); err != nil {
 			return requestContext, err
 		}

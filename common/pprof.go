@@ -1,6 +1,7 @@
 package common
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"runtime/pprof"
@@ -11,35 +12,36 @@ import (
 
 // Monitor 定时监控cpu使用率，超过阈值输出pprof文件
 func Monitor() {
-	for {
+	ticker := time.NewTicker(30 * time.Second)
+	defer ticker.Stop()
+	for ; ; <-ticker.C {
 		percent, err := cpu.Percent(time.Second, false)
 		if err != nil {
-			panic(err)
+			SysError(LogText("failed to sample CPU usage: %s", err.Error()))
+			continue
 		}
-		if percent[0] > 80 {
-			fmt.Println(LogText("cpu usage too high"))
-			// write pprof file
-			if _, err := os.Stat("./pprof"); os.IsNotExist(err) {
-				err := os.Mkdir("./pprof", os.ModePerm)
-				if err != nil {
-					SysLog(LogText("failed to create the pprof directory: %s", err.Error()))
-					continue
-				}
-			}
-			f, err := os.Create("./pprof/" + fmt.Sprintf("cpu-%s.pprof", time.Now().Format("20060102150405")))
-			if err != nil {
-				SysLog(LogText("failed to create the pprof file: %s", err.Error()))
-				continue
-			}
-			err = pprof.StartCPUProfile(f)
-			if err != nil {
-				SysLog(LogText("failed to start pprof: %s", err.Error()))
-				continue
-			}
-			time.Sleep(10 * time.Second) // profile for 30 seconds
-			pprof.StopCPUProfile()
-			f.Close()
+		if len(percent) == 0 || percent[0] <= 80 {
+			continue
 		}
-		time.Sleep(30 * time.Second)
+		SysLog(LogText("cpu usage too high"))
+		if err := writeCPUProfile("pprof", 10*time.Second); err != nil {
+			SysError(LogText("failed to record CPU profile: %s", err.Error()))
+		}
 	}
+}
+
+func writeCPUProfile(dir string, duration time.Duration) error {
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return err
+	}
+	file, err := os.CreateTemp(dir, fmt.Sprintf("cpu-%s-*.pprof", time.Now().Format("20060102150405")))
+	if err != nil {
+		return err
+	}
+	if err := pprof.StartCPUProfile(file); err != nil {
+		return errors.Join(err, file.Close(), os.Remove(file.Name()))
+	}
+	time.Sleep(duration)
+	pprof.StopCPUProfile()
+	return file.Close()
 }

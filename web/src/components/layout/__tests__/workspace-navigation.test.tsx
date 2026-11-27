@@ -1,0 +1,62 @@
+/*
+Copyright (C) 2023-2026 SuperMind
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+*/
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { expect, test } from 'vitest'
+
+import { SkipToMain } from '@/components/skip-to-main'
+import {
+  SidebarInset,
+  SidebarProvider,
+  SidebarTrigger,
+} from '@/components/ui/sidebar'
+
+import { SectionPageLayout } from '../components/section-page-layout'
+
+test('the skip link targets the single focusable workspace landmark', () => {
+  render(
+    <>
+      <SkipToMain />
+      <SidebarInset>
+        <SectionPageLayout>
+          <SectionPageLayout.Title>Usage Logs</SectionPageLayout.Title>
+        </SectionPageLayout>
+      </SidebarInset>
+    </>
+  )
+  const main = screen.getByRole('main')
+  expect(main.id).toBe('content')
+  expect(screen.getByRole('link')).toHaveAttribute('href', `#${main.id}`)
+  expect(main).toHaveAttribute('tabindex', '-1')
+  expect(
+    screen.getByRole('heading', { name: 'Usage Logs', level: 1 })
+  ).toBeVisible()
+})
+
+test('the sidebar toggle reports the current state when operated by keyboard', async () => {
+  render(
+    <SidebarProvider>
+      <SidebarTrigger />
+    </SidebarProvider>
+  )
+  const toggle = screen.getByRole('button', { name: 'Toggle Sidebar' })
+  expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await userEvent.tab()
+  await userEvent.keyboard('{Enter}')
+  expect(toggle).toHaveAttribute('aria-expanded', 'false')
+})

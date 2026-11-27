@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import type { ComponentProps, ReactNode } from 'react'
+import { useId, type ComponentProps, type ReactNode } from 'react'
 
 import { FormItem } from '@/components/ui/form'
 import { Label } from '@/components/ui/label'
@@ -45,20 +45,16 @@ type SettingsSwitchFieldProps = SettingsSwitchRowProps & {
 }
 
 const settingsSwitchRowClassName =
-  'flex min-w-0 flex-row items-center justify-between gap-4 py-2.5'
+  'flex min-w-0 flex-row items-center justify-between gap-4 py-2 [&_[data-slot=switch]]:shrink-0'
+
+const settingsGridClassName =
+  'grid min-w-0 gap-x-6 gap-y-5 @3xl/settings:grid-cols-2 @3xl/settings:[&>[data-settings-form-span=full]]:col-span-full [&>[data-slot=form-item]]:min-w-0 @3xl/settings:[&>[data-slot=form-item]:has(textarea)]:col-span-full @3xl/settings:[&>[data-slot=form-item]:has([data-slot=switch])]:col-span-full'
 
 export function SettingsFormGrid(props: SettingsFormGridProps) {
   return (
     <div
       data-settings-form-span='full'
-      className={cn(
-        'grid min-w-0 gap-x-5 gap-y-6 lg:grid-cols-2',
-        'lg:[&>[data-settings-form-span=full]]:col-span-2',
-        '[&>[data-slot=form-item]]:min-w-0',
-        'lg:[&>[data-slot=form-item]:has(textarea)]:col-span-2',
-        'lg:[&>[data-slot=form-item]:has([data-slot=switch])]:col-span-2',
-        props.className
-      )}
+      className={cn(settingsGridClassName, props.className)}
     >
       {props.children}
     </div>
@@ -71,7 +67,7 @@ export function SettingsFormGridItem(props: SettingsFormGridItemProps) {
       data-settings-form-span={props.span === 'full' ? 'full' : undefined}
       className={cn(
         'min-w-0',
-        props.span === 'full' && 'lg:col-span-2',
+        props.span === 'full' && 'col-span-full',
         props.className
       )}
     >
@@ -116,26 +112,26 @@ export function SettingsSwitchField({
   className,
   ...props
 }: SettingsSwitchFieldProps) {
+  const generatedId = useId()
+  const id = controlId ?? generatedId
   return (
     <SettingsSwitchRow className={className} {...props}>
       <SettingsSwitchContent>
-        <Label htmlFor={controlId} className='text-sm font-medium'>
+        <Label htmlFor={id} className='text-sm font-medium'>
           {label}
         </Label>
         {description ? (
           <p
-            id={controlId ? `${controlId}-description` : undefined}
-            className='text-muted-foreground text-xs'
+            id={`${id}-description`}
+            className='text-muted-foreground max-w-prose text-xs leading-relaxed'
           >
             {description}
           </p>
         ) : null}
       </SettingsSwitchContent>
       <Switch
-        id={controlId}
-        aria-describedby={
-          controlId && description ? `${controlId}-description` : undefined
-        }
+        id={id}
+        aria-describedby={description ? `${id}-description` : undefined}
         checked={checked}
         onCheckedChange={onCheckedChange}
         disabled={disabled}
@@ -146,7 +142,7 @@ export function SettingsSwitchField({
 
 export function SettingsSwitchContent(props: SettingsFormGridProps) {
   return (
-    <div className={cn('min-w-0 space-y-0.5', props.className)}>
+    <div className={cn('flex min-w-0 flex-col gap-1', props.className)}>
       {props.children}
     </div>
   )
@@ -184,13 +180,8 @@ export function SettingsForm({ className, ...props }: ComponentProps<'form'>) {
   return (
     <form
       className={cn(
-        'grid min-w-0 gap-x-5 gap-y-6 lg:grid-cols-2',
-        'lg:[&>*:not([data-slot=form-item])]:col-span-2',
-        'lg:[&>[data-settings-form-span=full]]:col-span-2',
-        'lg:[&>[data-slot=alert]]:col-span-2',
-        '[&>[data-slot=form-item]]:min-w-0',
-        'lg:[&>[data-slot=form-item]:has(textarea)]:col-span-2',
-        'lg:[&>[data-slot=form-item]:has([data-slot=switch])]:col-span-2',
+        settingsGridClassName,
+        'bg-card rounded-xl border p-4 @3xl/settings:p-6 [&>*:not([data-slot=form-item])]:col-span-full',
         className
       )}
       {...props}

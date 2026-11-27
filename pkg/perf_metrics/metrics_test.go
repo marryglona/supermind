@@ -155,9 +155,9 @@ func TestRecordImmediateTaskResultSamplesSuccessOnly(t *testing.T) {
 	hotBuckets.Clear()
 	t.Cleanup(func() { hotBuckets.Clear() })
 	info := &relaycommon.RelayInfo{OriginModelName: "image-model", UsingGroup: "a", StartTime: time.Now().Add(-2 * time.Second)}
-	RecordImmediateTaskResult(info, &relaycommon.TaskInfo{Status: model.TaskStatusSuccess, TotalTokens: 4096})
+	RecordImmediateTaskResult(info, &relaycommon.TaskInfo{Status: string(model.TaskStatusSuccess), TotalTokens: 4096})
 	RecordImmediateTaskResult(info, relaycommon.FailTaskInfo("boom"))
-	RecordImmediateTaskResult(info, &relaycommon.TaskInfo{Status: model.TaskStatusInProgress})
+	RecordImmediateTaskResult(info, &relaycommon.TaskInfo{Status: string(model.TaskStatusInProgress)})
 	RecordImmediateTaskResult(info, nil)
 
 	merged := mergedHotBuckets()

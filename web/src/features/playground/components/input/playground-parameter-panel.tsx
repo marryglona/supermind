@@ -19,8 +19,8 @@ import { SlidersHorizontalIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { PromptInputButton } from '@/components/ai-elements/prompt-input'
+import { DraftNumberInput } from '@/components/draft-number-input'
 import { Badge } from '@/components/ui/badge'
-import { Input } from '@/components/ui/input'
 import {
   Popover,
   PopoverContent,
@@ -167,24 +167,25 @@ function PlaygroundParameterContent({
                 value={[Number(value)]}
               />
             ) : (
-              <Input
+              <DraftNumberInput
                 disabled={disabled || !enabled}
                 id={controlId}
                 inputMode='numeric'
                 max={control.max}
                 min={control.min}
-                onChange={(event) => {
+                step={control.step}
+                value={value ?? ''}
+                onEmpty={
+                  control.key === 'seed'
+                    ? () => updateParameterConfig('seed', null)
+                    : undefined
+                }
+                onValueChange={(next) =>
                   updateParameterConfig(
                     control.key,
-                    normalizeParameterNumberValue(
-                      control.key,
-                      event.target.value
-                    )
+                    normalizeParameterNumberValue(control.key, next)
                   )
-                }}
-                step={control.step}
-                type='number'
-                value={value ?? ''}
+                }
               />
             )}
           </div>

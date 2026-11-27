@@ -503,7 +503,7 @@ it('verifies with the clicked provider when several linked accounts are availabl
               ...linkedAccountRequirements,
               oauth_providers: [
                 { slug: 'telegram', name: 'Telegram' },
-                { slug: 'telegram', name: 'Telegram' },
+                { slug: 'github', name: 'GitHub' },
               ],
             },
           },
@@ -515,7 +515,7 @@ it('verifies with the clicked provider when several linked accounts are availabl
       success: true,
       data: {
         flow_token: 'github-state',
-        authorization_url: 'https://oauth.telegram.org/auth?s=1',
+        authorization_url: 'https://github.com/login/oauth/authorize?s=1',
       },
     },
   })
@@ -527,12 +527,12 @@ it('verifies with the clicked provider when several linked accounts are availabl
   )
   await waitFor(() =>
     expect(popup.location.replace).toHaveBeenCalledWith(
-      'https://oauth.telegram.org/auth?s=1'
+      'https://github.com/login/oauth/authorize?s=1'
     )
   )
   expect(post).toHaveBeenCalledExactlyOnceWith(
     '/api/oauth/state',
-    expect.objectContaining({ provider: 'telegram' }),
+    expect.objectContaining({ provider: 'github' }),
     expect.anything()
   )
   expect(

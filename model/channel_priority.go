@@ -13,8 +13,8 @@ import (
 // Keep priorities lossless in the web console's JSON number representation.
 const maxSortablePriority int64 = 1<<53 - 1
 
-var ErrChannelPriorityConflict = errors.New("Channel priorities changed. Refresh and try again.")
-var ErrChannelPriorityInvalid = errors.New("Invalid channel priority move")
+var ErrChannelPriorityConflict = errors.New("Channel priorities changed. Refresh and try again.") //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
+var ErrChannelPriorityInvalid = errors.New("Invalid channel priority move")                       //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
 var ErrChannelPriorityRange = errors.New("Channel priority is outside the sortable range")
 
 type ChannelPriority struct {

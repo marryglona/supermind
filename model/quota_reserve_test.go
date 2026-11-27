@@ -1,15 +1,209 @@
 package model
 
 import (
+	"context"
+	"errors"
 	"math"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/SuperMind/supermind/common"
+	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/driver/mysql"
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
+	"gorm.io/gorm/schema"
 )
+
+func TestBillingAdjustmentsDatabaseMatrix(t *testing.T) {
+	for _, dialect := range []string{"sqlite", "mysql", "postgres"} {
+		t.Run(dialect, func(t *testing.T) {
+			var driver gorm.Dialector
+			switch dialect {
+			case "sqlite":
+				driver = sqlite.Open(filepath.Join(t.TempDir(), "quota.db") + "?_pragma=journal_mode(WAL)")
+			case "mysql":
+				dsn := os.Getenv("TEST_MYSQL_DSN")
+				if dsn == "" {
+					t.Skip("TEST_MYSQL_DSN is not configured")
+				}
+				driver = mysql.Open(dsn)
+			case "postgres":
+				dsn := os.Getenv("TEST_POSTGRES_DSN")
+				if dsn == "" {
+					t.Skip("TEST_POSTGRES_DSN is not configured")
+				}
+				driver = postgres.Open(dsn)
+			}
+			db, err := gorm.Open(driver, &gorm.Config{NamingStrategy: schema.NamingStrategy{TablePrefix: "billing_adjust_test_"}})
+			require.NoError(t, err)
+			sqlDB, err := db.DB()
+			require.NoError(t, err)
+			oldDB, oldType := DB, common.MainDatabaseType()
+			DB = db
+			common.SetMainDatabaseType(common.DatabaseType(dialect))
+			tables := []any{&UserSubscription{}, &SubscriptionPreConsumeRecord{}, &User{}, &Token{}}
+			t.Cleanup(func() {
+				DB = oldDB
+				common.SetMainDatabaseType(oldType)
+				assert.NoError(t, db.Migrator().DropTable(tables...))
+				assert.NoError(t, sqlDB.Close())
+			})
+			require.NoError(t, db.AutoMigrate(tables...))
+			versionQuery := "SELECT version()"
+			if dialect == "sqlite" {
+				versionQuery = "SELECT sqlite_version()"
+			}
+			var version string
+			require.NoError(t, db.Raw(versionQuery).Scan(&version).Error)
+			t.Logf("database version: %s", version)
+			t.Run("refund_rollback_and_retry", testSubscriptionRefundRollback)
+			t.Run("quota_rows", testQuotaAdjustmentRows)
+			for _, mode := range []string{"direct", "batch"} {
+				t.Run(mode, func(t *testing.T) {
+					resetBatchUpdateTestState(t)
+					common.BatchUpdateEnabled = mode == "batch"
+					testQuotaWriteBoundaries(t)
+				})
+			}
+		})
+	}
+}
+
+func testQuotaWriteBoundaries(t *testing.T) {
+	useUserCacheMiniRedis(t)
+	user := createReserveTestUser(t, 100)
+	token := createReserveTestToken(t, 100)
+	require.NoError(t, populateUserCache(user))
+	_, err := cacheInitToken(token)
+	require.NoError(t, err)
+
+	writeFailure := errors.New("write rejected")
+	fail := true
+	require.NoError(t, DB.Callback().Update().Before("gorm:update").Register("test:reject_quota_write", func(tx *gorm.DB) {
+		if fail {
+			_ = tx.AddError(writeFailure)
+		}
+	}))
+	t.Cleanup(func() { assert.NoError(t, DB.Callback().Update().Remove("test:reject_quota_write")) })
+	assert.ErrorIs(t, DecreaseUserQuota(user.Id, 7, false), writeFailure)
+	assert.ErrorIs(t, IncreaseUserQuota(user.Id, 3, false), writeFailure)
+	assert.ErrorIs(t, DecreaseTokenQuota(token.Id, token.Key, 9), writeFailure)
+	assert.ErrorIs(t, IncreaseTokenQuota(token.Id, token.Key, 2), writeFailure)
+	reserved, err := TryReserveUserQuota(user.Id, 11)
+	assert.False(t, reserved)
+	assert.ErrorIs(t, err, writeFailure)
+	for _, unlimited := range []bool{false, true} {
+		reserved, err = TryReserveTokenQuota(token.Id, token.Key, 13, unlimited)
+		assert.False(t, reserved)
+		assert.ErrorIs(t, err, writeFailure)
+	}
+	cachedUser, err := cacheGetUserBase(user.Id)
+	require.NoError(t, err)
+	assert.Equal(t, 100, cachedUser.Quota)
+	cachedToken, err := cacheGetTokenByKey(token.Key)
+	require.NoError(t, err)
+	assert.Equal(t, 100, cachedToken.RemainQuota)
+	assert.Zero(t, cachedToken.UsedQuota)
+
+	fail = false
+	require.NoError(t, DecreaseUserQuota(user.Id, 7, false))
+	require.NoError(t, IncreaseUserQuota(user.Id, 3, false))
+	require.NoError(t, DecreaseTokenQuota(token.Id, token.Key, 9))
+	require.NoError(t, IncreaseTokenQuota(token.Id, token.Key, 2))
+	reserved, err = TryReserveUserQuota(user.Id, 11)
+	require.NoError(t, err)
+	require.True(t, reserved)
+	for _, unlimited := range []bool{false, true} {
+		reserved, err = TryReserveTokenQuota(token.Id, token.Key, 13, unlimited)
+		require.NoError(t, err)
+		require.True(t, reserved)
+	}
+	// The SQL state already includes every acknowledged change before any flush.
+	// Flushing afterwards must not replay either rejected or committed money.
+	for range 2 {
+		assert.Equal(t, 85, getUserQuotaFromDB(t, user.Id))
+		saved := getTokenFromDB(t, token.Id)
+		assert.Equal(t, 67, saved.RemainQuota)
+		assert.Equal(t, 33, saved.UsedQuota)
+		batchUpdate()
+	}
+
+	// Model a lost acknowledgement *after* the database committed. The caller
+	// cannot infer rollback from the error; the worker must never retry it.
+	ackLost := errors.New("commit acknowledgement lost")
+	require.NoError(t, DB.Callback().Update().After("gorm:commit_or_rollback_transaction").Register("test:lose_quota_ack", func(tx *gorm.DB) {
+		_ = tx.AddError(ackLost)
+	}))
+	t.Cleanup(func() { assert.NoError(t, DB.Callback().Update().Remove("test:lose_quota_ack")) })
+	assert.ErrorIs(t, DecreaseUserQuota(user.Id, 5, false), ackLost)
+	assert.ErrorIs(t, DecreaseTokenQuota(token.Id, token.Key, 4), ackLost)
+	batchUpdate()
+	assert.Equal(t, 80, getUserQuotaFromDB(t, user.Id))
+	saved := getTokenFromDB(t, token.Id)
+	assert.Equal(t, 63, saved.RemainQuota)
+	assert.Equal(t, 37, saved.UsedQuota)
+}
+
+func testSubscriptionRefundRollback(t *testing.T) {
+	sub := UserSubscription{AmountUsed: 70, AmountTotal: 100}
+	require.NoError(t, DB.Create(&sub).Error)
+	record := SubscriptionPreConsumeRecord{RequestId: "refund-test", UserSubscriptionId: sub.Id, PreConsumed: 20, Status: "consumed"}
+	require.NoError(t, DB.Create(&record).Error)
+
+	writeFailure := errors.New("refund marker write failed")
+	fail := true
+	require.NoError(t, DB.Callback().Update().Before("gorm:update").Register("test:fail_refund_marker", func(tx *gorm.DB) {
+		if _, ok := tx.Statement.Model.(*SubscriptionPreConsumeRecord); ok && fail {
+			_ = tx.AddError(writeFailure)
+		}
+	}))
+	require.ErrorIs(t, RefundSubscriptionPreConsume(record.RequestId), writeFailure)
+	require.NoError(t, DB.First(&sub, sub.Id).Error)
+	require.NoError(t, DB.First(&record, record.Id).Error)
+	assert.EqualValues(t, 70, sub.AmountUsed)
+	assert.Equal(t, "consumed", record.Status)
+
+	fail = false
+	for range 2 { // Successful retry, then replay of the same request.
+		require.NoError(t, RefundSubscriptionPreConsume(record.RequestId))
+		require.NoError(t, DB.First(&sub, sub.Id).Error)
+		require.NoError(t, DB.First(&record, record.Id).Error)
+		assert.EqualValues(t, 50, sub.AmountUsed)
+		assert.Equal(t, "refunded", record.Status)
+	}
+}
+
+func testQuotaAdjustmentRows(t *testing.T) {
+	user := User{Username: "quota-row", Quota: common.MaxWalletQuota}
+	require.NoError(t, DB.Create(&user).Error)
+	token := createReserveTestToken(t, 20)
+	assert.ErrorIs(t, IncreaseUserQuota(user.Id, 1, true), ErrWalletQuotaLimitExceeded)
+	require.NoError(t, IncreaseUserQuota(user.Id, 0, true))
+	require.NoError(t, DecreaseUserQuota(user.Id, 0, true))
+	require.NoError(t, DecreaseUserQuota(user.Id, 2, true))
+	require.NoError(t, IncreaseUserQuota(user.Id, 1, true))
+	assert.Equal(t, int(common.MaxWalletQuota)-1, getUserQuotaFromDB(t, user.Id))
+	require.NoError(t, DecreaseTokenQuota(token.Id, token.Key, 2))
+	require.NoError(t, IncreaseTokenQuota(token.Id, token.Key, 1))
+	require.NoError(t, IncreaseTokenQuota(token.Id, token.Key, 0))
+	require.NoError(t, DecreaseTokenQuota(token.Id, token.Key, 0))
+	saved := getTokenFromDB(t, token.Id)
+	assert.Equal(t, 19, saved.RemainQuota)
+	assert.Equal(t, 1, saved.UsedQuota)
+
+	require.NoError(t, DB.Delete(&user).Error)
+	require.NoError(t, DB.Delete(&token).Error)
+	assert.ErrorIs(t, IncreaseUserQuota(user.Id, 1, true), gorm.ErrRecordNotFound)
+	assert.ErrorIs(t, DecreaseUserQuota(user.Id, 1, true), gorm.ErrRecordNotFound)
+	assert.ErrorIs(t, IncreaseTokenQuota(token.Id, token.Key, 1), gorm.ErrRecordNotFound)
+	assert.ErrorIs(t, DecreaseTokenQuota(token.Id, token.Key, 1), gorm.ErrRecordNotFound)
+}
 
 func createReserveTestUser(t *testing.T, quota int) User {
 	t.Helper()
@@ -103,33 +297,37 @@ func TestTryReserveQuotaWithoutRedis(t *testing.T) {
 	assert.Equal(t, 55, getTokenFromDB(t, token.Id).RemainQuota)
 }
 
-func TestRedisBatchReserveNeverFallsBackToStaleDatabaseBalance(t *testing.T) {
+func TestRedisBatchReserveUsesCommittedBalance(t *testing.T) {
 	truncateTables(t)
 	resetBatchUpdateTestState(t)
 	useUserCacheMiniRedis(t)
 	common.BatchUpdateEnabled = true
 
 	user := createReserveTestUser(t, 10)
+	require.NoError(t, populateUserCache(user))
 	reserved, err := TryReserveUserQuota(user.Id, 8)
 	require.NoError(t, err)
 	assert.True(t, reserved)
-	assert.Equal(t, 10, getUserQuotaFromDB(t, user.Id), "batch delta is not flushed yet")
-
-	reserved, err = TryReserveUserQuota(user.Id, 3)
-	require.NoError(t, err)
-	assert.False(t, reserved, "stale DB balance must not authorize a second spend")
+	assert.Equal(t, 2, getUserQuotaFromDB(t, user.Id))
 	cachedUser, err := GetUserCache(user.Id)
 	require.NoError(t, err)
 	assert.Equal(t, 2, cachedUser.Quota)
+	require.NoError(t, common.RDB.HSet(t.Context(), getUserCacheKey(user.Id), "Quota", user.Quota).Err())
+
+	reserved, err = TryReserveUserQuota(user.Id, 3)
+	require.NoError(t, err)
+	assert.False(t, reserved, "stale Redis balance must not authorize a second spend")
 
 	token := createReserveTestToken(t, 9)
 	reserved, err = TryReserveTokenQuota(token.Id, token.Key, 7, false)
 	require.NoError(t, err)
 	assert.True(t, reserved)
+	_, err = cacheInitToken(token) // Redis holds the pre-reservation snapshot.
+	require.NoError(t, err)
 	reserved, err = TryReserveTokenQuota(token.Id, token.Key, 3, false)
 	require.NoError(t, err)
 	assert.False(t, reserved)
-	assert.Equal(t, 9, getTokenFromDB(t, token.Id).RemainQuota)
+	assert.Equal(t, 2, getTokenFromDB(t, token.Id).RemainQuota)
 
 	batchUpdate()
 	assert.Equal(t, 2, getUserQuotaFromDB(t, user.Id))
@@ -138,7 +336,7 @@ func TestRedisBatchReserveNeverFallsBackToStaleDatabaseBalance(t *testing.T) {
 	assert.Equal(t, 7, reloadedToken.UsedQuota)
 }
 
-func TestBatchUpdateAccumulatesTwoMaximumRequestCharges(t *testing.T) {
+func TestBatchModePersistsTwoMaximumRequestCharges(t *testing.T) {
 	truncateTables(t)
 	resetBatchUpdateTestState(t)
 	common.BatchUpdateEnabled = true
@@ -147,30 +345,60 @@ func TestBatchUpdateAccumulatesTwoMaximumRequestCharges(t *testing.T) {
 	require.NoError(t, DecreaseUserQuota(user.Id, common.MaxQuota, false))
 	require.NoError(t, DecreaseUserQuota(user.Id, common.MaxQuota, false))
 
-	batchUpdate()
 	assert.Equal(t, 100, getUserQuotaFromDB(t, user.Id))
+}
+
+func TestBatchBalancesSurviveProcessExitBeforeFlush(t *testing.T) {
+	const childArg = "--write-quota-and-exit"
+	if os.Args[len(os.Args)-1] == childArg {
+		db, err := gorm.Open(sqlite.Open("crash.db?mode=rw"), &gorm.Config{})
+		require.NoError(t, err)
+		DB = db
+		common.BatchUpdateEnabled = true
+		require.NoError(t, DecreaseUserQuota(1, 7, false))
+		require.NoError(t, DecreaseTokenQuota(1, "crash-test", 9))
+		UpdateUserUsedQuotaAndRequestCount(1, 7)
+		os.Exit(0) // No graceful shutdown, deferred cleanup or batch flush.
+	}
+	path := filepath.Join(t.TempDir(), "crash.db")
+	db, err := gorm.Open(sqlite.Open(path), &gorm.Config{})
+	require.NoError(t, err)
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, sqlDB.Close()) })
+	require.NoError(t, db.AutoMigrate(&User{}, &Token{}))
+	user := User{Id: 1, Username: "crash-user", Quota: 100}
+	token := Token{Id: 1, Key: "crash-test", RemainQuota: 100}
+	require.NoError(t, db.Create(&user).Error)
+	require.NoError(t, db.Create(&token).Error)
+	binary, err := os.Executable()
+	require.NoError(t, err)
+	cmd := exec.CommandContext(t.Context(), binary, "-test.run=^TestBatchBalancesSurviveProcessExitBeforeFlush$", "--", childArg)
+	cmd.Dir = filepath.Dir(path)
+	output, err := cmd.CombinedOutput()
+	require.NoError(t, err, "%s", output)
+	require.NoError(t, db.First(&user, user.Id).Error)
+	require.NoError(t, db.First(&token, token.Id).Error)
+	assert.Equal(t, 93, user.Quota)
+	assert.Zero(t, user.RequestCount)
+	assert.Zero(t, user.UsedQuota)
+	assert.Equal(t, 91, token.RemainQuota)
+	assert.Equal(t, 9, token.UsedQuota)
 }
 
 func TestBatchUpdateAccumulatorSaturatesOverflow(t *testing.T) {
 	resetBatchUpdateTestState(t)
 
-	addNewRecord(BatchUpdateTypeUserQuota, 1, math.MaxInt)
-	addNewRecord(BatchUpdateTypeUserQuota, 1, 1)
-	batchUpdateLocks[BatchUpdateTypeUserQuota].Lock()
-	assert.Equal(t, math.MaxInt, batchUpdateStores[BatchUpdateTypeUserQuota][1])
-	batchUpdateLocks[BatchUpdateTypeUserQuota].Unlock()
+	addNewRecord(BatchUpdateTypeUsedQuota, 1, math.MaxInt)
+	addNewRecord(BatchUpdateTypeUsedQuota, 1, 1)
+	assert.Equal(t, math.MaxInt, batchUpdateStores[BatchUpdateTypeUsedQuota][1])
 
-	batchUpdateLocks[BatchUpdateTypeUserQuota].Lock()
-	batchUpdateStores[BatchUpdateTypeUserQuota] = make(map[int]int)
-	batchUpdateLocks[BatchUpdateTypeUserQuota].Unlock()
-	addNewRecord(BatchUpdateTypeUserQuota, 1, math.MinInt)
-	addNewRecord(BatchUpdateTypeUserQuota, 1, -1)
-	batchUpdateLocks[BatchUpdateTypeUserQuota].Lock()
-	assert.Equal(t, math.MinInt, batchUpdateStores[BatchUpdateTypeUserQuota][1])
-	batchUpdateLocks[BatchUpdateTypeUserQuota].Unlock()
+	addNewRecord(BatchUpdateTypeUsedQuota, 2, math.MinInt)
+	addNewRecord(BatchUpdateTypeUsedQuota, 2, -1)
+	assert.Equal(t, math.MinInt, batchUpdateStores[BatchUpdateTypeUsedQuota][2])
 }
 
-func TestReserveFallsBackToDatabaseWhenRedisIsUnavailable(t *testing.T) {
+func TestReserveSucceedsWhenPostCommitInvalidationFails(t *testing.T) {
 	truncateTables(t)
 	resetBatchUpdateTestState(t)
 	server := useUserCacheMiniRedis(t)
@@ -179,7 +407,6 @@ func TestReserveFallsBackToDatabaseWhenRedisIsUnavailable(t *testing.T) {
 	require.NoError(t, populateUserCache(user))
 	server.Close()
 
-	// Redis 故障时降级为数据库条件更新：服务保持可用且不会超扣。
 	reserved, err := TryReserveUserQuota(user.Id, 5)
 	require.NoError(t, err)
 	assert.True(t, reserved)
@@ -191,7 +418,7 @@ func TestReserveFallsBackToDatabaseWhenRedisIsUnavailable(t *testing.T) {
 	assert.Equal(t, 15, getUserQuotaFromDB(t, user.Id))
 }
 
-func TestSynchronousReserveCompensatesCacheWhenPersistenceFails(t *testing.T) {
+func TestDeletedBalancesCannotReserveFromStaleCache(t *testing.T) {
 	truncateTables(t)
 	resetBatchUpdateTestState(t)
 	useUserCacheMiniRedis(t)
@@ -230,9 +457,7 @@ func TestTokenCacheInitPreservesLiveQuotaAndFenceBlocksStaleSnapshot(t *testing.
 	require.NoError(t, err)
 	stale := *loaded
 
-	result, err := cacheApplyTokenQuotaDelta(token.Id, token.Key, -70)
-	require.NoError(t, err)
-	require.Equal(t, cacheQuotaOK, result)
+	require.NoError(t, common.RDB.HSet(t.Context(), getTokenCacheKey(token.Key), "RemainQuota", 30, "UsedQuota", 70).Err())
 
 	// 已存在的哈希只刷新 TTL：数据库快照不得覆盖已被原子预扣的余额。
 	code, err := cacheInitToken(stale)
@@ -258,4 +483,25 @@ func TestTokenCacheInitPreservesLiveQuotaAndFenceBlocksStaleSnapshot(t *testing.
 	cached, err = cacheGetTokenByKey(token.Key)
 	require.NoError(t, err)
 	assert.Equal(t, 100, cached.RemainQuota)
+}
+
+// Cache-integrity tests exercise hashes populated by older Redis-first nodes.
+// Keep their legacy reservation script in the fixture, outside the billing path.
+func cacheTryReserveTokenQuota(id int, key string, amount int64) (cacheQuotaResult, error) {
+	const script = `
+if tonumber(redis.call('HGET', KEYS[1], 'Id') or '0') ~= tonumber(ARGV[2])
+  or redis.call('HEXISTS', KEYS[1], 'RemainQuota') == 0
+  or redis.call('HEXISTS', KEYS[1], 'UsedQuota') == 0 then
+  return -1
+end
+local remain = tonumber(redis.call('HGET', KEYS[1], 'RemainQuota'))
+if remain == nil or remain < tonumber(ARGV[1]) then
+  return 0
+end
+redis.call('HINCRBY', KEYS[1], 'RemainQuota', -tonumber(ARGV[1]))
+redis.call('HINCRBY', KEYS[1], 'UsedQuota', tonumber(ARGV[1]))
+redis.call('HSET', KEYS[1], 'AccessedTime', ARGV[3])
+return 1`
+	result, err := common.RDB.Eval(context.Background(), script, []string{getTokenCacheKey(key)}, amount, id, common.GetTimestamp()).Int()
+	return quotaResultFromLua(result, err)
 }

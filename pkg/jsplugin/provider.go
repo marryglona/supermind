@@ -368,7 +368,7 @@ type ScheduledResult struct {
 // CallScheduled runs scheduled(ctx). The caller checks the stored credential
 // line's size and applies the result while holding the channel lock.
 func (p *LoadedPlugin) CallScheduled(ctx context.Context, hookCtx ScheduledContext) (ScheduledResult, error) {
-	value := hookCtx.CredentialContext.value()
+	value := hookCtx.value()
 	value["reason"] = hookCtx.Reason
 	value["keyStatus"] = hookCtx.KeyStatus
 	if hookCtx.KeyStatus == "auto_disabled" {
@@ -1329,7 +1329,7 @@ func decodeStreamResult(object map[string]any, text json.RawMessage) (StreamResu
 			outputs++
 		}
 	}
-	if outputs > 1 && !(outputs == 2 && object["body"] != nil && object["bodyBase64"] != nil) {
+	if outputs > 1 && (outputs != 2 || object["body"] == nil || object["bodyBase64"] == nil) {
 		return StreamResult{}, fmt.Errorf("%s must have only one of events, chunks and body", subject)
 	}
 	var converted StreamResult

@@ -44,9 +44,9 @@ func TestHandleClaudeResponseDataCountsToolUse(t *testing.T) {
 	err := HandleClaudeResponseData(c, info, claudeInfo, nil, data)
 	require.Nil(t, err)
 	require.NotNil(t, info.ResponsesUsageInfo)
-	require.Contains(t, info.ResponsesUsageInfo.BuiltInTools, "lookup_fn")
+	require.Contains(t, info.BuiltInTools, "lookup_fn")
 	assert.Equal(t, 1, info.ResponsesUsageInfo.BuiltInTools["lookup_fn"].CallCount)
-	assert.NotContains(t, info.ResponsesUsageInfo.BuiltInTools, "web_search")
+	assert.NotContains(t, info.BuiltInTools, "web_search")
 }
 
 func TestCountClaudeStreamBillableToolsSetsWebSearchRequests(t *testing.T) {
@@ -58,9 +58,9 @@ func TestCountClaudeStreamBillableToolsSetsWebSearchRequests(t *testing.T) {
 			ServerToolUse: &dto.ClaudeServerToolUse{WebSearchRequests: 3},
 		},
 	})
-	require.Contains(t, info.ResponsesUsageInfo.BuiltInTools, "web_search")
+	require.Contains(t, info.BuiltInTools, "web_search")
 	assert.Equal(t, 3, info.ResponsesUsageInfo.BuiltInTools["web_search"].CallCount)
-	assert.Len(t, info.ResponsesUsageInfo.BuiltInTools, 1, "server tools reported as zero are not recorded")
+	assert.Len(t, info.BuiltInTools, 1, "server tools reported as zero are not recorded")
 
 	operation_setting.SetToolPriceForTest("stream_fn", 2.0)
 	t.Cleanup(func() {
@@ -73,7 +73,7 @@ func TestCountClaudeStreamBillableToolsSetsWebSearchRequests(t *testing.T) {
 			Name: "stream_fn",
 		},
 	})
-	require.Contains(t, info.ResponsesUsageInfo.BuiltInTools, "stream_fn")
+	require.Contains(t, info.BuiltInTools, "stream_fn")
 	assert.Equal(t, 1, info.ResponsesUsageInfo.BuiltInTools["stream_fn"].CallCount)
 }
 
@@ -115,7 +115,7 @@ func TestCountClaudeStreamBillableToolsServerToolKeys(t *testing.T) {
 				Usage: &dto.ClaudeUsage{ServerToolUse: &tt.usage},
 			})
 			counts := map[string]int{}
-			for name, tool := range info.ResponsesUsageInfo.BuiltInTools {
+			for name, tool := range info.BuiltInTools {
 				counts[name] = tool.CallCount
 			}
 			assert.Equal(t, tt.want, counts)
@@ -166,7 +166,7 @@ func TestClaudeSearchResultBlocksBillVendorSearch(t *testing.T) {
 				}
 				counts := map[string]int{}
 				if info.ResponsesUsageInfo != nil {
-					for name, tool := range info.ResponsesUsageInfo.BuiltInTools {
+					for name, tool := range info.BuiltInTools {
 						counts[name] = tool.CallCount
 					}
 				}

@@ -404,7 +404,8 @@ it('updates the header unit and converted amounts together when currency setting
       currency: {
         ...DEFAULT_CURRENCY_CONFIG,
         quotaDisplayType: 'CUSTOM',
-        usdExchangeRate: 7,
+        customCurrencySymbol: '¥',
+        customCurrencyExchangeRate: 7,
       },
     })
   )

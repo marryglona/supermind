@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import { useTranslation } from 'react-i18next'
 
-import { cn } from '@/lib/utils'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 
 import type { RankingPeriod } from '../types'
 
@@ -41,47 +41,32 @@ export function RankingsHero(props: RankingsHeroProps) {
   const { t } = useTranslation()
 
   return (
-    <section className='space-y-5'>
-      <p className='text-muted-foreground/80 max-w-2xl text-sm'>
+    <section className='flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b pb-4'>
+      <p className='text-muted-foreground max-w-xl text-sm leading-relaxed'>
         {t(
           'Discover the most-used models and rising vendors on the platform, updated from live usage data.'
         )}
       </p>
 
-      {/* Underline tabs for period — clean and unobtrusive. */}
-      <div
-        role='tablist'
+      <ToggleGroup
+        value={[props.period]}
+        onValueChange={([value]) => {
+          if (value) props.onPeriodChange(value as RankingPeriod)
+        }}
         aria-label={t('Period')}
-        className='border-border/60 flex items-center border-b'
+        className='bg-muted/50 max-w-full flex-wrap border p-1'
+        spacing={1}
       >
-        {PERIODS.map((p) => {
-          const isActive = props.period === p.id
-          return (
-            <button
-              key={p.id}
-              role='tab'
-              type='button'
-              aria-selected={isActive}
-              onClick={() => props.onPeriodChange(p.id)}
-              className={cn(
-                'focus-visible:ring-ring/40 relative -mb-px rounded-sm px-3 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none',
-                isActive
-                  ? 'text-foreground'
-                  : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              {t(p.labelKey)}
-              <span
-                aria-hidden
-                className={cn(
-                  'bg-foreground absolute inset-x-3 -bottom-px h-[2px] rounded-full transition-opacity',
-                  isActive ? 'opacity-100' : 'opacity-0'
-                )}
-              />
-            </button>
-          )
-        })}
-      </div>
+        {PERIODS.map((p) => (
+          <ToggleGroupItem
+            key={p.id}
+            value={p.id}
+            className='text-muted-foreground aria-pressed:bg-card aria-pressed:text-primary rounded-md text-xs aria-pressed:shadow-xs'
+          >
+            {t(p.labelKey)}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
     </section>
   )
 }

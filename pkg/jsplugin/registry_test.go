@@ -30,7 +30,7 @@ func TestRegistryUnregisterFallsBackToFactory(t *testing.T) {
 	require.NoError(t, registerTestPlugin(registry, "1.0.0-factory", true))
 	require.NoError(t, registerTestPlugin(registry, "1.0.0-override", false))
 
-	registry.Unregister("test")
+	_ = registry.Unregister("test")
 
 	plugin, ok := registry.Get("test")
 	require.True(t, ok)

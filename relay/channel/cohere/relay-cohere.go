@@ -37,11 +37,12 @@ func requestOpenAI2Cohere(textRequest dto.GeneralOpenAIRequest) *CohereRequest {
 			cohereReq.Message = msg.StringContent()
 		} else {
 			var role string
-			if msg.Role == "assistant" {
+			switch msg.Role {
+			case "assistant":
 				role = "CHATBOT"
-			} else if msg.Role == "system" {
+			case "system":
 				role = "SYSTEM"
-			} else {
+			default:
 				role = "USER"
 			}
 			cohereReq.ChatHistory = append(cohereReq.ChatHistory, ChatHistory{
@@ -248,6 +249,8 @@ func cohereRerankHandler(c *gin.Context, resp *http.Response, info *relaycommon.
 	}
 	c.Writer.Header().Set("Content-Type", "application/json")
 	c.Writer.WriteHeader(resp.StatusCode)
-	_, err = c.Writer.Write(jsonResponse)
+	if _, err := c.Writer.Write(jsonResponse); err != nil {
+		return nil, types.NewError(err, types.ErrorCodeBadResponseBody)
+	}
 	return &usage, nil
 }

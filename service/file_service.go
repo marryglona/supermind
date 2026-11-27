@@ -31,15 +31,8 @@ func getContextCacheKey(url string) string {
 }
 
 // getBase64ContextCacheKey 生成 base64 context 缓存的 key
-// 使用 length + MIME + 前 128 字符作为输入，避免对整个 base64 数据做 hash
 func getBase64ContextCacheKey(data string, mimeType string) string {
-	keyMaterial := fmt.Sprintf("%d:%s:", len(data), mimeType)
-	if len(data) > 128 {
-		keyMaterial += data[:128]
-	} else {
-		keyMaterial += data
-	}
-	return fmt.Sprintf("b64_cache_%s", common.GenerateHMAC(keyMaterial))
+	return "b64_cache_" + common.GenerateHMAC(mimeType) + common.GenerateHMAC(data)
 }
 
 // LoadFileSource 加载文件源数据
@@ -144,12 +137,16 @@ func registerSourceForCleanup(c *gin.Context, source types.FileSource) {
 func CleanupFileSources(c *gin.Context) {
 	key := string(constant.ContextKeyFileSourcesToCleanup)
 	if sources, exists := c.Get(key); exists {
+		var failed []types.FileSource
 		for _, source := range sources.([]types.FileSource) {
 			if cache := source.GetCache(); cache != nil {
-				cache.Close()
+				if err := cache.Close(); err != nil {
+					logger.LogWarn(c, common.LogText("Failed to remove cached file: %v", err))
+					failed = append(failed, source)
+				}
 			}
 		}
-		c.Set(key, nil)
+		c.Set(key, failed)
 	}
 }
 
@@ -165,7 +162,7 @@ func loadFromURL(c *gin.Context, url string, reason ...string) (*types.CachedFil
 	if err != nil {
 		return nil, fmt.Errorf("failed to download file from %s: %w", url, err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != 200 {
 		return nil, fmt.Errorf("failed to download file, status code: %d", resp.StatusCode)
@@ -450,7 +447,9 @@ func decodeImageConfig(data []byte) (image.Config, string, error) {
 		return config, format, nil
 	}
 
-	reader.Seek(0, io.SeekStart)
+	if _, err := reader.Seek(0, io.SeekStart); err != nil {
+		return image.Config{}, "", err
+	}
 	config, err = webp.DecodeConfig(reader)
 	if err == nil {
 		return config, "webp", nil

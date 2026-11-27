@@ -21,6 +21,7 @@ import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import * as z from 'zod'
 
+import { DraftNumberInput } from '@/components/draft-number-input'
 import {
   Form,
   FormControl,
@@ -30,7 +31,6 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
 
 import { SettingsForm } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
@@ -39,7 +39,7 @@ import { useUpdateOption } from '../hooks/use-update-option'
 
 const tokenLimitSchema = z.object({
   token_setting: z.object({
-    max_user_tokens: z.number().min(1),
+    max_user_tokens: z.number().int().min(1),
   }),
 })
 
@@ -86,7 +86,7 @@ export function TokenLimitSection({ defaultValues }: TokenLimitSectionProps) {
     const normalized = normalizeFormValues(values)
     const value = normalized[key]
     if (value !== defaultValues[key]) {
-      await updateOption.mutateAsync({ key, value })
+      await updateOption.saveOptions([{ key, value }])
     }
   }
 
@@ -106,14 +106,12 @@ export function TokenLimitSection({ defaultValues }: TokenLimitSectionProps) {
               <FormItem>
                 <FormLabel>{t('Maximum tokens per user')}</FormLabel>
                 <FormControl>
-                  <Input
-                    type='number'
+                  <DraftNumberInput
                     min={1}
                     step={1}
                     {...field}
-                    onChange={(e) =>
-                      field.onChange(Number.parseInt(e.target.value) || 1)
-                    }
+                    emptyValue={1}
+                    onValueChange={field.onChange}
                   />
                 </FormControl>
                 <FormDescription>

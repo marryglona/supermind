@@ -174,7 +174,7 @@ func exchangeJwtForAccessToken(signedJWT string, proxy string) (string, time.Dur
 	if err != nil {
 		return "", 0, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	var result map[string]any
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {

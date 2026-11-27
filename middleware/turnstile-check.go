@@ -35,7 +35,7 @@ func TurnstileCheck() gin.HandlerFunc {
 				c.Abort()
 				return
 			}
-			defer rawRes.Body.Close()
+			defer func() { _ = rawRes.Body.Close() }()
 			var res turnstileCheckResponse
 			err = common.DecodeJson(rawRes.Body, &res)
 			if err != nil {

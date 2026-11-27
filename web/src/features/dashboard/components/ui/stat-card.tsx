@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import type { LucideIcon } from 'lucide-react'
 import { useId, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -231,6 +232,7 @@ function StatCardDetails(props: { details: StatCardDetail[] }) {
 }
 
 export function StatCard(props: StatCardProps) {
+  const { t } = useTranslation()
   const Icon = props.icon
   const tone = props.tone ?? 'accent-3'
   const iconTone = props.iconTone ?? ICON_TONE_BY_STAT_TONE[tone]
@@ -257,7 +259,8 @@ export function StatCard(props: StatCardProps) {
     valueContent = (
       <div className='flex flex-col gap-1'>
         <div className='text-muted-foreground mt-0.5 font-mono text-base font-bold tracking-tight break-all tabular-nums sm:text-2xl'>
-          --
+          <span aria-hidden='true'>—</span>
+          <span className='sr-only'>{t('Unavailable')}</span>
         </div>
         <p
           className={cn(
@@ -277,7 +280,7 @@ export function StatCard(props: StatCardProps) {
         </div>
         <p
           className={cn(
-            'text-muted-foreground/60 line-clamp-1 text-[11px] leading-relaxed sm:text-xs',
+            'text-muted-foreground text-[11px] leading-relaxed sm:text-xs',
             props.compactMobile && 'hidden sm:block'
           )}
         >
@@ -298,8 +301,11 @@ export function StatCard(props: StatCardProps) {
 
   return (
     <div
+      role='group'
+      aria-label={props.title}
+      aria-busy={props.loading}
       className={cn(
-        'group flex flex-col justify-between sm:min-h-32 sm:gap-3',
+        'group flex flex-row items-center justify-between sm:min-h-32 sm:flex-col sm:items-stretch sm:gap-3',
         props.compactMobile ? 'gap-1' : 'gap-1.5'
       )}
     >
@@ -315,9 +321,7 @@ export function StatCard(props: StatCardProps) {
           >
             <Icon />
           </IconBadge>
-          <span className='line-clamp-1 leading-snug sm:line-clamp-2'>
-            {props.title}
-          </span>
+          <span className='leading-snug'>{props.title}</span>
         </div>
         {props.action && <div className='shrink-0'>{props.action}</div>}
       </div>

@@ -87,6 +87,10 @@ describe('channel health layout', () => {
       screen.getByRole('switch', { name: 'Disable on failure' })
     )?.parentElement
     expect(grid).toHaveAttribute('data-settings-form-span', 'full')
+    expect(grid).toHaveClass('@3xl/settings:grid-cols-2')
+    expect(screen.getByRole('region', { name: 'Channel health' })).toHaveClass(
+      '@container/settings'
+    )
     for (const control of [
       screen.getByRole('spinbutton', {
         name: 'Health check timeout threshold (seconds)',

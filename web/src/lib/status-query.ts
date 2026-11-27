@@ -19,6 +19,7 @@ import { queryOptions, type QueryClient } from '@tanstack/react-query'
 
 import { getStatus } from '@/lib/api'
 import { DEFAULT_SYSTEM_NAME, DEFAULT_LOGO } from '@/lib/constants'
+import { applyDocumentTitle, applyFaviconToDom } from '@/lib/dom-utils'
 import {
   useSystemConfigStore,
   type CurrencyConfig,
@@ -129,12 +130,16 @@ function writeCachedStatus(status: StatusData | null): void {
  * Owns both side effects of a successful read — syncing the system-config store
  * and writing the localStorage snapshot — so consumers never repeat either one.
  */
-async function fetchStatus(): Promise<StatusData | null> {
-  const status = (await getStatus()) as StatusData | null
+async function fetchStatus({ signal }: { signal: AbortSignal }): Promise<StatusData | null> {
+  const status = (await getStatus(signal)) as StatusData | null
 
   if (status) {
     try {
-      useSystemConfigStore.getState().setConfig(mapStatusDataToConfig(status))
+      const store = useSystemConfigStore.getState()
+      store.setConfig(mapStatusDataToConfig(status))
+      const { systemName, logo } = useSystemConfigStore.getState().config
+      applyDocumentTitle(systemName)
+      applyFaviconToDom(logo)
     } catch (err) {
       if (import.meta.env.DEV) {
         // eslint-disable-next-line no-console

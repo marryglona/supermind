@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 export const staticDataTableClassNames = {
-  container: 'overflow-hidden rounded-md border',
+  container: 'bg-card min-w-0 max-w-full overflow-hidden rounded-xl border',
   sectionContainer: 'border-border/60 rounded-lg',
   embeddedContainer: 'rounded-none border-0',
   compactTable: 'text-sm',

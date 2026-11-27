@@ -244,7 +244,7 @@ func TestTaskPollingUsesTheSubmittingAccount(t *testing.T) {
 			polled := task("up-"+tc.want, tc.account)
 			resp, err := adaptor.FetchTask(upstream.URL, key, polled, "")
 			require.NoError(t, err)
-			defer resp.Body.Close()
+			defer func() { _ = resp.Body.Close() }()
 			request := upstream.sent(t, "/tasks/up-"+tc.want)
 			assert.Equal(t, "Bearer "+tc.want, request.Header.Get("Authorization"))
 			assert.Equal(t, tc.want, request.Header.Get("X-Seen-Credential"))
@@ -385,7 +385,7 @@ func TestForeignOrMisplacedCredentialsNeverLeave(t *testing.T) {
 		key         string
 		channelType int
 	}{
-		"another plugin's credential":       {key: taskCredentialLine(t, "someone-else", "tok-1", "acct-1", 0), channelType: constant.ChannelTypeTaskPlugin},
+		"another plugin's credential":         {key: taskCredentialLine(t, "someone-else", "tok-1", "acct-1", 0), channelType: constant.ChannelTypeTaskPlugin},
 		"a credential on a SuperMind channel": {key: taskCredentialLine(t, "task-cred-owner", "tok-1", "acct-1", 0), channelType: constant.ChannelTypeSuperMind},
 	} {
 		t.Run(name, func(t *testing.T) {

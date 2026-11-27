@@ -44,7 +44,7 @@ export function parseTaskResult() { return {status: "SUCCESS"}; }
 func TestPrepareTaskPluginSubmitRejectsMissingModel(t *testing.T) {
 	_, err := jsplugin.DefaultRegistry.Register(genericTaskPluginSource, jsplugin.Options{})
 	require.NoError(t, err)
-	t.Cleanup(func() { jsplugin.DefaultRegistry.Unregister("generic-entry-test") })
+	t.Cleanup(func() { _ = jsplugin.DefaultRegistry.Unregister("generic-entry-test") })
 	recorder := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(recorder)
 	c.Params = gin.Params{{Key: "key", Value: "generic-entry-test"}}
@@ -171,7 +171,7 @@ export function parseTaskResult() { return {status: "SUCCESS"}; }
 		declaring := strings.Replace(genericTaskPluginSource, `fetchMode: "per_task"`, `fetchMode: "per_task", requiredCapabilities: ["json-order@1"]`, 1)
 		_, err := jsplugin.DefaultRegistry.Register(declaring, jsplugin.Options{})
 		require.NoError(t, err)
-		t.Cleanup(func() { jsplugin.DefaultRegistry.Unregister("generic-entry-test") })
+		t.Cleanup(func() { _ = jsplugin.DefaultRegistry.Unregister("generic-entry-test") })
 		recorder := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(recorder)
 		c.Params = gin.Params{{Key: "key", Value: "generic-entry-test"}}
@@ -889,7 +889,7 @@ func TestRequestBodyFailuresReportTheirCause(t *testing.T) {
 	require.NotNil(t, jsplugin.DefaultRegistry.Generation(), "the built-in plugins keep a routing generation, as in production")
 	_, err := jsplugin.DefaultRegistry.Register(genericTaskPluginSource, jsplugin.Options{})
 	require.NoError(t, err)
-	t.Cleanup(func() { jsplugin.DefaultRegistry.Unregister("generic-entry-test") })
+	t.Cleanup(func() { _ = jsplugin.DefaultRegistry.Unregister("generic-entry-test") })
 	routePlugin := compileTaskRoutePlugin(t, genericTaskPluginSource)
 	previous := constant.MaxRequestBodyMB
 	constant.MaxRequestBodyMB = 1
@@ -2119,7 +2119,7 @@ func TestRouteTaskPluginEndpointUsesSelectedChannel(t *testing.T) {
 			database := model.DB
 			// Every table belongs to this run, including when a developer points
 			// a test DSN at a database shared with another test suite.
-			database.Config.NamingStrategy = schema.NamingStrategy{TablePrefix: "endpoint_route_" + common.GetUUID() + "_"}
+			database.NamingStrategy = schema.NamingStrategy{TablePrefix: "endpoint_route_" + common.GetUUID() + "_"}
 			require.NoError(t, database.AutoMigrate(&model.Channel{}, &model.Ability{}, &model.Task{}))
 			t.Cleanup(func() {
 				for _, table := range []any{&model.Ability{}, &model.Channel{}, &model.Task{}} {

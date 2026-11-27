@@ -219,7 +219,7 @@ func xunfeiMakeRequest(textRequest dto.GeneralOpenAIRequest, domain, authUrl, ap
 	stopChan := make(chan bool)
 	go func() {
 		defer func() {
-			conn.Close()
+			_ = conn.Close()
 		}()
 		for {
 			_, msg, err := conn.ReadMessage()

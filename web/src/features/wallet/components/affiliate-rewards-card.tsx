@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { Share2 } from 'lucide-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
@@ -26,7 +27,38 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatQuota } from '@/lib/format'
 
+import { useAffiliate } from '../hooks/use-affiliate'
 import type { UserWalletData } from '../types'
+import { TransferDialog } from './dialogs/transfer-dialog'
+
+export function WalletReferrals(props: {
+  user: UserWalletData | null
+  onTransferred: () => Promise<void>
+}) {
+  const { affiliateLink, loading, transferQuota, transferring } = useAffiliate()
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <AffiliateRewardsCard
+        user={props.user}
+        affiliateLink={affiliateLink}
+        loading={loading}
+        onTransfer={() => setOpen(true)}
+      />
+      <TransferDialog
+        open={open}
+        onOpenChange={setOpen}
+        availableQuota={props.user?.aff_quota ?? 0}
+        transferring={transferring}
+        onConfirm={async (amount) => {
+          const success = await transferQuota(amount)
+          if (success) await props.onTransferred()
+          return success
+        }}
+      />
+    </>
+  )
+}
 
 interface AffiliateRewardsCardProps {
   user: UserWalletData | null

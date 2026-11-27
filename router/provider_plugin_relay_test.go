@@ -134,6 +134,11 @@ func newRelayHarness(t *testing.T) *relayHarness {
 	setupRelayRouterTestDB(t)
 	require.NoError(t, i18n.Init())
 	ratio_setting.InitRatioSettings()
+	previousGroupRatios := ratio_setting.GroupRatio2JSONString()
+	require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"default":1}`))
+	t.Cleanup(func() {
+		require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(previousGroupRatios))
+	})
 	require.NoError(t, model.DB.AutoMigrate(&model.Channel{}, &model.Log{}, &model.Option{}, &model.Task{}, &model.QuotaData{},
 		&model.UserSubscription{}, &model.SubscriptionPreConsumeRecord{}, &model.UserAccessToken{}))
 	previousMemory, previousLog, previousBatch, previousTimeout := common.MemoryCacheEnabled, common.LogConsumeEnabled, common.BatchUpdateEnabled, constant.StreamingTimeout
@@ -208,7 +213,7 @@ func (h *relayHarness) send(t *testing.T, path, contentType, body string) relayO
 	request.Header.Set("X-Client-Trace", "trace-1")
 	response, err := http.DefaultClient.Do(request)
 	require.NoError(t, err)
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	received, err := io.ReadAll(response.Body)
 	require.NoError(t, err)
 	h.waitIdle(t)

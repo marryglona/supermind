@@ -302,7 +302,8 @@ it('refreshes memoized provider prices when the group or display currency change
         currency: {
           ...DEFAULT_CURRENCY_CONFIG,
           quotaDisplayType: 'CUSTOM',
-          usdExchangeRate: 2,
+          customCurrencySymbol: 'CNY',
+          customCurrencyExchangeRate: 2,
         },
       })
     )

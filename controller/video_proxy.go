@@ -300,7 +300,7 @@ func proxyTaskMedia(c *gin.Context, task *model.Task, descriptor *relaychannel.T
 			message: "Failed to fetch artifact content", err: err,
 		}
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if len(descriptor.ContentPath) > 0 && resp.StatusCode == http.StatusOK {
 		return writeTaskMediaContentPath(c, resp.Body, descriptor)

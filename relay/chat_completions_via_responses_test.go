@@ -56,7 +56,7 @@ func TestPrepareResponsesRequestRetainsConvertedAdaptor(t *testing.T) {
 	info := relaycommon.GenRelayInfoResponses(c, request)
 	adaptor, body, closer, apiErr := PrepareResponsesRequest(c, info, request)
 	require.Nil(t, apiErr)
-	defer closer.Close()
+	defer func() { _ = closer.Close() }()
 	response, err := adaptor.DoRequest(c, info, body)
 	require.NoError(t, err)
 	httpResponse, ok := response.(*http.Response)

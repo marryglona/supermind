@@ -265,7 +265,7 @@ func TestAccessTokenLifecycleAndLateRequests(t *testing.T) {
 	assert.Contains(t, response.Body.String(), `"code":"ACCESS_TOKEN_LEGACY_RETIRED"`)
 	stored, err := model.GetUserById(user.Id, true)
 	require.NoError(t, err)
-	assert.Equal(t, legacy, stored.GetAccessToken())
+	assert.Equal(t, legacy, stored.GetAccessToken()) //nolint:staticcheck // legacy access token transition API
 
 	var revoked []model.AuditLog
 	require.NoError(t, model.LOG_DB.Where("action = ?", "access_token.revoke").Order("id").Find(&revoked).Error)
@@ -404,7 +404,7 @@ func TestAccessTokenCreationChecksGrantBeforeConsumingProof(t *testing.T) {
 	assert.Equal(t, http.StatusOK, accessTokenRequest(router, "GET", "/api/user/self", raw, "", "").Code)
 	stored, err := model.GetUserById(user.Id, true)
 	require.NoError(t, err)
-	assert.Equal(t, legacy, stored.GetAccessToken(), "creating a token never replaces the legacy token")
+	assert.Equal(t, legacy, stored.GetAccessToken(), "creating a token never replaces the legacy token") //nolint:staticcheck // legacy access token transition API
 
 	var generated model.AuditLog
 	require.NoError(t, model.LOG_DB.Where("action = ?", "access_token.generate").First(&generated).Error)
@@ -614,17 +614,17 @@ func TestAuditIsolationVisibilityAndFailureContracts(t *testing.T) {
 	}
 	require.NoError(t, model.LOG_DB.Callback().Query().Before("gorm:query").Register("audit:fail", func(tx *gorm.DB) {
 		if tx.Statement.Table == "audit_logs" {
-			tx.AddError(errors.New("audit store unavailable"))
+			_ = tx.AddError(errors.New("audit store unavailable"))
 		}
 	}))
-	_, err := model.GetUserAccessTokenStatus(user.Id)
+	_, err := model.GetUserAccessTokenStatus(user.Id) //nolint:staticcheck // legacy access token transition API
 	require.Error(t, err, "audit query failure must not look like never used")
-	model.LOG_DB.Callback().Query().Remove("audit:fail")
-	require.NoError(t, model.DB.Callback().Update().Before("gorm:update").Register("audit:write-fail", func(tx *gorm.DB) { tx.AddError(errors.New("write unavailable")) }))
-	_, err = model.RevokeUserAccessToken(user.Id)
+	_ = model.LOG_DB.Callback().Query().Remove("audit:fail")
+	require.NoError(t, model.DB.Callback().Update().Before("gorm:update").Register("audit:write-fail", func(tx *gorm.DB) { _ = tx.AddError(errors.New("write unavailable")) }))
+	_, err = model.RevokeUserAccessToken(user.Id) //nolint:staticcheck // legacy access token transition API
 	require.Error(t, err)
-	model.DB.Callback().Update().Remove("audit:write-fail")
-	status, err := model.GetUserAccessTokenStatus(user.Id)
+	_ = model.DB.Callback().Update().Remove("audit:write-fail")
+	status, err := model.GetUserAccessTokenStatus(user.Id) //nolint:staticcheck // legacy access token transition API
 	require.NoError(t, err)
 	assert.Equal(t, model.AccessTokenFingerprint(pat), status.TokenRef)
 }
@@ -714,7 +714,7 @@ func TestAuditRoleSnapshotSurvivesActorChanges(t *testing.T) {
 	require.NoError(t, err)
 	assert.Zero(t, total)
 	assert.Empty(t, entries)
-	status, err := model.GetUserAccessTokenStatus(user.Id)
+	status, err := model.GetUserAccessTokenStatus(user.Id) //nolint:staticcheck // legacy access token transition API
 	require.NoError(t, err)
 	assert.Nil(t, status.LastUsedAt, "a root request must not leak through the last-use summary after demotion")
 	require.NoError(t, model.DB.Unscoped().Delete(user).Error)
@@ -1081,13 +1081,13 @@ func TestAuditDatabaseMatrix(t *testing.T) {
 					if !upgrade {
 						require.NoError(t, db.Create(&model.User{Username: "fresh-owner", Password: "placeholder", AffCode: "fresh-aff"}).Error)
 					}
-					status, err := model.GetUserAccessTokenStatus(1)
+					status, err := model.GetUserAccessTokenStatus(1) //nolint:staticcheck // legacy access token transition API
 					require.NoError(t, err)
 					assert.Equal(t, upgrade, status.Exists)
 					assert.Nil(t, status.CreatedAt)
 					if upgrade {
 						assert.Equal(t, model.AccessTokenFingerprint("released-token"), status.TokenRef)
-						legacyUser, validationErr := model.ValidateAccessToken("released-token")
+						legacyUser, validationErr := model.ValidateAccessToken("released-token") //nolint:staticcheck // legacy access token transition API
 						require.NoError(t, validationErr)
 						require.NotNil(t, legacyUser)
 						var user model.User
@@ -1129,13 +1129,13 @@ func TestAuditDatabaseMatrix(t *testing.T) {
 					require.NoError(t, err)
 					require.Len(t, failed, 1)
 					assert.EqualValues(t, 102, failed[0].CreatedAt)
-					status, err = model.GetUserAccessTokenStatus(1)
+					status, err = model.GetUserAccessTokenStatus(1) //nolint:staticcheck // legacy access token transition API
 					require.NoError(t, err)
 					require.NotNil(t, status.LastUsedAt)
 					assert.EqualValues(t, 103, *status.LastUsedAt)
-					_, err = model.RevokeUserAccessToken(1)
+					_, err = model.RevokeUserAccessToken(1) //nolint:staticcheck // legacy access token transition API
 					require.NoError(t, err)
-					_, err = model.RevokeUserAccessToken(1)
+					_, err = model.RevokeUserAccessToken(1) //nolint:staticcheck // legacy access token transition API
 					require.NoError(t, err)
 					require.NoError(t, model.MigrateAuditLogs())
 					_, total, err = model.GetAuditLogs(model.AuditLogFilter{UserId: 1}, 0, 10, 1)
@@ -1202,7 +1202,7 @@ func TestIndependentAuditLogStores(t *testing.T) {
 				assert.EqualValues(t, 1, total)
 				require.Len(t, entries, 1)
 				assert.False(t, entries[0].Success)
-				status, err := model.GetUserAccessTokenStatus(1)
+				status, err := model.GetUserAccessTokenStatus(1) //nolint:staticcheck // legacy access token transition API
 				require.NoError(t, err)
 				require.NotNil(t, status.LastUsedAt)
 				assert.Equal(t, "192.0.2.8", status.LastUsedIp)

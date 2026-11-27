@@ -8,11 +8,11 @@ import (
 )
 
 var (
-	ErrCurrentPasswordInvalid = errors.New("Current password is incorrect.")
-	ErrAccountPasswordState   = errors.New("Password settings have changed. Reload the page and try again.")
-	ErrLastLoginMethod        = errors.New("Add another login method before unlinking this account.")
-	ErrAccountBindingChanged  = errors.New("Account bindings have changed. Start this operation again.")
-	ErrCannotDeleteRootUser   = errors.New("The root account cannot be deleted.")
+	ErrCurrentPasswordInvalid = errors.New("Current password is incorrect.")                                 //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
+	ErrAccountPasswordState   = errors.New("Password settings have changed. Reload the page and try again.") //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
+	ErrLastLoginMethod        = errors.New("Add another login method before unlinking this account.")        //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
+	ErrAccountBindingChanged  = errors.New("Account bindings have changed. Start this operation again.")     //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
+	ErrCannotDeleteRootUser   = errors.New("The root account cannot be deleted.")                            //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
 )
 
 // ChangeUserPassword rechecks the authorized session, password state and current

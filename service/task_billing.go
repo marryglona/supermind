@@ -33,7 +33,7 @@ func LogTaskConsumption(c *gin.Context, info *relaycommon.RelayInfo, task *model
 		var contents []string
 		if otherRatios := info.PriceData.OtherRatios(); len(otherRatios) > 0 {
 			for key, ra := range otherRatios {
-				if 1.0 != ra {
+				if ra != 1.0 {
 					contents = append(contents, fmt.Sprintf("%s: %.2f", key, ra))
 				}
 			}

@@ -53,8 +53,7 @@ var (
 )
 
 func (topUp *TopUp) Insert() error {
-	var err error
-	err = DB.Create(topUp).Error
+	var err = DB.Create(topUp).Error
 	return err
 }
 
@@ -118,15 +117,13 @@ func creditTopUpQuota(tx *gorm.DB, userId int, creditedQuota int, updates map[st
 }
 
 func (topUp *TopUp) Update() error {
-	var err error
-	err = DB.Save(topUp).Error
+	var err = DB.Save(topUp).Error
 	return err
 }
 
 func GetTopUpByTradeNo(tradeNo string) *TopUp {
 	var topUp *TopUp
-	var err error
-	err = DB.Where("trade_no = ?", tradeNo).First(&topUp).Error
+	var err = DB.Where("trade_no = ?", tradeNo).First(&topUp).Error
 	if err != nil {
 		return nil
 	}

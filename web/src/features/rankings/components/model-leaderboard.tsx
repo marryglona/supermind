@@ -18,6 +18,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { useTranslation } from 'react-i18next'
 
 import { getLobeIcon } from '@/lib/lobe-icon'
+import { cn } from '@/lib/utils'
 
 import { formatTokens } from '../lib/format'
 import type { ModelRanking } from '../types'
@@ -68,7 +69,7 @@ function ModelList(props: {
   const { t } = useTranslation()
   const compact = props.variant === 'compact'
   return (
-    <ul>
+    <ol start={props.rows[0]?.rank} className='divide-border/70 divide-y'>
       {props.rows.map((row) => (
         <li
           key={row.model_name}
@@ -78,8 +79,13 @@ function ModelList(props: {
               : 'flex items-center gap-3 py-2.5'
           }
         >
-          <span className='text-muted-foreground/80 w-6 shrink-0 text-right font-mono text-xs tabular-nums'>
-            {row.rank}.
+          <span
+            className={cn(
+              'inline-grid size-7 shrink-0 place-items-center rounded-md border font-mono text-xs tabular-nums text-muted-foreground',
+              row.rank === 1 && 'border-primary/30 bg-primary/10 text-primary'
+            )}
+          >
+            {row.rank}
           </span>
           <span className='shrink-0'>
             {getLobeIcon(row.vendor_icon, compact ? 20 : 22)}
@@ -98,11 +104,10 @@ function ModelList(props: {
             <p
               className={
                 compact
-                  ? 'text-muted-foreground/80 truncate text-[11px] italic'
-                  : 'text-muted-foreground/80 truncate text-xs italic'
+                  ? 'text-muted-foreground truncate text-[11px]'
+                  : 'text-muted-foreground truncate text-xs'
               }
             >
-              by{' '}
               <VendorLink vendor={row.vendor}>
                 {row.vendor.toLowerCase()}
               </VendorLink>
@@ -133,6 +138,6 @@ function ModelList(props: {
           </div>
         </li>
       ))}
-    </ul>
+    </ol>
   )
 }

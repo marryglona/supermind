@@ -65,7 +65,7 @@ func redisReplyInteger(value any) (int64, error) {
 
 func redisFixedWindowTake(ctx context.Context, key string, maxRequestNum int, duration int64) (bool, int64, int64, error) {
 	if common.RDB == nil {
-		return false, 0, 0, errors.New("Redis client is not initialized")
+		return false, 0, 0, errors.New("redis client is not initialized")
 	}
 	if key == "" {
 		return false, 0, 0, errors.New("rate limit key is empty")

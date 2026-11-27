@@ -45,6 +45,7 @@ import {
 import { encodeChannelConnectionInfo } from '@/lib/channel-connection-info'
 import { copyToClipboard } from '@/lib/copy-to-clipboard'
 import { handleServerError } from '@/lib/handle-server-error'
+import { readCachedStatus } from '@/lib/status-query'
 
 import { updateApiKeyStatus } from '../api'
 import { API_KEY_STATUS, ERROR_MESSAGES, SUCCESS_MESSAGES } from '../constants'
@@ -52,15 +53,8 @@ import { apiKeySchema } from '../types'
 import { useApiKeys } from './api-keys-provider'
 
 function getServerAddress(): string {
-  try {
-    const raw = localStorage.getItem('status')
-    if (raw) {
-      const status = JSON.parse(raw)
-      if (status.server_address) return status.server_address as string
-    }
-  } catch {
-    /* empty */
-  }
+  const serverAddress = readCachedStatus()?.server_address
+  if (typeof serverAddress === 'string' && serverAddress) return serverAddress
   return window.location.origin
 }
 

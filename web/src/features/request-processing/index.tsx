@@ -21,6 +21,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { StaticDataTable } from '@/components/data-table'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
 import { SectionPageLayout } from '@/components/layout'
@@ -29,7 +30,6 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import {
-  Table,
   TableBody,
   TableCell,
   TableHead,
@@ -146,169 +146,166 @@ export function RequestProcessing() {
     )
   } else {
     content = (
-      <div className='overflow-x-auto rounded-md border'>
-        <Table aria-label={t('Request processing')}>
-          <TableHeader>
-            <TableRow>
-              <TableHead className='w-24'>{t('Order')}</TableHead>
-              <TableHead>{t('Name')}</TableHead>
-              <TableHead>{t('Plugin')}</TableHead>
-              <TableHead>{t('Applies to')}</TableHead>
-              <TableHead>{t('Enabled')}</TableHead>
-              <TableHead className='text-right'>{t('Actions')}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {instances.map((instance, index) => {
-              const plugin = plugins.find(
-                (item) => item.key === instance.plugin
-              )
-              let scope = t('Channels only')
-              if (instance.global) scope = t('All requests')
-              else if (instance.groups.length) {
-                scope = instance.groups.join(', ')
-              }
-              const needsReview = pluginScopeNeedsReview(instance, plugin)
-              return (
-                <TableRow key={instance.id || index}>
-                  <TableCell>
-                    <div className='flex items-center gap-1'>
-                      <span className='text-muted-foreground w-5 text-xs tabular-nums'>
-                        {index + 1}
-                      </span>
-                      <Button
-                        variant='ghost'
-                        size='icon-sm'
-                        disabled={busy || index === 0}
-                        aria-label={t('Move {{name}} up', {
-                          name: instance.name,
-                        })}
-                        onClick={() => move(index, -1)}
-                      >
-                        <ArrowUp aria-hidden='true' />
-                      </Button>
-                      <Button
-                        variant='ghost'
-                        size='icon-sm'
-                        disabled={busy || index === instances.length - 1}
-                        aria-label={t('Move {{name}} down', {
-                          name: instance.name,
-                        })}
-                        onClick={() => move(index, 1)}
-                      >
-                        <ArrowDown aria-hidden='true' />
-                      </Button>
-                    </div>
-                  </TableCell>
-                  <TableCell className='max-w-48 font-medium break-words whitespace-normal'>
-                    {instance.name}
-                  </TableCell>
-                  <TableCell>
-                    <div className='flex min-w-0 items-center gap-2'>
-                      <PluginIcon
-                        plugin={plugin ?? { key: instance.plugin }}
-                        size={18}
-                      />
-                      <span className='min-w-0 truncate'>
-                        {plugin
-                          ? localizedPluginName(plugin, i18n.language)
-                          : instance.plugin}
-                      </span>
-                      {!plugin && pluginsQuery.isSuccess && (
-                        <Badge variant='secondary'>
-                          {t('Plugin disabled')}
-                        </Badge>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell className='max-w-72 break-words whitespace-normal'>
-                    {instance.plugin_scope ? (
-                      <div className='space-y-1.5'>
-                        <span>{t('Where the plugin suggests')}</span>
-                        <PluginScopeSummary
-                          scope={instance.plugin_scope}
-                          className='text-xs'
-                        />
-                        {needsReview && (
-                          <Button
-                            variant='link'
-                            size='sm'
-                            className='h-auto p-0'
-                            disabled={busy}
-                            onClick={() => openEditor(instance)}
-                          >
-                            <Badge variant='warning'>
-                              {t('Plugin changed where it runs')}
-                            </Badge>
-                            {t('Review')}
-                          </Button>
-                        )}
-                      </div>
-                    ) : (
-                      scope
-                    )}
-                    {/* Servers before the model filter send no list. */}
-                    {!instance.plugin_scope &&
-                      (instance.models ?? []).length > 0 && (
-                        <span className='text-muted-foreground block text-xs'>
-                          {t('Models: {{models}}', {
-                            models: instance.models.join(', '),
-                          })}
-                        </span>
-                      )}
-                  </TableCell>
-                  <TableCell>
-                    <Switch
-                      checked={instance.enabled}
-                      disabled={busy}
-                      aria-label={t('Enable {{name}}', { name: instance.name })}
-                      onCheckedChange={(checked) =>
-                        listMutation.mutate(
-                          instances.map((item, itemIndex) =>
-                            itemIndex === index
-                              ? { ...item, enabled: checked }
-                              : item
-                          )
-                        )
-                      }
+      <StaticDataTable
+        scrollLabel={t('Request processing')}
+        tableClassName='min-w-3xl'
+      >
+        <TableHeader>
+          <TableRow>
+            <TableHead className='w-24'>{t('Order')}</TableHead>
+            <TableHead>{t('Name')}</TableHead>
+            <TableHead>{t('Plugin')}</TableHead>
+            <TableHead>{t('Applies to')}</TableHead>
+            <TableHead>{t('Enabled')}</TableHead>
+            <TableHead className='text-right'>{t('Actions')}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {instances.map((instance, index) => {
+            const plugin = plugins.find((item) => item.key === instance.plugin)
+            let scope = t('Channels only')
+            if (instance.global) scope = t('All requests')
+            else if (instance.groups.length) {
+              scope = instance.groups.join(', ')
+            }
+            const needsReview = pluginScopeNeedsReview(instance, plugin)
+            return (
+              <TableRow key={instance.id || index}>
+                <TableCell>
+                  <div className='flex items-center gap-1'>
+                    <span className='text-muted-foreground w-5 text-xs tabular-nums'>
+                      {index + 1}
+                    </span>
+                    <Button
+                      variant='ghost'
+                      size='icon-sm'
+                      disabled={busy || index === 0}
+                      aria-label={t('Move {{name}} up', {
+                        name: instance.name,
+                      })}
+                      onClick={() => move(index, -1)}
+                    >
+                      <ArrowUp aria-hidden='true' />
+                    </Button>
+                    <Button
+                      variant='ghost'
+                      size='icon-sm'
+                      disabled={busy || index === instances.length - 1}
+                      aria-label={t('Move {{name}} down', {
+                        name: instance.name,
+                      })}
+                      onClick={() => move(index, 1)}
+                    >
+                      <ArrowDown aria-hidden='true' />
+                    </Button>
+                  </div>
+                </TableCell>
+                <TableCell className='max-w-48 font-medium break-words whitespace-normal'>
+                  {instance.name}
+                </TableCell>
+                <TableCell>
+                  <div className='flex min-w-0 items-center gap-2'>
+                    <PluginIcon
+                      plugin={plugin ?? { key: instance.plugin }}
+                      size={18}
                     />
-                  </TableCell>
-                  <TableCell>
-                    <div className='flex justify-end gap-1'>
-                      <Button
-                        variant='ghost'
-                        size='icon-sm'
-                        disabled={busy}
-                        aria-label={t('Edit {{name}}', { name: instance.name })}
-                        onClick={() => openEditor(instance)}
-                      >
-                        <Pencil aria-hidden='true' />
-                      </Button>
-                      <Button
-                        variant='ghost'
-                        size='icon-sm'
-                        disabled={busy}
-                        aria-label={t('Delete {{name}}', {
-                          name: instance.name,
-                        })}
-                        onClick={() => setDeleteTarget(instance)}
-                      >
-                        <Trash2 aria-hidden='true' />
-                      </Button>
+                    <span className='min-w-0 truncate'>
+                      {plugin
+                        ? localizedPluginName(plugin, i18n.language)
+                        : instance.plugin}
+                    </span>
+                    {!plugin && pluginsQuery.isSuccess && (
+                      <Badge variant='secondary'>{t('Plugin disabled')}</Badge>
+                    )}
+                  </div>
+                </TableCell>
+                <TableCell className='max-w-72 break-words whitespace-normal'>
+                  {instance.plugin_scope ? (
+                    <div className='space-y-1.5'>
+                      <span>{t('Where the plugin suggests')}</span>
+                      <PluginScopeSummary
+                        scope={instance.plugin_scope}
+                        className='text-xs'
+                      />
+                      {needsReview && (
+                        <Button
+                          variant='link'
+                          size='sm'
+                          className='h-auto p-0'
+                          disabled={busy}
+                          onClick={() => openEditor(instance)}
+                        >
+                          <Badge variant='warning'>
+                            {t('Plugin changed where it runs')}
+                          </Badge>
+                          {t('Review')}
+                        </Button>
+                      )}
                     </div>
-                  </TableCell>
-                </TableRow>
-              )
-            })}
-          </TableBody>
-        </Table>
-      </div>
+                  ) : (
+                    scope
+                  )}
+                  {/* Servers before the model filter send no list. */}
+                  {!instance.plugin_scope &&
+                    (instance.models ?? []).length > 0 && (
+                      <span className='text-muted-foreground block text-xs'>
+                        {t('Models: {{models}}', {
+                          models: instance.models.join(', '),
+                        })}
+                      </span>
+                    )}
+                </TableCell>
+                <TableCell>
+                  <Switch
+                    checked={instance.enabled}
+                    disabled={busy}
+                    aria-label={t('Enable {{name}}', { name: instance.name })}
+                    onCheckedChange={(checked) =>
+                      listMutation.mutate(
+                        instances.map((item, itemIndex) =>
+                          itemIndex === index
+                            ? { ...item, enabled: checked }
+                            : item
+                        )
+                      )
+                    }
+                  />
+                </TableCell>
+                <TableCell>
+                  <div className='flex justify-end gap-1'>
+                    <Button
+                      variant='ghost'
+                      size='icon-sm'
+                      disabled={busy}
+                      aria-label={t('Edit {{name}}', { name: instance.name })}
+                      onClick={() => openEditor(instance)}
+                    >
+                      <Pencil aria-hidden='true' />
+                    </Button>
+                    <Button
+                      variant='ghost'
+                      size='icon-sm'
+                      disabled={busy}
+                      aria-label={t('Delete {{name}}', {
+                        name: instance.name,
+                      })}
+                      onClick={() => setDeleteTarget(instance)}
+                    >
+                      <Trash2 aria-hidden='true' />
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            )
+          })}
+        </TableBody>
+      </StaticDataTable>
     )
   }
 
   return (
     <>
-      <SectionPageLayout>
+      <SectionPageLayout stackActionsOnMobile>
         <SectionPageLayout.Title>
           {t('Request processing')}
         </SectionPageLayout.Title>

@@ -75,20 +75,27 @@ describe('index.html theme boot script', () => {
     expect(document.documentElement).not.toHaveClass('dark')
   })
 
-  it('follows the system dark mode when no preference is saved', () => {
-    mockSystemDarkMode(true)
+  it('opens the console in dark mode on first visit even on a light OS', () => {
+    mockSystemDarkMode(false)
 
     runBootScript()
 
     expect(document.documentElement).toHaveClass('dark')
   })
 
-  it('follows the system light mode when the saved value is invalid', () => {
+  it('honors an explicit system preference before the first paint', () => {
     mockSystemDarkMode(false)
-    localStorage.setItem(THEME_STORAGE_KEYS.mode, 'sepia')
+    localStorage.setItem(THEME_STORAGE_KEYS.mode, 'system')
 
     runBootScript()
 
     expect(document.documentElement).toHaveClass('light')
+  })
+
+  it('uses the console default when a stored preference is invalid', () => {
+    mockSystemDarkMode(false)
+    localStorage.setItem(THEME_STORAGE_KEYS.mode, 'sepia')
+    runBootScript()
+    expect(document.documentElement).toHaveClass('dark')
   })
 })

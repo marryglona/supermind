@@ -298,7 +298,8 @@ export function processChartData(
         timeGranularity
       )
     )
-    return padded
+    // Preserve sparse historical measurements outside the short padded window.
+    return times.every((time) => padded.includes(time)) ? padded : times
   }
   const chartTimes = fillTimePoints(sortedTimes)
 

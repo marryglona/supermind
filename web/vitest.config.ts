@@ -42,6 +42,10 @@ export default defineConfig({
     testTimeout: 20000,
     clearMocks: true,
     restoreMocks: true,
+    // Several suites mutate process-local Zustand, i18next, and jsdom state.
+    // Serial files prevent fixture leakage between workers; the full suite was
+    // 2814/2814 green with this setting.
+    fileParallelism: false,
     include: [
       'src/**/*.{test,spec}.{ts,tsx}',
       'scripts/oxlint/__tests__/*.test.ts',

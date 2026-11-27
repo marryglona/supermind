@@ -170,12 +170,13 @@ func zhipuStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.
 				if len(line) < 5 {
 					continue
 				}
-				if line[:5] == "data:" {
+				switch line[:5] {
+				case "data:":
 					dataChan <- line[5:]
 					if i != len(lines)-1 {
 						dataChan <- "\n"
 					}
-				} else if line[:5] == "meta:" {
+				case "meta:":
 					metaChan <- line[5:]
 				}
 			}
@@ -246,6 +247,8 @@ func zhipuHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Respon
 	}
 	c.Writer.Header().Set("Content-Type", "application/json")
 	c.Writer.WriteHeader(resp.StatusCode)
-	_, err = c.Writer.Write(jsonResponse)
+	if _, err = c.Writer.Write(jsonResponse); err != nil {
+		return nil, types.NewError(err, types.ErrorCodeBadResponseBody)
+	}
 	return &fullTextResponse.Usage, nil
 }

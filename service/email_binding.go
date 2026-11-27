@@ -16,9 +16,9 @@ import (
 )
 
 var (
-	ErrAccountEmailInvalid    = errors.New("Please enter a valid email address")
-	ErrAccountEmailRestricted = errors.New("This email address is not allowed by the administrator's email policy.")
-	ErrEmailBindingDelivery   = errors.New("Verification email could not be sent. Start email verification again.")
+	ErrAccountEmailInvalid    = errors.New("Please enter a valid email address")                                     //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
+	ErrAccountEmailRestricted = errors.New("This email address is not allowed by the administrator's email policy.") //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
+	ErrEmailBindingDelivery   = errors.New("Verification email could not be sent. Start email verification again.")  //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
 )
 
 type EmailBindingData struct {

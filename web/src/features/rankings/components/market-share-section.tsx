@@ -20,6 +20,7 @@ import { PieChart } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ChartViewport } from '@/features/dashboard/components/ui/chart-viewport'
 import { useChartTheme } from '@/lib/use-chart-theme'
 import { VCHART_OPTION } from '@/lib/vchart'
 
@@ -29,7 +30,7 @@ import { VendorLink } from './entity-links'
 
 const PERIOD_DESCRIPTIONS: Record<RankingPeriod, string> = {
   today: 'Token share by model author across the last 24 hours',
-  week: 'Token share by model author across the past few weeks',
+  week: '7 Days',
   month: 'Token share by model author across the past month',
   year: 'Token share by model author across the past year',
 }
@@ -206,26 +207,29 @@ export function MarketShareSection(props: MarketShareSectionProps) {
   }, [chartGridColor, chartTextColor, colourMap, orderedPoints])
 
   const visible = props.rows.slice(0, MAX_VENDORS_IN_LIST)
-  const half = Math.ceil(visible.length / 2)
-  const left = visible.slice(0, half)
-  const right = visible.slice(half)
 
   return (
-    <section className='bg-card overflow-hidden rounded-lg border'>
-      {/* Chart block ----------------------------------------------------- */}
-      <header className='px-5 py-4'>
-        <h2 className='text-foreground inline-flex items-center gap-2 text-base font-semibold'>
-          <PieChart className='text-primary size-4' />
-          {t('Market Share')}
-        </h2>
-        <p className='text-muted-foreground mt-1 text-sm'>
-          {t(PERIOD_DESCRIPTIONS[props.period])}
-        </p>
-      </header>
+    <section className='bg-card min-w-0 overflow-hidden rounded-xl border xl:grid xl:grid-cols-[minmax(0,1.5fr)_minmax(18rem,1fr)]'>
+      <div className='min-w-0'>
+        {/* Chart block ----------------------------------------------------- */}
+        <header className='px-5 py-4'>
+          <h2 className='text-foreground inline-flex items-center gap-2 text-base font-semibold'>
+            <PieChart aria-hidden='true' className='text-primary size-4' />
+            {t('Market Share')}
+          </h2>
+          <p className='text-muted-foreground mt-1 text-sm'>
+            {t(PERIOD_DESCRIPTIONS[props.period])}
+          </p>
+        </header>
 
-      <div className='px-5 pb-5'>
-        <div className='h-60 sm:h-72'>
-          {themeReady && spec ? (
+        <ChartViewport
+          label={t('Market Share')}
+          loading={!themeReady && Boolean(spec)}
+          empty={!spec}
+          emptyMessage={t('No history data available')}
+          className='h-56 sm:h-72'
+        >
+          {themeReady && spec && (
             <VChart
               key={`vendor-share-${resolvedTheme}-${props.period}`}
               spec={{
@@ -235,16 +239,12 @@ export function MarketShareSection(props: MarketShareSectionProps) {
               }}
               option={VCHART_OPTION}
             />
-          ) : (
-            <div className='text-muted-foreground/80 flex h-full items-center justify-center text-xs'>
-              {t('No history data available')}
-            </div>
           )}
-        </div>
+        </ChartViewport>
       </div>
 
       {/* Vendor list block ----------------------------------------------- */}
-      <div className='border-t'>
+      <div className='bg-muted/20 min-w-0 border-t xl:border-t-0 xl:border-l'>
         <header className='px-5 pt-4 pb-2'>
           <h3 className='text-foreground text-sm font-semibold'>
             {t('By model author')}
@@ -258,11 +258,8 @@ export function MarketShareSection(props: MarketShareSectionProps) {
             {t('No vendor data available')}
           </div>
         ) : (
-          <div className='grid grid-cols-1 gap-x-8 px-5 pt-1 pb-4 md:grid-cols-2'>
-            <VendorList rows={left} colourMap={colourMap} />
-            {right.length > 0 && (
-              <VendorList rows={right} colourMap={colourMap} />
-            )}
+          <div className='px-5 pt-1 pb-4'>
+            <VendorList rows={visible} colourMap={colourMap} />
           </div>
         )}
       </div>
@@ -275,7 +272,7 @@ function VendorList(props: {
   colourMap: Record<string, string>
 }) {
   return (
-    <ul>
+    <ul className='divide-border/70 divide-y'>
       {props.rows.map((vendor) => (
         <li key={vendor.vendor} className='flex items-center gap-3 py-2.5'>
           <span className='text-muted-foreground/80 w-6 shrink-0 text-right font-mono text-xs tabular-nums'>

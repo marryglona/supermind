@@ -29,7 +29,6 @@ function saveAndOpenErrorLog() {
 生成时间: ${new Date().toLocaleString('zh-CN')}
 平台: ${process.platform}
 架构: ${process.arch}
-应用版本: ${app.getVersion()}
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
@@ -234,7 +233,7 @@ function startServer() {
       // 只需要等待前端开发服务器就绪
       console.log('Development mode: skipping server startup');
       console.log('Please make sure you have started:');
-      console.log('  1. Go backend: go run main.go (port 3000)');
+      console.log('  1. Go backend: make dev-api (port 3000)');
       console.log('  2. Frontend dev server: make dev-web (port 5173)');
       console.log('');
       console.log('Checking if servers are running...');
@@ -255,7 +254,7 @@ function startServer() {
     }
 
     // 生产模式：启动二进制服务器
-    const env = { ...process.env, PORT: PORT.toString() };
+    const env = { ...process.env, HOST: '127.0.0.1', PORT: PORT.toString() };
 
     if (!fs.existsSync(dataDir)) {
       fs.mkdirSync(dataDir, { recursive: true });
@@ -274,7 +273,7 @@ function startServer() {
     
     console.log('Starting server from:', binaryPath);
 
-    serverProcess = spawn(binaryPath, [], {
+    serverProcess = spawn(binaryPath, ['--log-dir', app.getPath('logs')], {
       env,
       cwd: workingDir
     });

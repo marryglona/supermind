@@ -43,17 +43,23 @@ export function PlaygroundEmptyState({
   const { t } = useTranslation()
 
   return (
-    <div className='flex min-h-[min(520px,calc(100svh-18rem))] items-center justify-center px-1 py-8 md:py-12'>
-      <div className='grid w-full max-w-2xl gap-5 text-center'>
-        <div className='bg-muted/50 text-muted-foreground mx-auto flex size-11 items-center justify-center rounded-xl border'>
+    <section
+      aria-labelledby='playground-empty-title'
+      className='flex min-h-[min(520px,calc(100svh-18rem))] items-center justify-center px-1 py-8 md:py-12'
+    >
+      <div className='grid w-full max-w-2xl gap-5'>
+        <div className='bg-primary/10 text-primary flex size-11 items-center justify-center rounded-xl'>
           <MessageSquarePlusIcon className='size-5' aria-hidden='true' />
         </div>
 
         <div className='grid gap-2'>
-          <h2 className='text-xl font-semibold tracking-tight text-balance md:text-2xl'>
+          <h2
+            id='playground-empty-title'
+            className='text-xl font-semibold tracking-tight text-balance md:text-3xl'
+          >
             {t('Start a new chat')}
           </h2>
-          <p className='text-muted-foreground mx-auto max-w-lg text-sm leading-6 text-balance'>
+          <p className='text-muted-foreground max-w-lg text-sm leading-6 text-pretty'>
             {t(
               'Test a model with a starter prompt, or write your own request below.'
             )}
@@ -71,13 +77,16 @@ export function PlaygroundEmptyState({
                 onClick={() => onSelectPrompt(prompt)}
                 variant='outline'
               >
-                <Icon className='text-muted-foreground size-4' />
+                <Icon
+                  aria-hidden='true'
+                  className='text-muted-foreground size-4'
+                />
                 <span>{prompt}</span>
               </Button>
             )
           })}
         </div>
       </div>
-    </div>
+    </section>
   )
 }

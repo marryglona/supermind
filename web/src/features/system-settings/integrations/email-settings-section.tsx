@@ -19,6 +19,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMemo } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 
 import { PasswordInput } from '@/components/password-input'
 import {
@@ -227,6 +228,7 @@ export function EmailSettingsSection({
         }
       }
       form.setValue('ResendApiKey', '')
+      if (updates.length) toast.success(t('Setting updated successfully'))
     } catch (error) {
       handleServerError(error)
     }

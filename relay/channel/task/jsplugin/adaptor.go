@@ -342,10 +342,10 @@ func (a *TaskAdaptor) AdjustBillingOnComplete(task *model.Task, result *relaycom
 		return 0
 	}
 	if task == nil {
-		a.applyCompletionUsageFacts(result, value)
+		_ = a.applyCompletionUsageFacts(result, value)
 		return 0
 	}
-	a.applyCompletionUsageFacts(result, value, task.Properties.UpstreamModelName, task.Properties.OriginModelName)
+	_ = a.applyCompletionUsageFacts(result, value, task.Properties.UpstreamModelName, task.Properties.OriginModelName)
 	return 0
 }
 
@@ -412,7 +412,7 @@ func (a *TaskAdaptor) BuildRequestBody(c *gin.Context, info *relaycommon.RelayIn
 				if err != nil {
 					return nil, err
 				}
-				defer form.RemoveAll()
+				defer func() { _ = form.RemoveAll() }()
 			}
 			field, index, validRef := pluginruntime.ParseFileReference(part.FileRef)
 			files := form.File[field]
@@ -430,7 +430,7 @@ func (a *TaskAdaptor) BuildRequestBody(c *gin.Context, info *relaycommon.RelayIn
 			header := make(textproto.MIMEHeader)
 			disposition := mime.FormatMediaType("form-data", map[string]string{"name": part.Name, "filename": filename})
 			if disposition == "" {
-				file.Close()
+				_ = file.Close()
 				return nil, fmt.Errorf("invalid multipart name or filename")
 			}
 			header.Set("Content-Disposition", disposition)
@@ -439,7 +439,7 @@ func (a *TaskAdaptor) BuildRequestBody(c *gin.Context, info *relaycommon.RelayIn
 			if copyErr == nil {
 				_, copyErr = io.Copy(destination, file)
 			}
-			file.Close()
+			_ = file.Close()
 			if copyErr != nil {
 				return nil, copyErr
 			}
@@ -495,7 +495,7 @@ func inlineJSONFilePlaceholders(c *gin.Context, body any) (any, error) {
 			return nil, parseErr
 		}
 		form = parsed
-		defer form.RemoveAll()
+		defer func() { _ = form.RemoveAll() }()
 	}
 	limit := maxInlineFileBytes()
 	var total int64
@@ -573,7 +573,7 @@ func encodeFilePlaceholder(placeholder map[string]any, form *multipart.Form, lim
 		return "", openErr
 	}
 	data, readErr := io.ReadAll(io.LimitReader(file, maxBytes+1))
-	file.Close()
+	_ = file.Close()
 	if readErr != nil {
 		return "", readErr
 	}
@@ -703,7 +703,7 @@ func (a *TaskAdaptor) ParseResponse(c *gin.Context, resp *http.Response, info *r
 			// the vendor's work.
 			logger.LogWarn(c, common.LogText("task plugin %s could not read the result of a relayed submit stream; settling at the reserved quota: %s", a.plugin.Meta.Key, taskErr.Message))
 			a.keepReservation = true
-			submitted = &channel.TaskSubmitResponse{UpstreamTaskID: info.PublicTaskID, Immediate: &relaycommon.TaskInfo{Status: model.TaskStatusSuccess, Progress: taskcommon.ProgressComplete}}
+			submitted = &channel.TaskSubmitResponse{UpstreamTaskID: info.PublicTaskID, Immediate: &relaycommon.TaskInfo{Status: string(model.TaskStatusSuccess), Progress: taskcommon.ProgressComplete}}
 			taskErr = nil
 		case acceptedStream:
 			taskErr.NoRetry = true
@@ -716,7 +716,7 @@ func (a *TaskAdaptor) ParseResponse(c *gin.Context, resp *http.Response, info *r
 	if eventStream {
 		// Every failure after accepting this stream is non-retryable: the
 		// upstream may already have performed billable work.
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 		var client *gin.Context
 		if relaysSubmitEvents(c) {
 			client = c
@@ -815,7 +815,7 @@ func (a *TaskAdaptor) ParseResponse(c *gin.Context, resp *http.Response, info *r
 		CompletionTokens: positiveInt(parsed.Immediate.CompletionTokens), TotalTokens: positiveInt(parsed.Immediate.TotalTokens),
 	}
 	response.Immediate = immediate
-	if immediate.Status != model.TaskStatusSuccess || !a.hasHook(c.Request.Context(), "extractUsageOnComplete") {
+	if immediate.Status != string(model.TaskStatusSuccess) || !a.hasHook(c.Request.Context(), "extractUsageOnComplete") {
 		return response, nil
 	}
 	// A relayed stream that stopped early keeps the reservation: the plugin
@@ -1113,7 +1113,7 @@ func (a *TaskAdaptor) ParseBatchResult(tasks []*model.Task, resp *http.Response,
 			if hookErr == nil {
 				upstreamModel, _ := itemCtx["upstreamModel"].(string)
 				originModel, _ := itemCtx["model"].(string)
-				a.applyCompletionUsageFacts(&info, facts, upstreamModel, originModel)
+				_ = a.applyCompletionUsageFacts(&info, facts, upstreamModel, originModel)
 			}
 		}
 		results[item.TaskID] = &service.BatchTaskResult{TaskInfo: info, Action: item.Action, SubmitTime: item.SubmitTime, StartTime: item.StartTime, FinishTime: item.FinishTime, Data: item.Data}
@@ -1180,7 +1180,7 @@ func (a *TaskAdaptor) ParseTaskResult(task *model.Task, resp *http.Response, bod
 		if hookErr == nil {
 			upstreamModel, _ := ctx["upstreamModel"].(string)
 			originModel, _ := ctx["model"].(string)
-			a.applyCompletionUsageFacts(result, facts, upstreamModel, originModel)
+			_ = a.applyCompletionUsageFacts(result, facts, upstreamModel, originModel)
 		}
 	}
 	taskStatus := model.TaskStatus(result.Status)
@@ -1882,7 +1882,7 @@ func (a *TaskAdaptor) submitContext(c *gin.Context, info *relaycommon.RelayInfo)
 			requestHeaders = ClientRequestHeaders(c.Request.Header)
 			if strings.Contains(c.GetHeader("Content-Type"), "multipart/form-data") {
 				if form, err := common.ParseMultipartFormReusable(c); err == nil {
-					defer form.RemoveAll()
+					defer func() { _ = form.RemoveAll() }()
 					for field, headers := range form.File {
 						for index, header := range headers {
 							files = append(files, map[string]any{"ref": pluginruntime.FileReference(field, index), "field": field, "filename": header.Filename, "mimeType": header.Header.Get("Content-Type"), "size": header.Size})

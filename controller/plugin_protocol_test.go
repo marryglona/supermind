@@ -177,8 +177,8 @@ func TestServeTaskPluginProtocolDisconnectBeforeDurableBarrierPersistsAndSettles
 	deps := pluginProtocolTestDeps()
 	deps.submit = func(c *gin.Context, info *relaycommon.RelayInfo) (*taskSubmissionOutcome, *dto.TaskError) {
 		info.Billing = billing
-		info.TaskRelayInfo.PublicTaskID = "task_disconnect_persisted"
-		info.TaskRelayInfo.LockedChannel = &model.Channel{
+		info.PublicTaskID = "task_disconnect_persisted"
+		info.LockedChannel = &model.Channel{
 			Id:   1,
 			Type: constant.ChannelTypeTaskPlugin,
 			Name: "disconnect-before-durable",
@@ -2124,8 +2124,8 @@ func TestServeTaskPluginImageProtocolDisconnectDuringSubmissionKeepsDurableSettl
 	}
 	deps.submit = func(c *gin.Context, info *relaycommon.RelayInfo) (*taskSubmissionOutcome, *dto.TaskError) {
 		info.Billing = billing
-		info.TaskRelayInfo.PublicTaskID = "task_image_disconnect"
-		info.TaskRelayInfo.LockedChannel = &model.Channel{Id: 1, Type: constant.ChannelTypeTaskPlugin, Name: "image-bridge"}
+		info.PublicTaskID = "task_image_disconnect"
+		info.LockedChannel = &model.Channel{Id: 1, Type: constant.ChannelTypeTaskPlugin, Name: "image-bridge"}
 		info.ChannelMeta = &relaycommon.ChannelMeta{ChannelId: 1, ChannelType: constant.ChannelTypeTaskPlugin}
 		return executeTaskSubmissionWith(c, info, func(c *gin.Context, _ *relaycommon.RelayInfo) (*relay.TaskSubmitResult, *dto.TaskError) {
 			close(submitStarted)

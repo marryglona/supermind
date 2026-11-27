@@ -383,7 +383,7 @@ type CreemCheckoutResponse struct {
 
 func genCreemLink(ctx context.Context, referenceId string, product *CreemProduct, email string, username string) (string, error) {
 	if setting.CreemApiKey == "" {
-		return "", errors.New("Creem API key is not configured")
+		return "", errors.New("creem API key is not configured")
 	}
 
 	// 根据测试模式选择 API 端点
@@ -436,7 +436,7 @@ func genCreemLink(ctx context.Context, referenceId string, product *CreemProduct
 	if err != nil {
 		return "", fmt.Errorf("failed to send HTTP request: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	// 读取响应
 	body, err := io.ReadAll(resp.Body)
@@ -448,7 +448,7 @@ func genCreemLink(ctx context.Context, referenceId string, product *CreemProduct
 
 	// 检查响应状态
 	if resp.StatusCode/100 != 2 {
-		return "", fmt.Errorf("Creem API http status %d ", resp.StatusCode)
+		return "", fmt.Errorf("creem API http status %d", resp.StatusCode)
 	}
 	// 解析响应
 	var checkoutResp CreemCheckoutResponse
@@ -458,7 +458,7 @@ func genCreemLink(ctx context.Context, referenceId string, product *CreemProduct
 	}
 
 	if checkoutResp.CheckoutUrl == "" {
-		return "", fmt.Errorf("Creem API resp no checkout url ")
+		return "", fmt.Errorf("creem API resp no checkout url")
 	}
 
 	logger.LogInfo(ctx, common.LogText("Creem payment link created trade_no=%s response_id=%s checkout_url=%q", referenceId, checkoutResp.Id, checkoutResp.CheckoutUrl))

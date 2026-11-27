@@ -15,19 +15,19 @@ func minimalWAV(sampleRate uint32, frames int) []byte {
 	dataSize := frames * numChannels * (bitsPerSample / 8)
 	buf := &bytes.Buffer{}
 	buf.WriteString("RIFF")
-	binary.Write(buf, binary.LittleEndian, uint32(36+dataSize))
+	_ = binary.Write(buf, binary.LittleEndian, uint32(36+dataSize))
 	buf.WriteString("WAVE")
 	buf.WriteString("fmt ")
-	binary.Write(buf, binary.LittleEndian, uint32(16))
-	binary.Write(buf, binary.LittleEndian, uint16(1)) // PCM
-	binary.Write(buf, binary.LittleEndian, uint16(numChannels))
-	binary.Write(buf, binary.LittleEndian, sampleRate)
+	_ = binary.Write(buf, binary.LittleEndian, uint32(16))
+	_ = binary.Write(buf, binary.LittleEndian, uint16(1)) // PCM
+	_ = binary.Write(buf, binary.LittleEndian, uint16(numChannels))
+	_ = binary.Write(buf, binary.LittleEndian, sampleRate)
 	byteRate := sampleRate * numChannels * (bitsPerSample / 8)
-	binary.Write(buf, binary.LittleEndian, byteRate)
-	binary.Write(buf, binary.LittleEndian, uint16(numChannels*(bitsPerSample/8)))
-	binary.Write(buf, binary.LittleEndian, uint16(bitsPerSample))
+	_ = binary.Write(buf, binary.LittleEndian, byteRate)
+	_ = binary.Write(buf, binary.LittleEndian, uint16(numChannels*(bitsPerSample/8)))
+	_ = binary.Write(buf, binary.LittleEndian, uint16(bitsPerSample))
 	buf.WriteString("data")
-	binary.Write(buf, binary.LittleEndian, uint32(dataSize))
+	_ = binary.Write(buf, binary.LittleEndian, uint32(dataSize))
 	buf.Write(make([]byte, dataSize))
 	return buf.Bytes()
 }

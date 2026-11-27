@@ -19,6 +19,7 @@ import { useCallback, useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { DraftNumberInput } from '@/components/draft-number-input'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
   AlertDialog,
@@ -32,7 +33,6 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -217,14 +217,11 @@ export function ServerLogFiles() {
                     ? t('Files to Retain')
                     : t('Days to Retain')}
                 </Label>
-                <Input
-                  type='number'
+                <DraftNumberInput
                   min={1}
                   max={serverLogCleanupMode === 'by_count' ? 1000 : 3650}
                   value={serverLogCleanupValue}
-                  onChange={(event) =>
-                    setServerLogCleanupValue(Number(event.target.value))
-                  }
+                  onValueChange={setServerLogCleanupValue}
                   className='w-[120px]'
                 />
               </div>

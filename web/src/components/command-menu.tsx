@@ -54,7 +54,13 @@ export function CommandMenu() {
   )
 
   return (
-    <CommandDialog modal open={open} onOpenChange={setOpen}>
+    <CommandDialog
+      modal
+      open={open}
+      onOpenChange={setOpen}
+      title={t('Command')}
+      description={t('Type a command or search...')}
+    >
       <Command>
         <CommandInput placeholder={t('Type a command or search...')} />
         <CommandList>
@@ -72,9 +78,11 @@ export function CommandMenu() {
                           runCommand(() => navigate({ to: navItem.url }))
                         }}
                       >
-                        <div className='flex size-4 items-center justify-center'>
-                          <ArrowRight className='text-muted-foreground/80 size-2' />
-                        </div>
+                        {navItem.icon ? (
+                          <navItem.icon className='text-muted-foreground size-4' />
+                        ) : (
+                          <ArrowRight className='text-muted-foreground/80 size-3' />
+                        )}
                         {navItem.title}
                       </CommandItem>
                     )
@@ -88,9 +96,11 @@ export function CommandMenu() {
                         runCommand(() => navigate({ to: subItem.url }))
                       }}
                     >
-                      <div className='flex size-4 items-center justify-center'>
-                        <ArrowRight className='text-muted-foreground/80 size-2' />
-                      </div>
+                      {subItem.icon ? (
+                        <subItem.icon className='text-muted-foreground size-4' />
+                      ) : (
+                        <ArrowRight className='text-muted-foreground/80 size-3' />
+                      )}
                       {navItem.title} <ChevronRight /> {subItem.title}
                     </CommandItem>
                   ))
@@ -98,7 +108,7 @@ export function CommandMenu() {
               </CommandGroup>
             ))}
             <CommandSeparator />
-            <CommandGroup heading='Theme'>
+            <CommandGroup heading={t('Theme')}>
               <CommandItem onSelect={() => runCommand(() => setTheme('light'))}>
                 <Sun /> <span>{t('Light')}</span>
               </CommandItem>

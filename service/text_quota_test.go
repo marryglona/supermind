@@ -42,7 +42,7 @@ func TestFixedPriceBillingDatabaseMatrix(t *testing.T) {
 		{common.DatabaseTypePostgreSQL, "TEST_FIXED_POSTGRES_DSN", "TEST_FIXED_POSTGRES_LOG_DSN"},
 	} {
 		t.Run(string(dialect.name), func(t *testing.T) {
-			var driver gorm.Dialector = sqlite.Open(":memory:")
+			driver := sqlite.Open(":memory:")
 			if dialect.env != "" {
 				dsn := os.Getenv(dialect.env)
 				if dsn == "" {
@@ -62,10 +62,11 @@ func TestFixedPriceBillingDatabaseMatrix(t *testing.T) {
 			t.Cleanup(func() { require.NoError(t, sqlDB.Close()) })
 			logDB := db
 			if logDSN := os.Getenv(dialect.logEnv); logDSN != "" || dialect.name == common.DatabaseTypeSQLite {
-				var logDriver gorm.Dialector = sqlite.Open(":memory:")
-				if dialect.name == common.DatabaseTypeMySQL {
+				logDriver := sqlite.Open(":memory:")
+				switch dialect.name {
+				case common.DatabaseTypeMySQL:
 					logDriver = mysql.Open(logDSN)
-				} else if dialect.name == common.DatabaseTypePostgreSQL {
+				case common.DatabaseTypePostgreSQL:
 					logDriver = postgres.New(postgres.Config{DSN: logDSN, PreferSimpleProtocol: true})
 				}
 				logDB, err = gorm.Open(logDriver, &gorm.Config{})

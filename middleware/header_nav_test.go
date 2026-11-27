@@ -84,7 +84,7 @@ func performHeaderNavRequest(t *testing.T, handler gin.HandlerFunc, authenticate
 			Group:       "default",
 			AuthVersion: 1,
 		}
-		user.SetAccessToken(accessToken)
+		user.SetAccessToken(accessToken) //nolint:staticcheck // legacy access token transition API
 		require.NoError(t, db.Create(&user).Error)
 	}
 

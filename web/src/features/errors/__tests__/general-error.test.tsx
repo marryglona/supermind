@@ -137,6 +137,8 @@ test.each([undefined, 429, 500])(
     }
     if (status === 429) {
       expect(screen.getByText('Too many requests')).toBeVisible()
+      expect(screen.getByRole('main')).toHaveClass('min-h-svh')
+      expect(screen.getByRole('main')).not.toHaveClass('overflow-hidden')
       expect(
         screen.getByText(/Please wait a moment before trying again/)
       ).toBeVisible()

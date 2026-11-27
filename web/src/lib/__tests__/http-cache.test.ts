@@ -72,6 +72,6 @@ it('public notices keep their existing ETag revalidation policy', async () => {
     config,
   }))
   api.defaults.adapter = adapter
-  await getNotice()
+  await getNotice(new AbortController().signal)
   expect(adapter.mock.calls[0][0].headers.get('Cache-Control')).toBeNull()
 })

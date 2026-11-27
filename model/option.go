@@ -25,8 +25,7 @@ type Option struct {
 
 func AllOption() ([]*Option, error) {
 	var options []*Option
-	var err error
-	err = DB.Find(&options).Error
+	var err = DB.Find(&options).Error
 	return options, err
 }
 
@@ -218,6 +217,9 @@ func SyncOptions(frequency int) {
 }
 
 func validateOptionValue(key string, value string) error {
+	if key == "general_setting.show_wallet_referrals" && value != "true" && value != "false" {
+		return common.NewMessage("Invalid parameters")
+	}
 	if key == legacyAccessTokenRetireAtKey {
 		return errLegacyRetireAtReadOnly
 	}
@@ -688,12 +690,15 @@ func handleConfigUpdate(key, value string) bool {
 	configMap := map[string]string{
 		configKey: value,
 	}
-	config.UpdateConfigFromMap(cfg, configMap)
+	if err := config.UpdateConfigFromMap(cfg, configMap); err != nil {
+		return false
+	}
 
 	// 特定配置的后处理
-	if configName == "performance_setting" {
+	switch configName {
+	case "performance_setting":
 		performance_setting.UpdateAndSync()
-	} else if configName == "billing_setting" {
+	case "billing_setting":
 		InvalidatePricingCache()
 		ratio_setting.InvalidateExposedDataCache()
 	}

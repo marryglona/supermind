@@ -213,7 +213,6 @@ export interface LogOtherData {
     callback_payment_method?: string
     caller_ip?: string
     server_ip?: string
-    version?: string
     node_name?: string
     // Operator identity for audit logs (type=3, admin only)
     admin_username?: string

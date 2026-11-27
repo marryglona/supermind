@@ -31,7 +31,7 @@ import type { LegalDocumentResponse } from './types'
 type LegalDocumentProps = {
   title: string
   queryKey: string
-  fetchDocument: () => Promise<LegalDocumentResponse>
+  fetchDocument: (signal?: AbortSignal) => Promise<LegalDocumentResponse>
   emptyMessage: string
 }
 
@@ -44,7 +44,7 @@ export function LegalDocument({
   const { t } = useTranslation()
   const { data, isLoading } = useQuery({
     queryKey: [queryKey],
-    queryFn: fetchDocument,
+    queryFn: ({ signal }) => fetchDocument(signal),
     staleTime: 10 * 60 * 1000,
   })
 
@@ -126,9 +126,11 @@ export function LegalDocument({
       {contentIsHtml ? (
         <RichContent mode='html' htmlVariant='isolated' content={rawContent} />
       ) : (
-        <div className='mx-auto max-w-4xl space-y-6 py-12'>
+        <article className='mx-auto max-w-prose space-y-6 py-8 sm:py-12'>
           <div className='space-y-2'>
-            <h1 className='text-3xl font-semibold tracking-tight'>{title}</h1>
+            <h1 className='border-primary border-l-2 pl-4 text-3xl font-semibold tracking-tight text-balance'>
+              {title}
+            </h1>
           </div>
 
           <RichContent
@@ -136,7 +138,7 @@ export function LegalDocument({
             content={rawContent}
             className='prose-neutral dark:prose-invert max-w-none'
           />
-        </div>
+        </article>
       )}
     </PublicLayout>
   )

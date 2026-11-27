@@ -201,6 +201,7 @@ export type ModelSettings = {
 }
 
 export type BillingSettings = {
+  'general_setting.show_wallet_referrals': boolean
   QuotaForNewUser: number
   QuotaForInviter: number
   QuotaForInvitee: number

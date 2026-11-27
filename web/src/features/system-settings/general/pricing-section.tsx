@@ -115,6 +115,7 @@ export function PricingSection({ defaultValues }: PricingSectionProps) {
       >,
       defaultValues,
       onSubmit: async (_data, changedFields) => {
+        const updates = []
         for (const [key, value] of Object.entries(changedFields)) {
           if (value === undefined || value === null) continue
           if (typeof value === 'object') continue
@@ -127,11 +128,12 @@ export function PricingSection({ defaultValues }: PricingSectionProps) {
             serialized = Number.isFinite(value) ? String(value) : '0'
           }
 
-          await updateOption.mutateAsync({
+          updates.push({
             key,
             value: serialized,
           })
         }
+        await updateOption.saveOptions(updates)
       },
     })
 

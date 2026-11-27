@@ -31,3 +31,9 @@ export function applyFaviconToDom(url: string) {
     // Ignore malformed URLs
   }
 }
+
+export function applyDocumentTitle(name: string) {
+  if (typeof document === 'undefined') return
+  document.title = name
+  document.querySelector('meta[name="title"]')?.setAttribute('content', name)
+}

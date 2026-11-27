@@ -22,6 +22,7 @@ import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import * as z from 'zod'
 
+import { DraftNumberInput } from '@/components/draft-number-input'
 import { JsonCodeEditor } from '@/components/json-code-editor'
 import { Button } from '@/components/ui/button'
 import {
@@ -33,7 +34,6 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 
 import {
@@ -68,9 +68,9 @@ const isValidJSON = (value: string | undefined) => {
 const createRateLimitSchema = (t: (key: string) => string) =>
   z.object({
     ModelRequestRateLimitEnabled: z.boolean(),
-    ModelRequestRateLimitDurationMinutes: z.number().min(0),
-    ModelRequestRateLimitCount: z.number().min(0).max(100000000),
-    ModelRequestRateLimitSuccessCount: z.number().min(1).max(100000000),
+    ModelRequestRateLimitDurationMinutes: z.number().int().min(0),
+    ModelRequestRateLimitCount: z.number().int().min(0).max(100000000),
+    ModelRequestRateLimitSuccessCount: z.number().int().min(1).max(100000000),
     ModelRequestRateLimitGroup: z
       .string()
       .optional()
@@ -108,9 +108,9 @@ export function RateLimitSection({ defaultValues }: RateLimitSectionProps) {
         value !== defaultValues[key as keyof RateLimitFormValues]
     )
 
-    for (const [key, value] of updates) {
-      await updateOption.mutateAsync({ key, value: value ?? '' })
-    }
+    await updateOption.saveOptions(
+      updates.map(([key, value]) => ({ key, value: value ?? '' }))
+    )
   }
 
   return (
@@ -154,14 +154,11 @@ export function RateLimitSection({ defaultValues }: RateLimitSectionProps) {
                   <FormLabel>{t('Limit period')}</FormLabel>
                   <FormControl>
                     <div className='flex items-center gap-2'>
-                      <Input
-                        type='number'
+                      <DraftNumberInput
                         min={0}
                         step={1}
                         {...field}
-                        onChange={(e) =>
-                          field.onChange(parseInt(e.target.value) || 0)
-                        }
+                        onValueChange={field.onChange}
                       />
                       <span className='text-muted-foreground text-sm'>
                         {t('minutes')}
@@ -184,15 +181,12 @@ export function RateLimitSection({ defaultValues }: RateLimitSectionProps) {
                   <FormLabel>{t('Max requests per period')}</FormLabel>
                   <FormControl>
                     <div className='flex items-center gap-2'>
-                      <Input
-                        type='number'
+                      <DraftNumberInput
                         min={0}
                         max={100000000}
                         step={1}
                         {...field}
-                        onChange={(e) =>
-                          field.onChange(parseInt(e.target.value) || 0)
-                        }
+                        onValueChange={field.onChange}
                       />
                       <span className='text-muted-foreground text-sm'>
                         {t('times')}
@@ -215,15 +209,13 @@ export function RateLimitSection({ defaultValues }: RateLimitSectionProps) {
                   <FormLabel>{t('Max successful requests')}</FormLabel>
                   <FormControl>
                     <div className='flex items-center gap-2'>
-                      <Input
-                        type='number'
+                      <DraftNumberInput
                         min={1}
                         max={100000000}
                         step={1}
                         {...field}
-                        onChange={(e) =>
-                          field.onChange(parseInt(e.target.value) || 1)
-                        }
+                        emptyValue={1}
+                        onValueChange={field.onChange}
                       />
                       <span className='text-muted-foreground text-sm'>
                         {t('times')}

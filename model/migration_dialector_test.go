@@ -1,10 +1,12 @@
 package model
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/SuperMind/supermind/common"
 	"github.com/stretchr/testify/assert"
@@ -83,6 +85,26 @@ func TestMigrationSchemaStability(t *testing.T) {
 			t.Cleanup(func() { _ = sqlDB.Close() })
 			recorder := &migrationSQLRecorder{}
 			db = db.Session(&gorm.Session{Logger: recorder})
+
+			t.Run("setup_without_product_version", func(t *testing.T) {
+				table := fmt.Sprintf("migration_setup_%d", time.Now().UnixNano())
+				type legacySetup struct {
+					Setup
+					Version string `gorm:"type:varchar(50);not null"`
+				}
+				require.NoError(t, db.Table(table).AutoMigrate(&legacySetup{}))
+				t.Cleanup(func() { require.NoError(t, db.Migrator().DropTable(table)) })
+				old := legacySetup{Setup: Setup{InitializedAt: 123}, Version: "old"}
+				require.NoError(t, db.Table(table).Create(&old).Error)
+				for range 2 {
+					require.NoError(t, db.Table(table).AutoMigrate(&Setup{}))
+					require.NoError(t, dropLegacySetupVersion(db, table))
+				}
+				var saved Setup
+				require.NoError(t, db.Table(table).First(&saved, old.ID).Error)
+				assert.Equal(t, old.Setup, saved)
+				require.NoError(t, db.Table(table).Create(&Setup{InitializedAt: 456}).Error)
+			})
 
 			t.Run("identity_and_indexes", func(t *testing.T) {
 				const table = "migration_identity_test"

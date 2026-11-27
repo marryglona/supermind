@@ -31,7 +31,7 @@ func DecodeIconDataURI(icon string) (string, []byte, error) {
 	}
 	mediaType, payload, ok := strings.Cut(strings.TrimPrefix(icon, "data:"), ";base64,")
 	if !strings.HasPrefix(icon, "data:") || !ok || (mediaType != "image/png" && mediaType != "image/svg+xml") {
-		return "", nil, fmt.Errorf("plugin icon must be data:image/png;base64,... or data:image/svg+xml;base64,...")
+		return "", nil, fmt.Errorf("plugin icon must be a base64 data URI with image/png or image/svg+xml media type")
 	}
 	decoded, err := base64.StdEncoding.Strict().DecodeString(payload)
 	if err != nil {

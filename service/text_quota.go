@@ -156,7 +156,7 @@ func calculateTextToolCallSurcharge(ctx *gin.Context, relayInfo *relaycommon.Rel
 	var items []ToolSurchargeItem
 
 	if relayInfo.ResponsesUsageInfo != nil {
-		for name, tool := range relayInfo.ResponsesUsageInfo.BuiltInTools {
+		for name, tool := range relayInfo.BuiltInTools {
 			if tool == nil {
 				continue
 			}

@@ -31,6 +31,8 @@ import { TruncatedCell } from '../core/truncated-cell'
 import { staticDataTableClassNames } from './static-data-table-classnames'
 
 type StaticDataTableBaseProps = {
+  /** Give a wide table a named, keyboard-focusable horizontal scroll region. */
+  scrollLabel?: string
   className?: string
   tableClassName?: string
   containerProps?: Omit<React.ComponentProps<'div'>, 'className' | 'children'>
@@ -77,10 +79,23 @@ export function StaticDataTable<TData = unknown>(
 
   return (
     <div
-      className={cn(staticDataTableClassNames.container, className)}
+      role={props.scrollLabel ? 'region' : undefined}
+      aria-label={props.scrollLabel}
+      tabIndex={props.scrollLabel ? 0 : undefined}
+      className={cn(
+        staticDataTableClassNames.container,
+        props.scrollLabel &&
+          'overflow-x-auto focus-visible:outline-ring focus-visible:-outline-offset-2',
+        className
+      )}
       {...containerProps}
     >
-      <Table className={tableClassName} {...tableProps}>
+      <Table
+        className={tableClassName}
+        aria-label={props.scrollLabel}
+        withContainer={!props.scrollLabel}
+        {...tableProps}
+      >
         {props.columns !== undefined ? (
           <StaticDataTableWithColumns {...props} />
         ) : (
