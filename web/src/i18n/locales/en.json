@@ -3375,6 +3375,7 @@
     "Invalid Uptime Kuma group settings format: {{error}}": "Invalid Uptime Kuma group settings format: {{error}}",
     "Invalid user ID": "Invalid user ID",
     "Invalid vLLM server address": "Invalid vLLM server address",
+    "Invalid value for setting {{key}}": "Invalid value for setting {{key}}",
     "Invalid warning type": "Invalid warning type",
     "Invalid Webhook URL": "Invalid Webhook URL",
     "Invalidate": "Invalidate",

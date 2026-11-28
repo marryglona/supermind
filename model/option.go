@@ -2,6 +2,9 @@ package model
 
 import (
 	"maps"
+	"math"
+	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -216,7 +219,59 @@ func SyncOptions(frequency int) {
 	}
 }
 
+// Options parsed as numbers. updateOptionMap ignores parse errors, so an
+// unusable value would silently become 0 (QuotaPerUnit=0 prices every request
+// at +Inf, a negative one at a negative price). An empty value keeps its old
+// meaning of 0 except for QuotaPerUnit, which must be positive.
+var (
+	nonNegativeNumberOptions = []string{
+		"Price", "USDExchangeRate", "StripeUnitPrice", "WaffoUnitPrice", "WaffoPancakeUnitPrice", "ChannelDisableThreshold",
+	}
+	nonNegativeIntegerOptions = []string{
+		"MinTopUp", "StripeMinTopUp", "WaffoMinTopUp", "WaffoPancakeMinTopUp",
+		"QuotaForNewUser", "QuotaForInviter", "QuotaForInvitee", "QuotaRemindThreshold", "PreConsumedQuota",
+		"ModelRequestRateLimitCount", "ModelRequestRateLimitDurationMinutes", "ModelRequestRateLimitSuccessCount",
+		"RetryTimes", "DataExportInterval",
+	}
+	// Addresses rendered as links or used as callback bases: only http(s).
+	httpAddressOptions = []string{"ServerAddress", "TopUpLink", "PayAddress", "CustomCallbackAddress", "WorkerUrl"}
+)
+
+func validateNumericOrAddressOption(key string, value string) error {
+	if key == "QuotaPerUnit" {
+		number, err := strconv.ParseFloat(value, 64)
+		if err != nil || math.IsNaN(number) || math.IsInf(number, 0) || number <= 0 {
+			return common.NewMessage("Invalid value for setting {{key}}", map[string]any{"key": key})
+		}
+		return nil
+	}
+	if value == "" {
+		return nil
+	}
+	if slices.Contains(nonNegativeNumberOptions, key) {
+		number, err := strconv.ParseFloat(value, 64)
+		if err != nil || math.IsNaN(number) || math.IsInf(number, 0) || number < 0 {
+			return common.NewMessage("Invalid value for setting {{key}}", map[string]any{"key": key})
+		}
+	}
+	if slices.Contains(nonNegativeIntegerOptions, key) {
+		if number, err := strconv.Atoi(value); err != nil || number < 0 {
+			return common.NewMessage("Invalid value for setting {{key}}", map[string]any{"key": key})
+		}
+	}
+	if slices.Contains(httpAddressOptions, key) {
+		parsed, err := url.Parse(value)
+		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+			return common.NewMessage("Invalid value for setting {{key}}", map[string]any{"key": key})
+		}
+	}
+	return nil
+}
+
 func validateOptionValue(key string, value string) error {
+	if err := validateNumericOrAddressOption(key, value); err != nil {
+		return err
+	}
 	if key == "general_setting.show_wallet_referrals" && value != "true" && value != "false" {
 		return common.NewMessage("Invalid parameters")
 	}

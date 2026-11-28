@@ -25,3 +25,36 @@ func TestValidateOptionValueRejectsSystemTaskRetentionBelowOneDay(t *testing.T) 
 	require.NoError(t, validateOptionValue("system_task_setting.retention_days", "1"))
 	require.NoError(t, validateOptionValue("system_task_setting.retention_days", "30"))
 }
+
+func TestValidateOptionValueRejectsUnusableNumbersAndAddresses(t *testing.T) {
+	for _, tc := range []struct{ key, value string }{
+		{"QuotaPerUnit", "0"},
+		{"QuotaPerUnit", "-1"},
+		{"QuotaPerUnit", ""},
+		{"QuotaPerUnit", "Inf"},
+		{"Price", "abc"},
+		{"Price", "-9"},
+		{"USDExchangeRate", "NaN"},
+		{"MinTopUp", "1.5"},
+		{"QuotaForNewUser", "-100"},
+		{"RetryTimes", "many"},
+		{"ServerAddress", "javascript:alert(1)"},
+		{"TopUpLink", "javascript:alert(1)"},
+		{"PayAddress", "ftp://pay.example.com"},
+	} {
+		assert.Error(t, validateOptionValue(tc.key, tc.value), "%s=%q", tc.key, tc.value)
+	}
+	for _, tc := range []struct{ key, value string }{
+		{"QuotaPerUnit", "500000"},
+		{"Price", "7.3"},
+		{"Price", ""},
+		{"MinTopUp", "0"},
+		{"RetryTimes", "2"},
+		{"ChannelDisableThreshold", "5.5"},
+		{"ServerAddress", ""},
+		{"ServerAddress", "https://gateway.example.com"},
+		{"TopUpLink", "http://shop.example.com/buy"},
+	} {
+		assert.NoError(t, validateOptionValue(tc.key, tc.value), "%s=%q", tc.key, tc.value)
+	}
+}
