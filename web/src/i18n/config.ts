@@ -19,6 +19,7 @@ import i18n from 'i18next'
 import LanguageDetector from 'i18next-browser-languagedetector'
 import { initReactI18next } from 'react-i18next'
 
+import { toIntlLocale } from './languages'
 import en from './locales/en.json'
 import ru from './locales/ru.json'
 
@@ -26,6 +27,13 @@ export const resources = {
   en,
   ru,
 } as const
+
+// Screen readers pick pronunciation from <html lang>, so keep it in step with
+// the interface language (index.html starts with "en").
+i18n.on('languageChanged', (language) => {
+  document.documentElement.lang =
+    toIntlLocale(i18n.resolvedLanguage || language) ?? 'en'
+})
 
 i18n
   .use(LanguageDetector)
