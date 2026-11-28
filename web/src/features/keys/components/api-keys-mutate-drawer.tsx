@@ -331,7 +331,8 @@ export function ApiKeysMutateDrawer({
               count: successCount,
             })
           )
-          onOpenChange(false)
+          // Keep the drawer open after a partial batch so the error stays visible.
+          if (successCount === count) onOpenChange(false)
           triggerRefresh()
         }
       }

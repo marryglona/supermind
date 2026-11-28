@@ -423,3 +423,37 @@ describe('API keys mutate drawer user quota query switch', () => {
     expect(createdPayloads[0]?.allow_user_quota_query).toBe(false)
   })
 })
+
+describe('API keys mutate drawer batch names', () => {
+  test('rejects a batch whose suffixed names would exceed the server limit before sending any request', async () => {
+    const createdPayloads: Array<Record<string, unknown>> = []
+    installApiFixtures(createdPayloads)
+    await renderCreateDrawer()
+
+    const name = getControlByLabel('Name')
+    changeInput(name, 'n'.repeat(46))
+    changeInput(getControlByLabel('Quantity'), '3')
+    fireEvent.click(findButton('Save changes', true))
+
+    await waitFor(() => expect(name).toHaveAttribute('aria-invalid', 'true'))
+    expect(document.body.textContent).toContain('Token name is too long')
+    expect(createdPayloads).toHaveLength(0)
+  })
+
+  test('creates the whole batch when every suffixed name fits the server limit', async () => {
+    const createdPayloads: Array<Record<string, unknown>> = []
+    installApiFixtures(createdPayloads)
+    await renderCreateDrawer()
+
+    changeInput(getControlByLabel('Name'), 'n'.repeat(43))
+    changeInput(getControlByLabel('Quantity'), '3')
+    fireEvent.click(findButton('Save changes', true))
+
+    await waitFor(() => expect(createdPayloads).toHaveLength(3))
+    for (const payload of createdPayloads) {
+      expect(
+        new TextEncoder().encode(String(payload.name)).length
+      ).toBeLessThanOrEqual(50)
+    }
+  })
+})

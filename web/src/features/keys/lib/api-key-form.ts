@@ -27,6 +27,9 @@ import type { ApiKey, ApiKeyFormData } from '../types'
 // Form Schema
 // ============================================================================
 
+const API_KEY_NAME_MAX_BYTES = 50
+const API_KEY_BATCH_SUFFIX_BYTES = 7
+
 export function getApiKeyFormSchema(t: TFunction, maxAutoGroups = 5) {
   const autoGroupLimit =
     Number.isInteger(maxAutoGroups) && maxAutoGroups > 0 ? maxAutoGroups : 5
@@ -47,6 +50,21 @@ export function getApiKeyFormSchema(t: TFunction, maxAutoGroups = 5) {
       tokenCount: z.number().int().min(1).optional(),
     })
     .superRefine((data, ctx) => {
+      // The server limits names to 50 bytes; batch keys after the first get a
+      // 7-character "-xxxxxx" suffix.
+      const batchSuffixBytes =
+        (data.tokenCount ?? 1) > 1 ? API_KEY_BATCH_SUFFIX_BYTES : 0
+      if (
+        new TextEncoder().encode(data.name).length + batchSuffixBytes >
+        API_KEY_NAME_MAX_BYTES
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['name'],
+          message: t('Token name is too long'),
+        })
+      }
+
       if (data.group === 'auto') {
         if (
           data.auto_groups_mode === 'custom' &&
