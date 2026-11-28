@@ -884,6 +884,18 @@ func newAuditTestDatabase(t *testing.T, kind, dsn string) (*gorm.DB, string) {
 		if err == nil {
 			_ = connection.Close()
 		}
+		// Drop the per-test database; otherwise repeated runs fill the server's disk.
+		admin, err := gorm.Open(original, &gorm.Config{})
+		if err != nil {
+			t.Logf("drop isolated database %s: %v", name, err)
+			return
+		}
+		if err := admin.Exec("DROP DATABASE " + name).Error; err != nil {
+			t.Logf("drop isolated database %s: %v", name, err)
+		}
+		if adminConnection, err := admin.DB(); err == nil {
+			_ = adminConnection.Close()
+		}
 	})
 	return db, newDSN
 }
