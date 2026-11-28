@@ -22,7 +22,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 
 import { ThemeProvider } from '@/context/theme-provider'
@@ -62,4 +62,37 @@ it('keeps administrator-supplied Markdown and its document heading in a bounded 
     within(article).getByRole('heading', { name: 'Privacy Policy' })
   ).toBeVisible()
   expect(article).toHaveTextContent('Contact the administrator.')
+})
+
+it('places administrator-supplied HTML in the main region below the site header', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({ data: { success: true, data: '' } })
+  const client = new QueryClient()
+  const router = createRouter({
+    routeTree: createRootRoute({
+      component: () => (
+        <LegalDocument
+          title='User Agreement'
+          emptyMessage='No content'
+          queryKey='legal-html-layout'
+          fetchDocument={async () => ({
+            success: true,
+            data: '<h1>Terms</h1><p>Some <b>bold</b> text</p>',
+          })}
+        />
+      ),
+    }),
+    history: createMemoryHistory({ initialEntries: ['/'] }),
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <ThemeProvider>
+        <RouterProvider router={router} />
+      </ThemeProvider>
+    </QueryClientProvider>
+  )
+  const main = await screen.findByRole('main')
+  await waitFor(() => {
+    const host = [...main.querySelectorAll('div')].find((el) => el.shadowRoot)
+    expect(host?.shadowRoot?.textContent).toContain('Some bold text')
+  })
 })

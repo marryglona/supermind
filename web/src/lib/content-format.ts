@@ -25,7 +25,7 @@ export function isHttpUrl(value: string): boolean {
 }
 
 export function isLikelyHtml(value: string): boolean {
-  return /<!doctype html|<html[\s>]|<head[\s>]|<body[\s>]|<style[\s>]|<script[\s>]|<\/?[a-z][\s\S]*>/i.test(
+  return /<!doctype html|<html[\s>]|<head[\s>]|<body[\s>]|<style[\s>]|<script[\s>]|<\/?[a-z][a-z0-9-]*(?:\s[^<>]*)?\/?>/i.test(
     value
   )
 }
