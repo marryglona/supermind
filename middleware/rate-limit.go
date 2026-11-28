@@ -194,6 +194,15 @@ func CriticalRateLimit() func(c *gin.Context) {
 	return defNext
 }
 
+// SessionRefreshRateLimit limits session refresh and logout per IP in a bucket
+// separate from sign-in. It follows the critical rate-limit switch.
+func SessionRefreshRateLimit() func(c *gin.Context) {
+	if common.CriticalRateLimitEnable {
+		return rateLimitFactory(common.SessionRefreshRateLimitNum, common.SessionRefreshRateLimitDuration, "RF")
+	}
+	return defNext
+}
+
 func UserCriticalRateLimit(scope string) func(c *gin.Context) {
 	if !common.CriticalRateLimitEnable {
 		return defNext

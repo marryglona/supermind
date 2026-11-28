@@ -222,6 +222,12 @@ var (
 	CriticalRateLimitNum            = 20
 	CriticalRateLimitDuration int64 = 20 * 60
 
+	// Session refresh and logout run on every page load with a high-entropy
+	// cookie, so they get their own per-IP budget sized to page loads (up to
+	// two calls each) instead of sharing the sign-in brute-force budget.
+	SessionRefreshRateLimitNum            = 240
+	SessionRefreshRateLimitDuration int64 = 180
+
 	UploadRateLimitNum            = 10
 	UploadRateLimitDuration int64 = 60
 
