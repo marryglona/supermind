@@ -158,6 +158,16 @@ func UpdateOption(c *gin.Context) {
 		}
 	}
 	switch option.Key {
+	case "PasswordLoginEnabled":
+		// Without another sign-in method nobody, root included, could sign in
+		// again to turn password login back on.
+		if option.Value == "false" {
+			operator, err := model.GetUserById(c.GetInt("id"), false)
+			if err != nil || !service.HasLinkedOAuthSignIn(operator) {
+				common.ApiErrorT(c, "Password login can be disabled only after another sign-in method is enabled and linked to your account")
+				return
+			}
+		}
 	case "EmailDomainRestrictionEnabled":
 		if option.Value == "true" && len(common.EmailDomainWhitelist) == 0 {
 			common.ApiErrorT(c, "Cannot enable the email domain restriction. Enter the allowed email domains first.")

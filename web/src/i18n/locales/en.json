@@ -4645,6 +4645,7 @@
     "Password copied to clipboard: {{password}}": "Password copied to clipboard: {{password}}",
     "Password has been copied to clipboard": "Password has been copied to clipboard",
     "Password Login": "Password Login",
+    "Password login can be disabled only after another sign-in method is enabled and linked to your account": "Password login can be disabled only after another sign-in method is enabled and linked to your account",
     "Password login has been disabled by administrator": "Password login has been disabled by administrator",
     "Password must be at least 8 characters": "Password must be at least 8 characters",
     "Password must contain between 8 and 128 characters.": "Password must contain between 8 and 128 characters.",

@@ -8,6 +8,7 @@ import (
 
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/model"
+	"github.com/SuperMind/supermind/oauth"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -71,4 +72,36 @@ func TestUpdateOptionRejectsValuesWithoutTextForm(t *testing.T) {
 		require.NoError(t, db.Model(&model.Option{}).Where(&model.Option{Key: "Footer"}).Count(&stored).Error)
 		assert.Zero(t, stored, name)
 	}
+}
+
+func TestUpdateOptionKeepsPasswordLoginUntilOperatorHasAnotherSignIn(t *testing.T) {
+	db := setupManageUserTestDB(t)
+	require.NoError(t, db.AutoMigrate(&model.Option{}))
+	previousMap, previousPasswordLogin := common.OptionMap, common.PasswordLoginEnabled
+	common.OptionMap, common.PasswordLoginEnabled = map[string]string{}, true
+	t.Cleanup(func() { common.OptionMap, common.PasswordLoginEnabled = previousMap, previousPasswordLogin })
+	root := model.User{Username: "root-operator", Role: common.RoleRootUser, Status: common.UserStatusEnabled, AffCode: "root-operator-aff"}
+	require.NoError(t, db.Create(&root).Error)
+
+	response := httptest.NewRecorder()
+	context, _ := gin.CreateTestContext(response)
+	context.Request = httptest.NewRequest(http.MethodPut, "/api/option/", strings.NewReader(`{"key":"PasswordLoginEnabled","value":"false"}`))
+	context.Set("id", root.Id)
+	UpdateOption(context)
+
+	assert.Contains(t, response.Body.String(), `"success":false`)
+	assert.True(t, common.PasswordLoginEnabled, "the only sign-in method must stay enabled")
+
+	// With an enabled provider linked to the operator, password login may go.
+	oauth.Register("password-login-oauth", &enrollmentOAuthProvider{externalID: "linked-root"})
+	t.Cleanup(func() { oauth.Unregister("password-login-oauth") })
+	require.NoError(t, db.Model(&root).Update("telegram_id", "linked-root").Error)
+	response = httptest.NewRecorder()
+	context, _ = gin.CreateTestContext(response)
+	context.Request = httptest.NewRequest(http.MethodPut, "/api/option/", strings.NewReader(`{"key":"PasswordLoginEnabled","value":"false"}`))
+	context.Set("id", root.Id)
+	UpdateOption(context)
+
+	assert.Contains(t, response.Body.String(), `"success":true`)
+	assert.False(t, common.PasswordLoginEnabled)
 }

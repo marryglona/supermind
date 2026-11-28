@@ -412,6 +412,13 @@ func GetVerificationRequirements(identity AuthIdentity, scope string) (*Verifica
 	return requirements, nil
 }
 
+// HasLinkedOAuthSignIn reports whether the user can sign in through an enabled
+// OAuth provider linked to the account.
+func HasLinkedOAuthSignIn(user *model.User) bool {
+	providers, err := verificationOAuthProviders(user)
+	return err == nil && len(providers) > 0
+}
+
 func verificationOAuthProviders(user *model.User) ([]VerificationOAuthProvider, error) {
 	providers := []VerificationOAuthProvider{}
 	for slug, provider := range oauth.GetAllProviders() {

@@ -4645,6 +4645,7 @@
     "Password copied to clipboard: {{password}}": "Пароль скопирован в буфер обмена: {{password}}",
     "Password has been copied to clipboard": "Пароль скопирован в буфер обмена",
     "Password Login": "Вход по паролю",
+    "Password login can be disabled only after another sign-in method is enabled and linked to your account": "Вход по паролю можно отключить, только когда включён и привязан к вашему аккаунту другой способ входа",
     "Password login has been disabled by administrator": "Администратор отключил вход по паролю",
     "Password must be at least 8 characters": "Пароль должен содержать не менее 8 символов",
     "Password must contain between 8 and 128 characters.": "Пароль должен содержать от 8 до 128 символов.",
