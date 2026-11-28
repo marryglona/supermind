@@ -1717,7 +1717,7 @@ func testCatalogNames(t *testing.T, database *gorm.DB) {
 	for name, invalid := range map[string]string{
 		"blank":          " ",
 		"too long":       strings.Repeat("m", 129),
-		"direction swap": "‮evil",
+		"direction swap": "\u202eevil",
 		"control":        "bad\x00name",
 		"line break":     "two\nlines",
 	} {

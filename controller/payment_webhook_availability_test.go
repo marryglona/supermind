@@ -502,10 +502,11 @@ func TestEpayCallbackRejectsPaidAmountThatDiffersFromOrder(t *testing.T) {
 	require.NoError(t, db.Create(&model.TopUp{UserId: user.Id, Amount: 10, Money: 73, TradeNo: "EPAYAMOUNT", PaymentMethod: "alipay", PaymentProvider: model.PaymentProviderEpay, Status: common.TopUpStatusPending, CreateTime: time.Now().Unix()}).Error)
 	require.NoError(t, db.Create(&model.SubscriptionOrder{UserId: user.Id, PlanId: 1, Money: 73, TradeNo: "EPAYSUBAMOUNT", PaymentMethod: "alipay", PaymentProvider: model.PaymentProviderEpay, Status: common.TopUpStatusPending, CreateTime: time.Now().Unix()}).Error)
 	notify := func(handler gin.HandlerFunc, path, tradeNo, money string) string {
-		params := epay.GenerateParams(map[string]string{
+		params, err := epay.GenerateParamsWithError(map[string]string{
 			"pid": "epay_id", "type": "alipay", "money": money, "name": "item",
 			"out_trade_no": tradeNo, "trade_no": "gateway-" + tradeNo, "trade_status": epay.StatusTradeSuccess,
 		}, "test-key")
+		require.NoError(t, err)
 		query := url.Values{}
 		for key, value := range params {
 			query.Set(key, value)
