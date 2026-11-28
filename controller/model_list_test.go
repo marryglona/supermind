@@ -619,3 +619,33 @@ func TestSetupLoginDoesNotTouchPasswordWhenPasswordFieldOmitted(t *testing.T) {
 	require.NoError(t, db.First(&stored, user.Id).Error)
 	assert.Equal(t, hashedPassword, stored.Password)
 }
+
+func TestRetrieveModelUsesTheModelsListedForTheKey(t *testing.T) {
+	withSelfUseModeEnabled(t)
+	db := setupModelListControllerTestDB(t)
+	require.NoError(t, db.Create(&model.Ability{Group: "default", Model: "zz-custom-model", ChannelId: 1, Enabled: true}).Error)
+	retrieve := func(modelType int, modelID string) *httptest.ResponseRecorder {
+		recorder := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(recorder)
+		ctx.Request = httptest.NewRequest(http.MethodGet, "/v1/models/"+modelID, nil)
+		ctx.Params = gin.Params{{Key: "model", Value: modelID}}
+		common.SetContextKey(ctx, constant.ContextKeyUserGroup, "default")
+		RetrieveModel(ctx, modelType)
+		return recorder
+	}
+
+	found := retrieve(constant.ChannelTypeOpenAI, "zz-custom-model")
+	require.Equal(t, http.StatusOK, found.Code)
+	var openAIModel dto.OpenAIModels
+	require.NoError(t, common.Unmarshal(found.Body.Bytes(), &openAIModel))
+	assert.Equal(t, "zz-custom-model", openAIModel.Id)
+	assert.Equal(t, "model", openAIModel.Object)
+
+	missing := retrieve(constant.ChannelTypeOpenAI, "zz-missing-model")
+	assert.Equal(t, http.StatusNotFound, missing.Code)
+	assert.JSONEq(t, `{"error":{"message":"The model 'zz-missing-model' does not exist","type":"invalid_request_error","param":"model","code":"model_not_found"}}`, missing.Body.String())
+
+	anthropicMissing := retrieve(constant.ChannelTypeAnthropic, "zz-missing-model")
+	assert.Equal(t, http.StatusNotFound, anthropicMissing.Code)
+	assert.JSONEq(t, `{"type":"error","error":{"type":"not_found_error","message":"The model 'zz-missing-model' does not exist"}}`, anthropicMissing.Body.String())
+}
