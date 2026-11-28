@@ -96,26 +96,28 @@ export const ModelPerfBadge = memo(function ModelPerfBadge(
               {hasSuccessRate ? `${successRate.toFixed(2)}%` : '—'}
             </span>
           </dt>
-          <dd
-            role='img'
-            aria-label={statusLabel}
-            title={statusLabel}
-            className='mt-1 flex h-3 w-24 items-center gap-px'
-          >
-            {statusSamples.length > 0 ? (
-              statusSamples.map((sample) => (
-                <span
-                  key={sample.ts}
-                  aria-hidden
-                  className={cn(
-                    'h-full w-[3px] shrink-0 rounded-xs',
-                    getSuccessRateDotClass(sample.success_rate)
-                  )}
-                />
-              ))
-            ) : (
-              <span className='text-muted-foreground'>—</span>
-            )}
+          <dd className='mt-1'>
+            <span
+              role='img'
+              aria-label={statusLabel}
+              title={statusLabel}
+              className='flex h-3 w-24 items-center gap-px'
+            >
+              {statusSamples.length > 0 ? (
+                statusSamples.map((sample) => (
+                  <span
+                    key={sample.ts}
+                    aria-hidden
+                    className={cn(
+                      'h-full w-[3px] shrink-0 rounded-xs',
+                      getSuccessRateDotClass(sample.success_rate)
+                    )}
+                  />
+                ))
+              ) : (
+                <span className='text-muted-foreground'>—</span>
+              )}
+            </span>
           </dd>
         </div>
         <div title={t('Average latency')} className='shrink-0'>
