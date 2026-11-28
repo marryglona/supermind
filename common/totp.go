@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/pquerna/otp"
 	"github.com/pquerna/otp/totp"
@@ -43,6 +44,25 @@ func ValidateTOTPCode(secret, code string) bool {
 
 	// Verify the code.
 	return totp.Validate(cleanCode, secret)
+}
+
+// MatchTOTPCode returns the time step whose code matches, accepting the same
+// one-step clock skew as ValidateTOTPCode. Callers use the step to reject a
+// code that was already consumed.
+func MatchTOTPCode(secret, code string, now time.Time) (int64, bool) {
+	cleanCode := strings.ReplaceAll(code, " ", "")
+	if len(cleanCode) != 6 {
+		return 0, false
+	}
+	opts := totp.ValidateOpts{Period: 30, Skew: 0, Digits: otp.DigitsSix, Algorithm: otp.AlgorithmSHA1}
+	current := now.Unix() / 30
+	for _, step := range []int64{current - 1, current, current + 1} {
+		valid, err := totp.ValidateCustom(cleanCode, secret, time.Unix(step*30, 0), opts)
+		if err == nil && valid {
+			return step, true
+		}
+	}
+	return 0, false
 }
 
 // GenerateBackupCodes generates recovery codes.

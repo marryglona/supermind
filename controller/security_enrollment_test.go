@@ -1157,6 +1157,22 @@ func TestSecurityEnrollmentTwoFAFailureAccountingAndStorageErrors(t *testing.T) 
 	require.NoError(t, model.DB.Callback().Update().Remove("security_usage_failure"))
 }
 
+func TestSecurityEnrollmentTwoFATOTPCodeIsSingleUse(t *testing.T) {
+	user, _ := setupSecurityEnrollmentTest(t)
+	require.NoError(t, model.DB.Create(&model.TwoFA{UserId: user.Id, Secret: "JBSWY3DPEHPK3PXP", IsEnabled: true}).Error)
+	code, err := totp.GenerateCode("JBSWY3DPEHPK3PXP", time.Now())
+	require.NoError(t, err)
+
+	first, err := model.GetTwoFAByUserId(user.Id)
+	require.NoError(t, err)
+	require.NoError(t, service.VerifyTwoFactorCode(first, code))
+
+	replay, err := model.GetTwoFAByUserId(user.Id)
+	require.NoError(t, err)
+	assert.ErrorIs(t, service.VerifyTwoFactorCode(replay, code), service.ErrVerificationFailed)
+	assert.ErrorIs(t, service.VerifyTwoFactorCode(first, code), service.ErrVerificationFailed, "a stale record must not bypass the used-code check")
+}
+
 func TestSecurityEnrollmentDatabaseErrorsAreNotReturned(t *testing.T) {
 	for _, test := range []struct {
 		name, method, path, body, table string

@@ -117,10 +117,21 @@ func VerifyLoginCode(token, code, ip, userAgent string) (*AuthBundle, error) {
 	if err != nil {
 		return nil, err
 	}
+	var previousCounter int64
+	if twoFA != nil {
+		previousCounter = twoFA.LastTOTPCounter
+	}
 	if err := VerifyTwoFactorCode(twoFA, code); err != nil {
 		return nil, err
 	}
-	return CompleteLoginVerification(token, verification, VerificationMethodTwoFA, ip, userAgent)
+	bundle, err := CompleteLoginVerification(token, verification, VerificationMethodTwoFA, ip, userAgent)
+	if err != nil && twoFA.LastTOTPCounter != previousCounter {
+		// No session was issued, so the code did not authenticate anyone yet.
+		if releaseErr := twoFA.ReleaseTOTPCounter(previousCounter); releaseErr != nil {
+			common.SysError(common.LogText("failed to release TOTP step after login failure: %s", releaseErr.Error()))
+		}
+	}
+	return bundle, err
 }
 
 // CompleteLoginVerification must only run after a concrete factor ceremony.

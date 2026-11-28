@@ -12,16 +12,18 @@ import (
 
 // TwoFA stores a user's two-factor authentication settings.
 type TwoFA struct {
-	Id             int            `json:"id" gorm:"primaryKey"`
-	UserId         int            `json:"user_id" gorm:"unique;not null;index"`
-	Secret         string         `json:"-" gorm:"type:varchar(255);not null"` // TOTP secret; never exposed to the frontend.
-	IsEnabled      bool           `json:"is_enabled"`
-	FailedAttempts int            `json:"failed_attempts" gorm:"default:0"`
-	LockedUntil    *time.Time     `json:"locked_until,omitempty"`
-	LastUsedAt     *time.Time     `json:"last_used_at,omitempty"`
-	CreatedAt      time.Time      `json:"created_at"`
-	UpdatedAt      time.Time      `json:"updated_at"`
-	DeletedAt      gorm.DeletedAt `json:"-" gorm:"index"`
+	Id             int        `json:"id" gorm:"primaryKey"`
+	UserId         int        `json:"user_id" gorm:"unique;not null;index"`
+	Secret         string     `json:"-" gorm:"type:varchar(255);not null"` // TOTP secret; never exposed to the frontend.
+	IsEnabled      bool       `json:"is_enabled"`
+	FailedAttempts int        `json:"failed_attempts" gorm:"default:0"`
+	LockedUntil    *time.Time `json:"locked_until,omitempty"`
+	LastUsedAt     *time.Time `json:"last_used_at,omitempty"`
+	// LastTOTPCounter is the latest consumed TOTP time step; codes at or before it are replays.
+	LastTOTPCounter int64          `json:"-" gorm:"not null;default:0"`
+	CreatedAt       time.Time      `json:"created_at"`
+	UpdatedAt       time.Time      `json:"updated_at"`
+	DeletedAt       gorm.DeletedAt `json:"-" gorm:"index"`
 }
 
 // TwoFABackupCode tracks backup codes and their use.
@@ -271,8 +273,14 @@ func (t *TwoFA) ValidateTOTPAndUpdateUsage(code string) (bool, error) {
 		return false, fmt.Errorf("the account is locked, retry after %v", t.LockedUntil.Format("2006-01-02 15:04:05"))
 	}
 
+	if t.Id == 0 {
+		return false, errors.New("2FA record ID is empty")
+	}
+
 	// Verify the TOTP code.
-	if !common.ValidateTOTPCode(t.Secret, code) {
+	now := time.Now()
+	counter, matched := common.MatchTOTPCode(t.Secret, code, now)
+	if !matched {
 		// Record the failed attempt.
 		if err := t.IncrementFailedAttempts(); err != nil {
 			return false, err
@@ -280,17 +288,41 @@ func (t *TwoFA) ValidateTOTPAndUpdateUsage(code string) (bool, error) {
 		return false, nil
 	}
 
-	// On success, clear failed attempts and update the last-used time.
-	now := time.Now()
+	// Consume the code's time step atomically so a code is accepted only once,
+	// even when the same code is submitted concurrently.
+	result := DB.Model(&TwoFA{}).
+		Where("id = ? AND last_totp_counter < ?", t.Id, counter).
+		Updates(map[string]any{
+			"failed_attempts":   0,
+			"locked_until":      nil,
+			"last_used_at":      now,
+			"last_totp_counter": counter,
+		})
+	if result.Error != nil {
+		return false, result.Error
+	}
+	if result.RowsAffected == 0 {
+		// The code was already used: treat the replay as a failed attempt.
+		if err := t.IncrementFailedAttempts(); err != nil {
+			return false, err
+		}
+		return false, nil
+	}
+
 	t.FailedAttempts = 0
 	t.LockedUntil = nil
 	t.LastUsedAt = &now
-
-	if err := t.updateUsageState(); err != nil {
-		return false, err
-	}
-
+	t.LastTOTPCounter = counter
 	return true, nil
+}
+
+// ReleaseTOTPCounter gives back the TOTP step consumed by this record when the
+// sign-in it was meant to authorize did not complete, so the code can be retried.
+// The compare-and-set leaves any later consumption untouched.
+func (t *TwoFA) ReleaseTOTPCounter(previous int64) error {
+	return DB.Model(&TwoFA{}).
+		Where("id = ? AND last_totp_counter = ?", t.Id, t.LastTOTPCounter).
+		Update("last_totp_counter", previous).Error
 }
 
 // ValidateBackupCodeAndUpdateUsage verifies a backup code and records the attempt.
