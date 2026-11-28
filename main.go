@@ -239,7 +239,7 @@ func main() {
 
 	srv := &http.Server{
 		Addr:              net.JoinHostPort(host, port),
-		Handler:           server,
+		Handler:           router.CollectionPathHandler(server),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 	}
