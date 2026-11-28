@@ -33,7 +33,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
 
-import { listMarketplaceSources, listTaskPlugins } from '../api'
+import { listMarketplaceSources, type listTaskPlugins } from '../api'
 import {
   deriveInstallState,
   fetchMarketplaceIndex,
@@ -47,6 +47,7 @@ import {
   type PluginKind,
 } from '../lib/plugin-kinds'
 import { resolvePluginParts } from '../lib/plugin-parts'
+import { taskPluginsQueryOptions } from '../lib/plugins-query'
 import type {
   MarketplaceIndex,
   MarketplacePlugin,
@@ -90,10 +91,7 @@ export function MarketplacePanel(props: MarketplacePanelProps) {
     queryKey: ['task-plugin-marketplace-sources'],
     queryFn: listMarketplaceSources,
   })
-  const installedQuery = useQuery({
-    queryKey: ['task-plugins'],
-    queryFn: listTaskPlugins,
-  })
+  const installedQuery = useQuery(taskPluginsQueryOptions)
   const sources = sourcesQuery.data ?? []
   // The code lookup searches the built-in lists only.
   const officialSources = sources.filter(

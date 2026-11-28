@@ -227,8 +227,6 @@ export function VendorLinkedModels({
           table={table}
           columns={columns}
           isLoading={query.isLoading}
-          isError={query.isError}
-          onRetry={() => void query.refetch()}
           isFetching={query.isFetching}
           paginationInFooter={false}
           emptyTitle={t('No linked models')}

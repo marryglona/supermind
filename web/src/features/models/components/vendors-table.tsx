@@ -259,8 +259,6 @@ export function VendorsTable() {
         table={table}
         columns={columns}
         isLoading={query.isLoading}
-        isError={query.isError}
-        onRetry={() => void query.refetch()}
         isFetching={query.isFetching}
         emptyTitle={t('No vendors found')}
         emptyDescription={t('Add a vendor or adjust your search.')}

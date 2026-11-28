@@ -36,17 +36,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { NodeSyncIndicator } from '@/features/system-info/components/node-sync-indicator'
 import { handleServerError } from '@/lib/handle-server-error'
 
-import {
-  getTaskPluginEnabledOption,
-  listTaskPlugins,
-  setTaskPluginEnabledOption,
-} from './api'
+import { getTaskPluginEnabledOption, setTaskPluginEnabledOption } from './api'
 import { MarketplacePanel } from './components/marketplace-panel'
 import { PluginDetailSheet } from './components/plugin-detail-sheet'
 import { PluginsTable } from './components/plugins-table'
 import { UploadDialog } from './components/upload-dialog'
 import type { PluginKind } from './lib/plugin-kinds'
 import { localizedPluginName } from './lib/plugin-name'
+import { taskPluginsQueryOptions } from './lib/plugins-query'
 import type { TaskPluginListItem } from './types'
 
 const route = getRouteApi('/_authenticated/task-plugins/')
@@ -65,10 +62,7 @@ export function TaskPlugins() {
     queryKey: ['task-plugin-enabled'],
     queryFn: getTaskPluginEnabledOption,
   })
-  const pluginsQuery = useQuery({
-    queryKey: ['task-plugins'],
-    queryFn: listTaskPlugins,
-  })
+  const pluginsQuery = useQuery(taskPluginsQueryOptions)
   const enabledMutation = useMutation({
     mutationFn: setTaskPluginEnabledOption,
     onSuccess: (_, enabled) => {

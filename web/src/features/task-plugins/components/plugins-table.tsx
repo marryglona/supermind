@@ -40,7 +40,6 @@ import { resolveLocalizedText } from '@/lib/localized-text'
 import {
   deleteTaskPluginVersion,
   listMarketplaceSources,
-  listTaskPlugins,
   setTaskPluginStatus,
   TaskPluginUsageError,
 } from '../api'
@@ -59,6 +58,7 @@ import {
 } from '../lib/plugin-kinds'
 import { localizedPluginName } from '../lib/plugin-name'
 import { resolvePluginParts } from '../lib/plugin-parts'
+import { taskPluginsQueryOptions } from '../lib/plugins-query'
 import type { TaskPluginListItem, TaskPluginUsage } from '../types'
 import { PluginCard } from './plugin-card'
 import { PluginIcon } from './plugin-icon'
@@ -94,14 +94,7 @@ export function PluginsTable(props: PluginsTableProps) {
     plugin: TaskPluginListItem
     enabled: boolean
   } | null>(null)
-  const pluginsQuery = useQuery({
-    // The table shows a failed load with a Retry action; keep the console
-    // layout instead of switching to the full-page 500 screen.
-    retry: 1,
-    meta: { redirectOn500: false },
-    queryKey: ['task-plugins'],
-    queryFn: listTaskPlugins,
-  })
+  const pluginsQuery = useQuery(taskPluginsQueryOptions)
   // Installed code is checked against the community takedown list only when
   // the community source is in use and something was uploaded.
   const hasUploaded = (pluginsQuery.data ?? []).some(
