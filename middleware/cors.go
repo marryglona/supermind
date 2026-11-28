@@ -7,8 +7,9 @@ import (
 
 func CORS() gin.HandlerFunc {
 	config := cors.DefaultConfig()
+	// Clients authenticate with bearer tokens. The Fetch standard forbids
+	// credentials with a wildcard origin, so none are advertised.
 	config.AllowAllOrigins = true
-	config.AllowCredentials = true
 	config.AllowMethods = []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"}
 	config.AllowHeaders = []string{"*"}
 	return cors.New(config)
