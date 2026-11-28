@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"sort"
 	"strconv"
-	"strings"
 
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/model"
@@ -110,10 +109,12 @@ func CreateModelMeta(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	if m.ModelName == "" {
-		common.ApiErrorT(c, "Model name cannot be empty")
+	name, err := common.NormalizeCatalogName(m.ModelName)
+	if err != nil {
+		common.ApiError(c, err)
 		return
 	}
+	m.ModelName = name
 	if err := model.ValidateMetadataValues(model.MetadataValues{Endpoints: m.Endpoints, Status: m.Status, NameRule: m.NameRule}); err != nil {
 		common.ApiError(c, err)
 		return
@@ -162,10 +163,12 @@ func UpdateModelMeta(c *gin.Context) {
 		}
 		model.BumpSyncTopic(model.SyncTopicModels)
 	} else {
-		if strings.TrimSpace(m.ModelName) == "" {
-			common.ApiErrorT(c, "Model name cannot be empty")
+		name, err := common.NormalizeCatalogName(m.ModelName)
+		if err != nil {
+			common.ApiError(c, err)
 			return
 		}
+		m.ModelName = name
 		if err := model.ValidateMetadataValues(model.MetadataValues{Endpoints: m.Endpoints, Status: m.Status, NameRule: m.NameRule}); err != nil {
 			common.ApiError(c, err)
 			return

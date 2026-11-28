@@ -146,6 +146,12 @@ func AdminCreateSubscriptionPlan(c *gin.Context) {
 		common.ApiErrorT(c, "Subscription plan title cannot be empty")
 		return
 	}
+	title, err := common.NormalizeCatalogName(req.Plan.Title)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	req.Plan.Title = title
 	if req.Plan.PriceAmount < 0 {
 		common.ApiErrorT(c, "Price cannot be negative")
 		return
@@ -198,7 +204,7 @@ func AdminCreateSubscriptionPlan(c *gin.Context) {
 		return
 	}
 	enabled := req.Plan.Enabled
-	err := model.DB.Transaction(func(tx *gorm.DB) error {
+	err = model.DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(&req.Plan).Error; err != nil || enabled {
 			return err
 		}
@@ -229,6 +235,12 @@ func AdminUpdateSubscriptionPlan(c *gin.Context) {
 		common.ApiErrorT(c, "Subscription plan title cannot be empty")
 		return
 	}
+	title, err := common.NormalizeCatalogName(req.Plan.Title)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	req.Plan.Title = title
 	if req.Plan.PriceAmount < 0 {
 		common.ApiErrorT(c, "Price cannot be negative")
 		return
@@ -276,7 +288,7 @@ func AdminUpdateSubscriptionPlan(c *gin.Context) {
 		return
 	}
 
-	err := model.DB.Transaction(func(tx *gorm.DB) error {
+	err = model.DB.Transaction(func(tx *gorm.DB) error {
 		// update plan (allow zero values updates with map)
 		updateMap := map[string]any{
 			"title":                      req.Plan.Title,

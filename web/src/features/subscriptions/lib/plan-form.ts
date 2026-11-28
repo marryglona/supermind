@@ -24,7 +24,11 @@ import type { SubscriptionPlan, PlanPayload } from '../types'
 
 export function getPlanFormSchema(t: TFunction) {
   return z.object({
-    title: z.string().min(1, t('Please enter plan title')),
+    title: z
+      .string()
+      .trim()
+      .min(1, t('Please enter plan title'))
+      .max(128, t('Enter at most 128 characters')),
     subtitle: z.string().optional(),
     price_amount: z.coerce.number().min(0, t('Please enter amount')),
     duration_unit: z.enum(['year', 'month', 'day', 'hour', 'custom']),

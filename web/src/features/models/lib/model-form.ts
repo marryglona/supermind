@@ -29,7 +29,12 @@ import { parseModelTags as parseTagsFromUtils } from './model-utils'
  */
 export const modelFormSchema = z.object({
   id: z.number().optional(),
-  model_name: z.string().min(1, 'Model name is required'),
+  // Matches the server's catalog name rule (trimmed, at most 128 characters).
+  model_name: z
+    .string()
+    .trim()
+    .min(1, 'Model name is required')
+    .max(128, 'Enter at most 128 characters'),
   description: z.string().default(''),
   icon: z.string().default(''),
   tags: z.array(z.string()).default([]),

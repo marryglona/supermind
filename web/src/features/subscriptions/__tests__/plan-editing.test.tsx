@@ -76,3 +76,15 @@ test.each([
     )
   }
 )
+
+test('rejects blank and overlong plan titles before saving, as the server does', async () => {
+  const { getPlanFormSchema } = await import('../lib/plan-form')
+  const schema = getPlanFormSchema(((key: string) => key) as never)
+  const valid = { ...PLAN_FORM_DEFAULTS, title: 'Pro', duration_value: 1 }
+
+  expect(schema.safeParse({ ...valid, title: '   ' }).success).toBe(false)
+  expect(schema.safeParse({ ...valid, title: 'p'.repeat(129) }).success).toBe(
+    false
+  )
+  expect(schema.safeParse(valid).success).toBe(true)
+})

@@ -1696,3 +1696,55 @@ export function parseTaskResult(){return {};}
 		})
 	}
 }
+
+func TestCatalogNamesAreTrimmedBoundedAndFreeOfHiddenCharacters(t *testing.T) {
+	for _, dialect := range []struct{ kind, env string }{{"sqlite", ""}, {"mysql", "TEST_MYSQL_DSN"}, {"postgres", "TEST_POSTGRES_DSN"}} {
+		t.Run(dialect.kind, func(t *testing.T) {
+			if dialect.env != "" && os.Getenv(dialect.env) == "" {
+				t.Skip("set " + dialect.env + " to run this database")
+			}
+			testCatalogNames(t, modelManagementDB(t, dialect.kind, os.Getenv(dialect.env)))
+		})
+	}
+}
+
+func testCatalogNames(t *testing.T, database *gorm.DB) {
+	require.NoError(t, database.AutoMigrate(&model.SubscriptionPlan{}))
+	type response struct {
+		Success bool   `json:"success"`
+		Message string `json:"message"`
+	}
+	for name, invalid := range map[string]string{
+		"blank":          " ",
+		"too long":       strings.Repeat("m", 129),
+		"direction swap": "‮evil",
+		"control":        "bad\x00name",
+		"line break":     "two\nlines",
+	} {
+		var modelResult, planResult response
+		modelManagementRequest(t, CreateModelMeta, http.MethodPost, "/api/models/", map[string]any{"model_name": invalid}, &modelResult)
+		modelManagementRequest(t, AdminCreateSubscriptionPlan, http.MethodPost, "/api/subscription/admin/plans", map[string]any{"plan": map[string]any{"title": invalid, "price_amount": 1, "duration_unit": "month", "duration_value": 1}}, &planResult)
+		assert.False(t, modelResult.Success, "model %s", name)
+		assert.False(t, planResult.Success, "plan %s", name)
+	}
+	var count int64
+	require.NoError(t, database.Model(&model.Model{}).Count(&count).Error)
+	assert.Zero(t, count)
+	require.NoError(t, database.Model(&model.SubscriptionPlan{}).Count(&count).Error)
+	assert.Zero(t, count)
+
+	var created response
+	modelManagementRequest(t, CreateModelMeta, http.MethodPost, "/api/models/", map[string]any{"model_name": "  gpt-catalog  "}, &created)
+	require.True(t, created.Success, created.Message)
+	var stored model.Model
+	require.NoError(t, database.First(&stored).Error)
+	assert.Equal(t, "gpt-catalog", stored.ModelName)
+
+	// The longest accepted name fits the column on every database.
+	longest := strings.Repeat("ж", common.CatalogNameMaxLength)
+	modelManagementRequest(t, CreateModelMeta, http.MethodPost, "/api/models/", map[string]any{"model_name": longest}, &created)
+	require.True(t, created.Success, created.Message)
+	var storedLongest model.Model
+	require.NoError(t, database.Where("model_name = ?", longest).First(&storedLongest).Error)
+	assert.Equal(t, longest, storedLongest.ModelName)
+}

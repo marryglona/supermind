@@ -663,3 +663,18 @@ describe('metadata editing', () => {
     client.clear()
   })
 })
+
+it('rejects blank and overlong model names before saving, as the server does', async () => {
+  const { modelFormSchema } = await import('../lib/model-form')
+  const base = modelFormSchema.parse({ model_name: 'gpt', vendor_id: 0 })
+
+  expect(
+    modelFormSchema.safeParse({ ...base, model_name: '   ' }).success
+  ).toBe(false)
+  expect(
+    modelFormSchema.safeParse({ ...base, model_name: 'm'.repeat(129) }).success
+  ).toBe(false)
+  expect(
+    modelFormSchema.parse({ ...base, model_name: '  gpt  ' }).model_name
+  ).toBe('gpt')
+})
