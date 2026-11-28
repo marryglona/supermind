@@ -80,6 +80,10 @@ export function VendorsTable() {
     page_size: state.pagination.pageSize,
   }
   const query = useQuery({
+    // The table shows a failed load with a Retry action; keep the console
+    // layout instead of switching to the full-page 500 screen.
+    retry: 1,
+    meta: { redirectOn500: false },
     queryKey: vendorsQueryKeys.list(params),
     queryFn: async () => {
       const response = await searchVendors(params)
@@ -255,6 +259,8 @@ export function VendorsTable() {
         table={table}
         columns={columns}
         isLoading={query.isLoading}
+        isError={query.isError}
+        onRetry={() => void query.refetch()}
         isFetching={query.isFetching}
         emptyTitle={t('No vendors found')}
         emptyDescription={t('Add a vendor or adjust your search.')}

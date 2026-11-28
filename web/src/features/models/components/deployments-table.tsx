@@ -115,7 +115,11 @@ export function DeploymentsTable() {
   const [deleteTarget, setDeleteTarget] = useState<Deployment | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
 
-  const { data, isLoading, isFetching } = useQuery({
+  const { data, isLoading, isFetching, isError, refetch } = useQuery({
+    // The table shows a failed load with a Retry action; keep the console
+    // layout instead of switching to the full-page 500 screen.
+    retry: 1,
+    meta: { redirectOn500: false },
     queryKey: deploymentsQueryKeys.list({
       keyword,
       status: activeStatus,
@@ -226,6 +230,8 @@ export function DeploymentsTable() {
         table={table}
         columns={columns}
         isLoading={isLoading}
+        isError={isError}
+        onRetry={() => void refetch()}
         isFetching={isFetching}
         emptyTitle={t('No Deployments Found')}
         emptyDescription={t(

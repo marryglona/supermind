@@ -232,7 +232,11 @@ export function ChannelsTable() {
 
   // Fetch channels data
   // eslint-disable-next-line @tanstack/query/exhaustive-deps
-  const { data, isLoading, isFetching, refetch } = useQuery({
+  const { data, isLoading, isFetching, isError, refetch } = useQuery({
+    // The table shows a failed load with a Retry action; keep the console
+    // layout instead of switching to the full-page 500 screen.
+    retry: 1,
+    meta: { redirectOn500: false },
     queryKey: channelsQueryKeys.list({
       keyword: globalFilter,
       model: modelFilter,
@@ -527,6 +531,8 @@ export function ChannelsTable() {
           table={table}
           columns={columns}
           isLoading={isLoading}
+          isError={isError}
+          onRetry={() => void refetch()}
           isFetching={isFetching}
           emptyTitle={t('No Channels Found')}
           emptyDescription={t(

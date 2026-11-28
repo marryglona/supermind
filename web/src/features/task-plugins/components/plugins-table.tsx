@@ -95,6 +95,10 @@ export function PluginsTable(props: PluginsTableProps) {
     enabled: boolean
   } | null>(null)
   const pluginsQuery = useQuery({
+    // The table shows a failed load with a Retry action; keep the console
+    // layout instead of switching to the full-page 500 screen.
+    retry: 1,
+    meta: { redirectOn500: false },
     queryKey: ['task-plugins'],
     queryFn: listTaskPlugins,
   })
@@ -446,6 +450,8 @@ export function PluginsTable(props: PluginsTableProps) {
         table={table}
         columns={columns}
         isLoading={pluginsQuery.isLoading}
+        isError={pluginsQuery.isError}
+        onRetry={() => void pluginsQuery.refetch()}
         isFetching={pluginsQuery.isFetching}
         emptyTitle={t('No plugins of this kind')}
         emptyDescription={t('Upload a JavaScript plugin.')}

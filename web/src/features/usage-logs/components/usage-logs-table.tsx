@@ -159,7 +159,11 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
     ],
   })
 
-  const { data, isLoading, isFetching } = useQuery({
+  const { data, isLoading, isFetching, isError, refetch } = useQuery({
+    // The table shows a failed load with a Retry action; keep the console
+    // layout instead of switching to the full-page 500 screen.
+    retry: 1,
+    meta: { redirectOn500: false },
     queryKey: [
       'logs',
       logCategory,
@@ -232,6 +236,8 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
       compactPagination={isMobile && isCommon}
       columns={columns as ColumnDef<Record<string, unknown>>[]}
       isLoading={isLoadingData}
+      isError={isError}
+      onRetry={() => void refetch()}
       isFetching={isFetching}
       emptyTitle={t('No Logs Found')}
       emptyDescription={t(

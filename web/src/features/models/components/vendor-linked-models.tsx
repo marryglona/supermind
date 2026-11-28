@@ -59,6 +59,10 @@ export function VendorLinkedModels({
     page_size: pagination.pageSize,
   }
   const query = useQuery({
+    // The table shows a failed load with a Retry action; keep the console
+    // layout instead of switching to the full-page 500 screen.
+    retry: 1,
+    meta: { redirectOn500: false },
     queryKey: modelsQueryKeys.list(params),
     queryFn: async () => {
       const response = await searchModels(params)
@@ -223,6 +227,8 @@ export function VendorLinkedModels({
           table={table}
           columns={columns}
           isLoading={query.isLoading}
+          isError={query.isError}
+          onRetry={() => void query.refetch()}
           isFetching={query.isFetching}
           paginationInFooter={false}
           emptyTitle={t('No linked models')}
