@@ -94,9 +94,14 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
   }
 
   const systemInfoSchemaWithI18n = z.object({
-    SystemName: z.string().min(1, {
-      error: () => t('System name is required'),
-    }),
+    SystemName: z
+      .string()
+      .min(1, {
+        error: () => t('System name is required'),
+      })
+      .max(64, {
+        error: () => t('Enter at most {{count}} characters', { count: 64 }),
+      }),
     ServerAddress: z.string().optional(),
     TaskPublicAddress: z.string().refine(isValidTaskPublicAddress, {
       error: () =>

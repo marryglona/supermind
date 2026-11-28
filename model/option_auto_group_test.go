@@ -1,6 +1,7 @@
 package model
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -57,4 +58,11 @@ func TestValidateOptionValueRejectsUnusableNumbersAndAddresses(t *testing.T) {
 	} {
 		assert.NoError(t, validateOptionValue(tc.key, tc.value), "%s=%q", tc.key, tc.value)
 	}
+}
+
+func TestValidateOptionValueBoundsSystemName(t *testing.T) {
+	assert.Error(t, validateOptionValue("SystemName", strings.Repeat("Ж", 65)))
+	assert.Error(t, validateOptionValue("SystemName", "Super\nMind"))
+	assert.NoError(t, validateOptionValue("SystemName", strings.Repeat("Ж", 64)))
+	assert.NoError(t, validateOptionValue("SystemName", "SuperMind"))
 }

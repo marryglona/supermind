@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/constant"
@@ -237,6 +239,8 @@ var (
 	httpAddressOptions = []string{"ServerAddress", "TopUpLink", "PayAddress", "CustomCallbackAddress", "WorkerUrl"}
 )
 
+const systemNameMaxLength = 64
+
 func validateNumericOrAddressOption(key string, value string) error {
 	if key == "QuotaPerUnit" {
 		number, err := strconv.ParseFloat(value, 64)
@@ -271,6 +275,15 @@ func validateNumericOrAddressOption(key string, value string) error {
 func validateOptionValue(key string, value string) error {
 	if err := validateNumericOrAddressOption(key, value); err != nil {
 		return err
+	}
+	// The system name is shown in every page title, header and email subject.
+	if key == "SystemName" {
+		if utf8.RuneCountInString(value) > systemNameMaxLength {
+			return common.NewMessage("Enter at most {{count}} characters", map[string]any{"count": systemNameMaxLength})
+		}
+		if strings.IndexFunc(value, unicode.IsControl) >= 0 {
+			return common.NewMessage("Names cannot contain control or text-direction characters")
+		}
 	}
 	if key == "general_setting.show_wallet_referrals" && value != "true" && value != "false" {
 		return common.NewMessage("Invalid parameters")
