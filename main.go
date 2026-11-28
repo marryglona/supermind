@@ -220,6 +220,7 @@ func main() {
 		return
 	}
 	server.Use(middleware.PanicRecover())
+	server.Use(middleware.SecurityHeaders())
 	server.Use(middleware.RequestId())
 	server.Use(middleware.I18n())
 	middleware.SetUpLogger(server)
