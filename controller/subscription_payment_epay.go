@@ -162,6 +162,11 @@ func SubscriptionEpayNotify(c *gin.Context) {
 	LockOrder(verifyInfo.ServiceTradeNo)
 	defer UnlockOrder(verifyInfo.ServiceTradeNo)
 
+	if order := model.GetSubscriptionOrderByTradeNo(verifyInfo.ServiceTradeNo); order != nil && !epayPaidAmountMatches(verifyInfo.Money, order.Money) {
+		logger.LogWarn(c.Request.Context(), common.LogText("Epay subscription callback paid amount differs from the order trade_no=%s paid=%q order_money=%.2f client_ip=%s", verifyInfo.ServiceTradeNo, verifyInfo.Money, order.Money, c.ClientIP()))
+		_, _ = c.Writer.Write([]byte("fail"))
+		return
+	}
 	if err := model.CompleteSubscriptionOrder(verifyInfo.ServiceTradeNo, common.GetJsonString(verifyInfo), model.PaymentProviderEpay, verifyInfo.Type); err != nil {
 		_, _ = c.Writer.Write([]byte("fail"))
 		return
@@ -216,6 +221,11 @@ func SubscriptionEpayReturn(c *gin.Context) {
 	if verifyInfo.TradeStatus == epay.StatusTradeSuccess {
 		LockOrder(verifyInfo.ServiceTradeNo)
 		defer UnlockOrder(verifyInfo.ServiceTradeNo)
+		if order := model.GetSubscriptionOrderByTradeNo(verifyInfo.ServiceTradeNo); order != nil && !epayPaidAmountMatches(verifyInfo.Money, order.Money) {
+			logger.LogWarn(c.Request.Context(), common.LogText("Epay subscription return paid amount differs from the order trade_no=%s paid=%q order_money=%.2f client_ip=%s", verifyInfo.ServiceTradeNo, verifyInfo.Money, order.Money, c.ClientIP()))
+			c.Redirect(http.StatusFound, paymentReturnPath("/wallet?pay=fail"))
+			return
+		}
 		if err := model.CompleteSubscriptionOrder(verifyInfo.ServiceTradeNo, common.GetJsonString(verifyInfo), model.PaymentProviderEpay, verifyInfo.Type); err != nil {
 			c.Redirect(http.StatusFound, paymentReturnPath("/wallet?pay=fail"))
 			return

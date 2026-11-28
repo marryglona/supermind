@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Calcium-Ion/go-epay/epay"
 	"github.com/SuperMind/supermind/common"
@@ -486,4 +487,45 @@ func TestUpdateOptionValidatesEpaySignSettings(t *testing.T) {
 	assert.Equal(t, operation_setting.EpaySignTypeMD5, returned[signTypeKey])
 	assert.Equal(t, platformPublicKey, returned[publicKeyKey])
 	assert.NotContains(t, returned, privateKeyKey)
+}
+
+func TestEpayCallbackRejectsPaidAmountThatDiffersFromOrder(t *testing.T) {
+	setupEpayCallbackTest(t)
+	db := setupManageUserTestDB(t)
+	require.NoError(t, db.AutoMigrate(&model.TopUp{}, &model.SubscriptionOrder{}, &model.SubscriptionPlan{}, &model.UserSubscription{}))
+	require.NoError(t, db.Create(&model.SubscriptionPlan{Id: 1, Title: "Monthly", PriceAmount: 73, Currency: "USD", DurationUnit: "month", DurationValue: 1, Enabled: true}).Error)
+	paymentSetting := operation_setting.GetPaymentSetting()
+	paymentSetting.EpaySignType = operation_setting.EpaySignTypeMD5
+	operation_setting.EpayKey = "test-key"
+	user := model.User{Username: "epay-payer", Status: common.UserStatusEnabled, AffCode: "epay-payer-aff"}
+	require.NoError(t, db.Create(&user).Error)
+	require.NoError(t, db.Create(&model.TopUp{UserId: user.Id, Amount: 10, Money: 73, TradeNo: "EPAYAMOUNT", PaymentMethod: "alipay", PaymentProvider: model.PaymentProviderEpay, Status: common.TopUpStatusPending, CreateTime: time.Now().Unix()}).Error)
+	require.NoError(t, db.Create(&model.SubscriptionOrder{UserId: user.Id, PlanId: 1, Money: 73, TradeNo: "EPAYSUBAMOUNT", PaymentMethod: "alipay", PaymentProvider: model.PaymentProviderEpay, Status: common.TopUpStatusPending, CreateTime: time.Now().Unix()}).Error)
+	notify := func(handler gin.HandlerFunc, path, tradeNo, money string) string {
+		params := epay.GenerateParams(map[string]string{
+			"pid": "epay_id", "type": "alipay", "money": money, "name": "item",
+			"out_trade_no": tradeNo, "trade_no": "gateway-" + tradeNo, "trade_status": epay.StatusTradeSuccess,
+		}, "test-key")
+		query := url.Values{}
+		for key, value := range params {
+			query.Set(key, value)
+		}
+		recorder := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(recorder)
+		ctx.Request = httptest.NewRequest(http.MethodGet, path+"?"+query.Encode(), nil)
+		handler(ctx)
+		return recorder.Body.String()
+	}
+
+	assert.Equal(t, "fail", notify(EpayNotify, "/api/user/epay/notify", "EPAYAMOUNT", "0.01"))
+	assert.Equal(t, "fail", notify(SubscriptionEpayNotify, "/api/subscription/epay/notify", "EPAYSUBAMOUNT", "0.01"))
+	assert.Equal(t, common.TopUpStatusPending, model.GetTopUpByTradeNo("EPAYAMOUNT").Status)
+	assert.Equal(t, common.TopUpStatusPending, model.GetSubscriptionOrderByTradeNo("EPAYSUBAMOUNT").Status)
+	require.NoError(t, db.First(&user, user.Id).Error)
+	assert.Zero(t, user.Quota)
+
+	assert.Equal(t, "success", notify(EpayNotify, "/api/user/epay/notify", "EPAYAMOUNT", "73.00"))
+	assert.Equal(t, common.TopUpStatusSuccess, model.GetTopUpByTradeNo("EPAYAMOUNT").Status)
+	assert.Equal(t, "success", notify(SubscriptionEpayNotify, "/api/subscription/epay/notify", "EPAYSUBAMOUNT", "73"))
+	assert.Equal(t, common.TopUpStatusSuccess, model.GetSubscriptionOrderByTradeNo("EPAYSUBAMOUNT").Status)
 }

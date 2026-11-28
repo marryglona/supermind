@@ -163,6 +163,14 @@ func epayCallbackPartnerMatches(client *epay.Client, params map[string]string) b
 	return params["pid"] == expectedPID
 }
 
+// epayPaidAmountMatches reports whether the amount the gateway reports as paid
+// equals the order amount, which was sent to the gateway rounded to cents.
+// A signed callback still must not credit an underpaid order.
+func epayPaidAmountMatches(paid string, orderMoney float64) bool {
+	amount, err := decimal.NewFromString(strings.TrimSpace(paid))
+	return err == nil && amount.Equal(decimal.NewFromFloat(orderMoney).Round(2))
+}
+
 func getPayMoney(amount int64, group string) float64 {
 	dAmount := decimal.NewFromInt(amount)
 	// The display type determines the unit of the requested amount:
@@ -488,6 +496,13 @@ func EpayNotify(c *gin.Context) {
 		// within the transaction so duplicate or concurrent callbacks are safe even across instances.
 		LockOrder(verifyInfo.ServiceTradeNo)
 		defer UnlockOrder(verifyInfo.ServiceTradeNo)
+		if order := model.GetTopUpByTradeNo(verifyInfo.ServiceTradeNo); order != nil && !epayPaidAmountMatches(verifyInfo.Money, order.Money) {
+			logger.LogWarn(c.Request.Context(), common.LogText("Epay callback paid amount differs from the order trade_no=%s paid=%q order_money=%.2f client_ip=%s", verifyInfo.ServiceTradeNo, verifyInfo.Money, order.Money, c.ClientIP()))
+			if _, writeErr := c.Writer.Write([]byte("fail")); writeErr != nil {
+				logger.LogError(c.Request.Context(), common.LogText("Epay webhook failed to write response trade_no=%s client_ip=%s error=%q", verifyInfo.ServiceTradeNo, c.ClientIP(), writeErr.Error()))
+			}
+			return
+		}
 		alreadyDone, err := model.RechargeEpay(verifyInfo.ServiceTradeNo, verifyInfo.Type, c.ClientIP())
 		if err != nil {
 			switch {
