@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -97,6 +97,7 @@ export function SetupWizard() {
     retry: false,
   })
 
+  const submitLockRef = useRef(false)
   const mutation = useMutation({
     mutationKey: ['setup-submit'],
     mutationFn: submitSetup,
@@ -225,10 +226,18 @@ export function SetupWizard() {
   }
 
   const handleSubmit = async () => {
-    if (!validateAdminStep()) return
+    // isPending only updates after a re-render, so a fast double click would
+    // otherwise send the setup request twice.
+    if (submitLockRef.current || !validateAdminStep()) return
+    submitLockRef.current = true
 
     // An initialized root account must not have its credentials re-sent.
-    mutation.mutate(setupStatus?.root_init ? {} : { ...form.getValues() })
+    mutation.mutate(setupStatus?.root_init ? {} : { ...form.getValues() }, {
+      onSettled: (response) => {
+        // Keep the lock after success: the page redirects shortly.
+        if (!response?.success) submitLockRef.current = false
+      },
+    })
   }
 
   return (

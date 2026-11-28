@@ -14,12 +14,14 @@ import (
 	"time"
 
 	"github.com/SuperMind/supermind/common"
+	"github.com/SuperMind/supermind/constant"
 	"github.com/SuperMind/supermind/i18n"
 	"github.com/SuperMind/supermind/middleware"
 	"github.com/SuperMind/supermind/model"
 	"github.com/SuperMind/supermind/relaykit/dto"
 	"github.com/SuperMind/supermind/service"
 	"github.com/SuperMind/supermind/service/authz"
+	"github.com/SuperMind/supermind/setting/operation_setting"
 	"github.com/alicebob/miniredis/v2"
 	"github.com/go-redis/redis/v8"
 
@@ -58,6 +60,51 @@ func TestSetupUsernameLimitCountsCharacters(t *testing.T) {
 		PostSetup(ctx)
 		require.Contains(t, recorder.Body.String(), tc.message)
 	}
+}
+
+func TestSetupConcurrentSubmissionsInitializeOnce(t *testing.T) {
+	db := setupManageUserTestDB(t)
+	require.NoError(t, db.AutoMigrate(&model.Option{}, &model.Setup{}))
+	previousSetup, previousOptions := constant.Setup, common.OptionMap
+	previousSelfUse, previousDemo := operation_setting.SelfUseModeEnabled, operation_setting.DemoSiteEnabled
+	constant.Setup, common.OptionMap = false, map[string]string{}
+	t.Cleanup(func() {
+		constant.Setup, common.OptionMap = previousSetup, previousOptions
+		operation_setting.SelfUseModeEnabled, operation_setting.DemoSiteEnabled = previousSelfUse, previousDemo
+	})
+	gin.SetMode(gin.TestMode)
+
+	const submissions = 4
+	bodies := make([]string, submissions)
+	var start, done sync.WaitGroup
+	start.Add(1)
+	for i := range submissions {
+		done.Go(func() {
+			recorder := httptest.NewRecorder()
+			ctx, _ := gin.CreateTestContext(recorder)
+			ctx.Request = httptest.NewRequest(http.MethodPost, "/api/setup", strings.NewReader(`{"username":"root","password":"Forest7!Lake","confirmPassword":"Forest7!Lake"}`))
+			start.Wait()
+			PostSetup(ctx)
+			bodies[i] = recorder.Body.String()
+		})
+	}
+	start.Done()
+	done.Wait()
+
+	successes := 0
+	for _, body := range bodies {
+		if strings.Contains(body, `"success":true`) {
+			successes++
+			continue
+		}
+		assert.Contains(t, body, "The system is already initialized")
+	}
+	assert.Equal(t, 1, successes, bodies)
+	var roots, setups int64
+	require.NoError(t, db.Model(&model.User{}).Where("role = ?", common.RoleRootUser).Count(&roots).Error)
+	require.NoError(t, db.Model(&model.Setup{}).Count(&setups).Error)
+	assert.EqualValues(t, 1, roots)
+	assert.EqualValues(t, 1, setups)
 }
 
 func setupManageUserTestDB(t *testing.T) *gorm.DB {

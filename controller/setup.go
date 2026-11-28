@@ -2,6 +2,7 @@ package controller
 
 import (
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -45,7 +46,14 @@ func GetSetup(c *gin.Context) {
 	})
 }
 
+// setupMutex serializes initialization so concurrent submissions cannot all
+// pass the checks below before the first one creates the root account.
+var setupMutex sync.Mutex
+
 func PostSetup(c *gin.Context) {
+	setupMutex.Lock()
+	defer setupMutex.Unlock()
+
 	// Check if setup is already completed
 	if constant.Setup {
 		common.ApiErrorT(c, "The system is already initialized")
