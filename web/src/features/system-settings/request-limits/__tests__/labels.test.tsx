@@ -19,6 +19,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import { expect, it } from 'vitest'
 
+import { RateLimitDialog } from '../rate-limit-dialog'
 import { RateLimitSection } from '../rate-limit-section'
 
 it('labels each model request limit field for screen readers', () => {
@@ -45,4 +46,24 @@ it('labels each model request limit field for screen readers', () => {
   expect(
     screen.getByRole('spinbutton', { name: 'Max successful requests' })
   ).toHaveValue(1000)
+})
+
+it('labels the group rate limit dialog fields for screen readers', () => {
+  render(
+    <RateLimitDialog
+      open
+      onOpenChange={() => undefined}
+      onSave={() => undefined}
+      editData={{ groupName: 'basic', maxRequests: 0, maxSuccess: 1 }}
+    />
+  )
+
+  expect(
+    screen.getByRole('spinbutton', {
+      name: 'Max Requests (including failures)',
+    })
+  ).toHaveValue(0)
+  expect(
+    screen.getByRole('spinbutton', { name: 'Max Successful Requests' })
+  ).toHaveValue(1)
 })

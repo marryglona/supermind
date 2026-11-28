@@ -320,6 +320,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
         <DrawerTrigger asChild>
           <ModelTriggerButton
             currentLabel={currentModel?.label || t('Model')}
+            aria-label={t('Select model')}
             triggerClassName={className}
             isDisabled={disabled}
             aria-expanded={open}
@@ -342,6 +343,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = React.memo(
           render={
             <ModelTriggerButton
               currentLabel={currentModel?.label || t('Model')}
+              aria-label={t('Select model')}
               triggerClassName={className}
               isDisabled={disabled}
               aria-expanded={open}
@@ -461,6 +463,7 @@ export const GroupSelector: React.FC<GroupSelectorProps> = React.memo(
       <Drawer open={open} onOpenChange={setOpen}>
         <DrawerTrigger asChild>
           <GroupTriggerButton
+            aria-label={t('Select group')}
             currentLabel={currentGroup?.label || t('Group')}
             triggerClassName={className}
             isDisabled={disabled}
@@ -517,6 +520,7 @@ export const GroupSelector: React.FC<GroupSelectorProps> = React.memo(
         <PopoverTrigger
           render={
             <GroupTriggerButton
+              aria-label={t('Select group')}
               currentLabel={currentGroup?.label || t('Group')}
               triggerClassName={className}
               isDisabled={disabled}

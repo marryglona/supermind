@@ -250,22 +250,22 @@ export function PaymentMethodDialog({
             render={({ field }) => (
               <FormItem>
                 <FormLabel>{t('Icon')}</FormLabel>
-                <FormControl>
-                  <div className='flex items-center gap-2'>
+                <div className='flex items-center gap-2'>
+                  <FormControl>
                     <Input
                       placeholder='LuCreditCard'
                       {...field}
                       className='flex-1'
                     />
-                    {iconValue && (
-                      <ReactIconByName
-                        name={iconValue}
-                        className='text-muted-foreground size-5 shrink-0'
-                        title={iconValue}
-                      />
-                    )}
-                  </div>
-                </FormControl>
+                  </FormControl>
+                  {iconValue && (
+                    <ReactIconByName
+                      name={iconValue}
+                      className='text-muted-foreground size-5 shrink-0'
+                      title={iconValue}
+                    />
+                  )}
+                </div>
                 <FormDescription>
                   {t(
                     'Enter a react-icons component name. Invalid names show no icon.'

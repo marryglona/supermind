@@ -165,8 +165,8 @@ export function RateLimitDialog({
             render={({ field }) => (
               <FormItem>
                 <FormLabel>{t('Max Requests (including failures)')}</FormLabel>
-                <FormControl>
-                  <div className='flex items-center gap-2'>
+                <div className='flex items-center gap-2'>
+                  <FormControl>
                     <DraftNumberInput
                       min={0}
                       max={2147483647}
@@ -174,11 +174,11 @@ export function RateLimitDialog({
                       {...field}
                       onValueChange={field.onChange}
                     />
-                    <span className='text-muted-foreground text-sm'>
-                      {t('times')}
-                    </span>
-                  </div>
-                </FormControl>
+                  </FormControl>
+                  <span className='text-muted-foreground text-sm'>
+                    {t('times')}
+                  </span>
+                </div>
                 <FormDescription>
                   {t('Total requests allowed per period. 0 = unlimited.')}
                 </FormDescription>
@@ -193,8 +193,8 @@ export function RateLimitDialog({
             render={({ field }) => (
               <FormItem>
                 <FormLabel>{t('Max Successful Requests')}</FormLabel>
-                <FormControl>
-                  <div className='flex items-center gap-2'>
+                <div className='flex items-center gap-2'>
+                  <FormControl>
                     <DraftNumberInput
                       min={1}
                       max={2147483647}
@@ -203,11 +203,11 @@ export function RateLimitDialog({
                       emptyValue={1}
                       onValueChange={field.onChange}
                     />
-                    <span className='text-muted-foreground text-sm'>
-                      {t('times')}
-                    </span>
-                  </div>
-                </FormControl>
+                  </FormControl>
+                  <span className='text-muted-foreground text-sm'>
+                    {t('times')}
+                  </span>
+                </div>
                 <FormDescription>
                   {t('Only successful requests count toward this limit.')}
                 </FormDescription>

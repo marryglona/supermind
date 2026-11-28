@@ -18,7 +18,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { render, screen } from '@testing-library/react'
 import { expect, it } from 'vitest'
 
-import { ModelGroupSelector } from '../../model-group-selector'
+import {
+  GroupSelector,
+  ModelGroupSelector,
+  ModelSelector,
+} from '../../model-group-selector'
 
 // A combobox takes its accessible name from a label, not from its content.
 it('names the model and group combobox for screen readers while it is disabled', () => {
@@ -35,4 +39,24 @@ it('names the model and group combobox for screen readers while it is disabled',
   )
 
   expect(screen.getByRole('combobox', { name: 'Select model' })).toBeDisabled()
+})
+
+it('names the separate model and group comboboxes for screen readers', () => {
+  render(
+    <>
+      <ModelSelector
+        selectedModel=''
+        models={[]}
+        onModelChange={() => undefined}
+      />
+      <GroupSelector
+        selectedGroup=''
+        groups={[]}
+        onGroupChange={() => undefined}
+      />
+    </>
+  )
+
+  expect(screen.getByRole('combobox', { name: 'Select model' })).toBeVisible()
+  expect(screen.getByRole('combobox', { name: 'Select group' })).toBeVisible()
 })
