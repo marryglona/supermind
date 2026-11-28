@@ -62,15 +62,11 @@ export function NoticeSection({ defaultValue }: NoticeSectionProps) {
 
   const onSubmit = async (values: NoticeFormValues) => {
     const normalized = values.Notice ?? ''
-    if (normalized === (defaultValue ?? '')) {
-      return
-    }
-    await updateOption.saveOptions([
-      {
-        key: 'Notice',
-        value: normalized,
-      },
-    ])
+    await updateOption.saveOptions(
+      normalized === (defaultValue ?? '')
+        ? []
+        : [{ key: 'Notice', value: normalized }]
+    )
   }
 
   return (

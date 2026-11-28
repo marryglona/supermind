@@ -3,6 +3,7 @@
     "360": "360",
     "1000": "1000",
     "10000": "10000",
+    "Enter ports or ranges from 1 to 65535, such as 80,443,8000-9000": "Enter ports or ranges from 1 to 65535, such as 80,443,8000-9000",
     "Name cannot be empty": "Name cannot be empty",
     "Names cannot contain control or text-direction characters": "Names cannot contain control or text-direction characters",
     "_copy": "_copy",

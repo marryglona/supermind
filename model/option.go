@@ -276,6 +276,17 @@ func validateOptionValue(key string, value string) error {
 	if err := validateNumericOrAddressOption(key, value); err != nil {
 		return err
 	}
+	// The fetch settings decode this into []string; a value that does not decode
+	// or parse would be stored but silently ignored by the running setting.
+	if key == "fetch_setting.allowed_ports" {
+		var ports []string
+		if common.UnmarshalJsonStr(value, &ports) != nil {
+			return common.NewMessage("Invalid value for setting {{key}}", map[string]any{"key": key})
+		}
+		if _, err := common.ParsePortRanges(ports); err != nil {
+			return common.NewMessage("Invalid value for setting {{key}}", map[string]any{"key": key})
+		}
+	}
 	// The system name is shown in every page title, header and email subject.
 	if key == "SystemName" {
 		if utf8.RuneCountInString(value) > systemNameMaxLength {

@@ -52,6 +52,18 @@ import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
 
+// The server stores ports as strings so ranges such as "8000-9000" survive.
+const PORT_ENTRY = /^(\d{1,5})(?:-(\d{1,5}))?$/
+
+const isValidPortList = (value: string) =>
+  parsePorts(value).every((entry) => {
+    const match = PORT_ENTRY.exec(entry)
+    if (!match) return false
+    const start = Number(match[1])
+    const end = match[2] === undefined ? start : Number(match[2])
+    return start >= 1 && end <= 65535 && start <= end
+  })
+
 const ssrfSchema = z.object({
   fetch_setting: z.object({
     enable_ssrf_protection: z.boolean(),
@@ -60,7 +72,10 @@ const ssrfSchema = z.object({
     ip_filter_mode: z.boolean(),
     domain_list: z.string(),
     ip_list: z.string(),
-    allowed_ports: z.string(),
+    allowed_ports: z.string().refine(isValidPortList, {
+      message:
+        'Enter ports or ranges from 1 to 65535, such as 80,443,8000-9000',
+    }),
     apply_ip_filter_for_domain: z.boolean(),
   }),
 })
@@ -75,7 +90,7 @@ type NormalizedSSRFValues = {
   'fetch_setting.ip_filter_mode': boolean
   'fetch_setting.domain_list': string[]
   'fetch_setting.ip_list': string[]
-  'fetch_setting.allowed_ports': number[]
+  'fetch_setting.allowed_ports': string[]
   'fetch_setting.apply_ip_filter_for_domain': boolean
 }
 
@@ -87,7 +102,8 @@ type SSRFSectionProps = {
     'fetch_setting.ip_filter_mode': boolean
     'fetch_setting.domain_list': string[]
     'fetch_setting.ip_list': string[]
-    'fetch_setting.allowed_ports': number[]
+    // Values saved by older versions may be numbers.
+    'fetch_setting.allowed_ports': Array<string | number>
     'fetch_setting.apply_ip_filter_for_domain': boolean
   }
 }
@@ -98,11 +114,12 @@ const splitLines = (value: string) =>
     .map((entry) => entry.trim())
     .filter(Boolean)
 
-const parsePorts = (value: string) =>
-  value
+function parsePorts(value: string): string[] {
+  return value
     .split(',')
-    .map((item) => Number.parseInt(item.trim(), 10))
-    .filter((port) => Number.isFinite(port))
+    .map((item) => item.trim())
+    .filter(Boolean)
+}
 
 const buildFormDefaults = (
   defaults: SSRFSectionProps['defaultValues']
@@ -131,7 +148,8 @@ const normalizeDefaults = (
   'fetch_setting.ip_filter_mode': defaults['fetch_setting.ip_filter_mode'],
   'fetch_setting.domain_list': defaults['fetch_setting.domain_list'],
   'fetch_setting.ip_list': defaults['fetch_setting.ip_list'],
-  'fetch_setting.allowed_ports': defaults['fetch_setting.allowed_ports'],
+  'fetch_setting.allowed_ports':
+    defaults['fetch_setting.allowed_ports'].map(String),
   'fetch_setting.apply_ip_filter_for_domain':
     defaults['fetch_setting.apply_ip_filter_for_domain'],
 })

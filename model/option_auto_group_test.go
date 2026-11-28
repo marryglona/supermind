@@ -66,3 +66,13 @@ func TestValidateOptionValueBoundsSystemName(t *testing.T) {
 	assert.NoError(t, validateOptionValue("SystemName", strings.Repeat("Ж", 64)))
 	assert.NoError(t, validateOptionValue("SystemName", "SuperMind"))
 }
+
+// The setting is a list of port strings with ranges; a value the server
+// cannot apply must be refused instead of being stored and ignored.
+func TestValidateOptionValueRequiresApplicableAllowedPorts(t *testing.T) {
+	for _, value := range []string{`[80,443]`, `["http"]`, `["9000-8000"]`, `["70000"]`, `80,443`} {
+		assert.Error(t, validateOptionValue("fetch_setting.allowed_ports", value), value)
+	}
+	assert.NoError(t, validateOptionValue("fetch_setting.allowed_ports", `["80","443","8000-9000"]`))
+	assert.NoError(t, validateOptionValue("fetch_setting.allowed_ports", `[]`))
+}

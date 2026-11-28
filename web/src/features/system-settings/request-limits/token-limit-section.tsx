@@ -85,9 +85,9 @@ export function TokenLimitSection({ defaultValues }: TokenLimitSectionProps) {
     const key = 'token_setting.max_user_tokens' as const
     const normalized = normalizeFormValues(values)
     const value = normalized[key]
-    if (value !== defaultValues[key]) {
-      await updateOption.saveOptions([{ key, value }])
-    }
+    await updateOption.saveOptions(
+      value === defaultValues[key] ? [] : [{ key, value }]
+    )
   }
 
   return (

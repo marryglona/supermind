@@ -86,7 +86,10 @@ export function WorkerSettingsSection({
       updates.push({ key: 'WorkerUrl', value: sanitizedUrl })
     }
 
-    if (sanitizedKey !== initialKey || sanitizedUrl === '') {
+    // The stored key is never sent to the browser, so clear it when the
+    // Worker URL is removed rather than on every save with an empty URL.
+    const clearingUrl = sanitizedUrl === '' && initialUrl !== ''
+    if (sanitizedKey !== initialKey || clearingUrl) {
       updates.push({ key: 'WorkerValidKey', value: sanitizedKey })
     }
 

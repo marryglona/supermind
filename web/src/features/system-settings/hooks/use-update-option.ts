@@ -32,8 +32,9 @@ function dependentQueries(key: string): readonly (readonly string[])[] {
   if (key === 'legal.user_agreement') return [['user-agreement']]
   if (key === 'legal.privacy_policy') return [['privacy-policy']]
   if (key.startsWith('checkin_setting.')) return [['checkin-status']]
-  if (key.startsWith('console_setting.uptime_kuma'))
+  if (key.startsWith('console_setting.uptime_kuma')) {
     return [['dashboard', 'uptime']]
+  }
   if (/group/i.test(key)) {
     return [
       ['groups'],
@@ -97,7 +98,11 @@ export function useUpdateOption() {
   })
 
   async function saveOptions(updates: UpdateOptionRequest[]) {
-    if (!updates.length) return
+    // Every section reports an unchanged save the same way.
+    if (!updates.length) {
+      toast.info(i18next.t('No changes to save'))
+      return
+    }
     for (const update of updates) await mutation.mutateAsync(update)
     toast.success(i18next.t('Setting updated successfully'))
   }

@@ -173,16 +173,11 @@ export function SidebarModulesSection({
 
   const onSubmit = async (values: SidebarFormValues) => {
     const serialized = JSON.stringify(values)
-    if (serialized === initialSerialized) {
-      return
-    }
-
-    await updateOption.saveOptions([
-      {
-        key: 'SidebarModulesAdmin',
-        value: serialized,
-      },
-    ])
+    await updateOption.saveOptions(
+      serialized === initialSerialized
+        ? []
+        : [{ key: 'SidebarModulesAdmin', value: serialized }]
+    )
   }
 
   const resetToDefault = () => {

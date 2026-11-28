@@ -220,6 +220,10 @@ export function EmailSettingsSection({
       updates.push({ key: 'EmailProvider', value: values.EmailProvider })
     }
 
+    if (!updates.length) {
+      toast.info(t('No changes to save'))
+      return
+    }
     try {
       for (const update of updates) {
         await updateOption.mutateAsync(update)
@@ -228,7 +232,7 @@ export function EmailSettingsSection({
         }
       }
       form.setValue('ResendApiKey', '')
-      if (updates.length) toast.success(t('Setting updated successfully'))
+      toast.success(t('Setting updated successfully'))
     } catch (error) {
       handleServerError(error)
     }
