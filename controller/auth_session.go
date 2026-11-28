@@ -172,7 +172,15 @@ func writeAuthSessionError(c *gin.Context, err error) {
 		// failure is indistinguishable from the client side.
 		logger.LogError(c.Request.Context(), common.LogText("auth session internal error (%s %s): %v", c.Request.Method, c.Request.URL.Path, err))
 	}
-	c.JSON(status, gin.H{"success": false, "code": code, "message": http.StatusText(status)})
+	message := http.StatusText(status)
+	// The console maps codes to text; API clients only see the message.
+	switch code {
+	case "AUTH_SESSION_LIMIT":
+		message = "Too many active login sessions. On a device where you are already signed in, open Login sessions and use “Sign out other sessions” to revoke them. If you cannot access a signed-in device, reset your password to sign out all sessions."
+	case "AUTH_SESSION_ISSUANCE_LIMIT":
+		message = "Too many login sessions were created recently. Please wait for the rolling window to pass, then try again."
+	}
+	c.JSON(status, gin.H{"success": false, "code": code, "message": message})
 }
 
 func setAuthNoStore(c *gin.Context) {
