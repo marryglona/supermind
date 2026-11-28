@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -71,9 +71,13 @@ export function SystemTaskHistory(props: { activeRefreshAt: number }) {
   })
 
   // A completed active task must appear in history on the same refresh, even
-  // when finishing the last task stops active-task polling.
+  // when finishing the last task stops active-task polling. The first active
+  // load happens together with this query's own first load, so skip it.
+  const previousActiveRefreshAtRef = useRef(props.activeRefreshAt)
   useEffect(() => {
-    if (props.activeRefreshAt) {
+    const previous = previousActiveRefreshAtRef.current
+    previousActiveRefreshAtRef.current = props.activeRefreshAt
+    if (previous && props.activeRefreshAt !== previous) {
       void queryClient.invalidateQueries({ queryKey: HISTORY_QUERY_KEY })
     }
   }, [props.activeRefreshAt, queryClient])

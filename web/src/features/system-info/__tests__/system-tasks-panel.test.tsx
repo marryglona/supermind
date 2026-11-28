@@ -281,3 +281,28 @@ it('refreshes history when the last running task finishes', async () => {
   expect(screen.getByText('history-runner')).toBeVisible()
   client.clear()
 })
+
+it('loads history once when the page opens', async () => {
+  const get = vi
+    .spyOn(api, 'get')
+    .mockImplementation(async (_url, config?: ApiRequestConfig) => {
+      const active = config?.params?.scope === 'active'
+      return {
+        data: {
+          success: true,
+          data: active ? [] : [task],
+          total: active ? 0 : 1,
+        },
+      }
+    })
+  const client = renderPanel()
+  expect(await screen.findByText('No active system tasks.')).toBeVisible()
+  await waitFor(() => expect(client.isFetching()).toBe(0))
+
+  const historyRequests = get.mock.calls.filter(
+    ([, config]) =>
+      (config as ApiRequestConfig | undefined)?.params?.scope === 'history'
+  )
+  expect(historyRequests).toHaveLength(1)
+  client.clear()
+})
