@@ -646,6 +646,7 @@ export const ModelGroupSelector: React.FC<ModelGroupSelectorProps> = ({
   const renderTrigger = () => (
     <Button
       aria-expanded={open}
+      aria-label={t('Select model')}
       className={cn(
         'h-8 max-w-[15rem] justify-start gap-2 border px-2.5 font-medium shadow-none',
         'bg-background/80 hover:bg-accent/70 text-foreground',

@@ -152,19 +152,19 @@ export function RateLimitSection({ defaultValues }: RateLimitSectionProps) {
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>{t('Limit period')}</FormLabel>
-                  <FormControl>
-                    <div className='flex items-center gap-2'>
+                  <div className='flex items-center gap-2'>
+                    <FormControl>
                       <DraftNumberInput
                         min={0}
                         step={1}
                         {...field}
                         onValueChange={field.onChange}
                       />
-                      <span className='text-muted-foreground text-sm'>
-                        {t('minutes')}
-                      </span>
-                    </div>
-                  </FormControl>
+                    </FormControl>
+                    <span className='text-muted-foreground text-sm'>
+                      {t('minutes')}
+                    </span>
+                  </div>
                   <FormDescription>
                     {t('Time window for rate limiting')}
                   </FormDescription>
@@ -179,8 +179,8 @@ export function RateLimitSection({ defaultValues }: RateLimitSectionProps) {
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>{t('Max requests per period')}</FormLabel>
-                  <FormControl>
-                    <div className='flex items-center gap-2'>
+                  <div className='flex items-center gap-2'>
+                    <FormControl>
                       <DraftNumberInput
                         min={0}
                         max={100000000}
@@ -188,11 +188,11 @@ export function RateLimitSection({ defaultValues }: RateLimitSectionProps) {
                         {...field}
                         onValueChange={field.onChange}
                       />
-                      <span className='text-muted-foreground text-sm'>
-                        {t('times')}
-                      </span>
-                    </div>
-                  </FormControl>
+                    </FormControl>
+                    <span className='text-muted-foreground text-sm'>
+                      {t('times')}
+                    </span>
+                  </div>
                   <FormDescription>
                     {t('Including failed requests, 0 = unlimited')}
                   </FormDescription>
@@ -207,8 +207,8 @@ export function RateLimitSection({ defaultValues }: RateLimitSectionProps) {
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>{t('Max successful requests')}</FormLabel>
-                  <FormControl>
-                    <div className='flex items-center gap-2'>
+                  <div className='flex items-center gap-2'>
+                    <FormControl>
                       <DraftNumberInput
                         min={1}
                         max={100000000}
@@ -217,11 +217,11 @@ export function RateLimitSection({ defaultValues }: RateLimitSectionProps) {
                         emptyValue={1}
                         onValueChange={field.onChange}
                       />
-                      <span className='text-muted-foreground text-sm'>
-                        {t('times')}
-                      </span>
-                    </div>
-                  </FormControl>
+                    </FormControl>
+                    <span className='text-muted-foreground text-sm'>
+                      {t('times')}
+                    </span>
+                  </div>
                   <FormDescription>
                     {t('Only successful requests')}
                   </FormDescription>
