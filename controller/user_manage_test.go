@@ -856,3 +856,27 @@ func TestUpdateUserSettingKeepsWhatTheRequestLeavesOut(t *testing.T) {
 		})
 	}
 }
+
+func TestUsernamesAreUniqueRegardlessOfLetterCase(t *testing.T) {
+	db := setupManageUserTestDB(t)
+	existing := model.User{Username: "usera", Password: "existing-password-1", Status: common.UserStatusEnabled, Role: common.RoleCommonUser}
+	require.NoError(t, existing.Insert(0))
+
+	taken, err := model.CheckUserExistOrDeleted("UserA", "")
+	require.NoError(t, err)
+	assert.True(t, taken, "registration must see usera as taken")
+
+	twin := model.User{Username: "UserA", Password: "twin-password-1", Status: common.UserStatusEnabled, Role: common.RoleCommonUser}
+	assert.ErrorIs(t, twin.Insert(0), model.ErrUsernameTaken)
+
+	other := model.User{Username: "userb", Password: "other-password-1", Status: common.UserStatusEnabled, Role: common.RoleCommonUser}
+	require.NoError(t, other.Insert(0))
+	other.Username = "USERA"
+	assert.ErrorIs(t, other.Edit(false), model.ErrUsernameTaken)
+
+	existing.Username = "UserA"
+	require.NoError(t, existing.Edit(false), "changing only the letter case of one's own name is allowed")
+	var count int64
+	require.NoError(t, db.Model(&model.User{}).Where("LOWER(username) = ?", "usera").Count(&count).Error)
+	assert.EqualValues(t, 1, count)
+}

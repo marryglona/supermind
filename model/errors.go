@@ -12,6 +12,7 @@ var (
 	ErrInvalidCredentials   = errors.New("invalid credentials")
 	ErrUserEmptyCredentials = errors.New("empty credentials")
 	ErrEmailAlreadyTaken    = errors.New("email already taken")
+	ErrUsernameTaken        = errors.New("Username already exists or has been deleted") //nolint:staticcheck // ST1005: English sentence is a frontend i18n key
 	ErrEmailNotFound        = errors.New("email not found")
 	ErrEmailAmbiguous       = errors.New("email matches multiple users")
 )

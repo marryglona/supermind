@@ -192,10 +192,13 @@ func CheckUserExistOrDeleted(username string, email string) (bool, error) {
 	// check email if empty
 	var err error
 	email = NormalizeEmail(email)
+	// Usernames are compared without letter case on every database, as MySQL's
+	// default collation already does; "UserA" must not impersonate "usera".
+	username = strings.ToLower(username)
 	if email == "" {
-		err = DB.Unscoped().First(&user, "username = ?", username).Error
+		err = DB.Unscoped().First(&user, "LOWER(username) = ?", username).Error
 	} else {
-		err = DB.Unscoped().First(&user, "username = ? or LOWER(email) = ?", username, email).Error
+		err = DB.Unscoped().First(&user, "LOWER(username) = ? or LOWER(email) = ?", username, email).Error
 	}
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -503,6 +506,9 @@ func (user *User) TransferAffQuotaToQuota(quota int) error {
 }
 
 func (user *User) prepareForInsert(tx *gorm.DB) error {
+	if err := ensureUsernameAvailableWithTx(tx, user.Username, 0); err != nil {
+		return err
+	}
 	user.Email = NormalizeEmail(user.Email)
 	if err := ensureEmailAvailableWithTx(tx, user.Email, 0); err != nil {
 		return err
@@ -513,6 +519,24 @@ func (user *User) prepareForInsert(tx *gorm.DB) error {
 	var err error
 	user.Password, err = common.HashAccountPassword(user.Password)
 	return err
+}
+
+// ensureUsernameAvailableWithTx rejects a username that differs from an
+// existing (or deleted) account's only by letter case. The unique index still
+// catches exact duplicates; it is case-sensitive on SQLite and PostgreSQL.
+func ensureUsernameAvailableWithTx(tx *gorm.DB, username string, excludeUserID int) error {
+	query := tx.Unscoped().Model(&User{}).Where("LOWER(username) = ?", strings.ToLower(username))
+	if excludeUserID > 0 {
+		query = query.Where("id <> ?", excludeUserID)
+	}
+	var count int64
+	if err := query.Count(&count).Error; err != nil {
+		return err
+	}
+	if count > 0 {
+		return ErrUsernameTaken
+	}
+	return nil
 }
 
 func ensureEmailAvailableWithTx(tx *gorm.DB, email string, excludeUserID int) error {
@@ -704,6 +728,11 @@ func (user *User) EditWithTx(tx *gorm.DB, updatePassword bool) error {
 	current := User{}
 	if err = tx.First(&current, user.Id).Error; err != nil {
 		return err
+	}
+	if newUser.Username != current.Username {
+		if err = ensureUsernameAvailableWithTx(tx, newUser.Username, user.Id); err != nil {
+			return err
+		}
 	}
 	authChanged := (updatePassword && current.Password != newUser.Password) || current.Group != newUser.Group
 	if authChanged {
