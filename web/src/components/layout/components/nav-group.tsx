@@ -63,7 +63,7 @@ export function NavGroup({ title, items }: NavGroupProps) {
 
   return (
     <SidebarGroup className='px-2 py-1.5'>
-      <SidebarGroupLabel className='text-muted-foreground/70 px-2 font-mono text-[10px] font-medium tracking-[0.18em] uppercase'>
+      <SidebarGroupLabel className='text-muted-foreground px-2 font-mono text-[10px] font-medium tracking-[0.18em] uppercase'>
         {title}
       </SidebarGroupLabel>
       <SidebarMenu className='gap-0.5'>

@@ -125,7 +125,7 @@ function ModelList(props: {
               {!compact && (
                 <>
                   {' '}
-                  <span className='text-muted-foreground/80 font-normal'>
+                  <span className='text-muted-foreground font-normal'>
                     {t('tokens')}
                   </span>
                 </>
