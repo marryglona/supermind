@@ -177,7 +177,9 @@ func SendEmailVerification(c *gin.Context) {
 		i18n.T(c, i18n.MsgEmailVerificationValidity, map[string]any{"Minutes": common.VerificationValidMinutes}))
 	err = common.SendEmail(subject, email, content)
 	if err != nil {
-		common.ApiError(c, err)
+		// Delivery errors name the internal mail server; keep them in the server log.
+		logger.LogError(c.Request.Context(), common.LogText("failed to send verification email to %s: %s", email, err.Error()))
+		common.ApiErrorT(c, "Failed to send verification email")
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{

@@ -3,6 +3,7 @@ package controller
 import (
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -10,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/SuperMind/supermind/common"
+	"github.com/SuperMind/supermind/i18n"
 	"github.com/SuperMind/supermind/model"
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
@@ -248,4 +250,25 @@ func TestEmailKeyStatusIsDerivedAndReadOnly(t *testing.T) {
 	UpdateOption(context)
 	assert.Contains(t, response.Body.String(), `"success":false`)
 	assert.Contains(t, response.Body.String(), "read-only")
+}
+
+func TestEmailVerificationHidesDeliveryFailureDetails(t *testing.T) {
+	setupManageUserTestDB(t)
+	require.NoError(t, i18n.Init())
+	configureEmailDelivery(t, map[string]string{})
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	address := listener.Addr().(*net.TCPAddr)
+	require.NoError(t, listener.Close())
+	previousPort := common.SMTPPort
+	common.SMTPServer, common.SMTPPort, common.SMTPFrom = "127.0.0.1", address.Port, "sender@example.com"
+	t.Cleanup(func() { common.SMTPPort = previousPort })
+
+	response := httptest.NewRecorder()
+	context, _ := gin.CreateTestContext(response)
+	context.Request = httptest.NewRequest(http.MethodGet, "/api/verification?email=new-user@example.com", nil)
+	SendEmailVerification(context)
+
+	assert.JSONEq(t, `{"success":false,"message":"Failed to send verification email","message_key":"Failed to send verification email"}`, response.Body.String())
+	assert.NotContains(t, response.Body.String(), "127.0.0.1")
 }
