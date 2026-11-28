@@ -30,6 +30,16 @@ export function markServerErrorHandled(error: unknown): void {
   for (const source of getServerErrorSources(error)) reportedErrors.add(source)
 }
 
+/** Settles an event handler's promise whose failure was already shown to
+ * the user; any other rejection is rethrown so it stays visible. */
+export function ignoreHandledServerError(result: unknown): void {
+  if (!(result instanceof Promise)) return
+  result.catch((error: unknown) => {
+    const sources = getServerErrorSources(error)
+    if (!sources.some((source) => reportedErrors.has(source))) throw error
+  })
+}
+
 export function handleServerError(
   error: unknown,
   fallbackMessage?: string,

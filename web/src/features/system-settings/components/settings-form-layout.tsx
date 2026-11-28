@@ -20,6 +20,7 @@ import { useId, type ComponentProps, type ReactNode } from 'react'
 import { FormItem } from '@/components/ui/form'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
+import { ignoreHandledServerError } from '@/lib/handle-server-error'
 import { cn } from '@/lib/utils'
 
 type SettingsFormGridProps = {
@@ -176,7 +177,11 @@ export function SettingsControlChildren({
   )
 }
 
-export function SettingsForm({ className, ...props }: ComponentProps<'form'>) {
+export function SettingsForm({
+  className,
+  onSubmit,
+  ...props
+}: ComponentProps<'form'>) {
   return (
     <form
       className={cn(
@@ -184,6 +189,10 @@ export function SettingsForm({ className, ...props }: ComponentProps<'form'>) {
         'bg-card rounded-xl border p-4 @3xl/settings:p-6 [&>*:not([data-slot=form-item])]:col-span-full',
         className
       )}
+      // A failed save has already shown its error toast.
+      onSubmit={
+        onSubmit && ((event) => ignoreHandledServerError(onSubmit(event)))
+      }
       {...props}
     />
   )

@@ -27,6 +27,7 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+import { ignoreHandledServerError } from '@/lib/handle-server-error'
 
 type SettingsPageContextValue = {
   actionsContainer: HTMLDivElement | null
@@ -135,7 +136,8 @@ export function SettingsPageFormActions(props: SettingsPageFormActionsProps) {
         ref={props.saveButtonRef}
         type='button'
         size='sm'
-        onClick={props.onSave}
+        // A failed save has already shown its error toast.
+        onClick={() => ignoreHandledServerError(props.onSave())}
         disabled={props.isSaving || props.isSaveDisabled}
       >
         <Save data-icon='inline-start' />
