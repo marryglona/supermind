@@ -1237,7 +1237,8 @@ func UpdateUserSetting(c *gin.Context) {
 			return
 		}
 		// Check the URL format.
-		if _, err := url.ParseRequestURI(req.WebhookUrl); err != nil {
+		// Notifications are only delivered over HTTP(S), so reject other schemes on save.
+		if parsed, err := url.ParseRequestURI(req.WebhookUrl); err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
 			common.ApiErrorT(c, "Invalid Webhook URL")
 			return
 		}

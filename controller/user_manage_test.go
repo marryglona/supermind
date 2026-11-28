@@ -759,6 +759,27 @@ func TestLegacySidebarDroppedOnSettingsWrite(t *testing.T) {
 // form does not manage stay, and switches an older client leaves out keep
 // their stored values. Only administrators change the channel and upstream
 // switches, and a threshold of 0 means the site default.
+func TestUpdateUserSettingRejectsNonHTTPWebhookURLs(t *testing.T) {
+	db := setupManageUserTestDB(t)
+	user := model.User{Username: "webhook-owner", Role: common.RoleCommonUser, Status: common.UserStatusEnabled, AffCode: "webhook-owner-aff"}
+	require.NoError(t, db.Create(&user).Error)
+	for _, webhookURL := range []string{"javascript:alert(1)", "file:///etc/passwd", "ftp://example.com/hook", "http:///no-host"} {
+		body, err := common.Marshal(map[string]any{"notify_type": dto.NotifyTypeWebhook, "webhook_url": webhookURL})
+		require.NoError(t, err)
+		recorder := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(recorder)
+		c.Request = httptest.NewRequest(http.MethodPut, "/api/user/setting", strings.NewReader(string(body)))
+		c.Request.Header.Set("Content-Type", "application/json")
+		c.Set("id", user.Id)
+
+		UpdateUserSetting(c)
+
+		assert.Contains(t, recorder.Body.String(), `"message":"Invalid Webhook URL"`, webhookURL)
+		require.NoError(t, db.First(&user, user.Id).Error)
+		assert.Empty(t, user.GetSetting().WebhookUrl, webhookURL)
+	}
+}
+
 func TestUpdateUserSettingKeepsWhatTheRequestLeavesOut(t *testing.T) {
 	on, off := true, false
 	stored := dto.UserSetting{
