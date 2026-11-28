@@ -526,3 +526,48 @@ it('keeps mobile quota readable and opens complete model and IP restrictions by 
   expect(within(details).getByText('192.0.2.1')).toBeVisible()
   expect(within(details).getByText('2001:db8::1')).toBeVisible()
 })
+
+it('shows a retryable error instead of an empty list when keys cannot be loaded', async () => {
+  let failing = true
+  vi.mocked(api.get).mockImplementation(async (url) => {
+    if (url.startsWith('/api/token/')) {
+      if (failing) throw new Error('Network Error')
+      return { data: { success: true, data: { items: [key], total: 1 } } }
+    }
+    return { data: { success: true, data: { default: { ratio: 1 } } } }
+  })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  client.setQueryData(['status'], {})
+  clients.push(client)
+  const root = createRootRoute()
+  const auth = createRoute({ getParentRoute: () => root, id: '_authenticated' })
+  const keysRoute = createRoute({
+    getParentRoute: () => auth,
+    path: 'keys/',
+    component: KeysPage,
+  })
+  const router = createRouter({
+    routeTree: root.addChildren([auth.addChildren([keysRoute])]),
+    history: createMemoryHistory({ initialEntries: ['/keys/'] }),
+  })
+  await router.load()
+  render(
+    <I18nextProvider i18n={i18n}>
+      <QueryClientProvider client={client}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </I18nextProvider>
+  )
+
+  const retry = await screen.findByRole(
+    'button',
+    { name: 'Retry' },
+    { timeout: 5000 }
+  )
+  expect(screen.queryByText('No API Keys Found')).not.toBeInTheDocument()
+  failing = false
+  await userEvent.click(retry)
+  expect(await screen.findByText(key.name)).toBeVisible()
+})

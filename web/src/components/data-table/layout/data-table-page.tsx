@@ -38,7 +38,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import * as React from 'react'
+import { useTranslation } from 'react-i18next'
 
+import { ErrorState } from '@/components/error-state'
 import { PageFooterPortal } from '@/components/layout/components/page-footer'
 import { useMediaQuery } from '@/hooks'
 import { cn } from '@/lib/utils'
@@ -89,6 +91,18 @@ export type DataTablePageProps<TData> = {
    * Refetch / background loading — dims the table without removing rows.
    */
   isFetching?: boolean
+
+  /**
+   * The list request failed. Without rows to show, the table area renders an
+   * error with a Retry action instead of the empty state, so a failed load is
+   * not mistaken for an empty list.
+   */
+  isError?: boolean
+
+  /**
+   * Called by the Retry action of the error state.
+   */
+  onRetry?: () => void
 
   /**
    * Empty-state title (used for both desktop {@link TableEmpty} and mobile fallback).
@@ -313,6 +327,7 @@ export type DataTablePageProps<TData> = {
  * `toolbar` / `mobile` / `renderRow` slots instead of the `*Props` variants.
  */
 export function DataTablePage<TData>(props: DataTablePageProps<TData>) {
+  const { t } = useTranslation()
   const isMobile = useMediaQuery('(max-width: 640px)')
   const showMobile = isMobile && !props.hideMobile
 
@@ -334,8 +349,16 @@ export function DataTablePage<TData>(props: DataTablePageProps<TData>) {
   ) : undefined
 
   const toolbarNode = renderToolbar(props, viewToggle)
-  const mobileNode = renderMobile(props, showMobile, cardViewActive, viewMode)
-  const desktopNode = renderDesktop(props, showMobile, cardViewActive, viewMode)
+  const showError =
+    props.isError &&
+    !props.isLoading &&
+    props.table.getRowModel().rows.length === 0
+  const mobileNode = showError
+    ? null
+    : renderMobile(props, showMobile, cardViewActive, viewMode)
+  const desktopNode = showError
+    ? null
+    : renderDesktop(props, showMobile, cardViewActive, viewMode)
   const paginationNode = renderPagination(props)
 
   return (
@@ -349,6 +372,12 @@ export function DataTablePage<TData>(props: DataTablePageProps<TData>) {
         )}
       >
         {toolbarNode}
+        {showError && (
+          <ErrorState
+            description={t('We could not load this list.')}
+            onRetry={props.onRetry}
+          />
+        )}
         {mobileNode}
         {desktopNode}
         {props.afterTable}

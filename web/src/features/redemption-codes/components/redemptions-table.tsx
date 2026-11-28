@@ -80,7 +80,7 @@ export function RedemptionsTable() {
   const statusFilterValue = statusFilter[0] ?? ''
 
   // Fetch data with React Query
-  const { data, isLoading, isFetching } = useQuery({
+  const { data, isLoading, isFetching, isError, refetch } = useQuery({
     queryKey: [
       'redemptions',
       pagination.pageIndex + 1,
@@ -123,6 +123,10 @@ export function RedemptionsTable() {
       }
     },
     placeholderData: (previousData) => previousData,
+    // The table shows the failure with a Retry action; keep the console
+    // layout instead of switching to the full-page 500 screen.
+    retry: 1,
+    meta: { redirectOn500: false },
   })
 
   const redemptions = data?.items || []
@@ -162,6 +166,8 @@ export function RedemptionsTable() {
       columns={columns}
       isLoading={isLoading}
       isFetching={isFetching}
+      isError={isError}
+      onRetry={() => void refetch()}
       emptyTitle={t('No Redemption Codes Found')}
       emptyDescription={t(
         'No redemption codes available. Create your first redemption code to get started.'
