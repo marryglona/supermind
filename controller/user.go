@@ -78,11 +78,18 @@ func Login(c *gin.Context) {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
+	attempt, retryAfter := service.BeginLoginAttempt(username)
+	if attempt == nil {
+		c.Header("Retry-After", strconv.FormatInt(retryAfter, 10))
+		common.ApiErrorStatus(c, http.StatusTooManyRequests, common.NewMessage("Too many requests. Please try again later."))
+		return
+	}
 	user := model.User{
 		Username: username,
 		Password: password,
 	}
 	err = user.ValidateAndFill()
+	attempt.Finish(errors.Is(err, model.ErrInvalidCredentials))
 	if err != nil {
 		switch {
 		case errors.Is(err, model.ErrDatabase):

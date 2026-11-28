@@ -14,8 +14,10 @@ import (
 	"github.com/SuperMind/supermind/model"
 	"github.com/SuperMind/supermind/oauth"
 	"github.com/SuperMind/supermind/service"
+	"github.com/alicebob/miniredis/v2"
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
+	"github.com/go-redis/redis/v8"
 	"github.com/pquerna/otp/totp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -430,4 +432,45 @@ func TestOAuthBindProviderErrorConsumesSessionBoundFlow(t *testing.T) {
 	assert.ErrorIs(t, err, model.ErrAuthFlowConsumed)
 	assert.Zero(t, provider.exchangeCalls)
 	assert.Zero(t, provider.userInfoCalls)
+}
+
+func TestLoginThrottlesFailedPasswordsPerAccount(t *testing.T) {
+	t.Run("memory", func(t *testing.T) { testLoginThrottlesFailedPasswordsPerAccount(t, false) })
+	t.Run("redis", func(t *testing.T) { testLoginThrottlesFailedPasswordsPerAccount(t, true) })
+}
+
+func testLoginThrottlesFailedPasswordsPerAccount(t *testing.T, useRedis bool) {
+	setupSecurityEnrollmentTest(t)
+	if useRedis {
+		server := miniredis.RunT(t)
+		previousRDB := common.RDB
+		common.RDB = redis.NewClient(&redis.Options{Addr: server.Addr()})
+		common.RedisEnabled = true
+		t.Cleanup(func() { common.RDB = previousRDB })
+	}
+	previousPasswordLogin := common.PasswordLoginEnabled
+	common.PasswordLoginEnabled = true
+	t.Cleanup(func() { common.PasswordLoginEnabled = previousPasswordLogin })
+	password, err := common.Password2Hash("throttle-password")
+	require.NoError(t, err)
+	require.NoError(t, model.DB.Create(&model.User{Username: "throttle-user", Password: password, Role: common.RoleCommonUser, Status: common.UserStatusEnabled, Group: "default", AuthVersion: 1, AffCode: "throttle-aff"}).Error)
+	login := func(username, password string) *httptest.ResponseRecorder {
+		body, err := common.Marshal(map[string]string{"username": username, "password": password})
+		require.NoError(t, err)
+		return securityEnrollmentRequest(http.MethodPost, "/api/user/login", string(body), "", service.AuthIdentity{}, Login)
+	}
+
+	for i := range service.LoginFailureLimit {
+		response := login("throttle-user", fmt.Sprintf("wrong-%d", i))
+		require.Contains(t, response.Body.String(), "Username or password is incorrect", "attempt %d", i+1)
+	}
+	// Further guesses are refused without checking the password, whatever the
+	// client address or letter case, and also for the right password.
+	for _, username := range []string{"throttle-user", "THROTTLE-USER"} {
+		response := login(username, "throttle-password")
+		assert.Equal(t, http.StatusTooManyRequests, response.Code, username)
+		assert.NotEmpty(t, response.Header().Get("Retry-After"), username)
+	}
+	// Other accounts are not affected.
+	assert.NotEqual(t, http.StatusTooManyRequests, login("enrollment-user", "enrollment-password").Code)
 }
