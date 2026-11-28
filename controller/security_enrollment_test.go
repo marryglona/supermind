@@ -1173,6 +1173,24 @@ func TestSecurityEnrollmentTwoFATOTPCodeIsSingleUse(t *testing.T) {
 	assert.ErrorIs(t, service.VerifyTwoFactorCode(first, code), service.ErrVerificationFailed, "a stale record must not bypass the used-code check")
 }
 
+func TestSecurityEnrollmentEnableCodeCannotSignIn(t *testing.T) {
+	user, identity := setupSecurityEnrollmentTest(t)
+	proof := issueSecurityEnrollmentProof(t, identity, service.VerificationOperation{Scope: "2fa.setup"}, "password")
+	response := securityEnrollmentRequest("POST", "/api/user/2fa/setup", `{}`, proof, identity, Setup2FA)
+	var body securityEnrollmentResponse
+	require.NoError(t, common.Unmarshal(response.Body.Bytes(), &body))
+	require.True(t, body.Success, body.Message)
+	var setup service.TwoFASetup
+	require.NoError(t, common.Unmarshal(body.Data, &setup))
+	code, err := totp.GenerateCode(setup.Secret, time.Now())
+	require.NoError(t, err)
+	require.NoError(t, service.FinishTwoFASetup(identity, setup.FlowToken, code))
+
+	enabled, err := model.GetTwoFAByUserId(user.Id)
+	require.NoError(t, err)
+	assert.ErrorIs(t, service.VerifyTwoFactorCode(enabled, code), service.ErrVerificationFailed)
+}
+
 func TestSecurityEnrollmentDatabaseErrorsAreNotReturned(t *testing.T) {
 	for _, test := range []struct {
 		name, method, path, body, table string
