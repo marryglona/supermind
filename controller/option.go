@@ -1,7 +1,6 @@
 package controller
 
 import (
-	"fmt"
 	"net/http"
 	"slices"
 	"sort"
@@ -140,8 +139,12 @@ func UpdateOption(c *gin.Context) {
 		option.Value = common.Interface2String(option.Value.(float64))
 	case int:
 		option.Value = common.Interface2String(option.Value.(int))
+	case string:
 	default:
-		option.Value = fmt.Sprintf("%v", option.Value)
+		// A missing, null, object or array value has no option text form;
+		// formatting it would store "<nil>" or "map[...]".
+		common.ApiErrorStatus(c, http.StatusBadRequest, common.NewMessage("Invalid parameters"))
+		return
 	}
 	// The request plugin API validates each instance config.
 	if option.Key == request_plugin_setting.InstancesOption {

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/SuperMind/supermind/common"
+	"github.com/SuperMind/supermind/model"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -44,4 +45,30 @@ func TestGetStatusAdvertisesDefaultDashboard(t *testing.T) {
 	require.NoError(t, common.Unmarshal(response.Body.Bytes(), &payload))
 	assert.True(t, payload.Success)
 	assert.Equal(t, "default", payload.Data["theme"])
+}
+
+func TestUpdateOptionRejectsValuesWithoutTextForm(t *testing.T) {
+	db := setupManageUserTestDB(t)
+	require.NoError(t, db.AutoMigrate(&model.Option{}))
+	previousMap := common.OptionMap
+	common.OptionMap = map[string]string{}
+	t.Cleanup(func() { common.OptionMap = previousMap })
+
+	for name, body := range map[string]string{
+		"missing": `{"key":"Footer"}`,
+		"null":    `{"key":"Footer","value":null}`,
+		"object":  `{"key":"Footer","value":{"a":1}}`,
+		"array":   `{"key":"Footer","value":[1,2]}`,
+	} {
+		response := httptest.NewRecorder()
+		context, _ := gin.CreateTestContext(response)
+		context.Request = httptest.NewRequest(http.MethodPut, "/api/option/", strings.NewReader(body))
+
+		UpdateOption(context)
+
+		assert.Equal(t, http.StatusBadRequest, response.Code, name)
+		var stored int64
+		require.NoError(t, db.Model(&model.Option{}).Where(&model.Option{Key: "Footer"}).Count(&stored).Error)
+		assert.Zero(t, stored, name)
+	}
 }
