@@ -140,7 +140,7 @@ Open registration remains subject to the critical IP rate limit. IP limits alone
 
 Send a panel personal access token (PAT) as `Authorization: Bearer <pat>`. A single `Authorization: <pat>` value is also supported; URL parameters are not accepted. `New-Api-User` is not used for authentication.
 
-- A token consists of `nap_` followed by 43 random base62 characters (about 256 bits). The plaintext is returned once at creation. The database stores only a SHA-256 digest, also used as `token_ref` in audit records.
+- A token consists of `nap_` followed by 43 random base62 characters (about 256 bits). The plaintext is returned once at creation. The database stores only a SHA-256 digest, also used as `token_ref` in audit records. A bearer value without the `nap_` prefix is never looked up as a PAT.
 - Each user can have up to 20 tokens in `user_access_tokens`. Choose scopes and expiration at creation. The default lifetime is 30 days, the minimum is one hour, and a token may be set never to expire (the UI warns about the risk). Expired tokens stop working immediately and are cleaned up by the master node after the retention period.
 - Scopes have the form `resource:action`. The token catalog defines personal permissions (profile, API tokens, usage, wallet and account security) and some administrative permissions. For administrative operations protected by Casbin, scopes use the same resources and actions as the administrator permission matrix. Users can grant only permissions they currently hold. Each request checks current roles and permissions, so revoking an administrative permission immediately removes the corresponding capability from tokens with that scope.
 - Every panel route must declare its required scope. An undeclared route returns 403 `ACCESS_TOKEN_ROUTE_UNDECLARED`; insufficient scope returns 403 `ACCESS_TOKEN_SCOPE_DENIED`; an expired token returns 401 `ACCESS_TOKEN_EXPIRED`.
@@ -174,7 +174,7 @@ High-risk administrative actions on other accounts also require a proof. Its sco
 | `admin.user.2fa.disable` | `user_id` | `DELETE /api/user/:id/2fa`. |
 | `admin.user.binding.clear` | `user_id`, `binding_type` or `user_id`, `provider_id` | `DELETE /api/user/:id/bindings/:binding_type` or `DELETE /api/user/:id/oauth/bindings/:provider_id`, respectively. |
 
-Only administrators and higher roles can obtain proofs for `admin.user.*`. Administrators with 2FA or a passkey enabled must use one of those methods. Otherwise, they reauthenticate with their password or a linked OAuth account. Password verification is unavailable when password login is disabled. A PAT calling these endpoints needs `user:write` and step-up verification. Legacy tokens cannot call them.
+Only administrators and higher roles can obtain proofs for `admin.user.*`. Administrators with 2FA or a passkey enabled must use one of those methods. Otherwise, they reauthenticate with their password or a linked OAuth account. Password verification is unavailable when password login is disabled. A PAT calling these endpoints needs `user:write` and step-up verification.
 
 A proof is bound to the user, login session, user authentication version, session version and scope. It cannot be reused across users, sessions or purposes. For a PAT, the token itself serves as the session to which the proof is bound.
 
@@ -191,6 +191,4 @@ For a user with 2FA enabled, both the begin and finish requests for passkey regi
 - The Redis rate limiter now uses atomic fixed windows. A burst across a boundary can reach twice the configured limit.
 - During rolling upgrades, per-user limits on successful model requests may temporarily allow or reject requests incorrectly for one window as local timestamps are replaced by UTC.
 - Update custom clients for the new AuthBundle, `flow_token` and security proof contracts. PAT clients can remove `New-Api-User`.
-- Legacy PATs remain in `users.access_token` and work for 30 days after the first startup of the new version. After that they return 401 `ACCESS_TOKEN_LEGACY_RETIRED`. The server writes the retirement date as `LegacyAccessTokenRetireAt` in `options`; it cannot be changed via the settings API. During the transition, legacy tokens can be revoked but no new ones can be generated.
 - `/api/user/token*` endpoints have been replaced by `/api/user/access_tokens`.
-- After a downgrade, new tokens stop working. Unrevoked legacy tokens work again because older versions do not recognize the retirement date.

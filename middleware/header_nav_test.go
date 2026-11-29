@@ -4,16 +4,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/model"
 	"github.com/SuperMind/supermind/service"
 	"github.com/gin-gonic/gin"
-	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/gorm"
 )
 
 func withHeaderNavModules(t *testing.T, raw string) {
@@ -64,18 +61,7 @@ func performHeaderNavRequest(t *testing.T, handler gin.HandlerFunc, authenticate
 
 	var accessToken string
 	if authenticated {
-		previousDB, previousRedis := model.DB, common.RedisEnabled
-		db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
-		require.NoError(t, err)
-		require.NoError(t, db.AutoMigrate(&model.User{}, &model.Option{}))
-		model.DB = db
-		common.RedisEnabled = false
-		require.NoError(t, model.EnsureLegacyAccessTokenRetireAt(time.Now().Unix()))
-		t.Cleanup(func() {
-			model.DB = previousDB
-			common.RedisEnabled = previousRedis
-		})
-		accessToken = "header-nav-pat"
+		setupDashboardAuthMiddlewareTest(t)
 		user := model.User{
 			Username:    "tester",
 			Password:    "unused-password-hash",
@@ -84,8 +70,10 @@ func performHeaderNavRequest(t *testing.T, handler gin.HandlerFunc, authenticate
 			Group:       "default",
 			AuthVersion: 1,
 		}
-		user.SetAccessToken(accessToken) //nolint:staticcheck // legacy access token transition API
-		require.NoError(t, db.Create(&user).Error)
+		require.NoError(t, model.DB.Create(&user).Error)
+		bundle, err := service.CreateLoginSession(user.Id, "password", "127.0.0.1", "header-nav-test")
+		require.NoError(t, err)
+		accessToken = bundle.AccessToken
 	}
 
 	recorder := httptest.NewRecorder()

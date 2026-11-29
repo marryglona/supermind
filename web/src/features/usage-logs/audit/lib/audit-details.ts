@@ -181,8 +181,6 @@ export function auditFieldLabel(key: string, t: TFunction): string {
       return t('Required permission')
     case 'failure_reason':
       return t('Failure reason')
-    case 'legacy':
-      return t('Legacy token')
     case 'revoked_access_tokens':
       return t('Revoked access tokens')
     case 'verification_method':

@@ -858,7 +858,6 @@ it('labels account operation parameters', async () => {
         op: {
           action: 'user.update',
           params: {
-            legacy: true,
             revoked_access_tokens: 2,
             verification_method: 'passkey',
             password_reset: true,
@@ -871,7 +870,6 @@ it('labels account operation parameters', async () => {
     i18n.t
   )
   expect(detail.fields).toEqual([
-    { label: 'Legacy token', value: true },
     { label: 'Revoked access tokens', value: 2 },
     { label: 'Verification method', value: 'Passkey' },
     { label: 'Reset password', value: true },

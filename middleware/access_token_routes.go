@@ -18,7 +18,7 @@ const (
 	// accessTokenRuleAny accepts every valid scoped token; the handler applies
 	// its own checks.
 	accessTokenRuleAny
-	// accessTokenRuleSession rejects every access token, legacy ones included.
+	// accessTokenRuleSession rejects every access token.
 	accessTokenRuleSession
 )
 
@@ -72,7 +72,6 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"POST /api/user/access_tokens":          accessTokenSessionRule,
 	"PATCH /api/user/access_tokens/:id":     accessTokenSessionRule,
 	"DELETE /api/user/access_tokens/:id":    accessTokenSessionRule,
-	"DELETE /api/user/access_tokens/legacy": accessTokenSessionRule,
 	"GET /api/user/aff":                     accessTokenScopeRule("wallet:read"),
 	"GET /api/user/topup/info":              accessTokenScopeRule("wallet:read"),
 	"GET /api/user/topup/self":              accessTokenScopeRule("wallet:read"),

@@ -299,9 +299,6 @@ func validateOptionValue(key string, value string) error {
 	if key == "general_setting.show_wallet_referrals" && value != "true" && value != "false" {
 		return common.NewMessage("Invalid parameters")
 	}
-	if key == legacyAccessTokenRetireAtKey {
-		return errLegacyRetireAtReadOnly
-	}
 	if err := operation_setting.ValidateQuotaOption(key, value); err != nil {
 		return err
 	}
@@ -442,7 +439,7 @@ func updateOptionMap(key string, value string) (err error) {
 			value = "[]"
 		}
 	}
-	if key == retiredThemeOptionKey || key == legacyAccessTokenRetireAtKey {
+	if key == retiredThemeOptionKey {
 		common.OptionMapRWMutex.Lock()
 		delete(common.OptionMap, key)
 		common.OptionMapRWMutex.Unlock()

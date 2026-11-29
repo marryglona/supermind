@@ -373,7 +373,7 @@ func TestPluginLoginAPI(t *testing.T) {
 		assert.Equal(t, "Login flow is invalid or has expired", response.Message)
 	})
 
-	t.Run("a legacy access token cannot log in", func(t *testing.T) {
+	t.Run("a caller without a session identity cannot log in", func(t *testing.T) {
 		recorder := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(recorder)
 		c.Set("id", 1)
