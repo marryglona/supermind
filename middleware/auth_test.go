@@ -275,7 +275,7 @@ func TestTryUserAuthCredentialClassification(t *testing.T) {
 		{name: "opaque unmatched credential", token: "opaque-relay-key", wantStatus: http.StatusOK},
 		{name: "dotted unmatched credential", token: "ordinary.key.with-dots", wantStatus: http.StatusOK},
 		{name: "third party jwt", token: externalToken, wantStatus: http.StatusOK},
-		{name: "unprefixed opaque credential", token: "0123456789abcdef0123456789abcdef", wantStatus: http.StatusOK},
+		{name: "unprefixed opaque credential", token: "unprefixed-opaque-credential", wantStatus: http.StatusOK},
 		{name: "scoped pat within its grant", path: "/api/user/self", token: scopedPAT, wantStatus: http.StatusOK, wantUserID: patUser.Id, wantPAT: true},
 		{name: "scoped pat outside its grant stays anonymous", token: scopedPAT, wantStatus: http.StatusOK},
 		{name: "valid internal access jwt", token: accessToken, wantStatus: http.StatusOK, wantUserID: internalUser.Id},
@@ -542,7 +542,7 @@ func TestAccessTokenIdentityAndSingleLookup(t *testing.T) {
 	// A bearer value without the access token prefix is never an access token:
 	// it is rejected without touching the database.
 	queries = nil
-	response = middlewareBearerRequest(router, "/api/user/self", "0123456789abcdef0123456789abcdef")
+	response = middlewareBearerRequest(router, "/api/user/self", "unprefixed-opaque-credential")
 	assert.Equal(t, http.StatusUnauthorized, response.Code, response.Body.String())
 	assert.Contains(t, response.Body.String(), `"code":"AUTH_UNAUTHORIZED"`)
 	assert.Empty(t, queries)
