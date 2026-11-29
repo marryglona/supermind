@@ -61,11 +61,12 @@ export function Rankings() {
         <div className='flex flex-col gap-6'>
           <RankingsHero period={period} onPeriodChange={handlePeriodChange} />
 
-          {rankingsQuery.isLoading ? (
+          {rankingsQuery.isLoading && (
             <div role='status' className='bg-card rounded-xl border'>
               <LoadingState />
             </div>
-          ) : !snapshot ? (
+          )}
+          {!rankingsQuery.isLoading && !snapshot && (
             <div role='alert' className='bg-card rounded-xl border'>
               <ErrorState
                 title={t('Unable to load rankings')}
@@ -77,7 +78,8 @@ export function Rankings() {
                 }
               />
             </div>
-          ) : (
+          )}
+          {!rankingsQuery.isLoading && snapshot && (
             <>
               <ModelsSection
                 history={snapshot.models_history}

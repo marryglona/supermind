@@ -59,7 +59,7 @@ export function PerformanceOverview() {
   const loading = metricsQuery.isLoading
   const hasData = models.length > 0
 
-  if (metricsQuery.isError)
+  if (metricsQuery.isError) {
     return (
       <div role='alert' className='bg-card rounded-xl border'>
         <ErrorState
@@ -69,6 +69,7 @@ export function PerformanceOverview() {
         />
       </div>
     )
+  }
 
   if (!loading && !hasData && !summary) {
     return (

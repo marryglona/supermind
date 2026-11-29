@@ -60,13 +60,13 @@ it('displays the current monitor state separately from historical uptime', async
     expect(screen.getByText('99.95%')).toBeVisible()
   } finally {
     client.clear()
-    if (animationApi)
+    if (animationApi) {
       Object.defineProperty(
         HTMLElement.prototype,
         'getAnimations',
         animationApi
       )
-    else Reflect.deleteProperty(HTMLElement.prototype, 'getAnimations')
+    } else Reflect.deleteProperty(HTMLElement.prototype, 'getAnimations')
   }
 })
 

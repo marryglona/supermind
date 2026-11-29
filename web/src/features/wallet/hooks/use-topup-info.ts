@@ -187,10 +187,8 @@ export function useTopupInfo() {
       return processedData
     },
   })
-  const fetchTopupInfo = useCallback(
-    async () => query.refetch(),
-    [query.refetch]
-  )
+  const { refetch } = query
+  const fetchTopupInfo = useCallback(async () => refetch(), [refetch])
   const presetAmounts = useMemo(() => {
     const topupInfo = query.data
     if (!topupInfo) return []

@@ -121,7 +121,7 @@ test('a large plan catalog opens in a compact grid and every plan can still be s
     .closest('[data-slot="card"]')
   expect(plansCard).not.toBeNull()
   expect(
-    referrals.compareDocumentPosition(plansCard!) &
+    referrals.compareDocumentPosition(plansCard as Element) &
       Node.DOCUMENT_POSITION_FOLLOWING
   ).toBeTruthy()
   expect(title).toHaveClass('wrap-anywhere')
