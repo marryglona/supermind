@@ -111,7 +111,7 @@ func (*CreemAdaptor) RequestPay(c *gin.Context, req *CreemPayRequest) {
 
 	// Generate a unique order reference.
 	reference := fmt.Sprintf("creem-api-ref-%d-%d-%s", user.Id, time.Now().UnixMilli(), randstr.String(4))
-	referenceId := "ref_" + common.Sha1([]byte(reference))
+	referenceId := "ref_" + common.ReferenceDigest([]byte(reference))
 
 	// Create the order using the product's configured price and top-up quota.
 	topUp := &model.TopUp{

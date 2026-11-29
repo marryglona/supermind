@@ -66,7 +66,9 @@ type ChannelAffinityStatsContext struct {
 }
 
 const (
-	cacheTokenRateModeCachedOverPrompt           = "cached_over_prompt"
+	// #nosec G101 -- mode name, not a credential
+	cacheTokenRateModeCachedOverPrompt = "cached_over_prompt"
+	// #nosec G101 -- mode name, not a credential
 	cacheTokenRateModeCachedOverPromptPlusCached = "cached_over_prompt_plus_cached"
 	cacheTokenRateModeMixed                      = "mixed"
 )
@@ -416,11 +418,7 @@ func affinityFingerprint(s string) string {
 	if s == "" {
 		return ""
 	}
-	hex := common.Sha1([]byte(s))
-	if len(hex) >= 8 {
-		return hex[:8]
-	}
-	return hex
+	return common.ReferenceDigest([]byte(s))[:8]
 }
 
 func buildChannelAffinityKeyHint(s string) string {

@@ -88,29 +88,36 @@ func (a *gormAdapter) AddPolicy(_ string, ptype string, rule []string) error {
 	return a.db.Clauses(clause.OnConflict{DoNothing: true}).Create(&casbinRule).Error
 }
 
+// casbinRuleFields is the number of value columns, v0 through v5.
+const casbinRuleFields = 6
+
 func (a *gormAdapter) RemovePolicy(_ string, ptype string, rule []string) error {
 	return a.ruleQuery(a.db, ptype, rule).Delete(&model.CasbinRule{}).Error
 }
 
 func (a *gormAdapter) RemoveFilteredPolicy(_ string, ptype string, fieldIndex int, fieldValues ...string) error {
+	// A filter outside v0..v5 would name a column that does not exist.
+	if fieldIndex < 0 || fieldIndex+len(fieldValues) > casbinRuleFields {
+		return fmt.Errorf("casbin filter v%d..v%d is outside v0..v%d", fieldIndex, fieldIndex+len(fieldValues)-1, casbinRuleFields-1)
+	}
 	query := a.db.Where("ptype = ?", ptype)
 	for i, value := range fieldValues {
 		if value == "" {
 			continue
 		}
-		query = query.Where("v"+string(rune('0'+fieldIndex+i))+" = ?", value)
+		query = query.Where(fmt.Sprintf("v%d = ?", fieldIndex+i), value)
 	}
 	return query.Delete(&model.CasbinRule{}).Error
 }
 
 func (a *gormAdapter) ruleQuery(query *gorm.DB, ptype string, rule []string) *gorm.DB {
 	query = query.Where("ptype = ?", ptype)
-	for idx := range 6 {
+	for idx := range casbinRuleFields {
 		value := ""
 		if idx < len(rule) {
 			value = rule[idx]
 		}
-		query = query.Where("v"+string(rune('0'+idx))+" = ?", value)
+		query = query.Where(fmt.Sprintf("v%d = ?", idx), value)
 	}
 	return query
 }

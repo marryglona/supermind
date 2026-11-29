@@ -320,3 +320,24 @@ func TestTaskPluginBindIsRootOnlyUntilGranted(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, Can(2, common.RoleAdminUser, TaskPluginBind))
 }
+
+func TestAdapterRemoveFilteredPolicyStaysWithinValueColumns(t *testing.T) {
+	db := newAuthzTestDB(t)
+	adapter := newGormAdapter(db)
+	rule := []string{UserSubject(56), ResourceChannel, ActionRead, EffectAllow}
+	require.NoError(t, adapter.AddPolicy("p", "p", rule))
+
+	for _, filter := range []struct {
+		index  int
+		values []string
+	}{{-1, []string{UserSubject(56)}}, {5, []string{"a", "b"}}, {6, []string{"a"}}} {
+		assert.Error(t, adapter.RemoveFilteredPolicy("p", "p", filter.index, filter.values...), "v%d", filter.index)
+	}
+	var count int64
+	require.NoError(t, db.Model(&model.CasbinRule{}).Where("ptype = ? AND v0 = ?", "p", UserSubject(56)).Count(&count).Error)
+	assert.Equal(t, int64(1), count, "a rejected filter deletes nothing")
+
+	require.NoError(t, adapter.RemoveFilteredPolicy("p", "p", 1, ResourceChannel, ActionRead))
+	require.NoError(t, db.Model(&model.CasbinRule{}).Where("ptype = ? AND v0 = ?", "p", UserSubject(56)).Count(&count).Error)
+	assert.Zero(t, count)
+}

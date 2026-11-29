@@ -502,23 +502,31 @@ func parseHEIFDimensions(data []byte) (int, int, bool) {
 	// Walk top-level boxes to find "meta"
 	offset := 0
 	for offset+8 <= size {
+		// Sizes come from the file, so they are compared with the bytes that
+		// remain rather than added to the offset, which could overflow.
+		remaining := size - offset
 		boxSize := int(binary.BigEndian.Uint32(data[offset : offset+4]))
 		boxType := string(data[offset+4 : offset+8])
 		headerLen := 8
 
 		if boxSize == 1 {
 			// 64-bit extended size
-			if offset+16 > size {
+			if remaining < 16 {
 				break
 			}
-			boxSize = int(binary.BigEndian.Uint64(data[offset+8 : offset+16]))
+			extended := binary.BigEndian.Uint64(data[offset+8 : offset+16])
+			if extended > uint64(remaining) {
+				break
+			}
+			// #nosec G115 -- extended was checked against the remaining byte count above
+			boxSize = int(extended)
 			headerLen = 16
 		} else if boxSize == 0 {
 			// box extends to end of data
-			boxSize = size - offset
+			boxSize = remaining
 		}
 
-		if boxSize < headerLen || offset+boxSize > size {
+		if boxSize < headerLen || boxSize > remaining {
 			break
 		}
 
@@ -543,7 +551,7 @@ func findISPE(data []byte) (int, int, bool) {
 	for offset+8 <= size {
 		boxSize := int(binary.BigEndian.Uint32(data[offset : offset+4]))
 		boxType := string(data[offset+4 : offset+8])
-		if boxSize < 8 || offset+boxSize > size {
+		if boxSize < 8 || boxSize > size-offset {
 			break
 		}
 		content := data[offset+8 : offset+boxSize]

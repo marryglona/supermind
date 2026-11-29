@@ -140,10 +140,10 @@ func ObjectMember(data []byte, key string) json.RawMessage {
 	return member
 }
 
+// StringToByteSlice returns the bytes of s without copying. The result
+// shares the string's immutable memory, so callers must only read it.
 func StringToByteSlice(s string) []byte {
-	tmp1 := (*[2]uintptr)(unsafe.Pointer(&s))
-	tmp2 := [3]uintptr{tmp1[0], tmp1[1], tmp1[1]}
-	return *(*[]byte)(unsafe.Pointer(&tmp2))
+	return unsafe.Slice(unsafe.StringData(s), len(s)) // #nosec G103 -- zero-copy view of an immutable string on the stream decode path; callers only read it
 }
 
 func Any2Type[T any](data any) (T, error) {

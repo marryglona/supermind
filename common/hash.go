@@ -1,16 +1,14 @@
 package common
 
 import (
-	"crypto/sha1"
+	"crypto/sha256"
 	"encoding/hex"
 )
 
-func Sha1Raw(data []byte) []byte {
-	h := sha1.New()
-	_, _ = h.Write(data)
-	return h.Sum(nil)
-}
-
-func Sha1(data []byte) string {
-	return hex.EncodeToString(Sha1Raw(data))
+// ReferenceDigest returns an opaque 40-character hex identifier derived from
+// data: the leading 20 bytes of its SHA-256 digest, the length of the SHA-1
+// digest it replaced, so stored trade numbers keep their size.
+func ReferenceDigest(data []byte) string {
+	digest := sha256.Sum256(data)
+	return hex.EncodeToString(digest[:20])
 }

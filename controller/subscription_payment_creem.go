@@ -77,7 +77,7 @@ func SubscriptionRequestCreemPay(c *gin.Context) {
 	}
 
 	reference := "sub-creem-ref-" + randstr.String(6)
-	referenceId := "sub_ref_" + common.Sha1([]byte(reference+time.Now().String()+user.Username))
+	referenceId := "sub_ref_" + common.ReferenceDigest([]byte(reference+time.Now().String()+user.Username))
 
 	// create pending order first
 	order := &model.SubscriptionOrder{

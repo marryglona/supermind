@@ -77,8 +77,8 @@ func acKey(dict []string) string {
 	sort.Strings(normalized)
 	hasher := fnv.New64a()
 	for _, w := range normalized {
-		hasher.Write([]byte{0})
-		hasher.Write([]byte(w))
+		_, _ = hasher.Write([]byte{0}) // hash.Hash.Write never returns an error
+		_, _ = hasher.Write([]byte(w))
 	}
 	return fmt.Sprintf("%x", hasher.Sum64())
 }
