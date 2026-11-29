@@ -629,7 +629,7 @@ func executeTaskSubmissionWith(
 	// submission is validated, priced or reserved; a changed body is decoded
 	// again.
 	stage = "request_plugins"
-	var format types.RelayFormat = types.RelayFormatTask
+	format := types.RelayFormatTask
 	if pinnedValue, exists := c.Get(pluginruntime.ContextKeyPinnedEndpoint); exists {
 		if pinned, ok := pinnedValue.(pluginruntime.PinnedEndpoint); ok && (pinned.Protocol == string(types.RelayFormatOpenAIResponses) || pinned.Protocol == pluginruntime.ProtocolOpenAIImage) {
 			format = types.RelayFormat(pinned.Protocol)
