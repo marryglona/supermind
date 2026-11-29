@@ -659,7 +659,13 @@ it.each([
     false,
     'Не удалось массово удалить коды погашения',
   ],
-  ['redemption.delete', '/api/redemption/:id', {}, true, 'Код погашения удалён'],
+  [
+    'redemption.delete',
+    '/api/redemption/:id',
+    {},
+    true,
+    'Код погашения удалён',
+  ],
 ])(
   'renders redemption audit %s at %s with recorded result %j',
   async (action, route, params, success, summary) => {
@@ -899,13 +905,17 @@ it('loads scope labels for a generated token when its details open', async () =>
   expect(get).not.toHaveBeenCalled()
   await userEvent.click(screen.getByRole('button', { name: 'Детали' }))
   const dialog = await screen.findByRole('dialog', { name: 'Детали журнала' })
-  expect(await within(dialog).findByText('Просмотр, Редактировать')).toBeVisible()
+  expect(
+    await within(dialog).findByText('Просмотр, Редактировать')
+  ).toBeVisible()
   expect(get).toHaveBeenCalledWith(
     '/api/user/access_tokens/scopes',
     expect.anything()
   )
   expect(within(dialog).getByText('Профиль')).toBeVisible()
-  expect(within(dialog).getByText('Больше недоступно разрешений: 1')).toBeVisible()
+  expect(
+    within(dialog).getByText('Больше недоступно разрешений: 1')
+  ).toBeVisible()
   expect(within(dialog).getByText('Никогда не истекает')).toBeVisible()
   expect(dialog).not.toHaveTextContent(/profile:|retired/)
 })
@@ -941,7 +951,9 @@ it('loads scope labels for a permission change when its details open', async () 
   )
   await userEvent.click(screen.getByRole('button', { name: 'Детали' }))
   const dialog = await screen.findByRole('dialog', { name: 'Детали журнала' })
-  expect(await within(dialog).findByText('Просмотр, Редактировать')).toBeVisible()
+  expect(
+    await within(dialog).findByText('Просмотр, Редактировать')
+  ).toBeVisible()
   expect(get).toHaveBeenCalledWith(
     '/api/user/access_tokens/scopes',
     expect.anything()
