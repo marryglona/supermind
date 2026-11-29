@@ -148,6 +148,7 @@ func (u *containerUsage) readCgroupCPUUsageUsec() (uint64, bool) {
 
 // readCgroupUint reads a cgroup file containing a single unsigned integer.
 func readCgroupUint(path string) (uint64, bool) {
+	// #nosec G304 -- path is one of the fixed cgroup files
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return 0, false
@@ -158,6 +159,7 @@ func readCgroupUint(path string) (uint64, bool) {
 
 // readCgroupStatValue looks up a key in a line-oriented cgroup statistics file such as cpu.stat or memory.stat.
 func readCgroupStatValue(path string, key string) (uint64, bool) {
+	// #nosec G304 -- path is one of the fixed cgroup files
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return 0, false

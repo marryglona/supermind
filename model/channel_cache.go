@@ -210,6 +210,7 @@ func GetRandomSatisfiedChannel(
 	totalWeight := sumWeight * smoothingFactor
 
 	// Generate a random value in the range [0, totalWeight)
+	// #nosec G404 -- weighted load balancing, not a secret
 	randomWeight := rand.Intn(totalWeight)
 
 	// Find a channel based on its weight

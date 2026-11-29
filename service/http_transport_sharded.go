@@ -32,6 +32,7 @@ func newShardedRoundTripper(policy HTTPTransportPolicy, factory func() *http.Tra
 	}
 	return &shardedRoundTripper{
 		shards: shards,
+		// #nosec G115 -- n is the shard count, a small positive number
 		n:      uint32(n),
 		policy: policy,
 	}

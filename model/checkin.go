@@ -69,6 +69,7 @@ func UserCheckin(userId int) (*Checkin, error) {
 	// Calculate a random quota reward.
 	quotaAwarded := setting.MinQuota
 	if setting.MaxQuota > setting.MinQuota {
+		// #nosec G404 -- the check-in reward is a game value, not a secret
 		quotaAwarded = setting.MinQuota + rand.Intn(setting.MaxQuota-setting.MinQuota+1)
 	}
 

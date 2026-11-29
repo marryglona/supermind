@@ -469,6 +469,7 @@ func (m *toUnicodeMap) addRange(low, high, target pdfToken) {
 			units := bytes.Clone(target.text)
 			value := uint16(units[len(units)-2])<<8 | uint16(units[len(units)-1])
 			value += uint16(offset)
+			// #nosec G115 -- splits a 16-bit code unit into its two bytes
 			units[len(units)-2], units[len(units)-1] = byte(value>>8), byte(value)
 			m.codes[code] = utf16Text(units)
 		case target.kind == 'a' && int(offset) < len(target.items) && target.items[offset].kind == 's':
@@ -648,6 +649,7 @@ func (l *pdfLexer) hexString() pdfToken {
 		l.pos++
 		if char == '>' {
 			if half >= 0 {
+				// #nosec G115 -- half is a hex digit, 0 to 15
 				text = append(text, byte(half<<4))
 			}
 			return pdfToken{kind: 's', text: text}
@@ -668,6 +670,7 @@ func (l *pdfLexer) hexString() pdfToken {
 		if half < 0 {
 			half = digit
 		} else {
+			// #nosec G115 -- half and digit are hex digits, so the value fits a byte
 			text = append(text, byte(half<<4|digit))
 			half = -1
 		}
@@ -1108,8 +1111,10 @@ func (c *pdfCheck) section(offset int64) (map[string]any, error) {
 			case 0:
 				c.entries[number] = pdfEntry{fixed: true}
 			case 1:
+				// #nosec G115 -- the xref generation field is 16 bits wide
 				c.entries[number] = pdfEntry{offset: second, fixed: number != 0 || uint16(third) != 0}
 			case 2:
+				// #nosec G115 -- object stream numbers are 32-bit xref fields
 				c.entries[number] = pdfEntry{stream: int64(uint32(second)), inStream: true, fixed: number != 0}
 			}
 		}
@@ -1373,6 +1378,7 @@ func unpredict(data []byte, columns int) ([]byte, error) {
 			case 2:
 				row[index] += up
 			case 3:
+				// #nosec G115 -- the PNG average predictor of two bytes fits a byte
 				row[index] += byte((int(left) + int(up)) / 2)
 			case 4:
 				row[index] += paeth(left, up, upLeft)

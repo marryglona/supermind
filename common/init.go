@@ -81,6 +81,7 @@ func InitEnv() {
 	if TLSInsecureSkipVerify {
 		if tr, ok := http.DefaultTransport.(*http.Transport); ok && tr != nil {
 			if tr.TLSClientConfig != nil {
+				// #nosec G402 -- opt-in through TLS_INSECURE_SKIP_VERIFY for self-signed upstreams
 				tr.TLSClientConfig.InsecureSkipVerify = true
 			} else {
 				tr.TLSClientConfig = InsecureTLSConfig.Clone()

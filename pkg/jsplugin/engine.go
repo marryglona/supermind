@@ -478,6 +478,7 @@ func (e *Engine) call(ctx context.Context, opts callOptions, exportName string, 
 		if raw, ok := arg.(RawJSON); !ok {
 			value, _ := pluginValue(instance.runtime, arg, 0)
 			converted, err = instance.runtime.FromGo(value)
+			// #nosec G103 -- zero-copy read-only view; raw is not modified while the parser runs
 		} else if converted, err = instance.runtime.ParseJSONString(unsafe.String(unsafe.SliceData(raw), len(raw))); err != nil {
 			// JSON.parse stops at a lower nesting depth than the host codec.
 			var decoded any
@@ -671,6 +672,7 @@ func pluginValue(rt *moejs.Runtime, v any, depth int) (converted any, changed bo
 		moejs.Value, moejs.NativeFunc:
 		return v, false
 	case RawJSON:
+		// #nosec G103 -- zero-copy read-only view; typed is not modified while the parser runs
 		if parsed, err := rt.ParseJSONString(unsafe.String(unsafe.SliceData(typed), len(typed))); err == nil {
 			return parsed, true
 		}

@@ -179,11 +179,13 @@ func instanceKeywordsOf(pluginKey string, tctx *TransformContext) *instanceKeywo
 	if tctx.Instance.ID != "" {
 		if cached, ok := keywordConfigs.Load(key); ok {
 			previous = cached.(*instanceKeywords)
+			// #nosec G103 -- compares backing array identity only; the pointer is never dereferenced
 			if previous.config == unsafe.SliceData(config) && previous.length == len(config) && slices.Equal(previous.fields, fields) {
 				return previous
 			}
 		}
 	}
+	// #nosec G103 -- stores backing array identity for the cache check; the pointer is never dereferenced
 	entry := &instanceKeywords{config: unsafe.SliceData(config), length: len(config), fields: fields, lists: make(map[string]*keywordList, len(fields)), view: config}
 	for _, field := range fields {
 		value := gjson.GetBytes(config, gjson.Escape(field))

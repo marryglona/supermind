@@ -47,6 +47,7 @@ func CreateDiskCacheFile(cacheType DiskCacheType) (string, *os.File, error) {
 	filename := fmt.Sprintf("%s-%s-%d.tmp", cacheType, uuid.New().String()[:8], time.Now().UnixNano())
 	filePath := filepath.Join(dir, filename)
 
+	// #nosec G304 -- the name is generated in the configured cache directory
 	file, err := os.OpenFile(filePath, os.O_CREATE|os.O_RDWR|os.O_EXCL, 0600)
 	if err != nil {
 		return "", nil, fmt.Errorf("failed to create cache file: %w", err)

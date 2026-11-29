@@ -93,6 +93,7 @@ func (s *pluginScheduler) scan(channels []*model.Channel, now time.Time) {
 			identity := scheduledKeyIdentity(plugin, line)
 			status := scheduledKeyStatus(channel, index)
 			if entry == nil || !entry.running && entry.identity != identity {
+				// #nosec G404 -- spreads start times, not a secret
 				entry = &pluginScheduledEntry{identity: identity, lastStatus: status, next: now.Add(time.Duration(rand.Int64N(int64(10 * time.Minute))))}
 				s.entries[key] = entry
 			} else if entry.lastStatus != common.ChannelStatusAutoDisabled && status == common.ChannelStatusAutoDisabled {

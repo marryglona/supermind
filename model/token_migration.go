@@ -9,9 +9,12 @@ import (
 )
 
 const (
-	tokenKeyIndex              = "idx_tokens_key"
+	// #nosec G101 -- index name, not a credential
+	tokenKeyIndex = "idx_tokens_key"
+	// #nosec G101 -- constraint name, not a credential
 	postgresTokenKeyConstraint = "tokens_key_key"
-	gormTokenKeyConstraint     = "uni_tokens_key"
+	// #nosec G101 -- constraint name, not a credential
+	gormTokenKeyConstraint = "uni_tokens_key"
 )
 
 type tokenKeyUniqueConstraint struct {

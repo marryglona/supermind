@@ -19,6 +19,7 @@ import (
 )
 
 // CredentialType marks a channel key line that holds a plugin credential.
+// #nosec G101 -- type marker, not a credential
 const CredentialType = "plugin_credential"
 
 const (

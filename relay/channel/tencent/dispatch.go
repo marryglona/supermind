@@ -9,6 +9,7 @@ import (
 	relaycommon "github.com/SuperMind/supermind/relay/common"
 )
 
+// #nosec G101 -- public API endpoint, not a credential
 const tokenHubBaseURL = "https://tokenhub.tencentmaas.com"
 
 // DispatchAdaptor routes three-part AK/SK credentials to native TC3 and single-part TokenHub keys to the OpenAI-compatible API.

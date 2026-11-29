@@ -6,16 +6,21 @@ package i18n
 
 // Errors returned to AI clients
 const (
-	MsgDatabaseError          = "common.database_error"
-	MsgAuthUserBanned         = "auth.user_banned"
-	MsgTokenGetInfoFailed     = "token.get_info_failed"
-	MsgTokenInvalid           = "token.invalid"
+	MsgDatabaseError  = "common.database_error"
+	MsgAuthUserBanned = "auth.user_banned"
+	// #nosec G101 -- message key, not a credential
+	MsgTokenGetInfoFailed = "token.get_info_failed"
+	MsgTokenInvalid       = "token.invalid"
+	// #nosec G101 -- message key, not a credential
 	MsgTokenNotProvided       = "token.not_provided"
 	MsgTokenStatusUnavailable = "token.status_unavailable"
 
-	MsgAuthClientIPUnresolved     = "auth.client_ip_unresolved"
-	MsgAuthTokenIPNotAllowed      = "auth.token_ip_not_allowed"
-	MsgAuthTokenGroupForbidden    = "auth.token_group_forbidden"
+	MsgAuthClientIPUnresolved = "auth.client_ip_unresolved"
+	// #nosec G101 -- message key, not a credential
+	MsgAuthTokenIPNotAllowed = "auth.token_ip_not_allowed"
+	// #nosec G101 -- message key, not a credential
+	MsgAuthTokenGroupForbidden = "auth.token_group_forbidden"
+	// #nosec G101 -- message key, not a credential
 	MsgAuthTokenGroupDeprecated   = "auth.token_group_deprecated"
 	MsgAuthChannelSelectForbidden = "auth.channel_select_forbidden"
 

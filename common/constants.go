@@ -92,6 +92,8 @@ var MemoryCacheEnabled bool
 var LogConsumeEnabled = true
 
 var TLSInsecureSkipVerify bool
+
+// #nosec G402 -- applied only when the operator sets TLS_INSECURE_SKIP_VERIFY
 var InsecureTLSConfig = &tls.Config{InsecureSkipVerify: true}
 
 var SMTPServer = ""

@@ -1203,6 +1203,7 @@ func pluginProtocolTickDelay(taskID string, tick uint64, base, jitter time.Durat
 	_, _ = hash.Write([]byte(taskID))
 	_, _ = hash.Write([]byte(":"))
 	_, _ = hash.Write([]byte(strconv.FormatUint(tick, 10)))
+	// #nosec G115 -- jitter is a non-negative duration, so the conversion and the result stay in range
 	return base + time.Duration(hash.Sum64()%uint64(jitter+1))
 }
 

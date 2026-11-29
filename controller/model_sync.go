@@ -141,6 +141,7 @@ func fetchJSON[T any](ctx context.Context, url string, out *upstreamEnvelope[T])
 			lastErr = err
 			// backoff with jitter
 			sleep := baseDelay * time.Duration(1<<attempt)
+			// #nosec G404 -- retry jitter, not a secret
 			jitter := time.Duration(rand.Intn(150)) * time.Millisecond
 			time.Sleep(sleep + jitter)
 			continue
@@ -217,6 +218,7 @@ func fetchJSON[T any](ctx context.Context, url string, out *upstreamEnvelope[T])
 			return nil
 		}
 		sleep := baseDelay * time.Duration(1<<attempt)
+		// #nosec G404 -- retry jitter, not a secret
 		jitter := time.Duration(rand.Intn(150)) * time.Millisecond
 		time.Sleep(sleep + jitter)
 	}

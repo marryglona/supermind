@@ -577,6 +577,7 @@ func sendChannelRequest(channel *model.Channel, request *http.Request) (*http.Re
 	if err != nil {
 		return nil, err
 	}
+	// #nosec G704 -- the channel base URL is set by an administrator and the client applies the channel proxy settings
 	return client.Do(request)
 }
 

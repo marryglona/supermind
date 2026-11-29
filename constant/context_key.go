@@ -19,8 +19,9 @@ const (
 	ContextKeyChannelConstraints     ContextKey = "channel_constraints"
 	ContextKeyTokenModelLimitEnabled ContextKey = "token_model_limit_enabled"
 	ContextKeyTokenModelLimit        ContextKey = "token_model_limit"
-	ContextKeyTokenCrossGroupRetry   ContextKey = "token_cross_group_retry"
-	ContextKeyTokenAutoGroups        ContextKey = "token_auto_groups"
+	// #nosec G101 -- context key name, not a credential
+	ContextKeyTokenCrossGroupRetry ContextKey = "token_cross_group_retry"
+	ContextKeyTokenAutoGroups      ContextKey = "token_auto_groups"
 
 	/* channel related keys */
 	ContextKeyChannelId                ContextKey = "channel_id"
@@ -88,7 +89,9 @@ const (
 	ContextKeyAuditLogged ContextKey = "audit_logged"
 
 	// ContextKeyTokenAuditParams contains only the API token operation's safe metadata.
+	// #nosec G101 -- context key name, not a credential
 	ContextKeyTokenAuditParams ContextKey = "token_audit_params"
 	// ContextKeyTokenAuditSucceeded disambiguates token responses that exceed the audit buffer.
+	// #nosec G101 -- context key name, not a credential
 	ContextKeyTokenAuditSucceeded ContextKey = "token_audit_succeeded"
 )

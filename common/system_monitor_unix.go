@@ -24,6 +24,7 @@ func GetDiskSpaceInfo() DiskSpaceInfo {
 	}
 
 	// Convert explicitly because FreeBSD uses int64 fields.
+	// #nosec G115 -- the block size reported by statfs is positive
 	bsize := uint64(stat.Bsize)
 	info.Total = uint64(stat.Blocks) * bsize
 	info.Free = uint64(stat.Bavail) * bsize

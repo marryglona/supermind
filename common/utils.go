@@ -167,6 +167,7 @@ func GenerateKey() (string, error) {
 
 func GetRandomInt(max int) int {
 	//rand.Seed(time.Now().UnixNano())
+	// #nosec G404 -- used for weighted channel selection, not for secrets
 	return rand.Intn(max)
 }
 
@@ -197,6 +198,7 @@ func MessageWithRequestId(message string, id string) string {
 
 func RandomSleep() {
 	// Sleep for 0-3000 ms
+	// #nosec G404 -- timing jitter, not a secret
 	time.Sleep(time.Duration(rand.Intn(3000)) * time.Millisecond)
 }
 

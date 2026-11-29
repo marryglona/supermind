@@ -48,6 +48,7 @@ func SetupLogger() {
 		}
 		defer setupLogLock.Unlock()
 		logPath := filepath.Join(*common.LogDir, fmt.Sprintf("oneapi-%s.log", time.Now().Format("20060102150405")))
+		// #nosec G304 -- the log directory comes from the operator's --log-dir flag
 		fd, err := os.OpenFile(logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600)
 		if err != nil {
 			log.Fatal(common.LogText("failed to open log file"))

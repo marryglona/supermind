@@ -262,6 +262,7 @@ func (channel *Channel) GetNextEnabledKey() (string, int, *types.SuperMindError)
 	switch channel.ChannelInfo.MultiKeyMode {
 	case constant.MultiKeyModeRandom:
 		// Randomly pick one enabled key
+		// #nosec G404 -- load balancing across keys, not a secret
 		selectedIdx := enabledIdx[rand.Intn(len(enabledIdx))]
 		return keys[selectedIdx], selectedIdx, nil
 	case constant.MultiKeyModePolling:

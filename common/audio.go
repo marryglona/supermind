@@ -236,6 +236,7 @@ func getOpusDuration(r io.ReadSeeker) (float64, error) {
 		}
 
 		// Read the little-endian granule position at bytes 6 through 13.
+		// #nosec G115 -- the Ogg granule position is a signed 64-bit field; -1 marks a page with no finished packet
 		granulePos := int64(binary.LittleEndian.Uint64(buf[6:14]))
 		if granulePos > totalGranulePos {
 			totalGranulePos = granulePos

@@ -16,6 +16,7 @@ func RunCLI(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	command, sourcePath := args[0], args[1]
+	// #nosec G304 -- the developer CLI reads the plugin file named on its command line
 	source, err := os.ReadFile(sourcePath)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "read plugin: %v\n", err)

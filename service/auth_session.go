@@ -307,6 +307,7 @@ func WriteRefreshCookie(c *gin.Context, rawToken string) {
 		}
 	}
 	maxAge := max(int(time.Until(expiresAt)/time.Second), 1)
+	// #nosec G124 -- Secure follows SessionCookieSecure, which plain-HTTP deployments disable
 	http.SetCookie(c.Writer, &http.Cookie{
 		Name:     RefreshCookieName,
 		Value:    rawToken,
@@ -321,6 +322,7 @@ func WriteRefreshCookie(c *gin.Context, rawToken string) {
 }
 
 func ClearRefreshCookie(c *gin.Context) {
+	// #nosec G124 -- Secure follows SessionCookieSecure, which plain-HTTP deployments disable
 	http.SetCookie(c.Writer, &http.Cookie{
 		Name:     RefreshCookieName,
 		Value:    "",
@@ -352,6 +354,7 @@ func ClearRefreshCookie(c *gin.Context) {
 // cookies then ride the same response with the same expiry, and no login path
 // can set one without the other.
 func writeSessionHintCookie(c *gin.Context, maxAge int, expiresAt time.Time) {
+	// #nosec G124 -- the hint carries no credential and must stay script-readable; Secure follows SessionCookieSecure
 	http.SetCookie(c.Writer, &http.Cookie{
 		Name:     SessionHintCookieName,
 		Value:    SessionHintCookieValue,
@@ -365,6 +368,7 @@ func writeSessionHintCookie(c *gin.Context, maxAge int, expiresAt time.Time) {
 }
 
 func clearSessionHintCookie(c *gin.Context) {
+	// #nosec G124 -- the hint carries no credential and must stay script-readable; Secure follows SessionCookieSecure
 	http.SetCookie(c.Writer, &http.Cookie{
 		Name:     SessionHintCookieName,
 		Value:    "",

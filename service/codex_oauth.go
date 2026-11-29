@@ -15,6 +15,7 @@ import (
 
 const (
 	codexOAuthClientID = "app_EMoamEEZ73f0CkXaXp7hrann"
+	// #nosec G101 -- public OAuth endpoint, not a credential
 	codexOAuthTokenURL = "https://auth.openai.com/oauth/token"
 	codexJWTClaimPath  = "https://api.openai.com/auth"
 	defaultHTTPTimeout = 20 * time.Second

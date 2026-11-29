@@ -15,6 +15,7 @@ import (
 // Exports and other consumers without localization use this text. Each ${name} placeholder
 // comes from the action's params. The frontend maintains its own localized templates;
 // callers only need to supply the structured values once.
+// #nosec G101 -- audit message templates, not credentials
 var auditContentTemplates = map[string]string{
 	"user.create":               "Created user ${username} (role ${role})",
 	"user.update":               "Updated user ${username} (ID: ${id})",
