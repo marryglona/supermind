@@ -59,9 +59,7 @@ describe('UsageSchemaTable layout', () => {
     expect(screen.getByRole('cell', { name: 'image' })).toBeVisible()
     expect(screen.getByRole('cell', { name: 'Count' })).toBeVisible()
     await act(() => i18next.changeLanguage('ru'))
-    expect(
-      screen.getByRole('cell', { name: 'изображение' })
-    ).toBeVisible()
+    expect(screen.getByRole('cell', { name: 'изображение' })).toBeVisible()
     expect(screen.getByRole('cell', { name: i18next.t('Count') })).toBeVisible()
   })
 

@@ -159,9 +159,7 @@ export function MarketplaceSourcesDialog(props: MarketplaceSourcesDialogProps) {
           <Input
             id={`marketplace-source-name-${row.rowId}`}
             value={row.name}
-            onChange={(event) =>
-              updateRow(index, { name: event.target.value })
-            }
+            onChange={(event) => updateRow(index, { name: event.target.value })}
           />
           <Label htmlFor={`marketplace-source-url-${row.rowId}`}>
             {t('Source address')}

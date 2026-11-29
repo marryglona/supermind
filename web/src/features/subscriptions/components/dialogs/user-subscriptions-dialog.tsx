@@ -289,7 +289,8 @@ export function UserSubscriptionsDialog(props: Props) {
                   id: 'id',
                   header: t('ID'),
                   className: 'w-16',
-                  cellClassName: 'max-md:col-start-2 max-md:row-start-2 max-md:text-right',
+                  cellClassName:
+                    'max-md:col-start-2 max-md:row-start-2 max-md:text-right',
                   cell: (record) => <TableId value={record.subscription.id} />,
                 },
                 {
@@ -346,17 +347,22 @@ export function UserSubscriptionsDialog(props: Props) {
                     const sub = record.subscription
                     const total = Number(sub.amount_total || 0)
                     const used = Number(sub.amount_used || 0)
-                    return <div className='wrap-anywhere'>
-                      <span className='md:hidden'>{t('Total Quota')}: </span>
-                      {total > 0 ? `${formatQuota(used)}/${formatQuota(total)}` : t('Unlimited')}
-                    </div>
+                    return (
+                      <div className='wrap-anywhere'>
+                        <span className='md:hidden'>{t('Total Quota')}: </span>
+                        {total > 0
+                          ? `${formatQuota(used)}/${formatQuota(total)}`
+                          : t('Unlimited')}
+                      </div>
+                    )
                   },
                 },
                 {
                   id: 'actions',
                   header: t('Actions'),
                   className: 'w-24 text-right',
-                  cellClassName: 'text-right max-md:col-start-2 max-md:row-start-1',
+                  cellClassName:
+                    'text-right max-md:col-start-2 max-md:row-start-1',
                   cell: (record) => {
                     const sub = record.subscription
                     const now = Date.now() / 1000

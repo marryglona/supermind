@@ -271,9 +271,7 @@ describe('MarketplacePanel community plugins', () => {
       await screen.findByRole('heading', { name: 'Recommended' })
     ).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'More plugins' })).toBeVisible()
-    expect(
-      screen.queryByText(/Community plugins are published/)
-    ).toBeNull()
+    expect(screen.queryByText(/Community plugins are published/)).toBeNull()
     expect(await menuChoices(user)).toEqual([
       'Official · Main site (www.supermind.ai)',
       'Official · Backup site (www.supermind.pro)',
@@ -338,9 +336,7 @@ describe('MarketplacePanel community plugins', () => {
     await screen.findByRole('heading', { name: 'Mirror catalog' })
     expect(screen.getByRole('button', { name: 'Card eve_ad' })).toBeVisible()
     expect(screen.queryByRole('heading', { name: 'Recommended' })).toBeNull()
-    expect(
-      screen.queryByText('Third-party — use at your own risk')
-    ).toBeNull()
+    expect(screen.queryByText('Third-party — use at your own risk')).toBeNull()
   })
 
   test('the code lookup shares the top row with the kind switch; the list header has only the source menu and Refresh', async () => {
@@ -587,7 +583,9 @@ describe('MarketplacePanel download site', () => {
 
     await userEvent.click(sourceMenu())
     await userEvent.click(
-      screen.getByRole('menuitemradio', { name: 'Main site (www.supermind.ai)' })
+      screen.getByRole('menuitemradio', {
+        name: 'Main site (www.supermind.ai)',
+      })
     )
 
     await waitFor(() =>

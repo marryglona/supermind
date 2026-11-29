@@ -130,7 +130,11 @@ function writeCachedStatus(status: StatusData | null): void {
  * Owns both side effects of a successful read — syncing the system-config store
  * and writing the localStorage snapshot — so consumers never repeat either one.
  */
-async function fetchStatus({ signal }: { signal: AbortSignal }): Promise<StatusData | null> {
+async function fetchStatus({
+  signal,
+}: {
+  signal: AbortSignal
+}): Promise<StatusData | null> {
   const status = (await getStatus(signal)) as StatusData | null
 
   if (status) {

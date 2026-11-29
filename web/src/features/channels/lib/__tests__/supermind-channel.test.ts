@@ -89,7 +89,8 @@ describe('SuperMind channel', () => {
     }
 
     expect(
-      channelFormSchema.safeParse(newAPIForm('https://supermind.example')).success
+      channelFormSchema.safeParse(newAPIForm('https://supermind.example'))
+        .success
     ).toBe(true)
   })
 
@@ -177,10 +178,9 @@ describe('SuperMind channel task plugin extensions', () => {
   ]
 
   test('only plugins declaring a SuperMind upstream can be bound to a SuperMind channel', () => {
-    expect(plugins.filter(supportsSuperMindUpstream).map((p) => p.key)).toEqual([
-      'doubao',
-      'kling',
-    ])
+    expect(plugins.filter(supportsSuperMindUpstream).map((p) => p.key)).toEqual(
+      ['doubao', 'kling']
+    )
     expect(supportsSuperMindUpstream({ upstreams: null })).toBe(false)
     expect(supportsSuperMindUpstream({})).toBe(false)
   })

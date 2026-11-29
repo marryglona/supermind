@@ -80,7 +80,8 @@ export function MarketplaceSourceMenu(props: MarketplaceSourceMenuProps) {
       },
       {
         value: `${source.index_url}|pro`,
-        label: prefix + t('Backup site ({{site}})', { site: 'www.supermind.pro' }),
+        label:
+          prefix + t('Backup site ({{site}})', { site: 'www.supermind.pro' }),
         source,
         site: 'pro',
       },

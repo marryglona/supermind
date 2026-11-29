@@ -372,7 +372,9 @@ describe('changelog downloads', () => {
     vi.stubGlobal('fetch', fetchMock)
     const result = await load('zhCN')
     expect(result?.locale).toBe('zh-CN')
-    expect(result?.sections[1].markdown).toContain('Set the price for the new resolution tier.')
+    expect(result?.sections[1].markdown).toContain(
+      'Set the price for the new resolution tier.'
+    )
     expect(fetchMock).toHaveBeenLastCalledWith(
       sourceUrl.replace('CHANGELOG.md', 'CHANGELOG.zh-CN.md'),
       expect.objectContaining({

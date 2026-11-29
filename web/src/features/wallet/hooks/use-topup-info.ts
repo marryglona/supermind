@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { useCallback, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useCallback, useMemo } from 'react'
 
 import { requireServerSuccess } from '@/lib/server-error-message'
 
@@ -187,12 +187,18 @@ export function useTopupInfo() {
       return processedData
     },
   })
-  const fetchTopupInfo = useCallback(async () => query.refetch(), [query.refetch])
+  const fetchTopupInfo = useCallback(
+    async () => query.refetch(),
+    [query.refetch]
+  )
   const presetAmounts = useMemo(() => {
     const topupInfo = query.data
     if (!topupInfo) return []
     if (topupInfo.amount_options.length > 0) {
-      return mergePresetAmounts(topupInfo.amount_options, topupInfo.discount || {})
+      return mergePresetAmounts(
+        topupInfo.amount_options,
+        topupInfo.discount || {}
+      )
     }
     return generatePresetAmounts(getMinTopupAmount(topupInfo))
   }, [query.data])

@@ -664,7 +664,9 @@ it('translates the delete confirmation as a sentence and preserves the literal u
     </I18nextProvider>
   )
   expect(
-    screen.getByRole('textbox', { name: `Введите ${username} для подтверждения` })
+    screen.getByRole('textbox', {
+      name: `Введите ${username} для подтверждения`,
+    })
   ).toBeVisible()
   await act(() => i18n.changeLanguage('en'))
   expect(

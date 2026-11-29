@@ -31,7 +31,10 @@ import type {
 } from './types'
 
 export async function getSystemOptions(signal: AbortSignal) {
-  const res = await api.get<SystemOptionsResponse>('/api/option/', { signal, disableDuplicate: true })
+  const res = await api.get<SystemOptionsResponse>('/api/option/', {
+    signal,
+    disableDuplicate: true,
+  })
   return res.data
 }
 

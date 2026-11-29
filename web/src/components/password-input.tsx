@@ -63,7 +63,7 @@ export function PasswordInput({
         // Centered with inset + margin, not -translate-y-1/2: Button's :active
         // press sets translate-y and would drop the button out from under the
         // pointer, swallowing the click.
-        className='text-muted-foreground absolute end-1 inset-y-0 my-auto h-6 w-6 rounded-md'
+        className='text-muted-foreground absolute inset-y-0 end-1 my-auto h-6 w-6 rounded-md'
         onClick={() => {
           const next = !showPassword
           if (visible === undefined) {

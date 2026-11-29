@@ -87,7 +87,10 @@ describe('resolveLocalizedText', () => {
     },
     {
       name: 'uses the first sorted key when en and the requested language are both absent',
-      value: { ja: 'Kling video generation (Japanese)', fr: 'Génération vidéo Kling' },
+      value: {
+        ja: 'Kling video generation (Japanese)',
+        fr: 'Génération vidéo Kling',
+      },
       language: 'ru',
       expected: 'Génération vidéo Kling',
     },

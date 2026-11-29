@@ -16,8 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { render, screen } from '@testing-library/react'
-import * as React from 'react'
 import userEvent from '@testing-library/user-event'
+import * as React from 'react'
 import { expect, test } from 'vitest'
 
 import { PasswordInput } from '../password-input'

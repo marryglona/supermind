@@ -36,13 +36,19 @@ function renderPricing(unitLabel?: Record<string, string>) {
             music: { en: 'Generate songs', ru: 'Генерация песен' },
             lyrics: { en: 'Generate lyrics', ru: 'Генерация текстов' },
           },
-          description: { en: 'Generate songs or lyrics', ru: 'Генерация песен или текстов' },
+          description: {
+            en: 'Generate songs or lyrics',
+            ru: 'Генерация песен или текстов',
+          },
         },
         clips: {
           type: 'number',
           unit: 'count',
           unitLabel,
-          description: { en: 'Song generation unit price', ru: 'Цена генерации песни' },
+          description: {
+            en: 'Song generation unit price',
+            ru: 'Цена генерации песни',
+          },
         },
       }}
       onBillingExprChange={onBillingExprChange}

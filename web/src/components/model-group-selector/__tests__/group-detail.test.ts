@@ -45,9 +45,9 @@ describe('model group selector group detail', () => {
     const i18n = createInstance()
     await i18n.init({ lng: 'en', resources: { en: { translation: {} } } })
 
-    expect(formatGroupDetail({ desc: 'Dedicated VIP line', ratio: 1.5 }, i18n.t)).toBe(
-      'Dedicated VIP line · Ratio: 1.5'
-    )
+    expect(
+      formatGroupDetail({ desc: 'Dedicated VIP line', ratio: 1.5 }, i18n.t)
+    ).toBe('Dedicated VIP line · Ratio: 1.5')
     expect(formatGroupDetail({ description: 'No ratio' }, i18n.t)).toBe(
       'No ratio'
     )

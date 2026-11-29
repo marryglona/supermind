@@ -120,12 +120,9 @@ async function renderDrawer(
       quotaDisplayType: currency.quotaDisplayType,
       quotaPerUnit: 500000,
       usdExchangeRate: currency.usdExchangeRate,
-      customCurrencySymbol:
-        currency.quotaDisplayType === 'CUSTOM' ? '¥' : '¤',
+      customCurrencySymbol: currency.quotaDisplayType === 'CUSTOM' ? '¥' : '¤',
       customCurrencyExchangeRate:
-        currency.quotaDisplayType === 'CUSTOM'
-          ? currency.usdExchangeRate
-          : 1,
+        currency.quotaDisplayType === 'CUSTOM' ? currency.usdExchangeRate : 1,
     },
   })
 

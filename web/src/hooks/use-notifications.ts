@@ -75,7 +75,8 @@ export function useNotifications() {
     refetch: refetchNotice,
   } = useQuery({
     queryKey: ['notice'],
-    queryFn: async ({ signal }) => requireServerSuccess(await getNotice(signal)),
+    queryFn: async ({ signal }) =>
+      requireServerSuccess(await getNotice(signal)),
     staleTime: 1000 * 60 * 5, // 5 minutes
   })
 

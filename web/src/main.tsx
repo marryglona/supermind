@@ -77,11 +77,9 @@ if (!rootElement) {
     // before React mounts, so the root guard and every status consumer reuse
     // this one request instead of firing their own. `fetchStatus` owns the
     // localStorage write and the system-config store sync.
-    queryClient
-      .ensureQueryData(statusQueryOptions)
-      .catch(() => {
-        /* empty */
-      })
+    queryClient.ensureQueryData(statusQueryOptions).catch(() => {
+      /* empty */
+    })
   } catch {
     /* empty */
   }

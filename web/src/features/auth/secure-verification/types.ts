@@ -17,11 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import type { AuthBundle } from '@/stores/auth-store'
 
-export type VerificationMethod =
-  | '2fa'
-  | 'password'
-  | 'oauth'
-  | 'session'
+export type VerificationMethod = '2fa' | 'password' | 'oauth' | 'session'
 export type SecurityProofScope =
   | 'channel.key.read'
   | '2fa.setup'

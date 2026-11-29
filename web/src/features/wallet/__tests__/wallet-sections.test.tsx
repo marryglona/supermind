@@ -90,7 +90,9 @@ test('a hidden referral section skips its request even with banked rewards and a
   await act(async () => {
     client.setQueryData(STATUS_QUERY_KEY, { show_wallet_referrals: false })
   })
-  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  )
   expect(screen.queryByText('Referral Program')).not.toBeInTheDocument()
   expect(api.post).not.toHaveBeenCalledWith(
     '/api/user/aff_transfer',
@@ -111,7 +113,9 @@ test('a large plan catalog opens in a compact grid and every plan can still be s
   await userEvent.click(toggle)
   expect(toggle).toHaveAttribute('aria-expanded', 'true')
   const title = screen.getByRole('heading', { name: last })
-  const referrals = await screen.findByRole('heading', { name: 'Referral Program' })
+  const referrals = await screen.findByRole('heading', {
+    name: 'Referral Program',
+  })
   const plansCard = screen
     .getByText('Subscription Plans', { exact: true })
     .closest('[data-slot="card"]')

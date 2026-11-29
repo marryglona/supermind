@@ -86,7 +86,8 @@ function OpenDialog(props: { channel: Channel }) {
 
 test('translates the disabled reasons the server writes and shows upstream text as written', async () => {
   i18next.addResourceBundle('ru', 'translation', {
-    'Plugin credential needs a new login': 'Учетные данные плагина требуют повторного входа',
+    'Plugin credential needs a new login':
+      'Учетные данные плагина требуют повторного входа',
   })
   await i18next.changeLanguage('ru')
   const upstream = 'upstream said {{bad}}'

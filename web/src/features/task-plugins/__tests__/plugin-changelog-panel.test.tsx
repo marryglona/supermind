@@ -56,10 +56,7 @@ translations:
 - Configure resolution prices.
 `
 const russian = english
-  .replace(
-    'locale: en\ntranslations:\n  ru: CHANGELOG.ru.md',
-    'locale: ru'
-  )
+  .replace('locale: en\ntranslations:\n  ru: CHANGELOG.ru.md', 'locale: ru')
   .replace('Configure resolution prices.', 'Настройте цены разрешения.')
 const clients: QueryClient[] = []
 
