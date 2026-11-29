@@ -34,7 +34,7 @@ test.each([registerFormSchema, userFormSchema])(
     ).toBe(username)
     const result = schema.safeParse({
       ...credentials,
-      username: username + 'a',
+      username: `${username}a`,
     })
     expect(result.error?.issues[0]).toMatchObject({
       path: ['username'],

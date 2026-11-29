@@ -56,10 +56,9 @@ function verificationReducer(
       return { phase: 'loading', request: action.request }
     case 'loaded': {
       if (state.phase !== 'loading') return state
-      const methods = action.requirements.methods.filter(
+      const preferred = action.requirements.methods.find(
         (option) => option.available
       )
-      const preferred = methods[0]
       let input: VerificationInput | null = null
       switch (preferred?.method) {
         case '2fa':
