@@ -41,7 +41,6 @@ const URL_TO_CONFIG_MAP: Record<string, [string, string?]> = {
   '/channels': ['admin', 'channel'],
   '/models': ['admin', 'models'],
   '/models/metadata': ['admin', 'models'],
-  '/models/deployments': ['admin', 'models'],
   '/users': ['admin', 'user'],
   '/redemption-codes': ['admin', 'redemption'],
   '/subscriptions': ['admin', 'subscription'],
