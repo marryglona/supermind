@@ -23,7 +23,6 @@ import {
 import { useStatus } from '@/hooks/use-status'
 
 import { CheckinCalendarCard } from './components/checkin-calendar-card'
-import { LanguagePreferencesCard } from './components/language-preferences-card'
 import { ProfileHeader } from './components/profile-header'
 import { ProfileSettingsCard } from './components/profile-settings-card'
 import { useProfile } from './hooks'
@@ -56,12 +55,6 @@ export function Profile() {
               onProfileUpdate={refreshProfile}
               quotaRemindEnabled={quotaRemindEnabled}
               quotaRemindThreshold={quotaRemindThreshold}
-            />
-          </CardStaggerItem>
-          <CardStaggerItem>
-            <LanguagePreferencesCard
-              profile={profile}
-              onProfileUpdate={refreshProfile}
             />
           </CardStaggerItem>
           {checkinEnabled && (
