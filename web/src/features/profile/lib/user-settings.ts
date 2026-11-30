@@ -46,8 +46,6 @@ export function normalizeUserSettings(
     notification_email: parsed.notification_email ?? '',
     webhook_url: parsed.webhook_url ?? '',
     webhook_secret: parsed.webhook_secret ?? '',
-    accept_unset_model_ratio_model:
-      parsed.accept_unset_model_ratio_model || false,
     upstream_model_update_notify_enabled:
       parsed.upstream_model_update_notify_enabled || false,
     channel_notify_enabled: parsed.channel_notify_enabled,

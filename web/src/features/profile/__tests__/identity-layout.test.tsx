@@ -46,5 +46,5 @@ it('wraps a long display name rather than squeezing it between identity badges o
     'basis-full',
     '[overflow-wrap:anywhere]'
   )
-  expect(screen.getByText('User ID 12')).toBeVisible()
+  expect(screen.getByText('#12')).toBeVisible()
 })

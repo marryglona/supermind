@@ -9,7 +9,6 @@ type UserSetting struct {
 	NotificationEmail                string  `json:"notification_email,omitempty"`                   // Email address for notifications
 	UpstreamModelUpdateNotifyEnabled bool    `json:"upstream_model_update_notify_enabled,omitempty"` // Receive notifications from scheduled upstream model checks (admins only).
 	ChannelNotifyEnabled             *bool   `json:"channel_notify_enabled,omitempty"`               // Receive channel notifications (admins only). When unset, only root receives them.
-	AcceptUnsetRatioModel            bool    `json:"accept_unset_model_ratio_model,omitempty"`       // Accept models with no configured price.
 	BillingPreference                string  `json:"billing_preference,omitempty"`                   // Billing preference (subscription or wallet)
 	Language                         string  `json:"language,omitempty"`                             // Preferred language
 }

@@ -137,7 +137,7 @@ export function ProfileHeader({ profile, loading }: ProfileHeaderProps) {
                 copyable={false}
               />
               <StatusBadge
-                label={`${t('User ID')} ${profile.id}`}
+                label={`#${profile.id}`}
                 variant='info'
                 copyText={String(profile.id)}
               />

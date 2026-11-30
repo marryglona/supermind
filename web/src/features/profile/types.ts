@@ -98,7 +98,6 @@ export interface UserSettings {
   /** Notification email */
   notification_email?: string
   /** Accept unset model ratio model */
-  accept_unset_model_ratio_model?: boolean
   /** Receive upstream model update notifications (admin only) */
   upstream_model_update_notify_enabled?: boolean
   /** Receive channel notifications (admin only); absent means on for root only */
@@ -139,7 +138,6 @@ export interface UpdateUserSettingsRequest {
   webhook_url?: string
   webhook_secret?: string
   notification_email?: string
-  accept_unset_model_ratio_model?: boolean
   upstream_model_update_notify_enabled?: boolean
   channel_notify_enabled?: boolean
 }

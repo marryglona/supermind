@@ -231,19 +231,10 @@ func getModelListGroups(c *gin.Context) (modelListGroups, error) {
 }
 
 // keyVisibleModels lists the models the requesting key may call: the enabled
-// models of its groups, narrowed by the key's model limit and, unless unpriced
-// models are accepted, by billing configuration.
+// models of its groups, narrowed by the key's model limit and, outside self-use
+// mode, by billing configuration.
 func keyVisibleModels(c *gin.Context) ([]dto.OpenAIModels, error) {
 	acceptUnsetRatioModel := operation_setting.SelfUseModeEnabled
-	if !acceptUnsetRatioModel {
-		userId := c.GetInt("id")
-		if userId > 0 {
-			userSettings, _ := model.GetUserSetting(userId, false)
-			if userSettings.AcceptUnsetRatioModel {
-				acceptUnsetRatioModel = true
-			}
-		}
-	}
 
 	userModelNames := make([]string, 0)
 	groups, err := getModelListGroups(c)

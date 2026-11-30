@@ -46,7 +46,6 @@ const settings = {
   notification_email: '',
   webhook_url: 'https://example.com/notify',
   webhook_secret: 'webhook-secret',
-  accept_unset_model_ratio_model: true,
   upstream_model_update_notify_enabled: true,
 }
 
@@ -69,11 +68,11 @@ describe('user settings saves across profile and security', () => {
     const put = vi
       .spyOn(api, 'put')
       .mockResolvedValue({ data: { success: true } })
-    await updateUserSettings({ accept_unset_model_ratio_model: false })
+    await updateUserSettings({ upstream_model_update_notify_enabled: false })
     expect(get).toHaveBeenCalledWith('/api/user/self')
     expect(put).toHaveBeenCalledWith('/api/user/setting', {
       ...settings,
-      accept_unset_model_ratio_model: false,
+      upstream_model_update_notify_enabled: false,
     })
   })
 
@@ -84,7 +83,7 @@ describe('user settings saves across profile and security', () => {
     const put = vi
       .spyOn(api, 'put')
       .mockResolvedValue({ data: { success: true } })
-    await updateUserSettings({ accept_unset_model_ratio_model: true })
+    await updateUserSettings({ upstream_model_update_notify_enabled: true })
     expect(put.mock.calls[0][0]).toBe('/api/user/setting')
     expect(sentBody(put)).toEqual({
       notify_type: 'email',
@@ -92,8 +91,7 @@ describe('user settings saves across profile and security', () => {
       notification_email: '',
       webhook_url: '',
       webhook_secret: '',
-      accept_unset_model_ratio_model: true,
-      upstream_model_update_notify_enabled: false,
+      upstream_model_update_notify_enabled: true,
     })
   })
 
@@ -109,13 +107,12 @@ describe('user settings saves across profile and security', () => {
       saved = body as typeof settings
       return { data: { success: true } }
     })
-    await updateUserSettings({ accept_unset_model_ratio_model: false })
+    await updateUserSettings({ upstream_model_update_notify_enabled: false })
     await updateUserSettings({ quota_warning_threshold: 2500 })
-    await updateUserSettings({ accept_unset_model_ratio_model: true })
+    await updateUserSettings({ upstream_model_update_notify_enabled: true })
     expect(saved).toEqual({
       ...settings,
       quota_warning_threshold: 2500,
-      accept_unset_model_ratio_model: true,
     })
   })
 
@@ -123,7 +120,7 @@ describe('user settings saves across profile and security', () => {
     vi.spyOn(api, 'get').mockRejectedValue(new Error('offline'))
     const put = vi.spyOn(api, 'put')
     await expect(
-      updateUserSettings({ accept_unset_model_ratio_model: false })
+      updateUserSettings({ upstream_model_update_notify_enabled: false })
     ).rejects.toThrow('offline')
     expect(put).not.toHaveBeenCalled()
   })
@@ -134,7 +131,7 @@ describe('user settings saves across profile and security', () => {
     })
     const put = vi.spyOn(api, 'put')
     expect(
-      await updateUserSettings({ accept_unset_model_ratio_model: false })
+      await updateUserSettings({ upstream_model_update_notify_enabled: false })
     ).toEqual({
       success: false,
       message: 'Unavailable',
@@ -150,7 +147,7 @@ describe('user settings saves across profile and security', () => {
       data: { success: false, message: 'Save failed' },
     })
     expect(
-      await updateUserSettings({ accept_unset_model_ratio_model: true })
+      await updateUserSettings({ upstream_model_update_notify_enabled: true })
     ).toEqual({
       success: false,
       message: 'Save failed',
