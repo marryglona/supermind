@@ -73,18 +73,3 @@ func GetPricing(c *gin.Context) {
 		"pricing_version":    "a42d372ccf0b5dd13ecf71203521f9d2",
 	})
 }
-
-func ResetModelRatio(c *gin.Context) {
-	defaultStr := ratio_setting.DefaultModelRatio2JSONString()
-	err := model.UpdateOption("ModelRatio", defaultStr)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	err = ratio_setting.UpdateModelRatioByJSONString(defaultStr)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	common.ApiSuccessT(c, "Model ratios reset", nil)
-}

@@ -400,7 +400,6 @@ export function parseSubmitResponse(ctx, resp) {
 }
 
 export function extractUsage(ctx) {
-  if (ctx.usagePurpose === "billing_ratios") return null;
   return submitSettings(ctx, actionFor(ctx.requestBody || {}));
 }
 

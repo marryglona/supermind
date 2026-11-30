@@ -124,9 +124,7 @@ describe('usage log CSV export', () => {
         other: JSON.stringify({
           cache_tokens: 1906,
           cache_creation_tokens: 1500,
-          cache_creation_ratio: 1.25,
           cache_creation_tokens_12h: 1000,
-          cache_creation_ratio_12h: 2.5,
         }),
       },
       false,

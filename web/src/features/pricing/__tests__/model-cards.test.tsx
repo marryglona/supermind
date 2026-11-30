@@ -43,9 +43,8 @@ function pricingModel(overrides: Partial<PricingModel> = {}): PricingModel {
   return {
     id: 1,
     model_name: 'example-model',
-    quota_type: 0,
-    model_ratio: 1,
-    completion_ratio: 3,
+    billing_mode: 'tiered_expr',
+    billing_expr: 'tier("base", p * 2 + c * 6)',
     enable_groups: ['default', 'premium'],
     group_ratio: { default: 1, premium: 3 },
     ...overrides,
@@ -307,7 +306,7 @@ describe('model cards', () => {
     expect(within(tagField).getByText('+4')).toBeVisible()
     expect(
       within(screen.getByRole('group', { name: 'Pricing' })).getByText(
-        'Token-based'
+        'Dynamic Pricing'
       )
     ).toBeVisible()
   })
@@ -352,7 +351,9 @@ describe('model cards', () => {
 
   it('keeps group and recharge pricing correct when changing the token unit, including a free cache price', () => {
     const props = {
-      model: pricingModel({ cache_ratio: 0 }),
+      model: pricingModel({
+        billing_expr: 'tier("base", p * 2 + c * 6 + cr * 0)',
+      }),
       onClick: vi.fn(),
       selectedGroup: 'premium',
       showRechargePrice: true,
@@ -366,7 +367,7 @@ describe('model cards', () => {
     expect(screen.getByText('Output').parentElement).toHaveTextContent(
       /\$9\s*\/\s*1M/
     )
-    expect(screen.getByText('Cached').parentElement).toHaveTextContent(
+    expect(screen.getByText('Cache Read').parentElement).toHaveTextContent(
       /\$0\s*\/\s*1M/
     )
     rerender(<ModelCard {...props} tokenUnit='K' />)
@@ -376,7 +377,7 @@ describe('model cards', () => {
     expect(screen.getByText('Output').parentElement).toHaveTextContent(
       /\$0.009\s*\/\s*1K/
     )
-    expect(screen.getByText('Cached').parentElement).toHaveTextContent(
+    expect(screen.getByText('Cache Read').parentElement).toHaveTextContent(
       /\$0\s*\/\s*1K/
     )
   })
@@ -384,7 +385,7 @@ describe('model cards', () => {
   it('shows a per-request price with the selected group and recharge multiplier without a token unit', () => {
     render(
       <ModelCard
-        model={pricingModel({ quota_type: 1, model_price: 0.4 })}
+        model={pricingModel({ billing_expr: 'tier("request", fixed(0.4))' })}
         onClick={vi.fn()}
         selectedGroup='premium'
         showRechargePrice
@@ -393,10 +394,10 @@ describe('model cards', () => {
         tokenUnit='K'
       />
     )
-    expect(screen.getByText(/\$0.6/)).toHaveTextContent(/\$0.6\s*\/\s*request/)
+    expect(screen.getByText('$0.6').parentElement).toHaveTextContent(
+      /\$0.6\s*\/\s*request/
+    )
     expect(screen.queryByText(/1K|1M/)).not.toBeInTheDocument()
-    expect(screen.getAllByText('Per Request')).toHaveLength(1)
-    expect(screen.queryByText('Per-request')).not.toBeInTheDocument()
   })
 
   it('preserves expression prices and makes the selected token unit explicit', () => {
@@ -453,7 +454,6 @@ describe('model cards', () => {
             {
               plugin_key: 'alpha',
               plugin_name: 'Alpha',
-              billing_mode: 'tiered_expr',
               billing_expr: 'tier("base", p * 1 + c * 2 + cr * 0.5)',
               billing_usage_schema: {},
             },
@@ -550,6 +550,8 @@ describe('model cards', () => {
     render(
       <ModelCard
         model={pricingModel({
+          billing_mode: undefined,
+          billing_expr: undefined,
           billing_usage_schema: { seconds: { type: 'number', unit: 'second' } },
         })}
         onClick={vi.fn()}

@@ -39,8 +39,8 @@ export function ModelBillingModeBadge(props: ModelBillingModeBadgeProps) {
 
   if (isDynamicPricingModel(props.model)) {
     variant = 'warning'
-  } else if (labelKey === 'Token-based') {
-    variant = 'info'
+  } else if (labelKey === 'Unset price') {
+    variant = 'neutral'
   }
 
   return (

@@ -48,10 +48,6 @@ type TaskPluginPricingEditorProps = {
   expressions: Record<string, string>
   onChange: Dispatch<SetStateAction<Record<string, string>>>
   modelExpression: string
-  modelBillingMode?: 'ratio' | 'tiered_expr'
-  // The legacy model price is per call: the only legacy price that also
-  // prices the tasks of a plugin relaying the model.
-  perCallPrice?: boolean
   currency: PricingCurrency
   children: ReactNode
   ordinaryPricing?: boolean
@@ -62,13 +58,8 @@ export function TaskPluginPricingEditor(props: TaskPluginPricingEditorProps) {
   const { t } = useTranslation()
   const id = useId()
   const [selected, setSelected] = useState('__model__')
-  const usesExpression = props.modelBillingMode !== 'ratio'
   const incompatible = props.variants.filter((variant) => {
-    if (
-      variant.stale ||
-      !usesExpression ||
-      Object.hasOwn(props.expressions, variant.plugin_key)
-    ) {
+    if (variant.stale || Object.hasOwn(props.expressions, variant.plugin_key)) {
       return false
     }
     const compatible = taskExpressionCompatible(
@@ -214,12 +205,7 @@ export function TaskPluginPricingEditor(props: TaskPluginPricingEditorProps) {
           variant.usage_schema,
           !separate && variant.relay
         )
-        if (!separate && !usesExpression) {
-          compatible = !variant.relay || Boolean(props.perCallPrice)
-        } else if (
-          compatible === undefined &&
-          expression === variant.effective
-        ) {
+        if (compatible === undefined && expression === variant.effective) {
           compatible = variant.compatible
         }
         let modelCompatible = taskExpressionCompatible(
@@ -233,17 +219,10 @@ export function TaskPluginPricingEditor(props: TaskPluginPricingEditorProps) {
         ) {
           modelCompatible = variant.compatible
         }
-        let inheritDescription: string | undefined = t(
-          'Use model-level expression'
-        )
-        // The not-configured notice replaces it when the plugin cannot inherit.
-        if (!usesExpression) {
-          inheritDescription = compatible
-            ? t('Use model-level pricing')
-            : undefined
-        }
-        let description = !separate ? inheritDescription : undefined
-        if (props.ordinaryPricing && usesExpression) {
+        let description = !separate
+          ? t('Use model-level expression')
+          : undefined
+        if (props.ordinaryPricing) {
           description = t(
             'Plugin expressions are independent from the default price.'
           )
@@ -253,9 +232,7 @@ export function TaskPluginPricingEditor(props: TaskPluginPricingEditorProps) {
             <SettingsSwitchField
               controlId={`${id}-${key}`}
               checked={separate}
-              disabled={Boolean(
-                separate && props.ordinaryPricing && usesExpression
-              )}
+              disabled={Boolean(separate && props.ordinaryPricing)}
               label={t('Set separately for this provider')}
               description={description}
               onCheckedChange={(checked) =>
@@ -265,13 +242,12 @@ export function TaskPluginPricingEditor(props: TaskPluginPricingEditorProps) {
                     delete next[key]
                     return next
                   }
-                  next[key] =
-                    usesExpression && modelCompatible
-                      ? props.modelExpression
-                      : generateTaskExprFromConfig(
-                          createDefaultTaskVisualConfig(variant.usage_schema),
-                          variant.usage_schema
-                        )
+                  next[key] = modelCompatible
+                    ? props.modelExpression
+                    : generateTaskExprFromConfig(
+                        createDefaultTaskVisualConfig(variant.usage_schema),
+                        variant.usage_schema
+                      )
                   return next
                 })
               }
@@ -319,11 +295,9 @@ export function TaskPluginPricingEditor(props: TaskPluginPricingEditorProps) {
                 }
               />
             ) : (
-              usesExpression && (
-                <code className='bg-muted/30 block max-h-40 overflow-auto rounded-md border p-3 text-xs break-all whitespace-pre-wrap'>
-                  {expression}
-                </code>
-              )
+              <code className='bg-muted/30 block max-h-40 overflow-auto rounded-md border p-3 text-xs break-all whitespace-pre-wrap'>
+                {expression}
+              </code>
             )}
           </TabsContent>
         )

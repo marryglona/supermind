@@ -245,7 +245,6 @@ it('lets an administrator remove an unavailable provider’s saved price', async
   const { ref } = renderEditor(
     {
       name: 'shared',
-      billingMode: 'tiered_expr',
       billingExpr: expression,
       pluginBillingExpr: { retired: expression },
     },
@@ -332,48 +331,11 @@ function renderEditor(
   return { ref, dirty }
 }
 
-it('shows and removes a single provider override while retaining the per-call default', async () => {
-  const expression = 'tier("base", u("seconds") * 0.4)'
-  const { ref } = renderEditor(
-    {
-      name: 'shared',
-      billingMode: 'per-request',
-      price: '0.25',
-      pluginBillingExpr: { alpha: expression },
-    },
-    [
-      {
-        plugin_key: 'alpha',
-        plugin_name: 'Alpha',
-        usage_schema: { seconds: { type: 'number', unit: 'second' } },
-        configured: expression,
-        effective: expression,
-        compatible: true,
-      },
-    ]
-  )
-  expect(
-    screen.getByRole('tab', { name: 'Per-request (deprecated)' })
-  ).toHaveAttribute('aria-selected', 'true')
-  const user = userEvent.setup()
-  await user.click(screen.getByRole('tab', { name: 'Alpha' }))
-  await user.click(
-    screen.getByRole('switch', { name: 'Set separately for this provider' })
-  )
-  expect(screen.getByText('Use model-level pricing')).toBeVisible()
-  expect(await ref.current?.commitDraft()).toMatchObject({
-    billingMode: 'per-request',
-    price: '0.25',
-    pluginBillingExpr: {},
-  })
-})
-
 it('clears dirty state after restoring an override in a different key order', async () => {
   const expression = 'tier("base", u("seconds") * 0.4)'
   const { dirty } = renderEditor(
     {
       name: 'shared',
-      billingMode: 'tiered_expr',
       billingExpr: expression,
       pluginBillingExpr: { alpha: expression, beta: expression },
     },
@@ -399,7 +361,7 @@ it('clears dirty state after restoring an override in a different key order', as
 
 it('opens task expression pricing when only provider metadata supplies a schema', async () => {
   renderEditor(
-    { name: 'shared', billingMode: 'per-token' },
+    { name: 'shared' },
     ['alpha', 'beta'].map((key) => ({
       plugin_key: key,
       plugin_name: key,
@@ -409,13 +371,9 @@ it('opens task expression pricing when only provider metadata supplies a schema'
       compatible: false,
     }))
   )
-  await waitFor(() =>
-    expect(screen.getByRole('tab', { name: 'Expression' })).toHaveAttribute(
-      'aria-selected',
-      'true'
-    )
-  )
-  expect(screen.getByRole('textbox', { name: 'seconds' })).toBeVisible()
+  expect(
+    await screen.findByRole('textbox', { name: 'seconds' })
+  ).toBeVisible()
 })
 
 it('configures ordinary pricing while preserving inherited and saved plugin prices', async () => {
@@ -424,7 +382,6 @@ it('configures ordinary pricing while preserving inherited and saved plugin pric
   const { ref, dirty } = renderEditor(
     {
       name: 'shared',
-      billingMode: 'tiered_expr',
       billingExpr: expression,
       pluginBillingExpr: { beta: savedOverride },
     },
@@ -457,7 +414,6 @@ it('configures ordinary pricing while preserving inherited and saved plugin pric
   expect(screen.getByRole('textbox', { name: 'seconds' })).toHaveValue('0.7')
   const draft = await ref.current?.commitDraft()
   expect(draft).toMatchObject({
-    billingMode: 'tiered_expr',
     billingExpr: 'tier("base", p * 2.5 + c * 0)',
     pluginBillingExpr: { alpha: expression, beta: savedOverride },
   })
@@ -468,7 +424,6 @@ it('starts ordinary image pricing per returned image and keeps the plugin image 
   const { ref } = renderEditor(
     {
       name: 'image-model',
-      billingMode: 'tiered_expr',
       billingExpr: expression,
     },
     [
@@ -490,11 +445,9 @@ it('starts ordinary image pricing per returned image and keeps the plugin image 
   const price = screen.getByRole('textbox', { name: 'Price per image' })
   await user.clear(price)
   await user.type(price, '0.02')
-  expect(
-    within(screen.getByRole('tabpanel', { name: 'Default price' })).getByRole(
-      'tablist'
-    )
-  ).toHaveClass('flex-wrap')
+  expect(screen.getByRole('tablist', { name: 'Provider' })).toHaveClass(
+    'flex-wrap'
+  )
   const ordinary = screen.getByRole('tab', { name: 'Default price' })
   await user.click(ordinary)
   await user.keyboard('{ArrowRight}{Enter}')
@@ -527,8 +480,7 @@ it.each([
     const { ref } = renderEditor(
       {
         name: 'shared',
-        billingMode: 'tiered_expr',
-        billingExpr: expression,
+          billingExpr: expression,
         pluginBillingExpr: { alpha: override },
       },
       [
@@ -562,46 +514,6 @@ it.each([
       billingExpr: expression,
       pluginBillingExpr: { alpha: 'tier("base", u("seconds") * 0.6)' },
     })
-  }
-)
-
-it.each([
-  {
-    pricing: 'a token ratio',
-    editData: { name: 'chat-task', billingMode: 'per-token', ratio: '10' },
-    configured: false,
-  },
-  {
-    pricing: 'a per-call price',
-    editData: { name: 'chat-task', billingMode: 'per-request', price: '0.04' },
-    configured: true,
-  },
-] satisfies {
-  pricing: string
-  editData: ModelRatioData
-  configured: boolean
-}[])(
-  'shows whether a plugin that also relays the model inherits $pricing',
-  async (testCase) => {
-    renderEditor(testCase.editData, [
-      {
-        plugin_key: 'alpha',
-        plugin_name: 'Alpha',
-        usage_schema: { seconds: { type: 'number', unit: 'second' } },
-        configured: '',
-        effective: '',
-        compatible: false,
-        relay: true,
-      },
-    ])
-    await userEvent.setup().click(screen.getByRole('tab', { name: 'Alpha' }))
-    const panel = screen.getByRole('tabpanel', { name: 'Alpha' })
-    expect(
-      within(panel).queryByText('Not configured for this provider') !== null
-    ).toBe(!testCase.configured)
-    expect(within(panel).queryByText('Use model-level pricing') !== null).toBe(
-      testCase.configured
-    )
   }
 )
 
@@ -642,7 +554,6 @@ it.each([
         expressions={{}}
         onChange={vi.fn()}
         modelExpression={testCase.expression}
-        modelBillingMode='tiered_expr'
         currency={USD_PRICING_CURRENCY}
       >
         <span>Default editor</span>

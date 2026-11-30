@@ -127,12 +127,6 @@ export const SIDEBAR_WIDTH = 'w-64'
 /** Excluded groups */
 export const EXCLUDED_GROUPS = ['', 'auto']
 
-/** Quota type values */
-export const QUOTA_TYPE_VALUES = {
-  TOKEN: 0,
-  REQUEST: 1,
-} as const
-
 /** Token unit divisors */
 export const TOKEN_UNIT_DIVISORS = {
   M: 1,

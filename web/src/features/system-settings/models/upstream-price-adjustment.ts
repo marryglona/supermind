@@ -43,18 +43,6 @@ export function adjustSyncPrice(
     return { error: 'A valid site exchange rate is required.' }
   }
   const adjusted = { ...values }
-  if (values.billing_mode !== 'tiered_expr') {
-    const field =
-      typeof values.model_price === 'number' ? 'model_price' : 'model_ratio'
-    const amount = values[field]
-    if (typeof amount !== 'number') return { error: 'Unset price' }
-    const price = adjustPriceAmount(amount, mode, rate)
-    if (price === null) {
-      return { error: 'The adjusted price is outside the supported range.' }
-    }
-    adjusted[field] = price
-    return { values: adjusted }
-  }
   const source = values.billing_expr
   if (typeof source !== 'string') return { error: 'Unset price' }
   const compiled = compileBillingExpression(source)

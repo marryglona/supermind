@@ -78,14 +78,9 @@ describe('pricing controls', () => {
     pricing: Partial<PricingModel>
     matches: string[]
   }>([
-    { name: 'legacy token pricing', pricing: {}, matches: ['token'] },
+    { name: 'a model without an expression', pricing: {}, matches: [] },
     {
-      name: 'legacy per-request pricing',
-      pricing: { quota_type: 1, model_price: 0.01 },
-      matches: ['request'],
-    },
-    {
-      name: 'dynamic fixed pricing with a legacy token quota type',
+      name: 'dynamic fixed pricing',
       pricing: {
         billing_mode: 'tiered_expr',
         billing_expr: 'tier("request", fixed(0.01))',
@@ -119,25 +114,6 @@ describe('pricing controls', () => {
       matches: ['token'],
     },
     {
-      name: 'mixed pricing overriding a legacy request quota type',
-      pricing: {
-        quota_type: 1,
-        billing_mode: 'tiered_expr',
-        billing_expr:
-          'len < 1000 ? tier("short", fixed(0.01)) : tier("long", p * 2 + c * 8)',
-      },
-      matches: ['token'],
-    },
-    {
-      name: 'dynamic token pricing overriding a legacy request quota type',
-      pricing: {
-        quota_type: 1,
-        billing_mode: 'tiered_expr',
-        billing_expr: 'tier("base", p * 2 + c * 8)',
-      },
-      matches: ['token'],
-    },
-    {
       name: 'token pricing with fixed syntax only in its tier label',
       pricing: {
         billing_mode: 'tiered_expr',
@@ -155,15 +131,16 @@ describe('pricing controls', () => {
       matches: ['task'],
     },
     {
-      name: 'a plugin model whose ordinary requests pay a token ratio',
+      name: 'a plugin model whose ordinary requests pay a token expression',
       pricing: {
+        billing_mode: 'tiered_expr',
+        billing_expr: 'tier("base", p * 2 + c * 8)',
         billing_usage_schema: { seconds: { type: 'number', unit: 'second' } },
         ordinary_pricing: true,
         billing_plugin_variants: [
           {
             plugin_key: 'alpha',
             plugin_name: 'Alpha',
-            billing_mode: 'tiered_expr',
             billing_expr: '',
             billing_usage_schema: {
               seconds: { type: 'number', unit: 'second' },
@@ -181,7 +158,6 @@ describe('pricing controls', () => {
           {
             plugin_key: 'alpha',
             plugin_name: 'Alpha',
-            billing_mode: 'tiered_expr',
             billing_expr: '',
             billing_usage_schema: {
               seconds: { type: 'number', unit: 'second' },
@@ -192,13 +168,12 @@ describe('pricing controls', () => {
       matches: ['task'],
     },
     {
-      name: 'unparseable dynamic pricing retaining its legacy category',
+      name: 'unparseable dynamic pricing',
       pricing: {
-        quota_type: 1,
         billing_mode: 'tiered_expr',
         billing_expr: 'tier("request", fixed(',
       },
-      matches: ['request'],
+      matches: [],
     },
   ])(
     'keeps filter results and sidebar counts consistent for $name',
@@ -206,9 +181,6 @@ describe('pricing controls', () => {
       const model: PricingModel = {
         id: 1,
         model_name: 'pricing-model',
-        quota_type: 0,
-        model_ratio: 1,
-        completion_ratio: 1,
         enable_groups: ['default'],
         ...pricing,
       }
@@ -243,9 +215,8 @@ describe('pricing controls', () => {
       id: 1,
       model_name: 'text-model',
       vendor_name: 'Vendor A',
-      quota_type: 0,
-      model_ratio: 1,
-      completion_ratio: 1,
+      billing_mode: 'tiered_expr',
+      billing_expr: 'tier("base", p * 1 + c * 1)',
       enable_groups: ['default'],
       tags: 'Chat,chat',
       supported_endpoint_types: ['openai', 'openai'],
@@ -256,7 +227,7 @@ describe('pricing controls', () => {
         ...base,
         id: 2,
         model_name: 'image-model',
-        quota_type: 1,
+        billing_expr: 'tier("request", fixed(0.04))',
         tags: 'chat,Image',
         supported_endpoint_types: ['image-generation'],
       },

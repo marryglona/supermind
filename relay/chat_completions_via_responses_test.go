@@ -3,7 +3,6 @@ package relay
 import (
 	"encoding/json"
 	"io"
-	"math"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -16,7 +15,6 @@ import (
 	"github.com/SuperMind/supermind/relaykit/dto"
 	"github.com/SuperMind/supermind/relaykit/relayconvert"
 	relaytypes "github.com/SuperMind/supermind/relaykit/types"
-	hosttypes "github.com/SuperMind/supermind/types"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -92,47 +90,6 @@ func TestIsResponsesEventStreamContentType(t *testing.T) {
 			assert.Equal(t, tt.want, isResponsesEventStreamContentType(tt.contentType))
 		})
 	}
-}
-
-func TestRecalcQuotaFromRatiosIgnoresInvalidMultipliers(t *testing.T) {
-	info := &relaycommon.RelayInfo{
-		PriceData: hosttypes.PriceData{
-			Quota: 100,
-		},
-	}
-	info.PriceData.AddOtherRatio("duration", 2)
-
-	quota, ok := recalcQuotaFromRatios(info, map[string]float64{
-		"duration": 3,
-		"zero":     0,
-		"negative": -1,
-		"nan":      math.NaN(),
-		"inf":      math.Inf(1),
-	})
-
-	require.True(t, ok)
-	assert.Equal(t, 150, quota)
-	assert.True(t, info.PriceData.HasOtherRatio("duration"))
-}
-
-func TestRecalcQuotaFromRatiosRejectsAllInvalidAdjustedRatios(t *testing.T) {
-	info := &relaycommon.RelayInfo{
-		PriceData: hosttypes.PriceData{
-			Quota: 100,
-		},
-	}
-	info.PriceData.AddOtherRatio("duration", 2)
-
-	quota, ok := recalcQuotaFromRatios(info, map[string]float64{
-		"zero":     0,
-		"negative": -1,
-		"nan":      math.NaN(),
-		"inf":      math.Inf(1),
-	})
-
-	require.False(t, ok)
-	assert.Equal(t, 0, quota)
-	assert.True(t, info.PriceData.HasOtherRatio("duration"))
 }
 
 func TestTextRequestViaResponsesConvertsClaudeDirectly(t *testing.T) {

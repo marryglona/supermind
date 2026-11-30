@@ -33,7 +33,6 @@ import (
 	"github.com/SuperMind/supermind/service"
 	"github.com/SuperMind/supermind/service/authz"
 	_ "github.com/SuperMind/supermind/setting/performance_setting"
-	"github.com/SuperMind/supermind/setting/ratio_setting"
 
 	"github.com/bytedance/gopkg/util/gopool"
 	"github.com/gin-gonic/gin"
@@ -338,9 +337,6 @@ func InitResources() error {
 	common.InitEnv()
 
 	logger.SetupLogger()
-
-	// Initialize model settings
-	ratio_setting.InitRatioSettings()
 
 	service.InitHttpClient()
 

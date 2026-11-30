@@ -34,94 +34,29 @@ import {
 import type { ModelPricingEntry } from './api'
 
 export const PRICING_KEYS = [
-  'ModelPrice',
-  'ModelRatio',
-  'CompletionRatio',
-  'CacheRatio',
-  'CreateCacheRatio',
-  'ImageRatio',
-  'AudioRatio',
-  'AudioCompletionRatio',
   'billing_setting.billing_mode',
   'billing_setting.billing_expr',
   'billing_setting.plugin_billing_expr',
 ] as const
 export type PricingKey = (typeof PRICING_KEYS)[number]
-export type PricingValues = Partial<
-  Record<
-    Exclude<PricingKey, 'billing_setting.plugin_billing_expr'>,
-    number | string
-  >
-> & {
+export type PricingValues = {
+  'billing_setting.billing_mode'?: string
+  'billing_setting.billing_expr'?: string
   'billing_setting.plugin_billing_expr'?: Record<string, string>
 }
 export type PricingOptions = Record<PricingKey, string>
 
-export type CacheWriteMode = 'none' | 'standard' | 'claude_ttl' | 'openai_ttl'
-
-export type LegacyBillingDetails = {
-  audio_input_price?: number
-  audio_output_price?: number
-  audio_text_branches?: boolean
-  image_count?: boolean
-  request_rules?: { condition: string; multiplier: number }[]
-}
-
 export function modelPricingDisplay(
   entry: Pick<ModelPricingEntry, 'model_name' | 'effective' | 'usage_schema'> &
-    Partial<
-      Pick<
-        ModelPricingEntry,
-        'configured' | 'cache_write_mode' | 'plugin_variants'
-      >
-    >
+    Partial<Pick<ModelPricingEntry, 'plugin_variants'>>
 ): PricingModel {
   const values = entry.effective
   return {
     id: 0,
     model_name: entry.model_name,
     enable_groups: [],
-    quota_type:
-      values.ModelPrice !== undefined &&
-      values['billing_setting.billing_mode'] !== 'tiered_expr'
-        ? 1
-        : 0,
-    model_ratio: Number(values.ModelRatio ?? Number.NaN),
-    completion_ratio: Number(values.CompletionRatio ?? Number.NaN),
-    model_price:
-      values.ModelPrice === undefined ? undefined : Number(values.ModelPrice),
-    cache_ratio:
-      values.CacheRatio === undefined || Number(values.CacheRatio) === 1
-        ? undefined
-        : Number(values.CacheRatio),
-    create_cache_ratio:
-      values.CreateCacheRatio === undefined ||
-      !(
-        entry.cache_write_mode === 'standard' ||
-        entry.cache_write_mode === 'claude_ttl' ||
-        entry.cache_write_mode === 'openai_ttl' ||
-        entry.configured?.CreateCacheRatio !== undefined
-      )
-        ? undefined
-        : Number(values.CreateCacheRatio),
-    image_ratio:
-      values.ImageRatio === undefined || Number(values.ImageRatio) === 1
-        ? undefined
-        : Number(values.ImageRatio),
-    audio_ratio:
-      values.AudioRatio === undefined ? undefined : Number(values.AudioRatio),
-    audio_completion_ratio:
-      values.AudioCompletionRatio === undefined
-        ? undefined
-        : Number(values.AudioCompletionRatio),
-    billing_mode:
-      typeof values['billing_setting.billing_mode'] === 'string'
-        ? values['billing_setting.billing_mode']
-        : undefined,
-    billing_expr:
-      typeof values['billing_setting.billing_expr'] === 'string'
-        ? values['billing_setting.billing_expr']
-        : undefined,
+    billing_mode: values['billing_setting.billing_mode'],
+    billing_expr: values['billing_setting.billing_expr'],
     billing_usage_schema: usesTaskModelPricing(
       pricingRow(entry.model_name, values),
       entry.usage_schema,
@@ -131,17 +66,6 @@ export function modelPricingDisplay(
       : undefined,
   }
 }
-
-export const pricingFieldMap = {
-  price: 'ModelPrice',
-  ratio: 'ModelRatio',
-  completionRatio: 'CompletionRatio',
-  cacheRatio: 'CacheRatio',
-  createCacheRatio: 'CreateCacheRatio',
-  imageRatio: 'ImageRatio',
-  audioRatio: 'AudioRatio',
-  audioCompletionRatio: 'AudioCompletionRatio',
-} as const
 
 export function pricingOptions(
   values: Record<string, string | boolean>
@@ -166,14 +90,6 @@ export function pricingOptions(
 
 export function pricingRows(options: PricingOptions): ModelPricingSnapshot[] {
   return buildModelSnapshots({
-    modelPrice: options.ModelPrice,
-    modelRatio: options.ModelRatio,
-    completionRatio: options.CompletionRatio,
-    cacheRatio: options.CacheRatio,
-    createCacheRatio: options.CreateCacheRatio,
-    imageRatio: options.ImageRatio,
-    audioRatio: options.AudioRatio,
-    audioCompletionRatio: options.AudioCompletionRatio,
     billingMode: options['billing_setting.billing_mode'],
     billingExpr: options['billing_setting.billing_expr'],
     pluginBillingExpr: options['billing_setting.plugin_billing_expr'],
@@ -223,48 +139,24 @@ export function pricingRow(
     })
   ) as PricingOptions
   const row = pricingRows(options).find((entry) => entry.name === name)
-  let billingMode: ModelRatioData['billingMode'] = 'per-token'
-  if (row?.billingMode === 'tiered_expr') billingMode = 'tiered_expr'
-  else if (row?.price) billingMode = 'per-request'
   return {
     ...row,
     name,
-    billingMode,
     pluginBillingExpr: values['billing_setting.plugin_billing_expr'],
   }
 }
 
 export function pricingFromDraft(data: ModelRatioData): PricingValues {
-  const values: PricingValues = {
+  return {
     ...(data.pluginBillingExpr === undefined
       ? {}
       : { 'billing_setting.plugin_billing_expr': data.pluginBillingExpr }),
-    'billing_setting.billing_mode':
-      data.billingMode === 'tiered_expr' ? 'tiered_expr' : 'ratio',
-  }
-  for (const [field, key] of Object.entries(pricingFieldMap)) {
-    const value = data[field as keyof typeof pricingFieldMap]
-    if (value === undefined || value === '') continue
-    const number = Number(value)
-    if (!Number.isFinite(number) || number < 0) {
-      throw new Error(t('Enter a finite, non-negative price'))
-    }
-    if (
-      data.billingMode === 'tiered_expr' ||
-      (data.billingMode === 'per-request'
-        ? key === 'ModelPrice'
-        : key !== 'ModelPrice')
-    ) {
-      values[key] = number
-    }
-  }
-  if (data.billingMode === 'tiered_expr') {
-    values['billing_setting.billing_expr'] = combineBillingExpr(
+    'billing_setting.billing_mode': 'tiered_expr',
+    'billing_setting.billing_expr': combineBillingExpr(
       data.billingExpr || '',
       data.requestRuleExpr || ''
-    )
+    ),
   }
-  return values
 }
 
 export function applyPricingDraft(
@@ -293,30 +185,29 @@ function applyPricingValues(
 ): PricingOptions {
   return Object.fromEntries(
     PRICING_KEYS.map((key) => {
-      const map = JSON.parse(options[key] ?? '{}') as Record<
-        string,
-        number | string
-      >
+      const map = JSON.parse(options[key] ?? '{}') as Record<string, string>
       if (key === 'billing_setting.plugin_billing_expr') {
         // Model-only imports and batch copies retain each target's provider prices.
-        if (values[key] === undefined) return [key, JSON.stringify(map)]
+        const expressions = values[key]
+        if (expressions === undefined) return [key, JSON.stringify(map)]
         for (const name of names) {
           for (const variant of Object.keys(map)) {
             if (splitPluginBillingExprKey(variant)?.[1] === name) {
               delete map[variant]
             }
           }
-          for (const [plugin, expression] of Object.entries(values[key])) {
+          for (const [plugin, expression] of Object.entries(expressions)) {
             map[`${plugin}::${name}`] = expression
           }
         }
         return [key, JSON.stringify(map)]
       }
+      const value = values[key]
       for (const name of names) {
         delete map[name]
-        if (values[key] !== undefined) {
+        if (value !== undefined) {
           Object.defineProperty(map, name, {
-            value: values[key],
+            value,
             enumerable: true,
             writable: true,
             configurable: true,
@@ -338,14 +229,12 @@ export function pricingValuesByModel(
       throw new Error(t('Pricing must be a JSON object'))
     }
     for (const [name, value] of Object.entries(map)) {
-      if (typeof value !== 'number' && typeof value !== 'string') {
+      if (typeof value !== 'string') {
         throw new Error(t('Invalid pricing value'))
       }
       if (key === 'billing_setting.plugin_billing_expr') {
         const parts = splitPluginBillingExprKey(name)
-        if (!parts || typeof value !== 'string') {
-          throw new Error(t('Invalid pricing value'))
-        }
+        if (!parts) throw new Error(t('Invalid pricing value'))
         const [plugin, modelName] = parts
         const model = models.get(modelName) ?? {}
         model[key] = { ...model[key], [plugin]: value }
@@ -362,42 +251,22 @@ export function pricingValuesByModel(
 
 export function applyPriceSyncSelections(
   options: PricingOptions,
-  selections: Record<string, Record<string, number | string>>
+  selections: Record<string, { billing_mode?: string; billing_expr?: string }>
 ): PricingOptions {
   let result = options
   for (const [name, fields] of Object.entries(selections)) {
-    const next: PricingValues = {}
-    const expression =
-      typeof fields.billing_expr === 'string' &&
-      fields.billing_expr.trim() !== ''
-    if (expression) {
-      next['billing_setting.billing_mode'] = 'tiered_expr'
-      next['billing_setting.billing_expr'] = fields.billing_expr
-    } else {
-      next['billing_setting.billing_mode'] = 'ratio'
-      const fixed = fields.model_price !== undefined
-      for (const [field, value] of Object.entries(fields)) {
-        if (field === 'billing_mode' || field === 'billing_expr') continue
-        if (fixed && field !== 'model_price') continue
-        const key = field
-          .split('_')
-          .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-          .join('') as PricingKey
-        if (
-          PRICING_KEYS.includes(key) &&
-          key !== 'billing_setting.plugin_billing_expr'
-        ) {
-          next[key] = value
-        }
-      }
-    }
-    const validated = pricingFromDraft(pricingRow(name, next))
-    if (expression) {
-      // Sync is a literal import. The editor may normalize request-rule
-      // parentheses, which would otherwise produce another upstream diff.
-      validated['billing_setting.billing_expr'] = fields.billing_expr
-    }
-    result = applyPricingValues(result, validated, [name])
+    const expression = fields.billing_expr?.trim()
+    if (!expression) throw new Error(t('Invalid pricing value'))
+    // Sync is a literal import. The editor may normalize request-rule
+    // parentheses, which would otherwise produce another upstream diff.
+    result = applyPricingValues(
+      result,
+      {
+        'billing_setting.billing_mode': 'tiered_expr',
+        'billing_setting.billing_expr': fields.billing_expr,
+      },
+      [name]
+    )
   }
   return result
 }

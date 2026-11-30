@@ -1,16 +1,13 @@
 package service
 
 import (
-	"math"
 	"net/http"
 	"testing"
 
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/model"
 	relaycommon "github.com/SuperMind/supermind/relay/common"
-	"github.com/SuperMind/supermind/relaykit/dto"
 	"github.com/SuperMind/supermind/relaykit/types"
-	hosttypes "github.com/SuperMind/supermind/types"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
@@ -53,20 +50,6 @@ func TestCalcViolationFeeQuotaSaturates(t *testing.T) {
 	t.Cleanup(func() { common.QuotaPerUnit = oldQuotaPerUnit })
 
 	require.Equal(t, common.MaxQuota, calcViolationFeeQuota(1e20, 1))
-}
-
-func TestCalcOpenRouterCacheCreateTokensDoesNotWrap(t *testing.T) {
-	oldQuotaPerUnit := common.QuotaPerUnit
-	common.QuotaPerUnit = 500_000
-	t.Cleanup(func() { common.QuotaPerUnit = oldQuotaPerUnit })
-
-	got := CalcOpenRouterCacheCreateTokens(dto.Usage{Cost: math.Inf(1)}, hosttypes.PriceData{
-		ModelRatio:         1,
-		CacheCreationRatio: 2,
-		CacheRatio:         1,
-		CompletionRatio:    1,
-	})
-	require.Equal(t, -1, got)
 }
 
 // TestAttachQuotaSaturationPreservesExistingAdminInfo verifies the marker is

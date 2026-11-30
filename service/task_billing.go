@@ -9,15 +9,12 @@ import (
 	"strings"
 
 	"github.com/SuperMind/supermind/common"
-	"github.com/SuperMind/supermind/constant"
 	"github.com/SuperMind/supermind/logger"
 	"github.com/SuperMind/supermind/model"
 	"github.com/SuperMind/supermind/pkg/billingexpr"
 	"github.com/SuperMind/supermind/pkg/jsplugin"
 	relaycommon "github.com/SuperMind/supermind/relay/common"
 	"github.com/SuperMind/supermind/relaykit/dto"
-	"github.com/SuperMind/supermind/setting/ratio_setting"
-	"github.com/SuperMind/supermind/types"
 	"github.com/gin-gonic/gin"
 )
 
@@ -26,36 +23,20 @@ import (
 func LogTaskConsumption(c *gin.Context, info *relaycommon.RelayInfo, task *model.Task) {
 	tokenName := c.GetString("token_name")
 	logContent := []*common.Message{common.NewMessage("Action {{action}}", map[string]any{"action": info.Action})}
-	// Some tasks are billed per request.
-	if common.StringsContains(constant.TaskPricePatches, info.OriginModelName) {
-		logContent = append(logContent, common.NewMessage("Billed per request"))
-	} else {
-		var contents []string
-		if otherRatios := info.PriceData.OtherRatios(); len(otherRatios) > 0 {
-			for key, ra := range otherRatios {
-				if ra != 1.0 {
-					contents = append(contents, fmt.Sprintf("%s: %.2f", key, ra))
-				}
-			}
+	var contents []string
+	if snap := info.TieredBillingSnapshot; snap != nil {
+		for key, value := range snap.UsageFacts {
+			contents = append(contents, fmt.Sprintf("%s: %v", key, value))
 		}
-		if snap := info.TieredBillingSnapshot; snap != nil {
-			for key, value := range snap.UsageFacts {
-				contents = append(contents, fmt.Sprintf("%s: %v", key, value))
-			}
-		}
-		if len(contents) > 0 {
-			logContent = append(logContent, common.NewMessage("Billing parameters: {{params}}", map[string]any{"params": strings.Join(contents, ", ")}))
-		}
+	}
+	if len(contents) > 0 {
+		logContent = append(logContent, common.NewMessage("Billing parameters: {{params}}", map[string]any{"params": strings.Join(contents, ", ")}))
 	}
 	other := model.NewLogOther()
 	other.SetPublic("is_task", true)
 	other.SetPublic("request_path", c.Request.URL.Path)
 	if taskDeliveredInline(c, task) {
 		other.SetPublic("task_sync", true)
-	}
-	other.SetPublic("model_price", info.PriceData.ModelPrice)
-	if info.PriceData.ModelRatio > 0 {
-		other.SetPublic("model_ratio", info.PriceData.ModelRatio)
 	}
 	other.SetPublic("group_ratio", info.PriceData.GroupRatioInfo.GroupRatio)
 	if info.PriceData.GroupRatioInfo.HasSpecialRatio {
@@ -73,8 +54,6 @@ func LogTaskConsumption(c *gin.Context, info *relaycommon.RelayInfo, task *model
 			other.SetPublic("usage_facts", snap.UsageFacts)
 		}
 		setTaskImageCount(other, snap.UsageFacts["image_count"])
-	} else {
-		setTaskImageCount(other, info.PriceData.OtherRatios()["image_count"])
 	}
 	appendTaskLogInfo(task, other)
 	attachQuotaSaturation(c, info, other)
@@ -154,18 +133,7 @@ func taskBillingOther(task *model.Task) *model.LogOther {
 	// The console needs is_task to render task pricing tiers; otherwise it shows adjustments and refunds as ordinary relay charges.
 	other.SetPublic("is_task", true)
 	if bc := task.PrivateData.BillingContext; bc != nil {
-		other.SetPublic("model_price", bc.ModelPrice)
-		if bc.ModelRatio > 0 {
-			other.SetPublic("model_ratio", bc.ModelRatio)
-		}
 		other.SetPublic("group_ratio", bc.GroupRatio)
-		if priceData := taskBillingContextPriceData(bc); priceData != nil {
-			for k, v := range priceData.OtherRatios() {
-				if !other.SetPublic(k, v) {
-					common.SysError(common.LogText("task billing other ratio key rejected: %s", k))
-				}
-			}
-		}
 		if snap := bc.TieredSnapshot; snap != nil {
 			other.SetPublic("billing_mode", "tiered_expr")
 			other.SetPublic("expr_b64", base64.StdEncoding.EncodeToString([]byte(snap.ExprString)))
@@ -174,8 +142,6 @@ func taskBillingOther(task *model.Task) *model.LogOther {
 				other.SetPublic("usage_facts", snap.UsageFacts)
 			}
 			setTaskImageCount(other, snap.UsageFacts["image_count"])
-		} else if priceData := taskBillingContextPriceData(bc); priceData != nil {
-			setTaskImageCount(other, priceData.OtherRatios()["image_count"])
 		}
 	}
 	props := task.Properties
@@ -240,17 +206,6 @@ func appendTaskLogInfo(task *model.Task, other *model.LogOther) {
 	if task.PrivateData.NodeName != "" {
 		other.SetRoot("node_name", task.PrivateData.NodeName)
 	}
-}
-
-func taskBillingContextPriceData(bc *model.TaskBillingContext) *types.PriceData {
-	if bc == nil || len(bc.OtherRatios) == 0 {
-		return nil
-	}
-	priceData := &types.PriceData{}
-	if !priceData.ReplaceOtherRatios(bc.OtherRatios) {
-		return nil
-	}
-	return priceData
 }
 
 // taskModelName gets the model name from BillingContext or Properties.
@@ -378,64 +333,6 @@ func RecalculateTaskQuota(ctx context.Context, task *model.Task, actualQuota int
 		Other:     other,
 		NodeName:  task.PrivateData.NodeName,
 	})
-}
-
-// RecalculateTaskQuotaByTokens settles an asynchronous task using actual token usage.
-// For a successful task with totalTokens, it applies the model and group ratios,
-// then charges or refunds the difference against the wallet or subscription.
-func RecalculateTaskQuotaByTokens(ctx context.Context, task *model.Task, totalTokens int) bool {
-	if totalTokens <= 0 {
-		return false
-	}
-
-	modelName := taskModelName(task)
-
-	// Look up the model price and ratio.
-	modelRatio, hasRatioSetting, _ := ratio_setting.GetModelRatio(modelName)
-	// Only models with ratio-based pricing are recalculated by token count.
-	if !hasRatioSetting || modelRatio <= 0 {
-		return false
-	}
-
-	// Look up the applicable user and group ratios.
-	group := task.Group
-	if group == "" {
-		user, err := model.GetUserById(task.UserId, false)
-		if err == nil {
-			group = user.Group
-		}
-	}
-	if group == "" {
-		return false
-	}
-
-	groupRatio := ratio_setting.GetGroupRatio(group)
-	userGroupRatio, hasUserGroupRatio := ratio_setting.GetGroupGroupRatio(group, group)
-
-	var finalGroupRatio float64
-	if hasUserGroupRatio {
-		finalGroupRatio = userGroupRatio
-	} else {
-		finalGroupRatio = groupRatio
-	}
-
-	// Multiply the OtherRatios factors, such as video discounts and duration.
-	otherMultiplier := 1.0
-	if priceData := taskBillingContextPriceData(task.PrivateData.BillingContext); priceData != nil {
-		otherMultiplier = priceData.OtherRatioMultiplier()
-	}
-
-	// Compute totalTokens * modelRatio * groupRatio * otherMultiplier with saturation so the charge cannot wrap below zero.
-	actualQuota, clamp := common.QuotaFromFloatChecked(float64(totalTokens) * modelRatio * finalGroupRatio * otherMultiplier)
-
-	reason := common.NewMessage("Recalculated from tokens: tokens {{tokens}}, model ratio {{model_ratio}}, group ratio {{group_ratio}}, other multiplier {{other_multiplier}}", map[string]any{
-		"tokens":           totalTokens,
-		"model_ratio":      fmt.Sprintf("%.2f", modelRatio),
-		"group_ratio":      fmt.Sprintf("%.2f", finalGroupRatio),
-		"other_multiplier": fmt.Sprintf("%.4f", otherMultiplier),
-	})
-	RecalculateTaskQuota(ctx, task, actualQuota, reason, clamp)
-	return true
 }
 
 // EvaluateTaskCompletionUsage evaluates actual facts against the frozen task

@@ -117,9 +117,6 @@ const Z_IMAGE_MODELS = ["z-image-turbo"];
 const QWEN_IMAGE3_TIER_MAX_PIXELS = 2250000;
 // Largest documented per-request image output (wan2.7 group generation).
 const MAX_IMAGE_OUTPUTS = 12;
-// Legacy per-call pricing multiplied Z-Image requests with prompt rewriting
-// by this ratio; task expressions read the prompt_extend fact instead.
-const Z_IMAGE_PROMPT_EXTEND_RATIO = 2;
 // Base64 uploads on the OpenAI edits endpoint are bounded by DashScope's 10 MB input image limit.
 const MAX_INPUT_IMAGE_BYTES = 10485760;
 
@@ -715,15 +712,6 @@ function imageEstimate(ctx, converted) {
   return facts;
 }
 
-// Legacy per-call pricing multiplies the model price by these ratios; the
-// Z-Image prompt rewriting surcharge survives as its own ratio because the
-// boolean fact cannot be a multiplier.
-function imageRatios(ctx, converted, count) {
-  const ratios = { image_count: count };
-  if (zImage(ctx) && converted.body.parameters.prompt_extend === true) ratios.prompt_extend_ratio = Z_IMAGE_PROMPT_EXTEND_RATIO;
-  return ratios;
-}
-
 function imageContent(body) {
   const output = (body && body.output) || {};
   const content = [];
@@ -968,24 +956,6 @@ function convert(ctx) {
   return { model: upstreamModel, input: input, parameters: parameters };
 }
 
-function resolutionRatio(body) {
-  const resolution = body.parameters.size ? videoSize(body.parameters.size).resolution : body.parameters.resolution;
-  const ratios = {
-    "wan3.0-video": { "480P": 1, "720P": 2, "1080P": 4 },
-    "wan3.0-video-prime": { "480P": 1, "720P": 2, "1080P": 4 },
-    "wan2.6-i2v": { "720P": 1, "1080P": 1 / 0.6 },
-    "wan2.5-t2v-preview": { "480P": 1, "720P": 2, "1080P": 1 / 0.3 },
-    "wan2.2-t2v-plus": { "480P": 1, "1080P": 5 },
-    "wan2.5-i2v-preview": { "480P": 1, "720P": 2, "1080P": 1 / 0.3 },
-    "wan2.2-i2v-plus": { "480P": 1, "1080P": 5 },
-    "wan2.2-kf2v-flash": { "480P": 1, "720P": 2, "1080P": 4.8 },
-    "wan2.2-i2v-flash": { "480P": 1, "720P": 2 },
-    "wan2.2-s2v": { "480P": 1, "720P": 1.8 },
-  };
-  const model = modelKey(body.model);
-  return ratios[model] ? { key: "resolution-" + resolution, value: ratios[model][resolution] } : null;
-}
-
 function responsesInput(req) {
   const texts = [],
     images = [];
@@ -1181,10 +1151,7 @@ export function parseSubmitResponse(ctx, resp) {
 
 export function extractUsage(ctx) {
   if (imageModel(ctx)) {
-    const converted = convertImage(ctx);
-    const estimate = imageEstimate(ctx, converted);
-    if (ctx.usagePurpose === "billing_ratios") return imageRatios(ctx, converted, estimate.image_count);
-    return estimate;
+    return imageEstimate(ctx, convertImage(ctx));
   }
   const body = convert(ctx);
   const kind = modelProfile(body.model).kind;
@@ -1194,26 +1161,10 @@ export function extractUsage(ctx) {
   let seconds = body.parameters.duration;
   if (kind === "speech") seconds = 20;
   else if (kind === "all" && (hasVideo || seconds === -1)) seconds = 30;
-  if (ctx.usagePurpose === "billing_ratios") {
-    const ratios = { seconds: seconds };
-    const resolution = resolutionRatio(body);
-    if (resolution && resolution.value !== undefined) ratios[resolution.key] = resolution.value;
-    return ratios;
-  }
   const resolution = body.parameters.size ? videoSize(body.parameters.size).resolution : body.parameters.resolution;
   const facts = { seconds: seconds, resolution: resolution };
   if (WAN_AUDIO_VIDEO_MODELS.includes(modelKey(body.model))) facts.audio = body.parameters.audio !== false;
   return facts;
-}
-
-export function extractUsageOnSubmit(ctx, body) {
-  // Legacy ratio pricing uses this hook; task expressions use the same actual
-  // facts through extractUsageOnComplete for both immediate and polled results.
-  if (!imageModel(ctx)) return {};
-  const converted = convertImage(ctx);
-  if (!converted.synchronous) return {};
-  const actual = imageUsage(ctx, body || {});
-  return actual.image_count === undefined ? {} : imageRatios(ctx, converted, actual.image_count);
 }
 
 export function extractUsageOnComplete(task, taskResult, body) {

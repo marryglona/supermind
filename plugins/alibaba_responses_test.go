@@ -93,7 +93,6 @@ func TestAlibabaResponsesProtocol(t *testing.T) {
 		value, callErr := plugin.Engine.Call(t.Context(), "extractUsage", map[string]any{
 			"model":         "wan2.5-i2v-preview",
 			"upstreamModel": "wan2.5-i2v-preview",
-			"usagePurpose":  "facts",
 			"requestBody": map[string]any{
 				"model":    "wan2.5-i2v-preview",
 				"duration": 10,
@@ -1078,12 +1077,11 @@ func TestAlibabaInterleavedStreamOutcomes(t *testing.T) {
 	})
 
 	t.Run("an error event after an image keeps the reservation", func(t *testing.T) {
-		adaptor, info, parsed, relayed := submit(t, 0, "text/event-stream", image+failed)
+		_, _, parsed, relayed := submit(t, 0, "text/event-stream", image+failed)
 		assert.Equal(t, image+failed, relayed)
 		assert.Equal(t, "SUCCESS", parsed.Immediate.Status)
 		assert.Equal(t, "task_public", parsed.UpstreamTaskID)
 		assert.Nil(t, parsed.Immediate.UsageFacts)
-		assert.Nil(t, adaptor.AdjustBillingOnSubmit(info, parsed.TaskData))
 	})
 
 	t.Run("an earlier gateway answers with JSON", func(t *testing.T) {
@@ -1278,34 +1276,33 @@ func TestAlibabaOpenAIImageDecodeAndSubmission(t *testing.T) {
 		wantAction             string
 		wantN                  float64
 		wantFacts              map[string]any
-		wantRatios             map[string]any
 	}{
 		{"qwen-image-3.0-pro two images", "qwen-image-3.0-pro", "generate", map[string]any{"prompt": "a white siamese cat", "n": 2, "size": "1024x1024"},
 			"multimodal-generation/generation", "", "text_to_image", 2,
-			map[string]any{"image_count": float64(2), "output_image_type": "qima_output_1k", "input_image_count": float64(0)}, map[string]any{"image_count": float64(2)}},
+			map[string]any{"image_count": float64(2), "output_image_type": "qima_output_1k", "input_image_count": float64(0)}},
 		{"qwen-image-3.0-pro without size reserves the 2K tier", "qwen-image-3.0", "generate", map[string]any{"prompt": "poster"},
 			"multimodal-generation/generation", "", "text_to_image", 1,
-			map[string]any{"image_count": float64(1), "output_image_type": "qima_output_2k", "input_image_count": float64(0)}, map[string]any{"image_count": float64(1)}},
+			map[string]any{"image_count": float64(1), "output_image_type": "qima_output_2k", "input_image_count": float64(0)}},
 		{"fixed count model", "qwen-image-plus", "generate", map[string]any{"prompt": "a cat", "size": "1328x1328"},
-			"multimodal-generation/generation", "", "text_to_image", 1, map[string]any{"image_count": float64(1)}, map[string]any{"image_count": float64(1)}},
+			"multimodal-generation/generation", "", "text_to_image", 1, map[string]any{"image_count": float64(1)}},
 		{"z-image with prompt rewriting", "z-image-turbo", "generate", map[string]any{"prompt": "a cat", "prompt_extend": true},
 			"multimodal-generation/generation", "", "text_to_image", 1,
-			map[string]any{"image_count": float64(1), "prompt_extend": true}, map[string]any{"image_count": float64(1), "prompt_extend_ratio": float64(2)}},
+			map[string]any{"image_count": float64(1), "prompt_extend": true}},
 		{"legacy text-to-image is asynchronous", "wan2.2-t2i-flash", "generate", map[string]any{"prompt": "a cat", "n": 2, "size": "1024x1024"},
-			"text2image/image-synthesis", "enable", "text_to_image", 2, map[string]any{"image_count": float64(2)}, map[string]any{"image_count": float64(2)}},
+			"text2image/image-synthesis", "enable", "text_to_image", 2, map[string]any{"image_count": float64(2)}},
 		{"wan2.6 text-to-image is asynchronous by default", "wan2.6-t2i", "generate", map[string]any{"prompt": "a cat", "n": 2},
-			"image-generation/generation", "enable", "text_to_image", 2, map[string]any{"image_count": float64(2)}, map[string]any{"image_count": float64(2)}},
+			"image-generation/generation", "enable", "text_to_image", 2, map[string]any{"image_count": float64(2)}},
 		{"qwen edit with an image URL", "qwen-image-edit-plus", "edit", map[string]any{"prompt": "watercolor", "image": "https://cdn.example/input.png"},
-			"multimodal-generation/generation", "", "image_to_image", 1, map[string]any{"image_count": float64(1)}, map[string]any{"image_count": float64(1)}},
+			"multimodal-generation/generation", "", "image_to_image", 1, map[string]any{"image_count": float64(1)}},
 		{"qwen-image-3.0 edit counts input images", "qwen-image-3.0-pro", "edit", map[string]any{"prompt": "watercolor", "image": []any{"https://cdn.example/1.png", "https://cdn.example/2.png"}, "size": "2048x2048"},
 			"multimodal-generation/generation", "", "image_to_image", 1,
-			map[string]any{"image_count": float64(1), "output_image_type": "qima_output_2k", "input_image_count": float64(2)}, map[string]any{"image_count": float64(1)}},
+			map[string]any{"image_count": float64(1), "output_image_type": "qima_output_2k", "input_image_count": float64(2)}},
 		{"wan2.5 legacy edit is asynchronous", "wan2.5-i2i-preview", "edit", map[string]any{"prompt": "watercolor", "image": "https://cdn.example/input.png", "n": 2},
-			"image2image/image-synthesis", "enable", "image_to_image", 2, map[string]any{"image_count": float64(2)}, map[string]any{"image_count": float64(2)}},
+			"image2image/image-synthesis", "enable", "image_to_image", 2, map[string]any{"image_count": float64(2)}},
 		{"wanx2.1 function edit is asynchronous", "wanx2.1-imageedit", "edit", map[string]any{"prompt": "make the hair red", "image": "https://cdn.example/input.png", "n": 2},
-			"image2image/image-synthesis", "enable", "image_to_image", 2, map[string]any{"image_count": float64(2)}, map[string]any{"image_count": float64(2)}},
+			"image2image/image-synthesis", "enable", "image_to_image", 2, map[string]any{"image_count": float64(2)}},
 		{"provider parameters pass through", "qwen-image-2.0-pro", "generate", map[string]any{"prompt": "a cat", "n": 3, "parameters": map[string]any{"negative_prompt": "blurry", "watermark": false}},
-			"multimodal-generation/generation", "", "text_to_image", 3, map[string]any{"image_count": float64(3)}, map[string]any{"image_count": float64(3)}},
+			"multimodal-generation/generation", "", "text_to_image", 3, map[string]any{"image_count": float64(3)}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			body := map[string]any{"model": tc.model}
@@ -1330,10 +1327,7 @@ func TestAlibabaOpenAIImageDecodeAndSubmission(t *testing.T) {
 				}
 			}
 			assert.Equal(t, tc.wantFacts, facts)
-			value, err := plugin.Engine.Call(t.Context(), "extractUsage", map[string]any{"upstreamModel": tc.model, "model": tc.model, "usagePurpose": "billing_ratios", "requestBody": request})
-			require.NoError(t, err)
-			assert.Equal(t, tc.wantRatios, alibabaObject(t, value))
-			value, err = plugin.Engine.Call(t.Context(), "buildSubmitRequest", map[string]any{"upstreamModel": tc.model, "requestBody": request, "baseUrl": "https://dashscope.aliyuncs.com", "apiKey": "k"})
+			value, err := plugin.Engine.Call(t.Context(), "buildSubmitRequest", map[string]any{"upstreamModel": tc.model, "requestBody": request, "baseUrl": "https://dashscope.aliyuncs.com", "apiKey": "k"})
 			require.NoError(t, err)
 			headers := alibabaObject(t, value)["headers"].(map[string]any)
 			if tc.wantAsync == "" {
@@ -1366,7 +1360,7 @@ func TestAlibabaOpenAIImageDecodeAndSubmission(t *testing.T) {
 		require.Len(t, images, 2, "mask uploads are not reference images")
 		assert.Equal(t, map[string]any{"__fileRef": "request_file:image[]", "encoding": "dataUrl", "mimeType": "image/png", "maxBytes": float64(10485760)}, images[0])
 		assert.Equal(t, "request_file:image[]#1", images[1].(map[string]any)["__fileRef"])
-		driver := map[string]any{"upstreamModel": "qwen-image-edit-plus", "model": "qwen-image-edit-plus", "requestBody": request, "baseUrl": "https://dashscope.aliyuncs.com", "apiKey": "k", "usagePurpose": "facts"}
+		driver := map[string]any{"upstreamModel": "qwen-image-edit-plus", "model": "qwen-image-edit-plus", "requestBody": request, "baseUrl": "https://dashscope.aliyuncs.com", "apiKey": "k"}
 		value, err = plugin.Engine.Call(t.Context(), "buildSubmitRequest", driver)
 		require.NoError(t, err)
 		body := alibabaObject(t, value)["body"].(map[string]any)
@@ -1552,8 +1546,6 @@ func TestAlibabaOpenAIImageCountDerivationAndRender(t *testing.T) {
 				assert.Nil(t, parsed.Immediate.UsageFacts, "an unrecognized count must not replace the reservation")
 			} else {
 				assert.Equal(t, tc.wantFacts, parsed.Immediate.UsageFacts)
-				ratios := adaptor.AdjustBillingOnSubmit(info, parsed.TaskData)
-				assert.Equal(t, tc.wantFacts["image_count"], ratios["image_count"], "legacy per-call pricing settles to the same count")
 			}
 			value, err := plugin.Engine.CallPath(t.Context(), "protocols", []string{"openai_image", "render"}, map[string]any{"model": tc.model}, map[string]any{"task_id": "task_public", "status": "SUCCESS", "created_at": 1700000000, "data": body})
 			require.NoError(t, err)

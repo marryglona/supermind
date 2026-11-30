@@ -21,20 +21,19 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestLegacyDalleValidationAndPricesRemainCompatible(t *testing.T) {
+func TestLegacyDalleValidationRemainsCompatible(t *testing.T) {
 	for _, tc := range []struct {
 		body, size, quality string
-		ratio               float64
 		invalid             bool
 	}{
-		{body: `{"model":"dall-e-2"}`, size: "1024x1024", ratio: 1},
-		{body: `{"model":"dall-e"}`, size: "1024x1024", ratio: 1},
-		{body: `{"model":"dall-e-3"}`, size: "1024x1024", quality: "standard", ratio: 1},
-		{body: `{"model":"dall-e-2","size":"256x256"}`, size: "256x256", ratio: 0.4},
-		{body: `{"model":"dall-e-2","size":"512x512","quality":"hd"}`, size: "512x512", quality: "hd", ratio: 0.45},
-		{body: `{"model":"dall-e-3","quality":"hd"}`, size: "1024x1024", quality: "hd", ratio: 2},
-		{body: `{"model":"dall-e-3","size":"1024x1792","quality":"hd"}`, size: "1024x1792", quality: "hd", ratio: 3},
-		{body: `{"model":"dall-e-3","size":"1792x1024"}`, size: "1792x1024", quality: "standard", ratio: 2},
+		{body: `{"model":"dall-e-2"}`, size: "1024x1024"},
+		{body: `{"model":"dall-e"}`, size: "1024x1024"},
+		{body: `{"model":"dall-e-3"}`, size: "1024x1024", quality: "standard"},
+		{body: `{"model":"dall-e-2","size":"256x256"}`, size: "256x256"},
+		{body: `{"model":"dall-e-2","size":"512x512","quality":"hd"}`, size: "512x512", quality: "hd"},
+		{body: `{"model":"dall-e-3","quality":"hd"}`, size: "1024x1024", quality: "hd"},
+		{body: `{"model":"dall-e-3","size":"1024x1792","quality":"hd"}`, size: "1024x1792", quality: "hd"},
+		{body: `{"model":"dall-e-3","size":"1792x1024"}`, size: "1792x1024", quality: "standard"},
 		{body: `{"model":"dall-e-3","size":"256x256"}`, invalid: true},
 		{body: `{"model":"dall-e-2","size":"1024x1792"}`, invalid: true},
 	} {
@@ -50,7 +49,6 @@ func TestLegacyDalleValidationAndPricesRemainCompatible(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, tc.size, request.Size)
 			assert.Equal(t, tc.quality, request.Quality)
-			assert.Equal(t, tc.ratio, request.GetTokenCountMeta().ImagePriceRatio)
 		})
 	}
 }
@@ -222,7 +220,6 @@ func TestGetAndValidOpenAIImageRequestNBounds(t *testing.T) {
 			require.NoError(t, err)
 			require.NotNil(t, req.N)
 			require.Equal(t, tt.wantN, *req.N)
-			require.Equal(t, float64(tt.wantN), req.GetTokenCountMeta().BillingRatios["n"])
 		})
 	}
 

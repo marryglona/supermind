@@ -457,23 +457,6 @@ function estimateTokens(seconds, resolution) {
   return (seconds * dims[0] * dims[1] * 24) / 1024;
 }
 
-function videoInputRatio(model, resolution, content) {
-  const video = hasVideo(content);
-  const res = trimmed(resolution).toLowerCase();
-  if (model === "doubao-seedance-2-5-260628") {
-    if (res === "1080p") return video ? 7.0 / 10.7 : 11.7 / 10.7;
-    return video ? 42 / 70 : 1;
-  }
-  if (model === "doubao-seedance-2-0-260128") {
-    if (res === "1080p") return video ? 31 / 46 : 51 / 46;
-    if (res === "4k") return video ? 16 / 46 : 26 / 46;
-    return video ? 28 / 46 : 1;
-  }
-  if (model === "doubao-seedance-2-0-fast-260128") return video ? 22 / 37 : 1;
-  if (model === "doubao-seedance-2-0-mini-260615") return video ? 14 / 23 : 1;
-  return 1;
-}
-
 // Channel model mapping may send a declared Seedream model to an Ark endpoint
 // ID; the declared name the client sent still describes that endpoint.
 function imageModelCandidates(ctx) {
@@ -935,19 +918,10 @@ export function parseSubmitResponse(ctx, resp) {
 
 export function extractUsage(ctx) {
   if (imageTask(ctx)) {
-    const facts = convertImage(ctx).facts;
-    // Legacy per-call pricing multiplies the price by every ratio returned
-    // here, so the reservation ratio is the total requested output count
-    // alone; task expressions read the tiered facts and the reference count.
-    if (ctx.usagePurpose === "billing_ratios") return { image_count: facts.images_up_to_1_5k + facts.images_above_1_5k };
-    return facts;
+    return convertImage(ctx).facts;
   }
   const req = ctx.requestBody || {};
   const metadata = req.vendorBody || req.metadata || {};
-  if (ctx.usagePurpose === "billing_ratios") {
-    const ratio = videoInputRatio(ctx.upstreamModel || ctx.model, metadata.resolution, metadata.content);
-    return ratio === 1 ? null : { video_input_ratio: ratio };
-  }
   const profile = videoProfile(ctx);
   // A missing duration or -1 (the model picks the length; Seedance 2.5
   // defaults to it) reserves the longest duration the model can produce.
@@ -967,16 +941,6 @@ export function extractUsage(ctx) {
   facts.video_input = hasVideo(metadata.content) ? "video" : "none";
   if (profile.audio) facts.generate_audio = metadata.generate_audio !== false;
   return facts;
-}
-
-export function extractUsageOnSubmit(ctx, body) {
-  // Only legacy per-call pricing calls this hook, and the host multiplies the
-  // price by every ratio it returns, so a synchronous image result settles on
-  // the delivered output count alone. Task expressions settle the tiered
-  // facts through extractUsageOnComplete instead.
-  if (!imageTask(ctx)) return null;
-  const count = imagePayloads(body || {}, imageProfile(ctx)).length;
-  return count ? { image_count: count } : {};
 }
 
 export function buildQueryRequest(ctx) {

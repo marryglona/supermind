@@ -484,8 +484,6 @@ export function extractUsage(ctx) {
     const images = (body.image ? 1 : 0) + (body.reference_images || []).length + (body.last_frame ? 1 : 0) + (body.keyframes || []).length;
     facts = { seconds: body.duration, resolution: body.resolution, input_images: images, input_video_seconds: 0 };
   }
-  // Legacy per-call prices scale with the output length only.
-  if (ctx.usagePurpose === "billing_ratios") return { seconds: facts.seconds };
   if (!videoInput) delete facts.input_video_seconds;
   facts.moderated = false;
   return facts;

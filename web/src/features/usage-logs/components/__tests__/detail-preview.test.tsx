@@ -132,7 +132,7 @@ function renderPreview(other: LogOtherData, isAdmin = true, type?: number) {
 }
 
 test('keeps log details open when the parent refreshes with unchanged data', async () => {
-  const other = { model_price: 0.25 }
+  const other = { group_ratio: 1.5 }
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -141,7 +141,7 @@ test('keeps log details open when the parent refreshes with unchanged data', asy
   const { rerender } = render(<DetailPreview other={other} isAdmin />, {
     wrapper,
   })
-  fireEvent.click(screen.getByRole('button', { name: 'Per-call · $0.25' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Group Ratio 1.5x' }))
   expect(await screen.findByRole('dialog')).toBeVisible()
   rerender(<DetailPreview other={other} isAdmin />)
   expect(screen.getByRole('dialog')).toBeVisible()
@@ -182,18 +182,8 @@ test.each([
     expected: 'standard · $2 / $10/M',
   },
   {
-    name: 'per-call',
-    other: { model_price: 0.25 },
-    expected: 'Per-call · $0.25',
-  },
-  {
-    name: 'standard',
-    other: { model_ratio: 1, completion_ratio: 2 },
-    expected: 'Standard · $2 / $4/M',
-  },
-  {
-    name: 'zero price fallback',
-    other: { model_price: 0, group_ratio: 1 },
+    name: 'group ratio fallback',
+    other: { group_ratio: 1 },
     expected: 'Group Ratio 1x',
   },
   { name: 'missing price fallback', other: {}, expected: '—' },
@@ -314,7 +304,7 @@ test('top-up content_parts render in the viewer language', async () => {
 
 test('quota saturation remains first and only billing adds to the counter', () => {
   const preview = renderPreview({
-    model_price: 0.25,
+    group_ratio: 1.5,
     admin_info: {
       task_plugin: plugin,
       quota_saturation: {
@@ -332,10 +322,10 @@ test.each([true, false])(
   'plugin information in the opened dialog respects admin=%s',
   async (isAdmin) => {
     const preview = renderPreview(
-      { model_price: 0.25, admin_info: { task_plugin: plugin } },
+      { group_ratio: 1.5, admin_info: { task_plugin: plugin } },
       isAdmin
     )
-    expect(preview.textContent).toBe('Per-call · $0.25')
+    expect(preview.textContent).toBe('Group Ratio 1.5x')
     fireEvent.click(preview)
     const dialog = within(await screen.findByRole('dialog'))
     if (isAdmin) {
@@ -401,7 +391,6 @@ test.each([
       billing_mode: 'tiered_expr',
       expr_b64: Buffer.from(expression).toString('base64'),
       matched_tier: tier,
-      model_price: 0,
       admin_info: { task_plugin: plugin },
     })
     expect(preview.textContent).toBe(expected)

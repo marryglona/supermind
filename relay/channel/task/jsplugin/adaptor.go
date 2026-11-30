@@ -269,21 +269,6 @@ func isBasicTaskRequest(request any) bool {
 	return basic
 }
 
-func (a *TaskAdaptor) EstimateBilling(c *gin.Context, info *relaycommon.RelayInfo) map[string]float64 {
-	ratios, err := a.EstimateBillingValidated(c, info)
-	if err != nil {
-		a.logRejectedUsage("extractUsage", err)
-		return nil
-	}
-	return ratios
-}
-
-func (a *TaskAdaptor) EstimateBillingValidated(c *gin.Context, info *relaycommon.RelayInfo) (map[string]float64, error) {
-	usageContext := a.submitContext(c, info)
-	usageContext["usagePurpose"] = "billing_ratios"
-	return a.usageRatios(c.Request.Context(), []string{info.UpstreamModelName, info.OriginModelName}, "extractUsage", usageContext)
-}
-
 func (a *TaskAdaptor) ExtractUsageFacts(c *gin.Context, info *relaycommon.RelayInfo) map[string]any {
 	facts, err := a.ExtractUsageFactsValidated(c, info)
 	if err != nil {
@@ -298,7 +283,6 @@ func (a *TaskAdaptor) ExtractUsageFactsValidated(c *gin.Context, info *relaycomm
 		return nil, nil
 	}
 	usageContext := a.submitContext(c, info)
-	usageContext["usagePurpose"] = "facts"
 	value, err := a.plugin.Engine.Call(c.Request.Context(), "extractUsage", usageContext)
 	if err != nil {
 		return nil, fmt.Errorf("plugin usage hook failed")
@@ -315,38 +299,6 @@ func (a *TaskAdaptor) ExtractUsageFactsValidated(c *gin.Context, info *relaycomm
 		return nil, err
 	}
 	return validated, nil
-}
-
-func (a *TaskAdaptor) AdjustBillingOnSubmit(info *relaycommon.RelayInfo, taskData []byte) map[string]float64 {
-	if a.keepReservation {
-		return nil
-	}
-	var data any
-	if err := common.Unmarshal(taskData, &data); err != nil {
-		data = string(taskData)
-	}
-	ratios, err := a.usageRatios(context.Background(), []string{info.UpstreamModelName, info.OriginModelName}, "extractUsageOnSubmit", a.submitContext(nil, info), data)
-	if err != nil {
-		a.logRejectedUsage("extractUsageOnSubmit", err)
-		return nil
-	}
-	return ratios
-}
-
-func (a *TaskAdaptor) AdjustBillingOnComplete(task *model.Task, result *relaycommon.TaskInfo) int {
-	if !a.hasHook(context.Background(), "extractUsageOnComplete") {
-		return 0
-	}
-	value, err := a.plugin.Engine.Call(context.Background(), "extractUsageOnComplete", jsonValue(task), jsonValue(result))
-	if err != nil {
-		return 0
-	}
-	if task == nil {
-		_ = a.applyCompletionUsageFacts(result, value)
-		return 0
-	}
-	_ = a.applyCompletionUsageFacts(result, value, task.Properties.UpstreamModelName, task.Properties.OriginModelName)
-	return 0
 }
 
 func (a *TaskAdaptor) BuildRequestURL(info *relaycommon.RelayInfo) (string, error) {
@@ -1951,41 +1903,6 @@ func (a *TaskAdaptor) submitContext(c *gin.Context, info *relaycommon.RelayInfo)
 	return ctx
 }
 
-func (a *TaskAdaptor) usageRatios(ctx context.Context, models []string, hook string, args ...any) (map[string]float64, error) {
-	if !a.hasHook(ctx, hook) {
-		return nil, nil
-	}
-	started := time.Now()
-	value, err := a.plugin.Engine.Call(ctx, hook, args...)
-	if err != nil {
-		logger.LogDebug(ctx, "task_plugin subsystem=adaptor event=usage_hook_failed plugin=%q hook=%q reason=hook_failed elapsed_ms=%d", a.plugin.Meta.Key, hook, time.Since(started).Milliseconds())
-		return nil, fmt.Errorf("plugin usage hook failed")
-	}
-	if value == nil {
-		return nil, nil
-	}
-	facts, ok := value.(map[string]any)
-	if !ok {
-		logger.LogDebug(ctx, "task_plugin subsystem=adaptor event=usage_hook_failed plugin=%q hook=%q reason=result_not_object elapsed_ms=%d", a.plugin.Meta.Key, hook, time.Since(started).Milliseconds())
-		return nil, fmt.Errorf("plugin usage hook must return an object")
-	}
-	_, ratios, err := a.validatedUsageRatios(facts, models...)
-	if err != nil {
-		logger.LogDebug(ctx, "task_plugin subsystem=adaptor event=usage_hook_failed plugin=%q hook=%q reason=invalid_usage elapsed_ms=%d", a.plugin.Meta.Key, hook, time.Since(started).Milliseconds())
-		return nil, err
-	}
-	logger.LogDebug(
-		ctx,
-		"task_plugin subsystem=adaptor event=usage_hook_complete plugin=%q hook=%q facts=%d positive_ratios=%d elapsed_ms=%d",
-		a.plugin.Meta.Key,
-		hook,
-		len(facts),
-		len(ratios),
-		time.Since(started).Milliseconds(),
-	)
-	return ratios, nil
-}
-
 // validatedUsageRatios returns the normalized facts in a new map because the
 // hook result may be a host value, such as the request body, that must stay
 // unchanged.
@@ -2301,5 +2218,4 @@ var _ channel.OpenAIVideoConverter = (*TaskAdaptor)(nil)
 var _ channel.TaskArtifactProvider = (*TaskAdaptor)(nil)
 var _ channel.TaskContentRequestProvider = (*TaskAdaptor)(nil)
 var _ channel.TaskUsageFactsProvider = (*TaskAdaptor)(nil)
-var _ channel.TaskValidatedBillingProvider = (*TaskAdaptor)(nil)
 var _ channel.TaskValidatedUsageFactsProvider = (*TaskAdaptor)(nil)

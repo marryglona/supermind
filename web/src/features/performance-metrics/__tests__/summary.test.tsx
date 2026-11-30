@@ -110,9 +110,6 @@ function renderModelDetails() {
         model={{
           id: 1,
           model_name: 'test-model',
-          quota_type: 0,
-          model_ratio: 1,
-          completion_ratio: 1,
           enable_groups: ['a', 'b'],
         }}
       />

@@ -27,39 +27,6 @@ import {
 } from '../pricing'
 
 describe('shared model pricing', () => {
-  it('preserves explicit zero prices and cache-write configuration', () => {
-    expect(
-      pricingFromDraft({
-        name: 'example',
-        billingMode: 'per-token',
-        ratio: '0',
-        completionRatio: '2',
-        cacheRatio: '0',
-        createCacheRatio: '1.25',
-      })
-    ).toEqual({
-      'billing_setting.billing_mode': 'ratio',
-      ModelRatio: 0,
-      CompletionRatio: 2,
-      CacheRatio: 0,
-      CreateCacheRatio: 1.25,
-    })
-    expect(
-      pricingFromDraft({
-        name: 'example',
-        billingMode: 'per-request',
-        price: '',
-      })
-    ).not.toHaveProperty('ModelPrice')
-    expect(
-      pricingFromDraft({
-        name: 'example',
-        billingMode: 'per-request',
-        price: '0',
-      })
-    ).toHaveProperty('ModelPrice', 0)
-  })
-
   it('keeps token and task expressions intact through both editing and sync', () => {
     for (const expression of [
       'len <= 200000 ? tier("short", p * 2 + cr * 0.2 + cc * 2.5) : tier("long", p * 4)',
@@ -68,7 +35,6 @@ describe('shared model pricing', () => {
       const values = {
         'billing_setting.billing_mode': 'tiered_expr',
         'billing_setting.billing_expr': expression,
-        ModelRatio: 1,
       }
       expect(pricingFromDraft(pricingRow('example', values))).toEqual(values)
     }
@@ -76,9 +42,9 @@ describe('shared model pricing', () => {
 
   it('does not persist another model’s built-in display expression when editing one price', () => {
     const options = pricingOptions({
-      ModelPrice: '{"edited":1}',
-      BillingMode: '{"builtin":"tiered_expr"}',
-      BillingExpr: '{"builtin":"tier(\\"base\\", p * 2)"}',
+      BillingMode: '{"edited":"tiered_expr","builtin":"tiered_expr"}',
+      BillingExpr:
+        '{"edited":"tier(\\"base\\", p * 1)","builtin":"tier(\\"base\\", p * 2)"}',
     })
     const snapshot: ModelPricingConfig = {
       options,
@@ -87,8 +53,14 @@ describe('shared model pricing', () => {
         {
           model_name: 'edited',
           version: 'v1',
-          configured: { ModelPrice: 1 },
-          effective: { ModelPrice: 1 },
+          configured: {
+            'billing_setting.billing_mode': 'tiered_expr',
+            'billing_setting.billing_expr': 'tier("base", p * 1)',
+          },
+          effective: {
+            'billing_setting.billing_mode': 'tiered_expr',
+            'billing_setting.billing_expr': 'tier("base", p * 1)',
+          },
         },
         {
           model_name: 'builtin',
@@ -103,43 +75,24 @@ describe('shared model pricing', () => {
     }
     const after = applyPricingDraft(options, {
       name: 'edited',
-      billingMode: 'per-request',
-      price: '2',
+      billingExpr: 'tier("base", p * 3)',
     })
     expect(buildPricingChanges(snapshot, options, after)).toEqual([
       {
         model_name: 'edited',
         expected_version: 'v1',
-        pricing: { ModelPrice: 2, 'billing_setting.billing_mode': 'ratio' },
+        pricing: {
+          'billing_setting.billing_mode': 'tiered_expr',
+          'billing_setting.billing_expr': 'tier("base", p * 3)',
+        },
       },
     ])
   })
 
-  it('clears conflicting expression settings when a fixed price is selected for sync', () => {
-    const options = pricingOptions({
-      ModelRatio: '{"example":1}',
-      CreateCacheRatio: '{"example":1.25}',
-      BillingMode: '{"example":"tiered_expr"}',
-      BillingExpr: '{"example":"tier(\\"base\\", p * 2)"}',
-    })
-    const after = applyPriceSyncSelections(options, {
-      example: { model_price: 0 },
-    })
-    expect(JSON.parse(after.ModelPrice)).toEqual({ example: 0 })
-    expect(JSON.parse(after.ModelRatio)).toEqual({})
-    expect(JSON.parse(after.CreateCacheRatio)).toEqual({})
-    expect(JSON.parse(after['billing_setting.billing_expr'])).toEqual({})
-    expect(JSON.parse(after['billing_setting.billing_mode'])).toEqual({
-      example: 'ratio',
-    })
-  })
-
-  it('rejects invalid prices instead of silently coercing them', () => {
-    for (const price of ['-1', 'NaN', 'Infinity', 'invalid']) {
-      expect(() =>
-        pricingFromDraft({ name: 'example', billingMode: 'per-request', price })
-      ).toThrow()
-    }
+  it('rejects a sync selection without an expression', () => {
+    expect(() =>
+      applyPriceSyncSelections(pricingOptions({}), { example: {} })
+    ).toThrow()
   })
 
   it('reads expression drafts from the form fields over loaded option keys', () => {
@@ -208,13 +161,11 @@ it('tracks nested provider prices by model, preserves :: in model names, and ign
   )
   expect(
     pricingRow('alpha::model', {
-      ModelPrice: 0.25,
       'billing_setting.plugin_billing_expr': { beta: 'u("images")' },
     })
   ).toMatchObject({
     name: 'alpha::model',
-    price: '0.25',
-    billingMode: 'per-request',
+    pluginBillingExpr: { beta: 'u("images")' },
   })
 })
 
@@ -238,7 +189,6 @@ it('commits source provider edits while preserving target providers during batch
     options,
     {
       name: 'source',
-      billingMode: 'tiered_expr',
       billingExpr: 'tier("base", u("seconds"))',
       pluginBillingExpr: { alpha: '3' },
     },

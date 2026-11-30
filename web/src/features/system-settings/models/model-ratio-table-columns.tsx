@@ -26,7 +26,6 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { cn } from '@/lib/utils'
 
 import {
-  getModeLabel,
   getPriceChangeKind,
   getPriceDetail,
   getPriceSummary,
@@ -37,14 +36,6 @@ import { PRICING_ISSUE_REASONS, type ModelPricingIssue } from './pricing-issues'
 
 export const TASK_PRICING_MODE_FILTER = 'tiered_expr_task'
 export const PRICE_ATTENTION_FILTER = 'needs-attention'
-
-const filterBySelectedValues = (
-  rowValue: unknown,
-  filterValue: unknown
-): boolean => {
-  if (!Array.isArray(filterValue) || filterValue.length === 0) return true
-  return filterValue.includes(String(rowValue))
-}
 
 type BuildModelRatioColumnsOptions = {
   onDelete: (name: string) => void
@@ -99,14 +90,9 @@ export function buildModelRatioColumns({
       cell: ({ row }) => {
         const issues = pricingIssues?.get(row.original.name)
         const isTaskModel = Boolean(taskModelNames?.has(row.original.name))
-        const hasConfiguredTaskPricing =
-          row.original.billingMode === 'tiered_expr' &&
-          Boolean(row.original.billingExpr)
         // A price that needs attention must not look configured.
         const showTaskPricingBadge =
-          !issues && isTaskModel && hasConfiguredTaskPricing
-        const showTieredBadge =
-          !issues && row.original.billingMode === 'tiered_expr' && !isTaskModel
+          !issues && isTaskModel && Boolean(row.original.billingExpr)
         const issueText = issues
           ?.map((issue) =>
             t('{{name}}: {{reason}}', {
@@ -129,13 +115,6 @@ export function buildModelRatioColumns({
                 {row.getValue('name')}
               </span>
               {changeKind && <PriceChangeBadge kind={changeKind} />}
-              {showTieredBadge && !row.original.isDraftDeleted ? (
-                <StatusBadge
-                  label={t('Tiered')}
-                  copyable={false}
-                  className='bg-muted text-foreground shrink-0 px-2 font-normal'
-                />
-              ) : null}
               {showTaskPricingBadge && !row.original.isDraftDeleted ? (
                 <StatusBadge
                   label={t('Task pricing')}
@@ -143,14 +122,6 @@ export function buildModelRatioColumns({
                   className='bg-muted text-foreground shrink-0 px-2 font-normal'
                 />
               ) : null}
-              {row.original.hasConflict && (
-                <StatusBadge
-                  label={t('Conflict')}
-                  variant='danger'
-                  copyable={false}
-                  className='shrink-0'
-                />
-              )}
               {issues ? (
                 <StatusBadge
                   label={t('Price needs attention')}
@@ -179,33 +150,8 @@ export function buildModelRatioColumns({
       enableHiding: false,
     },
     {
-      accessorKey: 'billingMode',
-      header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('Mode')} />
-      ),
-      cell: ({ row }) => (
-        <span className='text-foreground block truncate'>
-          {t(getModeLabel(row.original.billingMode))}
-        </span>
-      ),
-      filterFn: (row, id, value) => {
-        if (filterBySelectedValues(row.getValue(id), value)) return true
-        if (
-          !Array.isArray(value) ||
-          !value.includes(TASK_PRICING_MODE_FILTER)
-        ) {
-          return false
-        }
-        return (
-          Boolean(taskModelNames?.has(row.original.name)) &&
-          row.original.billingMode === 'tiered_expr' &&
-          Boolean(row.original.billingExpr)
-        )
-      },
-      meta: { label: t('Mode') },
-    },
-    {
       id: 'priceSummary',
+      accessorFn: (row) => getPriceSummary(row, t),
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('Price summary')} />
       ),
@@ -224,10 +170,10 @@ export function buildModelRatioColumns({
           </span>
         </div>
       ),
-      sortingFn: (rowA, rowB) =>
-        getPriceSummary(rowA.original, t).localeCompare(
-          getPriceSummary(rowB.original, t)
-        ),
+      // The only filter option is TASK_PRICING_MODE_FILTER.
+      filterFn: (row) =>
+        Boolean(taskModelNames?.has(row.original.name)) &&
+        Boolean(row.original.billingExpr),
       meta: { label: t('Price summary') },
     },
     {

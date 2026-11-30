@@ -190,12 +190,8 @@ type TaskPluginAuthorSnapshot struct {
 
 // TaskBillingContext captures pricing at submission so the poller can recalculate quota.
 type TaskBillingContext struct {
-	ModelPrice      float64                      `json:"model_price,omitempty"`       // Model unit price.
 	GroupRatio      float64                      `json:"group_ratio,omitempty"`       // Group multiplier.
-	ModelRatio      float64                      `json:"model_ratio,omitempty"`       // Model multiplier.
-	OtherRatios     map[string]float64           `json:"other_ratios,omitempty"`      // Additional multipliers, such as duration and resolution.
 	OriginModelName string                       `json:"origin_model_name,omitempty"` // Original model name; must be OriginModelName.
-	PerCallBilling  bool                         `json:"per_call_billing,omitempty"`  // Per-call billing skips differential settlement during polling.
 	TieredSnapshot  *billingexpr.BillingSnapshot `json:"tiered_snapshot,omitempty"`
 }
 

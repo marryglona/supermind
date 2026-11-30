@@ -584,7 +584,6 @@ export function parseSubmitResponse(ctx, resp) {
 }
 
 export function extractUsage(ctx) {
-  if (ctx.usagePurpose === "billing_ratios") return null;
   const req = ctx.requestBody || {};
   if (usesKling4(ctx, req)) return { units: kling4ReservedUnits(kling4Submission(ctx).body) };
   // A native body reads like the metadata of a host-protocol request.

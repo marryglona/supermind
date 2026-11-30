@@ -58,7 +58,6 @@ import {
   formatModelName,
   decodeBillingExprB64,
   getTieredBillingSummary,
-  hasAnyCacheTokens,
   parseLogOther,
   isViolationFeeLog,
   logTokenName,
@@ -69,7 +68,6 @@ import {
   isDisplayableLogType,
   isTimingLogType,
   getLogTypeConfig,
-  isPerCallBilling,
 } from '../../lib/utils'
 import type { LogOtherData } from '../../types'
 import { DetailsDialog } from '../dialogs/details-dialog'
@@ -275,66 +273,21 @@ function buildTypeDetailSegments(
       })
     }
   } else {
-    const modelPrice = other.model_price
-    const isPerCall = isPerCallBilling(modelPrice)
-    if (isPerCall && modelPrice != null) {
+    const userGroupRatio = other.user_group_ratio
+    const groupRatio = other.group_ratio
+    const isUserGroup =
+      userGroupRatio != null &&
+      Number.isFinite(userGroupRatio) &&
+      userGroupRatio !== -1
+    const effectiveRatio = isUserGroup ? userGroupRatio : groupRatio
+    const ratioLabel = isUserGroup
+      ? t('User Exclusive Ratio')
+      : t('Group Ratio')
+
+    if (effectiveRatio != null && Number.isFinite(effectiveRatio)) {
       segments.push({
-        text: `${t('Per-call')} · ${formatBillingCurrencyFromUSD(modelPrice, priceOpts)}`,
+        text: `${ratioLabel} ${formatRatioCompact(effectiveRatio)}x`,
       })
-    } else if (other.model_ratio != null) {
-      const inputPriceUSD = other.model_ratio * 2.0
-      const baseEntries = [formatPriceCompact(inputPriceUSD)]
-      if (other.completion_ratio != null) {
-        baseEntries.push(
-          formatPriceCompact(inputPriceUSD * other.completion_ratio)
-        )
-      }
-      segments.push({
-        text: `${t('Standard')} · ${formatPriceList(baseEntries, true)}`,
-      })
-
-      if (hasAnyCacheTokens(other)) {
-        const cacheEntries = [
-          other.cache_ratio != null && other.cache_ratio !== 1
-            ? formatPriceCompact(inputPriceUSD * other.cache_ratio)
-            : null,
-          other.cache_creation_ratio != null && other.cache_creation_ratio !== 1
-            ? formatPriceCompact(inputPriceUSD * other.cache_creation_ratio)
-            : null,
-          other.cache_creation_ratio_1h != null &&
-          other.cache_creation_ratio_1h !== 0
-            ? formatPriceCompact(inputPriceUSD * other.cache_creation_ratio_1h)
-            : null,
-          other.cache_creation_ratio_12h != null &&
-          other.cache_creation_ratio_12h !== 0
-            ? formatPriceCompact(inputPriceUSD * other.cache_creation_ratio_12h)
-            : null,
-        ].filter(Boolean) as string[]
-
-        if (cacheEntries.length > 0) {
-          segments.push({
-            text: `${t('Cache')} ${formatPriceList(cacheEntries, false)}`,
-            muted: true,
-          })
-        }
-      }
-    } else {
-      const userGroupRatio = other.user_group_ratio
-      const groupRatio = other.group_ratio
-      const isUserGroup =
-        userGroupRatio != null &&
-        Number.isFinite(userGroupRatio) &&
-        userGroupRatio !== -1
-      const effectiveRatio = isUserGroup ? userGroupRatio : groupRatio
-      const ratioLabel = isUserGroup
-        ? t('User Exclusive Ratio')
-        : t('Group Ratio')
-
-      if (effectiveRatio != null && Number.isFinite(effectiveRatio)) {
-        segments.push({
-          text: `${ratioLabel} ${formatRatioCompact(effectiveRatio)}x`,
-        })
-      }
     }
   }
 

@@ -41,23 +41,32 @@ afterEach(() => {
 
 // deepseek-v4 input $0.27, output $1.08, cache read $0.027; gpt-image-2 $0.04
 // per request.
+const billingMode = JSON.stringify({
+  'gpt-image-2': 'tiered_expr',
+  'deepseek-v4': 'tiered_expr',
+})
 const saved = {
-  ModelPrice: '{"gpt-image-2":0.04}',
-  ModelRatio: '{"deepseek-v4":0.135}',
-  CacheRatio: '{"deepseek-v4":0.1}',
-  CreateCacheRatio: '{}',
-  CompletionRatio: '{"deepseek-v4":4}',
-  ImageRatio: '{}',
-  AudioRatio: '{}',
-  AudioCompletionRatio: '{}',
-  BillingMode: '{}',
-  BillingExpr: '{}',
+  BillingMode: billingMode,
+  BillingExpr: JSON.stringify({
+    'gpt-image-2': 'tier("request", fixed(0.04))',
+    'deepseek-v4': 'tier("base", p * 0.27 + c * 1.08 + cr * 0.027)',
+  }),
   PluginBillingExpr: '{}',
-  ExposeRatioEnabled: false,
 }
 
 // deepseek-v4 input $0.3, output $1.2, cache read $0.03.
-const raisedDeepseek = { ModelRatio: '{"deepseek-v4":0.15}' }
+const raisedDeepseek = {
+  BillingExpr: JSON.stringify({
+    'gpt-image-2': 'tier("request", fixed(0.04))',
+    'deepseek-v4': 'tier("base", p * 0.3 + c * 1.2 + cr * 0.03)',
+  }),
+}
+const raisedDeepseekWithoutImage = {
+  BillingMode: JSON.stringify({ 'deepseek-v4': 'tiered_expr' }),
+  BillingExpr: JSON.stringify({
+    'deepseek-v4': 'tier("base", p * 0.3 + c * 1.2 + cr * 0.03)',
+  }),
+}
 
 function PriceChangesFixture(props: {
   draft?: Partial<typeof saved>
@@ -207,9 +216,7 @@ it('shows each changed price of a modified model as a complete old → new line'
 })
 
 it('counts unsaved models on the save button and in the page status', async () => {
-  await renderForm({
-    draft: { ...raisedDeepseek, ModelPrice: '{}' },
-  })
+  await renderForm({ draft: raisedDeepseekWithoutImage })
 
   expect(saveButton()).toBeEnabled()
   expect(saveButton()).toHaveTextContent('2')
@@ -238,9 +245,8 @@ it('lists every change in the confirmation and saves only after confirming', asy
   )
 
   await waitFor(() => expect(onSave).toHaveBeenCalledOnce())
-  expect(JSON.parse(onSave.mock.calls[0][0].ModelPrice)).toEqual({})
-  expect(JSON.parse(onSave.mock.calls[0][0].ModelRatio)).toEqual({
-    'deepseek-v4': 0.15,
+  expect(JSON.parse(onSave.mock.calls[0][0].BillingExpr)).toEqual({
+    'deepseek-v4': 'tier("base", p * 0.3 + c * 1.2 + cr * 0.03)',
   })
 })
 
@@ -250,7 +256,9 @@ it('enables save for an edit still open in the editor and confirms it', async ()
   expect(saveButton()).toBeDisabled()
 
   await user.click(screen.getByText('gpt-image-2'))
-  const price = await screen.findByRole('textbox', { name: 'Fixed price' })
+  const price = await screen.findByRole('textbox', {
+    name: 'Price per request',
+  })
   await user.clear(price)
   await user.type(price, '0.05')
 
@@ -319,5 +327,5 @@ it('keeps save in the phone top bar and moves the other actions into a menu', as
     within(menu)
       .getAllByRole('menuitem')
       .map((item) => item.textContent)
-  ).toEqual(['Reset prices', 'Switch to JSON', 'Discard changes'])
+  ).toEqual(['Reset prices', 'Discard changes'])
 })

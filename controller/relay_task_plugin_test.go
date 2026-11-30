@@ -19,7 +19,6 @@ import (
 	"github.com/SuperMind/supermind/relay"
 	relaycommon "github.com/SuperMind/supermind/relay/common"
 	"github.com/SuperMind/supermind/service"
-	"github.com/SuperMind/supermind/types"
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/assert"
@@ -67,14 +66,12 @@ export const native = {decode:function(ctx){return {kind:"submit",model:"model",
 export function buildSubmitRequest(){return {}} export function parseSubmitResponse(){return {taskId:"upstream"}} export function buildQueryRequest(){return {}} export function parseTaskResult(){return {status:"SUCCESS"}}
 `, pluginruntime.Options{})
 	require.NoError(t, err)
-	priceData := types.PriceData{}
-	priceData.AddOtherRatio("seconds", 5)
 	task := &model.Task{TaskID: "task_public", SubmitTime: 123}
 	task.SetData(map[string]any{"task_id": "upstream_private"})
 	outcome := &taskSubmissionOutcome{
 		Result:    &relay.TaskSubmitResult{},
 		Task:      task,
-		RelayInfo: &relaycommon.RelayInfo{PriceData: priceData},
+		RelayInfo: &relaycommon.RelayInfo{},
 	}
 	recorder := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(recorder)
@@ -88,7 +85,6 @@ export function buildSubmitRequest(){return {}} export function parseSubmitRespo
 		"data":{"task_id":"task_public"},
 		"upstream":{"task_id":"upstream_private"}
 	}`, recorder.Body.String())
-	assert.JSONEq(t, `{"seconds":5}`, recorder.Header().Get("X-New-Api-Other-Ratios"))
 }
 
 // The submit presenter may answer with the vendor's status; a native route that

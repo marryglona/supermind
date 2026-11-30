@@ -73,12 +73,7 @@ func TestImageExpressionUsesCompletedCountAndProtectsAbortedStreams(t *testing.T
 				_, err := OpenaiImageHandler(c, info, resp)
 				require.Nil(t, err)
 			}
-			count := info.RequestedImageCount()
-			if info.BillingImageCount != nil {
-				count = *info.BillingImageCount
-			}
-			assert.Equal(t, tc.want, count)
-			assert.Empty(t, info.PriceData.OtherRatios(), "expression quantities must not add a legacy multiplier")
+			assert.Equal(t, tc.want, billedImageCount(info))
 		})
 	}
 }
@@ -200,8 +195,7 @@ func TestOpenaiImageStreamHandlerForwardsSSEAndUsage(t *testing.T) {
 	}, "\n")
 
 	c, recorder, resp, info := newImageTestContext(t, body, "text/event-stream", true)
-	info.PriceData.UsePrice = true
-	info.PriceData.AddOtherRatio("n", 3)
+	requestImages(info, 3)
 
 	usage, err := OpenaiImageStreamHandler(c, info, resp)
 	require.Nil(t, err)
@@ -215,7 +209,7 @@ func TestOpenaiImageStreamHandlerForwardsSSEAndUsage(t *testing.T) {
 	require.Contains(t, recorder.Body.String(), `data: {"usage":{"input_tokens":3,"output_tokens":4,"total_tokens":7,"input_tokens_details":{"image_tokens":2,"text_tokens":1}}}`)
 	require.Contains(t, recorder.Body.String(), `data: [DONE]`)
 	require.Equal(t, "text/event-stream", recorder.Header().Get("Content-Type"))
-	require.Equal(t, 3.0, info.PriceData.OtherRatios()["n"], "streams without completed events keep the requested count")
+	require.Equal(t, 3.0, float64(billedImageCount(info)), "streams without completed events keep the requested count")
 }
 
 func TestOpenaiImageStreamHandlerUsesCompletedEventCount(t *testing.T) {
@@ -239,14 +233,13 @@ func TestOpenaiImageStreamHandlerUsesCompletedEventCount(t *testing.T) {
 	}, "\n")
 
 	c, _, resp, info := newImageTestContext(t, body, "text/event-stream", true)
-	info.PriceData.UsePrice = true
-	info.PriceData.AddOtherRatio("n", 3)
+	requestImages(info, 3)
 
 	usage, err := OpenaiImageStreamHandler(c, info, resp)
 
 	require.Nil(t, err)
 	require.Equal(t, 7, usage.TotalTokens)
-	require.Equal(t, 2.0, info.PriceData.OtherRatios()["n"])
+	require.Equal(t, 2.0, float64(billedImageCount(info)))
 }
 
 // blockingBody serves one SSE chunk, then blocks until Close (the scanner's
@@ -341,8 +334,7 @@ func TestOpenaiImageStreamHandlerClientDisconnectKeepsRequestedCount(t *testing.
 
 	body := "data: {\"type\":\"image_generation.completed\",\"b64_json\":\"first\"}\n\n"
 	c, recorder, resp, info := newDisconnectingImageStream(t, body, "first")
-	info.PriceData.UsePrice = true
-	info.PriceData.AddOtherRatio("n", 3)
+	requestImages(info, 3)
 
 	usage, err := OpenaiImageStreamHandler(c, info, resp)
 
@@ -355,7 +347,7 @@ func TestOpenaiImageStreamHandlerClientDisconnectKeepsRequestedCount(t *testing.
 		[]relaycommon.StreamEndReason{relaycommon.StreamEndReasonClientGone, relaycommon.StreamEndReasonHandlerStop},
 		info.StreamStatus.EndReason)
 	require.Contains(t, recorder.Body.String(), `"b64_json":"first"`)
-	require.Equal(t, 3.0, info.PriceData.OtherRatios()["n"], "client abort must not reduce the billed image count")
+	require.Equal(t, 3.0, float64(billedImageCount(info)), "client abort must not reduce the billed image count")
 }
 
 // TestOpenaiImageStreamHandlerClientDisconnectRaisesCount covers the other
@@ -378,8 +370,7 @@ func TestOpenaiImageStreamHandlerClientDisconnectRaisesCount(t *testing.T) {
 		``,
 	}, "\n")
 	c, _, resp, info := newDisconnectingImageStream(t, body, "second")
-	info.PriceData.UsePrice = true
-	info.PriceData.AddOtherRatio("n", 1)
+	requestImages(info, 1)
 
 	usage, err := OpenaiImageStreamHandler(c, info, resp)
 
@@ -389,7 +380,7 @@ func TestOpenaiImageStreamHandlerClientDisconnectRaisesCount(t *testing.T) {
 	require.Contains(t,
 		[]relaycommon.StreamEndReason{relaycommon.StreamEndReasonClientGone, relaycommon.StreamEndReasonHandlerStop},
 		info.StreamStatus.EndReason)
-	require.Equal(t, 2.0, info.PriceData.OtherRatios()["n"], "completed events beyond the recorded n must raise the charge even on abort")
+	require.Equal(t, 2.0, float64(billedImageCount(info)), "completed events beyond the recorded n must raise the charge even on abort")
 }
 
 // TestOpenaiImageStreamHandlerWrapsJSONResponse covers the non-SSE fallback:
@@ -402,8 +393,7 @@ func TestOpenaiImageStreamHandlerWrapsJSONResponse(t *testing.T) {
 	body := `{"created":1710000000,"data":[{"b64_json":"first","revised_prompt":"draw a cat"},{"b64_json":"second"}],"usage":{"input_tokens":3,"output_tokens":4,"total_tokens":7,"input_tokens_details":{"image_tokens":2,"text_tokens":1}}}`
 
 	c, recorder, resp, info := newImageTestContext(t, body, "application/json", true)
-	info.PriceData.UsePrice = true
-	info.PriceData.AddOtherRatio("n", 3)
+	requestImages(info, 3)
 
 	usage, err := OpenaiImageStreamHandler(c, info, resp)
 	require.Nil(t, err)
@@ -421,10 +411,10 @@ func TestOpenaiImageStreamHandlerWrapsJSONResponse(t *testing.T) {
 	require.Contains(t, recorder.Body.String(), `"revised_prompt":"draw a cat"`)
 	require.Contains(t, recorder.Body.String(), `data: [DONE]`)
 	require.Equal(t, 2, strings.Count(recorder.Body.String(), `event: image_generation.completed`))
-	require.Equal(t, 2.0, info.PriceData.OtherRatios()["n"])
+	require.Equal(t, 2.0, float64(billedImageCount(info)))
 }
 
-func TestOpenaiImageHandlerUsesPositiveActualCountForFixedPrice(t *testing.T) {
+func TestOpenaiImageHandlerUsesPositiveActualCount(t *testing.T) {
 	oldMode := gin.Mode()
 	gin.SetMode(gin.TestMode)
 	t.Cleanup(func() { gin.SetMode(oldMode) })
@@ -433,43 +423,31 @@ func TestOpenaiImageHandlerUsesPositiveActualCountForFixedPrice(t *testing.T) {
 	tests := []struct {
 		name      string
 		body      string
-		usePrice  bool
 		wantCount float64
 	}{
 		{
-			name:      "fixed price uses data length",
+			name:      "uses data length",
 			body:      `{"data":[{"b64_json":"` + longImage + `"},{"b64_json":"second"}]}`,
-			usePrice:  true,
 			wantCount: 2,
 		},
 		{
 			name:      "empty data keeps requested count",
 			body:      `{"data":[]}`,
-			usePrice:  true,
-			wantCount: 3,
-		},
-		{
-			name:      "ratio billing ignores data length",
-			body:      `{"data":[{"b64_json":"first"},{"b64_json":"second"}]}`,
-			usePrice:  false,
 			wantCount: 3,
 		},
 		{
 			name:      "object data with url and b64_json counts one image",
 			body:      `{"data":{"url":"https://example.com/a.png","b64_json":"` + longImage + `"}}`,
-			usePrice:  true,
 			wantCount: 1,
 		},
 		{
 			name:      "url and b64_json split across entries count one image",
 			body:      `{"data":[{"url":"https://example.com/a.png"},{"b64_json":"` + longImage + `"}]}`,
-			usePrice:  true,
 			wantCount: 1,
 		},
 		{
 			name:      "entries without image payload keep requested count",
 			body:      `{"data":[{"revised_prompt":"draw a cat"}]}`,
-			usePrice:  true,
 			wantCount: 3,
 		},
 	}
@@ -477,13 +455,12 @@ func TestOpenaiImageHandlerUsesPositiveActualCountForFixedPrice(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			c, recorder, resp, info := newImageTestContext(t, tt.body, "application/json", false)
-			info.PriceData.UsePrice = tt.usePrice
-			info.PriceData.AddOtherRatio("n", 3)
+			requestImages(info, 3)
 
 			_, err := OpenaiImageHandler(c, info, resp)
 
 			require.Nil(t, err)
-			require.Equal(t, tt.wantCount, info.PriceData.OtherRatios()["n"])
+			require.Equal(t, tt.wantCount, float64(billedImageCount(info)))
 			require.Equal(t, tt.body, recorder.Body.String())
 		})
 	}
@@ -528,8 +505,7 @@ func TestOpenaiImageStreamHandlerWrapsNonStandardDataShapes(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c, recorder, resp, info := newImageTestContext(t, tc.body, "application/json", true)
-			info.PriceData.UsePrice = true
-			info.PriceData.AddOtherRatio("n", 3)
+			requestImages(info, 3)
 
 			_, err := OpenaiImageStreamHandler(c, info, resp)
 			require.Nil(t, err)
@@ -540,7 +516,7 @@ func TestOpenaiImageStreamHandlerWrapsNonStandardDataShapes(t *testing.T) {
 				assert.Contains(t, out, want)
 			}
 			assert.True(t, strings.HasSuffix(out, "data: [DONE]\n\n"))
-			assert.Equal(t, tc.wantCount, info.PriceData.OtherRatios()["n"])
+			assert.Equal(t, tc.wantCount, float64(billedImageCount(info)))
 		})
 	}
 }
@@ -630,4 +606,17 @@ func TestOpenaiImageStreamHandlerRecordsUpstreamErrorEvent(t *testing.T) {
 	// is still forwarded in the data: payload (stream ID 77).
 	require.Contains(t, recorder.Body.String(), `event: upstream_error`)
 	require.Contains(t, recorder.Body.String(), `stream ID 77`)
+}
+
+// requestImages freezes the requested quantity the way expression pre-consume does.
+func requestImages(info *relaycommon.RelayInfo, n int) {
+	info.TieredBillingSnapshot = &billingexpr.BillingSnapshot{EstimatedImageCount: &n}
+}
+
+// billedImageCount is the quantity image settlement bills.
+func billedImageCount(info *relaycommon.RelayInfo) int {
+	if info.BillingImageCount != nil {
+		return *info.BillingImageCount
+	}
+	return info.RequestedImageCount()
 }

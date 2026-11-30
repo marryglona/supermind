@@ -17,14 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import type { PricingModel } from '../types'
 import { hasTaskUsageSchema, isDynamicPricingModel } from './dynamic-price'
-import { isTokenBasedModel } from './model-helpers'
 import { withBasePricing } from './plugin-pricing'
 
 export type BillingModeLabelKey =
-  | 'Per Request'
   | 'Dynamic Pricing'
-  | 'Token-based'
   | 'Task billing'
+  | 'Unset price'
 
 export function getBillingModeLabelKey(
   listedModel: PricingModel
@@ -34,6 +32,5 @@ export function getBillingModeLabelKey(
   // ($/1M token, $/credit, $/second) is already carried by the price line.
   if (hasTaskUsageSchema(model)) return 'Task billing'
   if (isDynamicPricingModel(model)) return 'Dynamic Pricing'
-  if (isTokenBasedModel(model)) return 'Token-based'
-  return 'Per Request'
+  return 'Unset price'
 }

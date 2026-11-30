@@ -27,8 +27,8 @@ func TestAlibabaWan3(t *testing.T) {
 	submitCtx := func(model, upstream string, body map[string]any) map[string]any {
 		return map[string]any{"model": model, "upstreamModel": upstream, "baseUrl": "https://dashscope.aliyuncs.com", "apiKey": "k", "requestBody": body}
 	}
-	usageCtx := func(purpose string, body map[string]any) map[string]any {
-		return map[string]any{"model": "wan3.0-video", "upstreamModel": "wan3.0-video", "usagePurpose": purpose, "requestBody": body}
+	usageCtx := func(body map[string]any) map[string]any {
+		return map[string]any{"model": "wan3.0-video", "upstreamModel": "wan3.0-video", "requestBody": body}
 	}
 	decodeResponses := func(model string, body map[string]any) (map[string]any, error) {
 		value, callErr := plugin.Engine.CallPath(t.Context(), "protocols", []string{"openai_responses", "decodeRequest"}, map[string]any{"model": model, "body": map[string]any{"kind": "json", "value": body}, "stream": false})
@@ -71,13 +71,9 @@ func TestAlibabaWan3(t *testing.T) {
 		parameters := roundTrip(t, value)["body"].(map[string]any)["parameters"].(map[string]any)
 		assert.Equal(t, float64(-1), parameters["duration"])
 
-		value, callErr = plugin.Engine.Call(t.Context(), "extractUsage", usageCtx("facts", body))
+		value, callErr = plugin.Engine.Call(t.Context(), "extractUsage", usageCtx(body))
 		require.NoError(t, callErr)
 		assert.Equal(t, map[string]any{"seconds": float64(30), "resolution": "1080P"}, roundTrip(t, value))
-
-		value, callErr = plugin.Engine.Call(t.Context(), "extractUsage", usageCtx("billing_ratios", body))
-		require.NoError(t, callErr)
-		assert.Equal(t, float64(30), roundTrip(t, value)["seconds"])
 
 		_, callErr = plugin.Engine.Call(t.Context(), "buildSubmitRequest", submitCtx("wan2.7-t2v", "wan2.7-t2v", map[string]any{"model": "wan2.7-t2v", "prompt": "a cat", "auto_duration": true}))
 		require.ErrorContains(t, callErr, "only supported by wan3.0")

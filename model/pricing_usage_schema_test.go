@@ -13,7 +13,6 @@ import (
 	"github.com/SuperMind/supermind/relaykit/dto"
 	"github.com/SuperMind/supermind/setting/billing_setting"
 	"github.com/SuperMind/supermind/setting/config"
-	"github.com/SuperMind/supermind/setting/ratio_setting"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -283,24 +282,6 @@ func TestPricingSharedPluginVariantsUseEachSchemaAndExpression(t *testing.T) {
 	priced := pricingByModel(GetPricing())["pricing-usage-model"].BillingPluginVariants
 	require.Len(t, priced, 2)
 	assert.Equal(t, `tier("beta", u("credits") * 2)`, priced[1].BillingExpr)
-	previousPrice := ratio_setting.ModelPrice2JSONString()
-	t.Cleanup(func() { require.NoError(t, ratio_setting.UpdateModelPriceByJSONString(previousPrice)) })
-	require.NoError(t, ratio_setting.UpdateModelPriceByJSONString(`{"pricing-usage-model":0.25}`))
-	require.NoError(t, config.GlobalConfig.LoadFromDB(map[string]string{"billing_setting.billing_mode": `{"pricing-usage-model":"ratio"}`}))
-	InvalidatePricingCache()
-	mixed := pricingByModel(GetPricing())["pricing-usage-model"].BillingPluginVariants
-	require.Len(t, mixed, 2)
-	assert.Equal(t, billing_setting.BillingModeRatio, mixed[0].BillingMode)
-	assert.Equal(t, billing_setting.BillingModeTieredExpr, mixed[1].BillingMode)
-	require.NoError(t, config.GlobalConfig.LoadFromDB(map[string]string{billing_setting.PluginBillingExprOption: `{}`}))
-	InvalidatePricingCache()
-	perCall := pricingByModel(GetPricing())["pricing-usage-model"]
-	assert.Empty(t, perCall.BillingPluginVariants)
-	assert.Equal(t, 1, perCall.QuotaType)
-	assert.Equal(t, 0.25, perCall.ModelPrice)
-	require.NoError(t, config.GlobalConfig.LoadFromDB(map[string]string{
-		billing_setting.PluginBillingExprOption: `{"pricing-beta::pricing-usage-model":"tier(\"beta\", u(\"credits\") * 2)"}`,
-	}))
 	require.NoError(t, jsplugin.DefaultRegistry.Unregister("pricing-alpha"))
 	InvalidatePricingCache()
 	single := pricingByModel(GetPricing())["pricing-usage-model"]
@@ -314,25 +295,22 @@ func TestPricingSharedPluginVariantsUseEachSchemaAndExpression(t *testing.T) {
 
 // A model-level price that is only a chat price leaves plugin tasks unpriced:
 // an expression reading chat request quantities (token counts, bare
-// image_count) for any task model, and for a model the plugin also relays, a
-// token ratio or an expression without u(). Pricing shows those providers as
+// image_count) for any task model, and for a model the plugin also relays, an
+// expression without u(). Pricing shows those providers as
 // unconfigured while the chat price stays saveable, and shows the model-level
 // price beside them while ordinary requests still pay it.
 func TestPluginTaskPricesBesideAChatPrice(t *testing.T) {
 	resetPricingEndpointTestTables(t)
 	require.NoError(t, DB.AutoMigrate(&Option{}))
 	saved := config.GlobalConfig.ExportAllConfigs()
-	savedPrices, savedRatios := ratio_setting.ModelPrice2JSONString(), ratio_setting.ModelRatio2JSONString()
 	t.Cleanup(func() {
 		require.NoError(t, DB.Where(commonKeyCol+" IN ?", modelPricingOptionKeys).Delete(&Option{}).Error)
 		require.NoError(t, config.GlobalConfig.LoadFromDB(saved))
-		require.NoError(t, ratio_setting.UpdateModelPriceByJSONString(savedPrices))
-		require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(savedRatios))
 	})
 	const usageExpr = `tier("seconds", u("seconds") * 0.3)`
 	const seconds = `{seconds:{type:"number",unit:"second"}}`
 	for key, models := range map[string]string{
-		"pricing-dual": `["dual-ratio","dual-per-call","dual-tokens","dual-usage","dual-split"], relay: [{incoming_path: "/v1/chat/completions", upstream_path: "/v1/chat/completions"}]`,
+		"pricing-dual": `["dual-tokens","dual-usage","dual-split"], relay: [{incoming_path: "/v1/chat/completions", upstream_path: "/v1/chat/completions"}]`,
 		"pricing-task": `["task-tokens","task-images","task-flat"], channelTypes: [9400]`,
 	} {
 		source := strings.ReplaceAll(pricingUsagePluginSource("1.0.0", seconds), "pricing-usage-probe", key)
@@ -345,8 +323,6 @@ func TestPluginTaskPricesBesideAChatPrice(t *testing.T) {
 	insertPricingEndpointChannel(t, 941, 9400, dto.ChannelOtherSettings{})
 	insertPricingEndpointChannel(t, 942, constant.ChannelTypeOpenAI, dto.ChannelOtherSettings{})
 	options := map[string]string{
-		"ModelPrice":                            `{"dual-per-call":0.04}`,
-		"ModelRatio":                            `{"dual-ratio":10}`,
 		"billing_setting.billing_mode":          `{"dual-tokens":"tiered_expr","dual-usage":"tiered_expr","dual-split":"tiered_expr","task-tokens":"tiered_expr","task-images":"tiered_expr","task-flat":"tiered_expr"}`,
 		"billing_setting.billing_expr":          `{"dual-tokens":"tier(\"tokens\", p * 2 + c * 8)","dual-usage":"tier(\"seconds\", u(\"seconds\") * 0.3)","dual-split":"tier(\"tokens\", p * 2 + c * 8)","task-tokens":"tier(\"tokens\", p * 2 + c * 8)","task-images":"tier(\"images\", image_count * 0.04)","task-flat":"tier(\"flat\", 0.04)"}`,
 		billing_setting.PluginBillingExprOption: `{"pricing-dual::dual-split":"tier(\"seconds\", u(\"seconds\") * 0.3)"}`,
@@ -355,29 +331,26 @@ func TestPluginTaskPricesBesideAChatPrice(t *testing.T) {
 		require.NoError(t, DB.Save(&Option{Key: key, Value: value}).Error)
 	}
 	require.NoError(t, config.GlobalConfig.LoadFromDB(options))
-	require.NoError(t, ratio_setting.UpdateModelPriceByJSONString(options["ModelPrice"]))
-	require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(options["ModelRatio"]))
 
 	tests := []struct {
 		model, plugin string
-		// variantMode is empty when public pricing lists no provider.
-		variantMode, variantExpr string
-		compatible, relay        bool
-		issue                    string
+		// listed: public pricing lists the provider.
+		listed            bool
+		variantExpr       string
+		compatible, relay bool
+		issue             string
 		// channels serving the model besides the task plugin channel.
 		channels []int
 		// ordinary: public pricing shows the model-level price beside the
 		// variants.
 		ordinary bool
 	}{
-		{model: "dual-ratio", plugin: "pricing-dual", variantMode: billing_setting.BillingModeTieredExpr, relay: true, issue: ModelPricingIssueUnconfigured, ordinary: true},
-		{model: "dual-per-call", plugin: "pricing-dual", variantMode: billing_setting.BillingModeRatio, relay: true, ordinary: true},
-		{model: "dual-tokens", plugin: "pricing-dual", variantMode: billing_setting.BillingModeTieredExpr, relay: true, issue: ModelPricingIssueUnconfigured, ordinary: true},
+		{model: "dual-tokens", plugin: "pricing-dual", listed: true, relay: true, issue: ModelPricingIssueUnconfigured, ordinary: true},
 		// Ordinary requests reject a usage expression.
-		{model: "dual-usage", plugin: "pricing-dual", variantMode: billing_setting.BillingModeTieredExpr, variantExpr: usageExpr, compatible: true, relay: true, channels: []int{942}},
-		{model: "dual-split", plugin: "pricing-dual", variantMode: billing_setting.BillingModeTieredExpr, variantExpr: usageExpr, compatible: true, relay: true, ordinary: true},
-		{model: "task-tokens", plugin: "pricing-task", variantMode: billing_setting.BillingModeTieredExpr, issue: ModelPricingIssueUnconfigured, channels: []int{941}},
-		{model: "task-images", plugin: "pricing-task", variantMode: billing_setting.BillingModeTieredExpr, issue: ModelPricingIssueUnconfigured, channels: []int{942}, ordinary: true},
+		{model: "dual-usage", plugin: "pricing-dual", listed: true, variantExpr: usageExpr, compatible: true, relay: true, channels: []int{942}},
+		{model: "dual-split", plugin: "pricing-dual", listed: true, variantExpr: usageExpr, compatible: true, relay: true, ordinary: true},
+		{model: "task-tokens", plugin: "pricing-task", listed: true, issue: ModelPricingIssueUnconfigured, channels: []int{941}},
+		{model: "task-images", plugin: "pricing-task", listed: true, issue: ModelPricingIssueUnconfigured, channels: []int{942}, ordinary: true},
 		{model: "task-flat", plugin: "pricing-task", compatible: true},
 	}
 	for _, tc := range tests {
@@ -396,18 +369,17 @@ func TestPluginTaskPricesBesideAChatPrice(t *testing.T) {
 	}
 	InvalidatePricingCache()
 	prices := pricingByModel(GetPricing())
-	snapshot, err := GetModelPricingSnapshot([]string{"dual-ratio", "dual-per-call", "dual-tokens", "dual-usage", "dual-split", "task-tokens", "task-images", "task-flat"})
+	snapshot, err := GetModelPricingSnapshot([]string{"dual-tokens", "dual-usage", "dual-split", "task-tokens", "task-images", "task-flat"})
 	require.NoError(t, err)
 	for _, tc := range tests {
 		t.Run(tc.model, func(t *testing.T) {
 			require.Contains(t, prices, tc.model)
 			variants := prices[tc.model].BillingPluginVariants
-			if tc.variantMode == "" {
+			if !tc.listed {
 				assert.Empty(t, variants)
 			} else {
 				require.Len(t, variants, 1)
 				assert.Equal(t, tc.plugin, variants[0].PluginKey)
-				assert.Equal(t, tc.variantMode, variants[0].BillingMode)
 				assert.Equal(t, tc.variantExpr, variants[0].BillingExpr)
 			}
 			assert.Equal(t, tc.ordinary, prices[tc.model].OrdinaryPricing)
@@ -472,11 +444,10 @@ func TestModelPricingIssuesFollowPluginChanges(t *testing.T) {
 		require.NoError(t, config.GlobalConfig.LoadFromDB(options))
 	}
 	const seconds = `{seconds:{type:"number",unit:"second"}}`
-	_, err := jsplugin.DefaultRegistry.Register(pluginSource("issue-alpha", "Alpha", "1.0.0", `["issue-priced","issue-per-call","issue-unpriced","issue-ordinary","issue-shared","issue-dropped","issue-idle"]`, seconds), jsplugin.Options{})
+	_, err := jsplugin.DefaultRegistry.Register(pluginSource("issue-alpha", "Alpha", "1.0.0", `["issue-priced","issue-unpriced","issue-ordinary","issue-shared","issue-dropped","issue-idle"]`, seconds), jsplugin.Options{})
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = jsplugin.DefaultRegistry.Unregister("issue-alpha") })
 	savePricing(map[string]string{
-		"ModelPrice":                            `{"issue-per-call":0.3}`,
 		"billing_setting.billing_mode":          `{"issue-priced":"tiered_expr","issue-ordinary":"tiered_expr","issue-shared":"tiered_expr"}`,
 		"billing_setting.billing_expr":          `{"issue-priced":"u(\"seconds\") * 0.1","issue-ordinary":"tier(\"image\", fixed(0.02)) * image_count","issue-shared":"u(\"seconds\") * 0.2"}`,
 		billing_setting.PluginBillingExprOption: `{"issue-alpha::issue-dropped":"u(\"seconds\") * 0.5"}`,
@@ -499,7 +470,7 @@ func TestModelPricingIssuesFollowPluginChanges(t *testing.T) {
 		Id: 940, Type: constant.ChannelTypeTaskPlugin, Key: "key-940", Status: common.ChannelStatusEnabled, Name: "channel-940",
 		Models: "ordinary-alias", ModelMapping: &mapping,
 	}).Error)
-	for _, name := range []string{"issue-priced", "issue-per-call", "Issue-Unpriced", "ordinary-alias", "issue-shared"} {
+	for _, name := range []string{"issue-priced", "Issue-Unpriced", "ordinary-alias", "issue-shared"} {
 		insertPricingEndpointAbility(t, 940, name)
 	}
 	require.NoError(t, DB.Create(&Ability{Group: "default", Model: "issue-idle", ChannelId: 940, Enabled: false}).Error)
@@ -509,7 +480,7 @@ func TestModelPricingIssuesFollowPluginChanges(t *testing.T) {
 
 	// Beta also declares the dropped model, which no channel serves: its
 	// unpriced variant is not an issue, while Alpha's stale price still is.
-	_, err = jsplugin.DefaultRegistry.Register(pluginSource("issue-alpha", "Alpha", "1.1.0", `["issue-priced","issue-per-call","issue-unpriced","issue-ordinary","issue-shared","issue-idle"]`, seconds), jsplugin.Options{})
+	_, err = jsplugin.DefaultRegistry.Register(pluginSource("issue-alpha", "Alpha", "1.1.0", `["issue-priced","issue-unpriced","issue-ordinary","issue-shared","issue-idle"]`, seconds), jsplugin.Options{})
 	require.NoError(t, err)
 	_, err = jsplugin.DefaultRegistry.Register(pluginSource("issue-beta", "Beta", "1.0.0", `["issue-shared","issue-dropped"]`, `{credits:{type:"number",unit:"credit"}}`), jsplugin.Options{})
 	require.NoError(t, err)

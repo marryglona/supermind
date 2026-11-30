@@ -32,16 +32,12 @@ import {
   hasTaskUsageSchema,
   isUnconfiguredTaskUsageModel,
 } from '../lib/dynamic-price'
-import { isTokenBasedModel } from '../lib/model-helpers'
 import type { PricingModel } from '../types'
 
 function pricingModel(overrides: Partial<PricingModel>): PricingModel {
   return {
     id: 1,
     model_name: 'test-model',
-    quota_type: 0,
-    model_ratio: 1,
-    completion_ratio: 1,
     enable_groups: ['default'],
     ...overrides,
   }
@@ -389,20 +385,6 @@ describe('task dynamic pricing', () => {
     assert.ok(getDynamicPricingSummary(model, summaryOptions))
   })
 
-  test('leaves fixed per-request pricing configured when a usage schema is present', () => {
-    const model = pricingModel({
-      quota_type: 1,
-      model_price: 0.5,
-      billing_usage_schema: {
-        seconds: { type: 'number', unit: 'second' },
-      },
-    })
-
-    assert.equal(isUnconfiguredTaskUsageModel(model), false)
-    assert.equal(getDynamicPricingSummary(model, summaryOptions), null)
-    assert.equal(isTokenBasedModel(model), false)
-  })
-
   test('labels task token usage prices without changing chat token units', () => {
     const model = pricingModel({
       billing_mode: 'tiered_expr',
@@ -464,12 +446,12 @@ describe('task dynamic pricing', () => {
     assert.equal(getTaskUsagePriceUnitLabelKey('credit'), 'credit')
   })
 
-  test('leaves token models without a usage schema unchanged', () => {
+  test('labels a model without an expression or usage schema as unpriced', () => {
     const model = pricingModel({})
 
     assert.equal(hasTaskUsageSchema(model), false)
     assert.equal(isUnconfiguredTaskUsageModel(model), false)
-    assert.equal(getBillingModeLabelKey(model), 'Token-based')
+    assert.equal(getBillingModeLabelKey(model), 'Unset price')
   })
 
   test('preserves all billing-mode badge states', () => {
@@ -530,11 +512,7 @@ describe('task dynamic pricing', () => {
       ),
       'Dynamic Pricing'
     )
-    assert.equal(getBillingModeLabelKey(pricingModel({})), 'Token-based')
-    assert.equal(
-      getBillingModeLabelKey(pricingModel({ quota_type: 1 })),
-      'Per Request'
-    )
+    assert.equal(getBillingModeLabelKey(pricingModel({})), 'Unset price')
   })
 
   test('marks task usage field labels as schema-owned so they are not translated', () => {
@@ -664,41 +642,34 @@ describe('shared plugin price summaries', () => {
     ])
   })
 
-  test('keeps per-call providers priced alongside an expression override', () => {
+  test('reports providers without an expression as unconfigured', () => {
     const model = pricingModel({
-      quota_type: 1,
-      model_price: 0.25,
       billing_plugin_variants: [
         {
           plugin_key: 'alpha',
           plugin_name: 'Alpha',
-          billing_mode: 'ratio',
           billing_expr: '',
           billing_usage_schema: { images: { type: 'number', unit: 'count' } },
         },
         {
           plugin_key: 'beta',
           plugin_name: 'Beta',
-          billing_mode: 'tiered_expr',
           billing_expr: 'tier("provider", u("images") * 0.8)',
           billing_usage_schema: { images: { type: 'number', unit: 'count' } },
         },
       ],
     })
     const summary = getDynamicPricingSummary(model, summaryOptions)
-    expect(summary?.hasUnconfiguredProviders).toBe(false)
-    expect(summary?.primaryEntries).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ unit: 'request', value: 0.25 }),
-        expect.objectContaining({ unit: 'count', value: 0.8 }),
-      ])
-    )
+    expect(summary?.hasUnconfiguredProviders).toBe(true)
+    expect(summary?.primaryEntries).toEqual([
+      expect.objectContaining({ unit: 'count', value: 0.8 }),
+    ])
     expect(
       isUnconfiguredTaskUsageModel({
         ...model,
         billing_plugin_variants: model.billing_plugin_variants?.slice(0, 1),
       })
-    ).toBe(false)
+    ).toBe(true)
   })
 
   test('retains a later provider’s display unit when the first has no label', () => {

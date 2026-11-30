@@ -158,7 +158,7 @@ func TestDeepSeekToolsHelper(t *testing.T) {
 			info, err := relaycommon.GenRelayInfo(c, types.RelayFormatDeepSeekTools, request, nil)
 			require.NoError(t, err)
 			info.BillingRequestInput = &billingexpr.RequestInput{Body: []byte(tc.body)}
-			_, err = helper.ModelPriceHelper(c, info, 0, request.GetTokenCountMeta())
+			_, err = helper.ModelPriceHelper(c, info, 0)
 			require.NoError(t, err, "the routing name is priced out of the box")
 			settlement := &recordedSettlement{}
 			info.Billing = settlement

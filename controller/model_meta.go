@@ -286,7 +286,6 @@ func enrichModels(models []*model.Model) error {
 		groups := make(map[string]bool)
 		names := make(map[string]bool)
 		endpoints := make(map[string]bool)
-		quotas := make(map[int]bool)
 		for _, connection := range connections {
 			name := connection.Model
 			if !metadata.MatchesName(name) {
@@ -298,14 +297,10 @@ func enrichModels(models []*model.Model) error {
 			for _, endpoint := range model.GetModelSupportEndpointTypes(name) {
 				endpoints[string(endpoint)] = true
 			}
-			for _, quota := range model.GetModelQuotaTypes(name) {
-				quotas[quota] = true
-			}
 		}
 		metadata.BoundChannels = nil
 		metadata.EnableGroups = nil
 		metadata.SupportedEndpoints = nil
-		metadata.QuotaTypes = nil
 		metadata.MatchedModels = nil
 		for _, channel := range channels {
 			metadata.BoundChannels = append(metadata.BoundChannels, channel)
@@ -323,12 +318,8 @@ func enrichModels(models []*model.Model) error {
 		for endpoint := range endpoints {
 			metadata.SupportedEndpoints = append(metadata.SupportedEndpoints, endpoint)
 		}
-		for quota := range quotas {
-			metadata.QuotaTypes = append(metadata.QuotaTypes, quota)
-		}
 		sort.Strings(metadata.EnableGroups)
 		sort.Strings(metadata.SupportedEndpoints)
-		sort.Ints(metadata.QuotaTypes)
 		if metadata.NameRule != model.NameRuleExact {
 			for name := range names {
 				metadata.MatchedModels = append(metadata.MatchedModels, name)

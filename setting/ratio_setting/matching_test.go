@@ -14,11 +14,6 @@ func TestFormatMatchingModelNameDoesNotStripBase(t *testing.T) {
 	assert.Equal(t, "gpt-4-gizmo-*", FormatMatchingModelName("gpt-4-gizmo-abc"))
 }
 
-func TestDefaultPerplexityRatioPreservesFractionalPrice(t *testing.T) {
-	assert.Equal(t, 0.5, GetDefaultModelRatioMap()["llama-3-sonar-large-32k-chat"])
-	assert.Equal(t, 0.5, GetDefaultModelRatioMap()["llama-3-sonar-large-32k-online"])
-}
-
 func TestRoutingMatchModelNameStripsThenWildcards(t *testing.T) {
 	assert.Equal(t, "qwen3-max", RoutingMatchModelName("qwen3-max@thinking:on@temperature:0.2"))
 	assert.Equal(t, "claude-3-7-sonnet", RoutingMatchModelName("claude-3-7-sonnet-thinking"))

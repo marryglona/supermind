@@ -13,12 +13,10 @@ import (
 	relaycommon "github.com/SuperMind/supermind/relay/common"
 	"github.com/SuperMind/supermind/relaykit/dto"
 	"github.com/SuperMind/supermind/setting/config"
-	"github.com/SuperMind/supermind/setting/ratio_setting"
 	"github.com/samber/lo"
 )
 
 const (
-	BillingModeRatio        = "ratio"
 	BillingModeTieredExpr   = "tiered_expr"
 	BillingModeField        = "billing_mode"
 	BillingExprField        = "billing_expr"
@@ -49,33 +47,28 @@ func init() {
 // Read accessors (hot path, must be fast)
 // ---------------------------------------------------------------------------
 
+// GetBillingMode returns BillingModeTieredExpr for a model priced by a saved
+// or built-in expression, and "" for an unpriced model.
 func GetBillingMode(model string) string {
-	if mode, ok := billingSetting.BillingMode[model]; ok {
-		return mode
-	}
-	if _, ok := builtinBillingExpr[model]; ok {
-		// Existing administrator-configured legacy prices take precedence over
-		// a newly introduced built-in expression unless a mode was explicit.
-		if ratio_setting.HasConfiguredModelRatio(model) {
-			return BillingModeRatio
-		}
-		if _, configured := ratio_setting.GetModelPrice(model, false); configured {
-			return BillingModeRatio
-		}
+	if billingSetting.BillingMode[model] == BillingModeTieredExpr {
 		return BillingModeTieredExpr
 	}
-	return BillingModeRatio
+	if _, ok := builtinBillingExpr[model]; ok {
+		return BillingModeTieredExpr
+	}
+	return ""
 }
 
+// GetBillingExpr returns the expression that prices model: its saved
+// expression when its saved mode is BillingModeTieredExpr, else its built-in one.
 func GetBillingExpr(model string) (string, bool) {
-	if expr, ok := billingSetting.BillingExpr[model]; ok {
-		return expr, true
+	if billingSetting.BillingMode[model] == BillingModeTieredExpr {
+		if expr, ok := billingSetting.BillingExpr[model]; ok {
+			return expr, true
+		}
 	}
-	if GetBillingMode(model) == BillingModeTieredExpr {
-		expr, ok := builtinBillingExpr[model]
-		return expr, ok
-	}
-	return "", false
+	expr, ok := builtinBillingExpr[model]
+	return expr, ok
 }
 
 func GetBuiltinBillingExpr(model string) (string, bool) {
@@ -164,21 +157,16 @@ func GetBuiltinBillingExprCopy() map[string]string {
 }
 
 func GetBillingModeCopy() map[string]string {
-	modes := lo.Assign(billingSetting.BillingMode)
+	modes := lo.PickByValues(billingSetting.BillingMode, []string{BillingModeTieredExpr})
 	for model := range builtinBillingExpr {
-		if _, configured := modes[model]; !configured && GetBillingMode(model) == BillingModeTieredExpr {
-			modes[model] = BillingModeTieredExpr
-		}
+		modes[model] = BillingModeTieredExpr
 	}
 	return modes
 }
 
 func GetBillingExprCopy() map[string]string {
-	expressions := lo.Assign(billingSetting.BillingExpr)
-	for model := range builtinBillingExpr {
-		if _, configured := expressions[model]; configured {
-			continue
-		}
+	expressions := make(map[string]string)
+	for model := range GetBillingModeCopy() {
 		if expression, ok := GetBillingExpr(model); ok {
 			expressions[model] = expression
 		}
@@ -186,15 +174,15 @@ func GetBillingExprCopy() map[string]string {
 	return expressions
 }
 
-func GetPricingSyncData(base map[string]any) map[string]any {
-	extra := make(map[string]any, 2)
+func GetPricingSyncData() map[string]any {
+	data := make(map[string]any, 2)
 	if modes := GetBillingModeCopy(); len(modes) > 0 {
-		extra[BillingModeField] = modes
+		data[BillingModeField] = modes
 	}
 	if exprs := GetBillingExprCopy(); len(exprs) > 0 {
-		extra[BillingExprField] = exprs
+		data[BillingExprField] = exprs
 	}
-	return lo.Assign(base, extra)
+	return data
 }
 
 // ---------------------------------------------------------------------------

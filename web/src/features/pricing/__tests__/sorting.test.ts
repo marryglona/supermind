@@ -23,22 +23,17 @@ import type { PricingModel } from '../types'
 
 function pricingModel(
   modelName: string,
-  overrides: Partial<PricingModel>
+  overrides: Partial<PricingModel> = {}
 ): PricingModel {
   return {
     id: 1,
     model_name: modelName,
-    quota_type: 0,
-    model_ratio: 1,
-    completion_ratio: 1,
     enable_groups: ['default'],
     ...overrides,
   }
 }
 
 const models = [
-  pricingModel('legacy-ratio', { model_ratio: 1, completion_ratio: 4 }),
-  pricingModel('legacy-per-call', { quota_type: 1, model_price: 0.05 }),
   pricingModel('expr-tokens', {
     billing_mode: 'tiered_expr',
     billing_expr: 'tier("base", p * 1 + c * 10)',
@@ -62,6 +57,7 @@ const models = [
     billing_usage_schema: { seconds: { type: 'number', unit: 'second' } },
     billing_usage_examples: [{ label: '5s', facts: { seconds: 5 } }],
   }),
+  pricingModel('unpriced'),
 ]
 
 describe('price sorting', () => {
@@ -71,51 +67,47 @@ describe('price sorting', () => {
       [
         'expr-input-only',
         'expr-tokens',
-        'legacy-ratio',
         'expr-long-context',
-        'legacy-per-call',
         'expr-fixed',
         'expr-task',
+        'unpriced',
       ],
     ],
     [
       SORT_OPTIONS.INPUT_PRICE_HIGH,
       [
         'expr-long-context',
-        'legacy-ratio',
         'expr-tokens',
         'expr-input-only',
-        'legacy-per-call',
         'expr-fixed',
         'expr-task',
+        'unpriced',
       ],
     ],
     [
       SORT_OPTIONS.OUTPUT_PRICE_LOW,
       [
-        'legacy-ratio',
         'expr-tokens',
         'expr-long-context',
-        'legacy-per-call',
         'expr-input-only',
         'expr-fixed',
         'expr-task',
+        'unpriced',
       ],
     ],
     [
       SORT_OPTIONS.REQUEST_PRICE_HIGH,
       [
         'expr-task',
-        'legacy-per-call',
         'expr-fixed',
-        'legacy-ratio',
         'expr-tokens',
         'expr-long-context',
         'expr-input-only',
+        'unpriced',
       ],
     ],
   ])(
-    '%s compares base prices across legacy and expression billing and keeps unpriced models last',
+    '%s compares base expression prices and keeps unpriced models last',
     (sortBy, expected) => {
       expect(sortModels(models, sortBy).map((m) => m.model_name)).toEqual(
         expected
@@ -125,17 +117,16 @@ describe('price sorting', () => {
 })
 
 test('sorts a plugin model by the token price its ordinary requests pay', () => {
-  // Ratio 0.25 is $0.5 / 1M input tokens; the plugin has no price.
+  // The plugin has no price; ordinary requests pay $0.5 / 1M input tokens.
   const dualUse = pricingModel('dual-use', {
-    model_ratio: 0.25,
-    completion_ratio: 4,
+    billing_mode: 'tiered_expr',
+    billing_expr: 'tier("base", p * 0.5 + c * 2)',
     billing_usage_schema: { seconds: { type: 'number', unit: 'second' } },
     ordinary_pricing: true,
     billing_plugin_variants: [
       {
         plugin_key: 'alpha',
         plugin_name: 'Alpha',
-        billing_mode: 'tiered_expr',
         billing_expr: '',
         billing_usage_schema: { seconds: { type: 'number', unit: 'second' } },
       },
@@ -149,10 +140,9 @@ test('sorts a plugin model by the token price its ordinary requests pay', () => 
     'expr-input-only',
     'dual-use',
     'expr-tokens',
-    'legacy-ratio',
     'expr-long-context',
-    'legacy-per-call',
     'expr-fixed',
     'expr-task',
+    'unpriced',
   ])
 })

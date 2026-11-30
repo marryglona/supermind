@@ -50,7 +50,7 @@ const log = usageLogSchema.parse({
   other: JSON.stringify({
     cache_tokens: 300,
     cache_creation_tokens_5m: 200,
-    model_ratio: 1,
+    group_ratio: 1,
   }),
 })
 

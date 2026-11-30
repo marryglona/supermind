@@ -30,9 +30,6 @@ type TaskPollingAdaptor interface {
 	Init(info *relaycommon.RelayInfo)
 	FetchTask(baseURL string, key string, task *model.Task, proxy string) (*http.Response, error)
 	ParseTaskResult(task *model.Task, resp *http.Response, body []byte) (*relaycommon.TaskInfo, error)
-	// The polling loop calls AdjustBillingOnComplete after the task succeeds or fails.
-	// A positive final quota triggers an adjustment; zero leaves the reservation unchanged.
-	AdjustBillingOnComplete(task *model.Task, taskResult *relaycommon.TaskInfo) int
 }
 
 type BatchTaskPollingAdaptor interface {
@@ -707,7 +704,7 @@ func updateVideoSingleTask(ctx context.Context, adaptor TaskPollingAdaptor, ch *
 // finalizeTerminalTask runs once, after the caller wins the terminal status update: it samples the result, settles billing, and refunds failed tasks when needed.
 func finalizeTerminalTask(ctx context.Context, adaptor TaskPollingAdaptor, task *model.Task, taskResult *relaycommon.TaskInfo) {
 	perfmetrics.RecordTaskResult(task, taskResult)
-	billingSettled := settleTaskBillingOnComplete(ctx, adaptor, task, taskResult)
+	billingSettled := settleTaskBillingOnComplete(ctx, task, taskResult)
 	if task.Status == model.TaskStatusFailure && !billingSettled && task.Quota != 0 {
 		RefundTaskQuota(ctx, task, task.FailReason)
 	}
@@ -768,47 +765,27 @@ func truncateBase64(s string) string {
 
 // settleTaskBillingOnComplete adjusts billing when a task finishes.
 // It returns true if usage settlement handled billing. Failed tasks receive a full fallback refund only when it returns false.
-// Try the tiered snapshot first, then the adaptor adjustment, then token-based recalculation.
+// A task settles on its frozen usage expression; a task without one keeps its reservation.
 //
 // An expression evaluation error retains the reservation and counts as handled to prevent an unwarranted full refund.
-func settleTaskBillingOnComplete(ctx context.Context, adaptor TaskPollingAdaptor, task *model.Task, taskResult *relaycommon.TaskInfo) bool {
-	if bc := task.PrivateData.BillingContext; bc != nil && bc.TieredSnapshot != nil {
-		// Settle by usage expression only on success. The caller refunds failed tasks in full.
-		if task.Status == model.TaskStatusFailure {
-			return false
-		}
-		result, usageFacts, err := EvaluateTaskCompletionUsage(bc.TieredSnapshot, taskResult.UsageFacts)
-		if err != nil {
-			logger.LogWarn(ctx, common.LogText("task %s expression settlement failed, keeping the pre-consumed quota: %v", task.TaskID, err))
-			return true
-		}
-		if result.Clamp != nil {
-			logger.LogWarn(ctx, common.LogText("task %s expression settlement quota was clamped: %+v", task.TaskID, result.Clamp))
-		}
-		bc.TieredSnapshot.UsageFacts = usageFacts
-		bc.TieredSnapshot.EstimatedTier = result.MatchedTier
-		RecalculateTaskQuota(ctx, task, result.ActualQuotaAfterGroup, common.NewMessage("Settled by the task usage expression"), result.Clamp)
-		return true
-	}
-	// Per-request tasks keep their reservation on success. The caller refunds failures in full.
-	if bc := task.PrivateData.BillingContext; bc != nil && bc.PerCallBilling {
-		logger.LogInfo(ctx, common.LogText("task %s is billed per request, skipping difference settlement", task.TaskID))
+func settleTaskBillingOnComplete(ctx context.Context, task *model.Task, taskResult *relaycommon.TaskInfo) bool {
+	bc := task.PrivateData.BillingContext
+	// Settle by usage expression only on success. The caller refunds failed tasks in full.
+	if bc == nil || bc.TieredSnapshot == nil || task.Status == model.TaskStatusFailure {
 		return false
 	}
-	// Let the adaptor determine the final quota first.
-	if actualQuota := adaptor.AdjustBillingOnComplete(task, taskResult); actualQuota > 0 {
-		RecalculateTaskQuota(ctx, task, actualQuota, common.NewMessage("Adjusted by the channel adaptor"))
+	result, usageFacts, err := EvaluateTaskCompletionUsage(bc.TieredSnapshot, taskResult.UsageFacts)
+	if err != nil {
+		logger.LogWarn(ctx, common.LogText("task %s expression settlement failed, keeping the pre-consumed quota: %v", task.TaskID, err))
 		return true
 	}
-	// Fall back to token-based recalculation.
-	tokens := taskResult.TotalTokens
-	if tokens == 0 && taskResult.CompletionTokens > 0 {
-		tokens = taskResult.CompletionTokens
+	if result.Clamp != nil {
+		logger.LogWarn(ctx, common.LogText("task %s expression settlement quota was clamped: %+v", task.TaskID, result.Clamp))
 	}
-	if tokens > 0 {
-		return RecalculateTaskQuotaByTokens(ctx, task, tokens)
-	}
-	return false
+	bc.TieredSnapshot.UsageFacts = usageFacts
+	bc.TieredSnapshot.EstimatedTier = result.MatchedTier
+	RecalculateTaskQuota(ctx, task, result.ActualQuotaAfterGroup, common.NewMessage("Settled by the task usage expression"), result.Clamp)
+	return true
 }
 
 func classifyPollHTTP(statusCode int) string {

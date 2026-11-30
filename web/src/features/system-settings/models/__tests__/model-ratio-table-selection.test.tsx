@@ -86,12 +86,16 @@ async function renderEditor(fixture: EditorFixture = {}) {
       .getState()
       .auth.setUser({ id: 1, username: 'root', role: ROLE.SUPER_ADMIN })
   }
-  const modelRatio = JSON.stringify({
-    'gpt-4.1-mini': 0.2,
-    'claude-sonnet': 1.5,
+  const billingMode = JSON.stringify({
+    'gpt-4.1-mini': 'tiered_expr',
+    'claude-sonnet': 'tiered_expr',
+    ...JSON.parse(fixture.billingMode ?? '{}'),
   })
-  const billingMode = fixture.billingMode ?? '{}'
-  const billingExpr = fixture.billingExpr ?? '{}'
+  const billingExpr = JSON.stringify({
+    'gpt-4.1-mini': 'tier("base", p * 0.4)',
+    'claude-sonnet': 'tier("base", p * 3)',
+    ...JSON.parse(fixture.billingExpr ?? '{}'),
+  })
   const pluginBillingExpr = fixture.pluginBillingExpr ?? '{}'
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -100,25 +104,9 @@ async function renderEditor(fixture: EditorFixture = {}) {
   const view = render(
     <QueryClientProvider client={client}>
       <ModelRatioVisualEditor
-        savedModelPrice='{}'
-        savedModelRatio={modelRatio}
-        savedCacheRatio='{}'
-        savedCreateCacheRatio='{}'
-        savedCompletionRatio='{}'
-        savedImageRatio='{}'
-        savedAudioRatio='{}'
-        savedAudioCompletionRatio='{}'
         savedBillingMode={billingMode}
         savedBillingExpr={billingExpr}
         savedPluginBillingExpr={pluginBillingExpr}
-        modelPrice='{}'
-        modelRatio={modelRatio}
-        cacheRatio='{}'
-        createCacheRatio='{}'
-        completionRatio='{}'
-        imageRatio='{}'
-        audioRatio='{}'
-        audioCompletionRatio='{}'
         billingMode={billingMode}
         billingExpr={billingExpr}
         pluginBillingExpr={pluginBillingExpr}
@@ -295,9 +283,7 @@ it('reviews the first affected model after clearing an unrelated search and mode
     .find((button) => button.getAttribute('aria-haspopup') === 'dialog')
   if (!modeFilter) throw new Error('Price mode filter not found')
   await user.click(modeFilter)
-  await user.click(
-    await screen.findByRole('option', { name: /Per-token \(deprecated\)/ })
-  )
+  await user.click(await screen.findByRole('option', { name: /Task pricing/ }))
   await user.keyboard('{Escape}')
 
   await user.click(screen.getByRole('button', { name: 'Review prices' }))

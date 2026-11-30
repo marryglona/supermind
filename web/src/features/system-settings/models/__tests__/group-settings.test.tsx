@@ -98,15 +98,6 @@ describe('group settings workspace', () => {
             groupDefaults={defaults}
             toolPricesDefault='{}'
             modelDefaults={{
-              ModelPrice: '{}',
-              ModelRatio: '{}',
-              CacheRatio: '{}',
-              CreateCacheRatio: '{}',
-              CompletionRatio: '{}',
-              ImageRatio: '{}',
-              AudioRatio: '{}',
-              AudioCompletionRatio: '{}',
-              ExposeRatioEnabled: false,
               BillingMode: '{}',
               BillingExpr: '{}',
               PluginBillingExpr: '{}',

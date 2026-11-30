@@ -58,7 +58,6 @@ export function parseSubmitResponse(ctx, resp) {
   };
 }
 export function extractUsage(ctx) { return {seconds: 5, mode: "pro"}; }
-export function extractUsageOnSubmit(ctx, data) { return {seconds: data.seconds || 7}; }
 export function extractUsageOnComplete(task, result) { return {upstreamUnits: 23}; }
 export function buildQueryRequest(ctx) { return {url: ctx.baseUrl + "/tasks/" + ctx.taskId, method: "GET", headers: {"X-Plugin": "query"}}; }
 export function parseTaskResult(ctx, body) { return {taskId: body.id, status: "SUCCESS", progress: "100%", url: body.url}; }
@@ -973,7 +972,10 @@ func TestTaskAdaptorMapsJSContract(t *testing.T) {
 	assert.Equal(t, "mock-upstream", info.UpstreamModelName)
 	assert.Equal(t, []string{"mock-v1"}, adaptor.GetModelList())
 	assert.Equal(t, "Mock Task", adaptor.GetChannelName())
-	assert.Equal(t, map[string]float64{"seconds": 5}, adaptor.EstimateBilling(c, info))
+	facts, err := adaptor.ExtractUsageFactsValidated(c, info)
+	require.NoError(t, err)
+	assert.EqualValues(t, 5, facts["seconds"])
+	assert.Equal(t, "pro", facts["mode"])
 
 	requestBody, err := adaptor.BuildRequestBody(c, info)
 	require.NoError(t, err)
@@ -993,7 +995,6 @@ func TestTaskAdaptorMapsJSContract(t *testing.T) {
 	assert.JSONEq(t, `{"accepted":true,"status":200}`, string(parsed.TaskData))
 	assert.Nil(t, parsed.ClientResponse)
 	assert.Empty(t, recorder.Body.String(), "response parsing must not write before the durable task barrier")
-	assert.Equal(t, map[string]float64{"seconds": 7}, adaptor.AdjustBillingOnSubmit(info, []byte(`{"seconds":7}`)))
 
 	queryResp, err := adaptor.FetchTask(server.URL, "secret", &model.Task{
 		Action:      info.Action,
@@ -1007,7 +1008,6 @@ func TestTaskAdaptorMapsJSContract(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "SUCCESS", result.Status)
 	assert.Equal(t, "https://cdn.example/video.mp4", result.Url)
-	assert.Zero(t, adaptor.AdjustBillingOnComplete(&model.Task{}, result))
 	assert.Equal(t, 23, result.TotalTokens)
 
 	rendered, err := adaptor.ConvertToOpenAIVideo(&model.Task{TaskID: "task_public", Status: model.TaskStatusSuccess})
@@ -1274,7 +1274,6 @@ export function extractUsage(ctx) {
   entries.forEach(function(entry) { facts[entry.name] = entry.value; });
   return facts;
 }
-export function extractUsageOnSubmit(ctx, data) { return (data || {}).usage || {}; }
 export function extractUsageOnComplete(task, result, body) { return (body || {}).completionUsage || {}; }
 `
 	plugin, err := pluginruntime.NewRegistry().Register(source, pluginruntime.Options{})
@@ -1308,11 +1307,9 @@ export function extractUsageOnComplete(task, result, body) { return (body || {})
 			"hookUsageEntries": []any{map[string]any{"name": "duration", "value": -1}},
 		})
 		require.Nil(t, adaptor.ValidateRequestAndSetAction(context, info))
-		_, err := adaptor.ExtractUsageFactsValidated(context, info)
+		facts, err := adaptor.ExtractUsageFactsValidated(context, info)
 		assert.Error(t, err)
-		ratios, err := adaptor.EstimateBillingValidated(context, info)
-		assert.Error(t, err)
-		assert.Nil(t, ratios)
+		assert.Nil(t, facts)
 	})
 
 	hookTests := []struct {
@@ -1352,9 +1349,9 @@ export function extractUsageOnComplete(task, result, body) { return (body || {})
 			}
 			adaptor, context, info := newRequest(t, map[string]any{"hookUsageEntries": entries})
 			require.Nil(t, adaptor.ValidateRequestAndSetAction(context, info))
-			ratios, err := adaptor.EstimateBillingValidated(context, info)
+			facts, err := adaptor.ExtractUsageFactsValidated(context, info)
 			require.Error(t, err)
-			assert.Nil(t, ratios)
+			assert.Nil(t, facts)
 		})
 	}
 
@@ -1363,9 +1360,9 @@ export function extractUsageOnComplete(task, result, body) { return (body || {})
 			"hookUsageEntries": []any{map[string]any{"name": "duration", "value": "5"}},
 		})
 		require.Nil(t, adaptor.ValidateRequestAndSetAction(context, info))
-		ratios, err := adaptor.EstimateBillingValidated(context, info)
+		facts, err := adaptor.ExtractUsageFactsValidated(context, info)
 		require.Error(t, err)
-		assert.Nil(t, ratios)
+		assert.Nil(t, facts)
 	})
 
 	t.Run("declared token facts use int32 saturation instead of duration cap", func(t *testing.T) {
@@ -1378,10 +1375,6 @@ export function extractUsageOnComplete(task, result, body) { return (body || {})
 		facts, err := adaptor.ExtractUsageFactsValidated(context, info)
 		require.NoError(t, err)
 		assert.EqualValues(t, 500000, facts["tokens"])
-
-		ratios, err := adaptor.EstimateBillingValidated(context, info)
-		require.NoError(t, err)
-		assert.Equal(t, 500000.0, ratios["tokens"])
 	})
 
 	t.Run("declared token facts saturate at the int32 quota bound", func(t *testing.T) {
@@ -1405,12 +1398,11 @@ export function extractUsageOnComplete(task, result, body) { return (body || {})
 			},
 		})
 		require.Nil(t, adaptor.ValidateRequestAndSetAction(context, info))
-		ratios, err := adaptor.EstimateBillingValidated(context, info)
+		facts, err := adaptor.ExtractUsageFactsValidated(context, info)
 		require.NoError(t, err)
-		assert.Equal(t, map[string]float64{
-			"duration": relaycommon.MaxTaskDurationSeconds,
-			"count":    dto.MaxImageN,
-		}, ratios)
+		assert.EqualValues(t, relaycommon.MaxTaskDurationSeconds, facts["duration"])
+		assert.EqualValues(t, dto.MaxImageN, facts["count"])
+		assert.Equal(t, "pro", facts["mode"])
 	})
 
 	t.Run("runtime error does not expose plugin-controlled usage key", func(t *testing.T) {
@@ -1423,7 +1415,7 @@ export function extractUsageOnComplete(task, result, body) { return (body || {})
 			},
 		})
 		require.Nil(t, adaptor.ValidateRequestAndSetAction(context, info))
-		_, err := adaptor.EstimateBillingValidated(context, info)
+		_, err := adaptor.ExtractUsageFactsValidated(context, info)
 		require.Error(t, err)
 		assert.NotContains(t, err.Error(), "private.invalid")
 		assert.NotContains(t, err.Error(), "secret")
@@ -1514,50 +1506,6 @@ export function extractUsageOnComplete() { return {units: 3.5}; }
 		assert.Equal(t, 5000, result.TotalTokens)
 		assert.EqualValues(t, 5000, result.UsageFacts["upstreamUnits"])
 	})
-
-	t.Run("invalid post-submit adjustment is discarded before recalculation", func(t *testing.T) {
-		adaptor, _, info := newRequest(t, map[string]any{})
-		ratios := adaptor.AdjustBillingOnSubmit(info, []byte(`{"usage":{"duration":1000000000000000}}`))
-		assert.Nil(t, ratios)
-	})
-}
-
-func TestTaskAdaptorSeparatesExpressionFactsFromLegacyBillingRatios(t *testing.T) {
-	source := `
-export const meta = {
-  apiVersion: 1, key: "usage-purpose", name: "Usage Purpose", version: "1.0.0",
-  author: {name: "Test"}, models: ["usage-model"], fetchMode: "per_task",
-  usageSchema: {seconds: {type: "number", unit: "second"}},
-};
-export function buildSubmitRequest(ctx) { return {url: ctx.baseUrl + "/submit"}; }
-export function parseSubmitResponse() { return {taskId: "task"}; }
-export function buildQueryRequest(ctx) { return {url: ctx.baseUrl + "/query"}; }
-export function parseTaskResult() { return {status: "SUCCESS"}; }
-export function extractUsage(ctx) {
-  return ctx.usagePurpose === "billing_ratios" ? {legacy_multiplier: 2} : {seconds: 5};
-}
-`
-	plugin, err := pluginruntime.NewRegistry().Register(source, pluginruntime.Options{})
-	require.NoError(t, err)
-	adaptor := New(plugin)
-	info := &relaycommon.RelayInfo{
-		ChannelMeta:   &relaycommon.ChannelMeta{ChannelBaseUrl: "https://provider.example"},
-		TaskRelayInfo: &relaycommon.TaskRelayInfo{},
-	}
-	adaptor.Init(info)
-	context, _ := gin.CreateTestContext(httptest.NewRecorder())
-	context.Request = httptest.NewRequest(http.MethodPost, "/submit", nil)
-	context.Set("task_request", map[string]any{"model": "usage-model"})
-	require.Nil(t, adaptor.ValidateRequestAndSetAction(context, info))
-
-	facts, err := adaptor.ExtractUsageFactsValidated(context, info)
-	require.NoError(t, err)
-	assert.EqualValues(t, 5, facts["seconds"])
-	assert.Len(t, facts, 1)
-
-	ratios, err := adaptor.EstimateBillingValidated(context, info)
-	require.NoError(t, err)
-	assert.Equal(t, map[string]float64{"legacy_multiplier": 2}, ratios)
 }
 
 func TestTaskAdaptorAcceptsNormalizedLegacyTokenCounters(t *testing.T) {
@@ -2063,7 +2011,6 @@ export function buildBatchQueryRequest(){return {url:"https://provider.example/t
 export function parseTaskResult(){return {status:"SUCCESS"};}
 export function parseBatchResult(ctx,body){return body.items;}
 export function extractUsage(ctx){return {units:ctx.requestBody.hookUnits,mode:ctx.requestBody.hookMode,legacyRatio:2};}
-export function extractUsageOnSubmit(ctx,body){return body.usage;}
 export function extractUsageOnComplete(ctx,result,body){return body.usage;}
 `
 	plugin, err := pluginruntime.NewRegistry().Register(source, pluginruntime.Options{})
@@ -2110,12 +2057,6 @@ export function extractUsageOnComplete(ctx,result,body){return body.usage;}
 			}
 			require.NoError(t, err)
 			assert.Equal(t, map[string]any{"units": tc.units, "mode": tc.mode, "legacyRatio": 2.0}, facts)
-			ratios, err := adaptor.EstimateBillingValidated(c, info)
-			require.NoError(t, err)
-			assert.Equal(t, map[string]float64{"units": tc.units, "legacyRatio": 2}, ratios)
-			body, err := common.Marshal(map[string]any{"usage": facts})
-			require.NoError(t, err)
-			assert.Equal(t, ratios, adaptor.AdjustBillingOnSubmit(info, body))
 		})
 	}
 
@@ -2210,7 +2151,6 @@ export function parseSubmitResponse(ctx,response){
 }
 export function parseTaskResult(){return {status:"SUCCESS"};}
 export function buildQueryRequest(ctx){return {url:ctx.baseUrl+"/query"};}
-export function extractUsageOnSubmit(ctx,body){return {units:body.units};}
 export function extractUsageOnComplete(ctx,result,body){
   if(ctx.model!=="alias" || ctx.upstreamModel!=="document" || ctx.taskId!=="vendor-document" || ctx.publicTaskId!=="public-document" || ctx.state.revision!==1 || ctx.data.document!==body.document) throw new Error("invalid completion context");
   return {units:body.units};
@@ -2316,7 +2256,7 @@ func TestTaskSubmitStreamRelaysToNativeClients(t *testing.T) {
 			if tc.breaks {
 				body = io.MultiReader(body, iotest.ErrReader(io.ErrUnexpectedEOF))
 			}
-			adaptor, info, recorder, parsed, taskErr := nativeSubmit(t, body)
+			_, _, recorder, parsed, taskErr := nativeSubmit(t, body)
 			require.Nil(t, taskErr)
 			assert.Equal(t, "text/event-stream", recorder.Header().Get("Content-Type"))
 			assert.Equal(t, tc.body, recorder.Body.String(), "the client receives the events as the vendor framed them")
@@ -2324,12 +2264,6 @@ func TestTaskSubmitStreamRelaysToNativeClients(t *testing.T) {
 			assert.Equal(t, "SUCCESS", parsed.Immediate.Status)
 			assert.Equal(t, tc.wantTask, parsed.UpstreamTaskID)
 			assert.Equal(t, tc.wantFacts, parsed.Immediate.UsageFacts)
-			ratios := adaptor.AdjustBillingOnSubmit(info, parsed.TaskData)
-			if tc.wantFacts == nil {
-				assert.Nil(t, ratios, "per-call pricing keeps the reservation too")
-			} else {
-				assert.Equal(t, map[string]float64{"units": tc.wantFacts["units"].(float64)}, ratios)
-			}
 		})
 	}
 
@@ -2611,12 +2545,6 @@ export function parseTaskResult(){return {status:"SUCCESS"};}
 	require.NoError(t, err)
 	assert.Equal(t, map[string]any{"units": float64(2)}, facts)
 	assert.Equal(t, int64(2), request["units"])
-	estimateRequest := map[string]any{"units": int64(2)}
-	c.Set("task_request", estimateRequest)
-	ratios, err := adaptor.EstimateBillingValidated(c, info)
-	require.NoError(t, err)
-	assert.Equal(t, map[string]float64{"units": 2}, ratios)
-	assert.Equal(t, int64(2), estimateRequest["units"])
 }
 
 func TestTaskSubmitDeltaStreamContract(t *testing.T) {
@@ -2695,7 +2623,6 @@ export function parseSubmitEventDelta(ctx,event,previous) {
 		assert.Equal(t, "SUCCESS", parsed.Immediate.Status)
 		assert.Nil(t, parsed.TaskData, "a half-applied result is never published")
 		assert.Nil(t, parsed.Immediate.UsageFacts)
-		assert.Nil(t, adaptor.AdjustBillingOnSubmit(info, parsed.TaskData))
 	})
 
 	t.Run("delta hook exported without the declaration", func(t *testing.T) {

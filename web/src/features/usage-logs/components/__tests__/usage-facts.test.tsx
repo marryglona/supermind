@@ -29,7 +29,6 @@ const i18nKeys = {
   Consume: 'Consume',
   'Billing Details': 'Billing Details',
   'Billing Mode': 'Billing Mode',
-  'Per-token': 'Per-token',
   'Dynamic Pricing': 'Dynamic Pricing',
   'Matched Tier': 'Matched Tier',
   'Group Ratio': 'Group Ratio',
@@ -108,18 +107,13 @@ test('shows the recorded request and response models in log details', () => {
   queryClient.clear()
 })
 
-test('splits OpenAI cache writes into 30-minute and 12-hour rows with their prices', () => {
+test('splits OpenAI cache writes into 30-minute and 12-hour rows', () => {
   const queryClient = renderDetails(
     {
-      model_ratio: 5,
-      completion_ratio: 4,
       group_ratio: 1,
       cache_tokens: 2000,
-      cache_ratio: 0.1,
       cache_creation_tokens: 1500,
-      cache_creation_ratio: 1.25,
       cache_creation_tokens_12h: 1000,
-      cache_creation_ratio_12h: 2.5,
     },
     4000
   )
@@ -130,25 +124,15 @@ test('splits OpenAI cache writes into 30-minute and 12-hour rows with their pric
     'Cache Write (12h)'
   )
   expect(screen.queryByText('Cache Write')).toBeNull()
-  expect(screen.getByText('$12.5/M').previousElementSibling).toHaveTextContent(
-    'Cache Write (30m)'
-  )
-  expect(screen.getByText('$25/M').previousElementSibling).toHaveTextContent(
-    'Cache Write (12h)'
-  )
   queryClient.clear()
 })
 
-test('keeps one cache write row and no cache prices for OpenAI logs without 12-hour writes', () => {
+test('keeps one cache write row for OpenAI logs without 12-hour writes', () => {
   const queryClient = renderDetails(
     {
-      model_ratio: 5,
-      completion_ratio: 4,
       group_ratio: 1,
       cache_tokens: 2000,
-      cache_ratio: 0.1,
       cache_creation_tokens: 1500,
-      cache_creation_ratio: 1.25,
     },
     4000
   )

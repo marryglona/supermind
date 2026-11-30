@@ -25,8 +25,7 @@ import { cn } from '@/lib/utils'
 import type { PricingSyncValues } from '../types'
 import { PriceAdjustmentSelect } from './price-adjustment-select'
 import {
-  getSyncPriceKind,
-  getSyncPriceLines,
+  getSyncExpression,
   getSyncExpressionPricing,
   getUpstreamDisplayName,
   sameSyncPrice,
@@ -39,70 +38,52 @@ export function SyncPriceCell(props: {
   compareTo?: PricingSyncValues
 }) {
   const { t } = useTranslation()
-  const kind = getSyncPriceKind(props.values)
-  if (kind === 'unset') {
+  const expression = getSyncExpression(props.values)
+  if (!expression) {
     return <span className='text-muted-foreground'>{t('Unset price')}</span>
   }
-  if (kind === 'expression') {
-    const parsed = getSyncExpressionPricing(
-      String(props.values.billing_expr),
-      t
-    )
-    return (
-      <div className='min-w-0 flex-1 space-y-1'>
-        <div className='flex items-center gap-2'>
-          <span className='text-muted-foreground text-xs!'>
-            {t('Expression pricing')}
-          </span>
-          <CopyButton
-            value={String(props.values.billing_expr)}
-            size='icon'
-            className='size-6'
-            aria-label={t('Copy billing expression')}
-          />
-        </div>
-        {parsed ? (
-          <div className='space-y-2'>
-            {parsed.tiers.map((tier) => (
-              <div
-                key={`${tier.label}:${tier.condition}`}
-                className='space-y-1'
-              >
-                {parsed.tiers.length > 1 && (
-                  <div className='text-muted-foreground text-xs!'>
-                    {tier.condition || tier.label || t('Default')}
-                  </div>
-                )}
-                <SyncPriceMetrics lines={tier.lines} />
-              </div>
-            ))}
-            {parsed.requestRuleExpr && (
-              <div className='text-muted-foreground text-xs! break-all'>
-                {t('Includes request rules')}: {parsed.requestRuleExpr}
-              </div>
-            )}
-          </div>
-        ) : (
-          <code className='block text-xs! leading-relaxed break-all whitespace-pre-wrap'>
-            {highlightExprDiff(
-              String(props.values.billing_expr),
-              props.compareTo?.billing_expr
-            )}
-          </code>
-        )}
+  const parsed = getSyncExpressionPricing(expression, t)
+  return (
+    <div className='min-w-0 flex-1 space-y-1'>
+      <div className='flex items-center gap-2'>
+        <span className='text-muted-foreground text-xs!'>
+          {t('Expression pricing')}
+        </span>
+        <CopyButton
+          value={String(props.values.billing_expr)}
+          size='icon'
+          className='size-6'
+          aria-label={t('Copy billing expression')}
+        />
       </div>
-    )
-  }
-  const lines = getSyncPriceLines(props.values, t)
-  if (kind === 'request') {
-    return (
-      <span className='whitespace-nowrap'>
-        <span className='font-medium tabular-nums'>{lines[0].value}</span>
-        <span className='text-muted-foreground'> / {t('request')}</span>
-      </span>
-    )
-  }
-  return <SyncPriceMetrics lines={lines} />
+      {parsed ? (
+        <div className='space-y-2'>
+          {parsed.tiers.map((tier) => (
+            <div key={`${tier.label}:${tier.condition}`} className='space-y-1'>
+              {parsed.tiers.length > 1 && (
+                <div className='text-muted-foreground text-xs!'>
+                  {tier.condition || tier.label || t('Default')}
+                </div>
+              )}
+              <SyncPriceMetrics lines={tier.lines} />
+            </div>
+          ))}
+          {parsed.requestRuleExpr && (
+            <div className='text-muted-foreground text-xs! break-all'>
+              {t('Includes request rules')}: {parsed.requestRuleExpr}
+            </div>
+          )}
+        </div>
+      ) : (
+        <code className='block text-xs! leading-relaxed break-all whitespace-pre-wrap'>
+          {highlightExprDiff(
+            String(props.values.billing_expr),
+            props.compareTo?.billing_expr
+          )}
+        </code>
+      )}
+    </div>
+  )
 }
 
 // Positional word diff: only meaningful when both expressions share one shape.

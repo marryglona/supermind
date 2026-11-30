@@ -175,15 +175,6 @@ export type ModelSettings = {
   'claude.thinking_adapter_budget_tokens_percentage': number
   'grok.violation_deduction_enabled': boolean
   'grok.violation_deduction_amount': number
-  ModelPrice: string
-  ModelRatio: string
-  CacheRatio: string
-  CreateCacheRatio: string
-  CompletionRatio: string
-  ImageRatio: string
-  AudioRatio: string
-  AudioCompletionRatio: string
-  ExposeRatioEnabled: boolean
   'billing_setting.billing_mode': string
   'billing_setting.billing_expr': string
   'billing_setting.plugin_billing_expr': string
@@ -214,15 +205,6 @@ export type BillingSettings = {
   'general_setting.custom_currency_exchange_rate': number
   DisplayInCurrencyEnabled: boolean
   DisplayTokenStatEnabled: boolean
-  ModelPrice: string
-  ModelRatio: string
-  CacheRatio: string
-  CreateCacheRatio: string
-  CompletionRatio: string
-  ImageRatio: string
-  AudioRatio: string
-  AudioCompletionRatio: string
-  ExposeRatioEnabled: boolean
   'billing_setting.billing_mode': string
   'billing_setting.billing_expr': string
   'billing_setting.plugin_billing_expr': string
@@ -347,21 +329,11 @@ export type UpstreamChannel = {
   type?: number
 }
 
-export type RatioType =
-  | 'model_ratio'
-  | 'completion_ratio'
-  | 'cache_ratio'
-  | 'create_cache_ratio'
-  | 'image_ratio'
-  | 'audio_ratio'
-  | 'audio_completion_ratio'
-  | 'model_price'
-  | 'billing_mode'
-  | 'billing_expr'
+export type RatioType = 'billing_mode' | 'billing_expr'
 
 export type RatioDifference = {
-  current: number | string | null
-  upstreams: Record<string, number | string | 'same'>
+  current: string | null
+  upstreams: Record<string, string | 'same'>
   confidence: Record<string, boolean>
 }
 
@@ -370,7 +342,7 @@ export type DifferencesMap = Record<
   Partial<Record<RatioType, RatioDifference>>
 >
 
-export type PricingSyncValues = Partial<Record<RatioType, number | string>>
+export type PricingSyncValues = Partial<Record<RatioType, string>>
 export type PricingSyncModels = Record<
   string,
   { current: PricingSyncValues; upstreams: Record<string, PricingSyncValues> }

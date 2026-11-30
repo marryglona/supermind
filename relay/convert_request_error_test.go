@@ -51,8 +51,8 @@ func TestImageRequestReservesFinalQuantityBeforeUpstream(t *testing.T) {
 	common.SetDiskCacheConfig(common.DiskCacheConfig{Enabled: true, ThresholdMB: 0, MaxSizeMB: 16, Path: t.TempDir()})
 	t.Cleanup(func() { common.SetDiskCacheConfig(previous) })
 	for _, tc := range []struct {
-		name, body, storedBody                        string
-		tiered, passThrough, insufficient, retryReset bool
+		name, body, storedBody                string
+		passThrough, insufficient, retryReset bool
 		// deleted makes the channel override delete the count member.
 		deleted       bool
 		override      any
@@ -76,8 +76,7 @@ func TestImageRequestReservesFinalQuantityBeforeUpstream(t *testing.T) {
 			channelType: constant.ChannelTypeReplicate, model: "flux", member: "input.num_outputs"},
 		{name: "oversized vendor count rejected", body: `{"model":"flux","prompt":"cat","batch_size":129}`, status: http.StatusBadRequest,
 			channelType: constant.ChannelTypeSiliconFlow, model: "flux", member: "batch_size"},
-		{name: "legacy channel quantity override", body: `{"model":"gpt-image-2","n":1}`, override: 4, count: 4},
-		{name: "expression channel quantity override", body: `{"model":"gpt-image-2","n":1}`, override: 4, count: 4, tiered: true},
+		{name: "channel quantity override", body: `{"model":"gpt-image-2","n":1}`, override: 4, count: 4},
 		{name: "pass-through quantity", body: `{"model":"gpt-image-2","n":2,"parameters":{}}`, count: 2, passThrough: true},
 		{name: "large pass-through file", body: `{"model":"gpt-image-2","image":"` + strings.Repeat("A", 1<<20) + `","n":2}`, count: 2, passThrough: true},
 		{name: "pass-through duplicate quantity uses last value", body: `{"model":"gpt-image-2","n":1,"n":2}`, count: 2, passThrough: true},
@@ -133,17 +132,14 @@ func TestImageRequestReservesFinalQuantityBeforeUpstream(t *testing.T) {
 			}
 			info := &relaycommon.RelayInfo{Request: request, OriginModelName: model, RelayMode: relayconstant.RelayModeImagesGenerations,
 				RequestURLPath: c.Request.URL.Path, Billing: reservation,
-				PriceData: hosttypes.PriceData{UsePrice: true, ModelPrice: 0.04, GroupRatioInfo: hosttypes.GroupRatioInfo{GroupRatio: 1}},
+				PriceData: hosttypes.PriceData{GroupRatioInfo: hosttypes.GroupRatioInfo{GroupRatio: 1}},
 			}
-			if tc.tiered {
-				expr := `tier("image", fixed(0.04)) * image_count`
-				info.TieredBillingSnapshot = &billingexpr.BillingSnapshot{BillingMode: "tiered_expr", ExprString: expr, ExprHash: billingexpr.ExprHashString(expr), GroupRatio: 1, QuotaPerUnit: common.QuotaPerUnit, EstimatedImageCount: common.GetPointer(1)}
-				info.BillingRequestInput = &billingexpr.RequestInput{Body: []byte(tc.body), ImageCount: common.GetPointer(1)}
-				info.PriceData.UsePrice = false
-			}
+			expr := `tier("image", fixed(0.04)) * image_count`
+			info.TieredBillingSnapshot = &billingexpr.BillingSnapshot{BillingMode: "tiered_expr", ExprString: expr, ExprHash: billingexpr.ExprHashString(expr), GroupRatio: 1, QuotaPerUnit: common.QuotaPerUnit, EstimatedImageCount: common.GetPointer(1)}
+			info.BillingRequestInput = &billingexpr.RequestInput{Body: []byte(tc.body), ImageCount: common.GetPointer(1)}
 			if tc.retryReset {
 				reservation.held = 80000
-				info.PriceData.AddOtherRatio("n", 4)
+				info.TieredBillingSnapshot.EstimatedImageCount = common.GetPointer(4)
 				info.BillingImageCount = common.GetPointer(3)
 			}
 			apiErr := ImageHelper(c, info)
@@ -167,10 +163,8 @@ func TestImageRequestReservesFinalQuantityBeforeUpstream(t *testing.T) {
 			assert.Equal(t, tc.count*20000, info.PriceData.QuotaToPreConsume)
 			assert.GreaterOrEqual(t, reservation.held, info.PriceData.QuotaToPreConsume)
 			assert.Nil(t, info.BillingImageCount)
-			if tc.tiered {
-				assert.Equal(t, tc.body, string(info.BillingRequestInput.Body))
-				assert.Equal(t, 1, *info.BillingRequestInput.ImageCount)
-			}
+			assert.Equal(t, tc.body, string(info.BillingRequestInput.Body))
+			assert.Equal(t, 1, *info.BillingRequestInput.ImageCount)
 		})
 	}
 }
@@ -216,7 +210,7 @@ func TestOptInSafeToolLossRejectedAsBadRequestWithAdminDiagnostics(t *testing.T)
 	require.NotEmpty(t, diagnostics)
 	assert.True(t, hasHostDiagnosticCode(diagnostics, "unsupported_hosted_tool"))
 
-	other := service.GenerateTextOtherInfo(c, info, 1, 1, 1, 0, 0, 0, 1)
+	other := service.GenerateTextOtherInfo(c, info, 0)
 	adminInfo, ok := other.Snapshot()["admin_info"].(map[string]any)
 	require.True(t, ok)
 	require.Contains(t, adminInfo, "conversion_diagnostics")
@@ -356,7 +350,7 @@ func TestImageHelperKeepsAdaptorClassifiedConvertError(t *testing.T) {
 	require.NoError(t, err)
 	info := &relaycommon.RelayInfo{Request: request, OriginModelName: "wanx-style-repaint-v1", RelayMode: relayconstant.RelayModeImagesGenerations,
 		RequestURLPath: c.Request.URL.Path, Billing: &imageReservation{limit: 500000},
-		PriceData: hosttypes.PriceData{UsePrice: true, ModelPrice: 0.04, GroupRatioInfo: hosttypes.GroupRatioInfo{GroupRatio: 1}},
+		PriceData: hosttypes.PriceData{GroupRatioInfo: hosttypes.GroupRatioInfo{GroupRatio: 1}},
 	}
 
 	apiErr := ImageHelper(c, info)
@@ -408,7 +402,7 @@ func TestImageHelperLocalFailuresAreRequestErrors(t *testing.T) {
 			require.NoError(t, err)
 			info := &relaycommon.RelayInfo{Request: request, OriginModelName: "gpt-image-2", RelayMode: relayconstant.RelayModeImagesGenerations,
 				RequestURLPath: c.Request.URL.Path, Billing: &imageReservation{limit: 500000},
-				PriceData: hosttypes.PriceData{UsePrice: true, ModelPrice: 0.04, GroupRatioInfo: hosttypes.GroupRatioInfo{GroupRatio: 1}},
+				PriceData: hosttypes.PriceData{GroupRatioInfo: hosttypes.GroupRatioInfo{GroupRatio: 1}},
 			}
 
 			apiErr := ImageHelper(c, info)

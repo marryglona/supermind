@@ -24,7 +24,6 @@ import (
 	"github.com/SuperMind/supermind/relaykit/dto"
 	"github.com/SuperMind/supermind/service"
 	"github.com/SuperMind/supermind/setting/config"
-	"github.com/SuperMind/supermind/setting/ratio_setting"
 	"github.com/SuperMind/supermind/setting/request_plugin_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
@@ -105,8 +104,8 @@ func TestKlingNativeRouteSubmitPollSettleAndQuery(t *testing.T) {
 	common.BatchUpdateEnabled = false
 	common.LogConsumeEnabled = false
 	common.RedisEnabled = false
-	previousModelRatios := ratio_setting.ModelRatio2JSONString()
-	require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(`{"kling-v3":1}`))
+	// One quota per Kling unit.
+	withTieredBillingConfig(t, map[string]string{"kling-v3": "tiered_expr"}, map[string]string{"kling-v3": `tier("units", u("units") * 0.000002)`})
 	t.Cleanup(func() {
 		model.DB = previousDB
 		model.LOG_DB = previousLogDB
@@ -114,7 +113,6 @@ func TestKlingNativeRouteSubmitPollSettleAndQuery(t *testing.T) {
 		common.BatchUpdateEnabled = previousBatchUpdate
 		common.LogConsumeEnabled = previousLogConsume
 		common.RedisEnabled = previousRedisEnabled
-		require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(previousModelRatios))
 	})
 	require.NoError(t, database.Create(&model.User{
 		Id:       7,
@@ -301,9 +299,8 @@ func TestDoubaoRelayedImageStreamSettlement(t *testing.T) {
 		}
 	}))
 	const seedream = "doubao-seedream-5-0-lite-260128"
-	previousPrices := ratio_setting.ModelPrice2JSONString()
 	// 10,000 quota per image.
-	require.NoError(t, ratio_setting.UpdateModelPriceByJSONString(`{"`+seedream+`":0.02}`))
+	withTieredBillingConfig(t, map[string]string{seedream: "tiered_expr"}, map[string]string{seedream: `tier("images", u("images_above_1_5k") * 0.02)`})
 	t.Cleanup(func() {
 		model.DB = previousDB
 		model.LOG_DB = previousLogDB
@@ -312,7 +309,6 @@ func TestDoubaoRelayedImageStreamSettlement(t *testing.T) {
 		common.LogConsumeEnabled = previousLogConsume
 		common.RedisEnabled = previousRedisEnabled
 		constant.TaskPluginProtocolTimeoutSeconds = previousDeadline
-		require.NoError(t, ratio_setting.UpdateModelPriceByJSONString(previousPrices))
 	})
 	require.NoError(t, database.Create(&model.User{Id: 7, Username: "relayed-stream-user", Group: "default", Quota: 1_000_000}).Error)
 
@@ -450,12 +446,10 @@ func TestTaskSubmissionRunsRequestPlugins(t *testing.T) {
 	require.NoError(t, database.AutoMigrate(&model.User{}, &model.Channel{}, &model.Task{}, &model.Log{}))
 	model.DB, model.LOG_DB = database, database
 	common.MemoryCacheEnabled, common.BatchUpdateEnabled, common.LogConsumeEnabled, common.RedisEnabled, constant.ErrorLogEnabled = false, false, true, false, true
-	previousPrices := ratio_setting.ModelPrice2JSONString()
-	require.NoError(t, ratio_setting.UpdateModelPriceByJSONString(`{"rp-video-1":0.01}`))
+	withTieredBillingConfig(t, map[string]string{"rp-video-1": "tiered_expr"}, map[string]string{"rp-video-1": `tier("flat", 0.01)`})
 	t.Cleanup(func() {
 		model.DB, model.LOG_DB = previousDB, previousLogDB
 		common.MemoryCacheEnabled, common.BatchUpdateEnabled, common.LogConsumeEnabled, common.RedisEnabled, constant.ErrorLogEnabled = previousMemoryCache, previousBatchUpdate, previousLogConsume, previousRedis, previousErrorLog
-		require.NoError(t, ratio_setting.UpdateModelPriceByJSONString(previousPrices))
 		require.NoError(t, config.GlobalConfig.LoadFromDB(map[string]string{request_plugin_setting.InstancesOption: "[]"}))
 	})
 	require.NoError(t, database.Create(&model.User{Id: 7, Username: "task-plugins-user", Group: "default", Quota: 1_000_000}).Error)
@@ -596,12 +590,10 @@ func TestNativeRouteDecodesTheIngressBody(t *testing.T) {
 	require.NoError(t, database.AutoMigrate(&model.User{}, &model.Channel{}, &model.Task{}, &model.Log{}))
 	model.DB, model.LOG_DB = database, database
 	common.MemoryCacheEnabled, common.BatchUpdateEnabled, common.LogConsumeEnabled, common.RedisEnabled = false, false, false, false
-	previousModelRatios := ratio_setting.ModelRatio2JSONString()
-	require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(`{"kling-v3":1}`))
+	withTieredBillingConfig(t, map[string]string{"kling-v3": "tiered_expr"}, map[string]string{"kling-v3": `tier("units", u("units") * 0.000002)`})
 	t.Cleanup(func() {
 		model.DB, model.LOG_DB = previousDB, previousLogDB
 		common.MemoryCacheEnabled, common.BatchUpdateEnabled, common.LogConsumeEnabled, common.RedisEnabled = previousMemoryCache, previousBatchUpdate, previousLogConsume, previousRedis
-		require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(previousModelRatios))
 		require.NoError(t, config.GlobalConfig.LoadFromDB(map[string]string{request_plugin_setting.InstancesOption: "[]"}))
 	})
 	require.NoError(t, database.Create(&model.User{Id: 7, Username: "native-ingress-user", Group: "default", Quota: 1_000_000}).Error)

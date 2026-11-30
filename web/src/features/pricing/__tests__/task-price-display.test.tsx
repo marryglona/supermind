@@ -78,9 +78,6 @@ it('renders weekday and hour conditions as time windows instead of expression so
 const model: PricingModel = {
   id: 1,
   model_name: 'incho_music',
-  quota_type: 0,
-  model_ratio: 1,
-  completion_ratio: 1,
   enable_groups: ['default'],
   billing_mode: 'tiered_expr',
   billing_expr: 'tier("music", u("clips") * 0.22)',
@@ -524,8 +521,6 @@ it('switches provider group prices, localized conditions and examples, and shows
   clients.push(client)
   const shared: PricingModel = {
     ...model,
-    quota_type: 1,
-    model_price: 0.25,
     billing_plugin_variants: [
       {
         plugin_key: 'alpha',
@@ -568,13 +563,6 @@ it('switches provider group prices, localized conditions and examples, and shows
       {
         plugin_key: 'gamma',
         plugin_name: 'Gamma',
-        billing_expr: '',
-        billing_usage_schema: { images: { type: 'number', unit: 'count' } },
-      },
-      {
-        plugin_key: 'delta',
-        plugin_name: 'Delta',
-        billing_mode: 'ratio',
         billing_expr: '',
         billing_usage_schema: { images: { type: 'number', unit: 'count' } },
       },
@@ -625,9 +613,6 @@ it('switches provider group prices, localized conditions and examples, and shows
     )
   ).toBeVisible()
   expect(within(panel).queryByRole('table')).not.toBeInTheDocument()
-  await user.click(screen.getByRole('tab', { name: 'Delta' }))
-  panel = screen.getByRole('tabpanel', { name: 'Delta' })
-  expect(within(panel).getByText('$0.5')).toBeVisible()
 })
 
 function renderModelDetails(target: PricingModel) {
@@ -655,23 +640,18 @@ function renderModelDetails(target: PricingModel) {
 it('shows the chat token price beside a plugin that cannot use it when ordinary requests still pay it', async () => {
   renderModelDetails({
     ...model,
-    model_ratio: 1.5,
-    completion_ratio: 4,
-    billing_mode: undefined,
-    billing_expr: undefined,
+    billing_expr: 'tier("base", p * 3 + c * 12)',
     billing_usage_schema: { seconds: { type: 'number', unit: 'second' } },
     ordinary_pricing: true,
     billing_plugin_variants: [
       {
         plugin_key: 'alpha',
         plugin_name: 'Alpha',
-        billing_mode: 'tiered_expr',
         billing_expr: '',
         billing_usage_schema: { seconds: { type: 'number', unit: 'second' } },
       },
     ],
   })
-  // Ratio 1.5 is $3 / 1M input tokens; completion ratio 4 makes output $12.
   expect(screen.getByText('$3')).toBeVisible()
   expect(screen.getByText('$12')).toBeVisible()
   expect(screen.queryByText('Not configured')).not.toBeInTheDocument()
@@ -764,17 +744,13 @@ it('shows provider count, price range and missing-price status in both list and 
 it('summarises the model-level token price in list and card views when ordinary requests still pay it', () => {
   const dualUse: PricingModel = {
     ...model,
-    model_ratio: 1.5,
-    completion_ratio: 4,
-    billing_mode: undefined,
-    billing_expr: undefined,
+    billing_expr: 'tier("base", p * 3 + c * 12)',
     billing_usage_schema: { seconds: { type: 'number', unit: 'second' } },
     ordinary_pricing: true,
     billing_plugin_variants: [
       {
         plugin_key: 'alpha',
         plugin_name: 'Alpha',
-        billing_mode: 'tiered_expr',
         billing_expr: '',
         billing_usage_schema: { seconds: { type: 'number', unit: 'second' } },
       },
@@ -798,7 +774,6 @@ it('summarises the model-level token price in list and card views when ordinary 
       </QueryClientProvider>
     ).container
   )
-  // Ratio 1.5 is $3 / 1M input tokens; completion ratio 4 makes output $12.
   expect(cell.getByText('Input').parentElement).toHaveTextContent(/^Input3$/)
   expect(cell.getByText('Output').parentElement).toHaveTextContent(/^Output12$/)
   expect(card.getByText('Input').parentElement).toHaveTextContent(
@@ -807,7 +782,7 @@ it('summarises the model-level token price in list and card views when ordinary 
   expect(card.getByText('Output').parentElement).toHaveTextContent(
     /\$12\s*\/\s*1M/
   )
-  expect(card.getByText('Token-based')).toBeVisible()
+  expect(card.getByText('Dynamic Pricing')).toBeVisible()
   expect(screen.queryByText(/Not configured/)).not.toBeInTheDocument()
   expect(screen.queryByText(/providers/)).not.toBeInTheDocument()
   expect(screen.queryByText(/price not configured/)).not.toBeInTheDocument()

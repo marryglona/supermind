@@ -276,17 +276,8 @@ export interface LogOtherData {
   cache_creation_tokens_5m?: number
   cache_creation_tokens_1h?: number
   cache_creation_tokens_12h?: number
-  claude?: boolean
-  model_ratio?: number
-  completion_ratio?: number
-  model_price?: number
   group_ratio?: number
   user_group_ratio?: number
-  cache_ratio?: number
-  cache_creation_ratio?: number
-  cache_creation_ratio_5m?: number
-  cache_creation_ratio_1h?: number
-  cache_creation_ratio_12h?: number
   is_model_mapped?: boolean
   upstream_model_name?: string
   // Diagnostic only. Whether the names disagree is derived in the UI via
@@ -296,8 +287,6 @@ export interface LogOtherData {
     upstream_model: string
     returned_model: string
   }
-  audio_ratio?: number
-  audio_completion_ratio?: number
   frt?: number
   // Tiered (expression-based) billing fields, set by backend when
   // billing_mode === 'tiered_expr'. expr_b64 is the base64-encoded billing
@@ -313,7 +302,6 @@ export interface LogOtherData {
   usage_facts?: Record<string, string | number>
   reasoning_effort?: string
   image?: boolean
-  image_ratio?: number
   image_output?: number
   web_search?: boolean
   web_search_call_count?: number

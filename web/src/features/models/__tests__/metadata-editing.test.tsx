@@ -58,6 +58,11 @@ afterEach(() => {
   useAuthStore.getState().auth.reset()
 })
 
+const fixedPricing = (price: number) => ({
+  'billing_setting.billing_mode': 'tiered_expr',
+  'billing_setting.billing_expr': `tier("request", fixed(${price}))`,
+})
+
 function renderModelActions(currentModel: Model = model, role = 100) {
   useAuthStore.getState().auth.setUser({ id: 1, username: 'admin', role })
   const client = new QueryClient({
@@ -88,8 +93,8 @@ describe('model pricing entry', () => {
                 {
                   model_name: 'channel-only',
                   version: 'v1',
-                  configured: { ModelPrice: storedPrice },
-                  effective: { ModelPrice: storedPrice },
+                  configured: fixedPricing(storedPrice),
+                  effective: fixedPricing(storedPrice),
                 },
               ],
               options: pricingOptions({}),
@@ -120,7 +125,9 @@ describe('model pricing entry', () => {
     expect(
       await screen.findByRole('button', { name: 'Save model prices' })
     ).toBeVisible()
-    const price = await screen.findByPlaceholderText('0.01')
+    const price = await screen.findByRole('textbox', {
+      name: 'Price per request',
+    })
     await user.clear(price)
     await user.type(price, '0')
     await user.click(screen.getByRole('button', { name: 'Save model prices' }))
@@ -130,7 +137,7 @@ describe('model pricing entry', () => {
           {
             model_name: 'channel-only',
             expected_version: 'v1',
-            pricing: { ModelPrice: 0, 'billing_setting.billing_mode': 'ratio' },
+            pricing: fixedPricing(0),
             reset: false,
           },
         ],
@@ -149,6 +156,10 @@ describe('model pricing entry', () => {
   })
 
   it('opens pricing directly, keeps it selected after metadata loads, and reopens Edit on metadata', async () => {
+    const tokenPricing = {
+      'billing_setting.billing_mode': 'tiered_expr',
+      'billing_setting.billing_expr': 'tier("base", p * 6.5 + c * 27)',
+    }
     let resolveDetail!: (value: Awaited<ReturnType<typeof api.get>>) => void
     const detail = new Promise<Awaited<ReturnType<typeof api.get>>>(
       (resolve) => {
@@ -166,8 +177,8 @@ describe('model pricing entry', () => {
                 {
                   model_name: model.model_name,
                   version: 'v1',
-                  configured: { ModelRatio: 3.25, CompletionRatio: 27 / 6.5 },
-                  effective: { ModelRatio: 3.25, CompletionRatio: 27 / 6.5 },
+                  configured: tokenPricing,
+                  effective: tokenPricing,
                 },
               ],
               options: pricingOptions({}),
@@ -253,8 +264,8 @@ describe('model pricing entry', () => {
                 {
                   model_name: 'example-concrete',
                   version: 'v1',
-                  configured: { ModelPrice: 1.5 },
-                  effective: { ModelPrice: 1.5 },
+                  configured: fixedPricing(1.5),
+                  effective: fixedPricing(1.5),
                 },
               ],
               options: pricingOptions({}),
@@ -277,7 +288,9 @@ describe('model pricing entry', () => {
     await user.click(
       await screen.findByRole('option', { name: 'example-concrete' })
     )
-    const price = await screen.findByPlaceholderText('0.01')
+    const price = await screen.findByRole('textbox', {
+      name: 'Price per request',
+    })
     await waitFor(() => expect(price).toHaveValue('1.5'))
     await user.clear(price)
     await user.type(price, '2')
@@ -563,11 +576,16 @@ describe('metadata editing', () => {
                 {
                   model_name: model.model_name,
                   version,
-                  configured: { ModelPrice: storedPrice },
-                  effective: { ModelPrice: storedPrice },
+                  configured: fixedPricing(storedPrice),
+                  effective: fixedPricing(storedPrice),
                 },
               ],
-              options: pricingOptions({ ModelPrice: '{"example-model":1.5}' }),
+              options: pricingOptions({
+                BillingMode: '{"example-model":"tiered_expr"}',
+                BillingExpr: JSON.stringify({
+                  'example-model': 'tier("request", fixed(1.5))',
+                }),
+              }),
               empty_version: 'empty',
             },
           },
@@ -606,7 +624,9 @@ describe('metadata editing', () => {
     await user.clear(description)
     await user.type(description, 'Unsaved metadata draft')
     await user.click(screen.getByRole('tab', { name: 'Pricing' }))
-    const price = await screen.findByPlaceholderText('0.01')
+    const price = await screen.findByRole('textbox', {
+      name: 'Price per request',
+    })
     await waitFor(() => expect(price).toHaveValue('1.5'))
     await user.clear(price)
     await user.type(price, '0')
@@ -615,7 +635,9 @@ describe('metadata editing', () => {
       'Unsaved metadata draft'
     )
     await user.click(screen.getByRole('tab', { name: 'Pricing' }))
-    expect(screen.getByPlaceholderText('0.01')).toHaveValue('0')
+    expect(
+      screen.getByRole('textbox', { name: 'Price per request' })
+    ).toHaveValue('0')
     await user.click(screen.getByRole('button', { name: 'Save model prices' }))
     await waitFor(() =>
       expect(patch).toHaveBeenCalledWith('/api/option/model_pricing', {
@@ -623,7 +645,7 @@ describe('metadata editing', () => {
           {
             model_name: 'example-model',
             expected_version: 'v1',
-            pricing: { ModelPrice: 0, 'billing_setting.billing_mode': 'ratio' },
+            pricing: fixedPricing(0),
             reset: false,
           },
         ],
@@ -635,10 +657,15 @@ describe('metadata editing', () => {
       await screen.findByRole('button', { name: 'Reload pricing' })
     )
     await waitFor(() =>
-      expect(screen.getByPlaceholderText('0.01')).toHaveValue('2')
+      expect(
+        screen.getByRole('textbox', { name: 'Price per request' })
+      ).toHaveValue('2')
     )
-    await user.clear(screen.getByPlaceholderText('0.01'))
-    await user.type(screen.getByPlaceholderText('0.01'), '0')
+    await user.clear(screen.getByRole('textbox', { name: 'Price per request' }))
+    await user.type(
+      screen.getByRole('textbox', { name: 'Price per request' }),
+      '0'
+    )
     await user.click(screen.getByRole('button', { name: 'Save model prices' }))
     await waitFor(() =>
       expect(patch).toHaveBeenLastCalledWith('/api/option/model_pricing', {
@@ -646,7 +673,7 @@ describe('metadata editing', () => {
           {
             model_name: 'example-model',
             expected_version: 'v2',
-            pricing: { ModelPrice: 0, 'billing_setting.billing_mode': 'ratio' },
+            pricing: fixedPricing(0),
             reset: false,
           },
         ],

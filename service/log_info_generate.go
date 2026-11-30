@@ -100,17 +100,12 @@ func AppendRelayLogAdminInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo,
 	}
 }
 
-func GenerateTextOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, modelRatio, groupRatio, completionRatio float64,
-	cacheTokens int, cacheRatio float64, modelPrice float64, userGroupRatio float64) *model.LogOther {
+func GenerateTextOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, cacheTokens int) *model.LogOther {
 	MarkRequestPolicySuccess(ctx, relayInfo.StreamStatus)
 	other := model.NewLogOther()
-	other.SetPublic("model_ratio", modelRatio)
-	other.SetPublic("group_ratio", groupRatio)
-	other.SetPublic("completion_ratio", completionRatio)
+	other.SetPublic("group_ratio", relayInfo.PriceData.GroupRatioInfo.GroupRatio)
+	other.SetPublic("user_group_ratio", relayInfo.PriceData.GroupRatioInfo.GroupSpecialRatio)
 	other.SetPublic("cache_tokens", cacheTokens)
-	other.SetPublic("cache_ratio", cacheRatio)
-	other.SetPublic("model_price", modelPrice)
-	other.SetPublic("user_group_ratio", userGroupRatio)
 	other.SetPublic("frt", float64(relayInfo.FirstResponseTime.UnixMilli()-relayInfo.StartTime.UnixMilli()))
 	if relayInfo.ReasoningEffort != "" {
 		other.SetPublic("reasoning_effort", relayInfo.ReasoningEffort)
@@ -287,54 +282,28 @@ func appendFinalRequestFormat(relayInfo *relaycommon.RelayInfo, other *model.Log
 	}
 }
 
-func GenerateWssOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, usage *dto.RealtimeUsage, modelRatio, groupRatio, completionRatio, audioRatio, audioCompletionRatio, modelPrice, userGroupRatio float64) *model.LogOther {
-	info := GenerateTextOtherInfo(ctx, relayInfo, modelRatio, groupRatio, completionRatio, 0, 0.0, modelPrice, userGroupRatio)
+func GenerateWssOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, usage *dto.RealtimeUsage) *model.LogOther {
+	info := GenerateTextOtherInfo(ctx, relayInfo, usage.InputTokenDetails.CachedTokens)
 	info.SetPublic("ws", true)
 	info.SetPublic("audio_input", usage.InputTokenDetails.AudioTokens)
 	info.SetPublic("audio_output", usage.OutputTokenDetails.AudioTokens)
 	info.SetPublic("text_input", usage.InputTokenDetails.TextTokens)
 	info.SetPublic("text_output", usage.OutputTokenDetails.TextTokens)
-	info.SetPublic("audio_ratio", audioRatio)
-	info.SetPublic("audio_completion_ratio", audioCompletionRatio)
 	return info
 }
 
-func GenerateAudioOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, usage *dto.Usage, modelRatio, groupRatio, completionRatio, audioRatio, audioCompletionRatio, modelPrice, userGroupRatio float64) *model.LogOther {
-	info := GenerateTextOtherInfo(ctx, relayInfo, modelRatio, groupRatio, completionRatio, 0, 0.0, modelPrice, userGroupRatio)
+func GenerateAudioOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, usage *dto.Usage) *model.LogOther {
+	info := GenerateTextOtherInfo(ctx, relayInfo, usage.PromptTokensDetails.CachedTokens)
 	info.SetPublic("audio", true)
 	info.SetPublic("audio_input", usage.PromptTokensDetails.AudioTokens)
 	info.SetPublic("audio_output", usage.CompletionTokenDetails.AudioTokens)
 	info.SetPublic("text_input", usage.PromptTokensDetails.TextTokens)
 	info.SetPublic("text_output", usage.CompletionTokenDetails.TextTokens)
-	info.SetPublic("audio_ratio", audioRatio)
-	info.SetPublic("audio_completion_ratio", audioCompletionRatio)
-	return info
-}
-
-func GenerateClaudeOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, modelRatio, groupRatio, completionRatio float64,
-	cacheTokens int, cacheRatio float64,
-	cacheCreationTokens int, cacheCreationRatio float64,
-	cacheCreationTokens5m int, cacheCreationRatio5m float64,
-	cacheCreationTokens1h int, cacheCreationRatio1h float64,
-	modelPrice float64, userGroupRatio float64) *model.LogOther {
-	info := GenerateTextOtherInfo(ctx, relayInfo, modelRatio, groupRatio, completionRatio, cacheTokens, cacheRatio, modelPrice, userGroupRatio)
-	info.SetPublic("claude", true)
-	info.SetPublic("cache_creation_tokens", cacheCreationTokens)
-	info.SetPublic("cache_creation_ratio", cacheCreationRatio)
-	if cacheCreationTokens5m != 0 {
-		info.SetPublic("cache_creation_tokens_5m", cacheCreationTokens5m)
-		info.SetPublic("cache_creation_ratio_5m", cacheCreationRatio5m)
-	}
-	if cacheCreationTokens1h != 0 {
-		info.SetPublic("cache_creation_tokens_1h", cacheCreationTokens1h)
-		info.SetPublic("cache_creation_ratio_1h", cacheCreationRatio1h)
-	}
 	return info
 }
 
 func GenerateMjOtherInfo(relayInfo *relaycommon.RelayInfo, priceData hosttypes.PriceData) *model.LogOther {
 	other := model.NewLogOther()
-	other.SetPublic("model_price", priceData.ModelPrice)
 	other.SetPublic("group_ratio", priceData.GroupRatioInfo.GroupRatio)
 	if priceData.GroupRatioInfo.HasSpecialRatio {
 		other.SetPublic("user_group_ratio", priceData.GroupRatioInfo.GroupSpecialRatio)
@@ -346,7 +315,7 @@ func GenerateMjOtherInfo(relayInfo *relaycommon.RelayInfo, priceData hosttypes.P
 
 // InjectTieredBillingInfo overlays tiered billing fields onto an existing
 // module-specific other map. Call this after GenerateTextOtherInfo /
-// GenerateClaudeOtherInfo / etc. when the request used tiered_expr billing.
+// GenerateAudioOtherInfo / etc. when the request used tiered_expr billing.
 func InjectTieredBillingInfo(other *model.LogOther, relayInfo *relaycommon.RelayInfo, result *billingexpr.TieredResult) {
 	if relayInfo == nil || other == nil {
 		return

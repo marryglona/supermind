@@ -100,7 +100,7 @@ func TestSunoResponsesProtocol(t *testing.T) {
 
 	t.Run("extracts schema-declared usage", func(t *testing.T) {
 		value, callErr := plugin.Engine.Call(t.Context(), "extractUsage", map[string]any{
-			"model": "suno_music", "action": "MUSIC", "usagePurpose": "facts", "requestBody": map[string]any{},
+			"model": "suno_music", "action": "MUSIC", "requestBody": map[string]any{},
 		})
 		require.NoError(t, callErr)
 		assert.Equal(t, map[string]any{"clips": int64(2), "action": "music"}, value)

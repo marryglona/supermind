@@ -328,12 +328,6 @@ func TestCalculateTextQuotaSummaryUnifiedForClaudeSemantic(t *testing.T) {
 	}
 
 	priceData := hosttypes.PriceData{
-		ModelRatio:           1,
-		CompletionRatio:      2,
-		CacheRatio:           0.1,
-		CacheCreationRatio:   1.25,
-		CacheCreation5mRatio: 1.25,
-		CacheCreation1hRatio: 2,
 		GroupRatioInfo: hosttypes.GroupRatioInfo{
 			GroupRatio: 1,
 		},
@@ -357,50 +351,9 @@ func TestCalculateTextQuotaSummaryUnifiedForClaudeSemantic(t *testing.T) {
 	chatSummary := calculateTextQuotaSummary(ctx, chatRelayInfo, usage)
 	messageSummary := calculateTextQuotaSummary(ctx, messageRelayInfo, usage)
 
-	require.Equal(t, messageSummary.Quota, chatSummary.Quota)
 	require.Equal(t, messageSummary.CacheCreationTokens5m, chatSummary.CacheCreationTokens5m)
 	require.Equal(t, messageSummary.CacheCreationTokens1h, chatSummary.CacheCreationTokens1h)
 	require.True(t, chatSummary.IsClaudeUsageSemantic)
-	require.Equal(t, 1488, chatSummary.Quota)
-}
-
-func TestCalculateTextQuotaSummaryUsesSplitClaudeCacheCreationRatios(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	w := httptest.NewRecorder()
-	ctx, _ := gin.CreateTestContext(w)
-
-	relayInfo := &relaycommon.RelayInfo{
-		RelayFormat:             types.RelayFormatOpenAI,
-		FinalRequestRelayFormat: types.RelayFormatClaude,
-		OriginModelName:         "claude-3-7-sonnet",
-		PriceData: hosttypes.PriceData{
-			ModelRatio:           1,
-			CompletionRatio:      1,
-			CacheRatio:           0,
-			CacheCreationRatio:   1,
-			CacheCreation5mRatio: 2,
-			CacheCreation1hRatio: 3,
-			GroupRatioInfo: hosttypes.GroupRatioInfo{
-				GroupRatio: 1,
-			},
-		},
-		StartTime: time.Now(),
-	}
-
-	usage := &dto.Usage{
-		PromptTokens:     100,
-		CompletionTokens: 0,
-		PromptTokensDetails: dto.InputTokenDetails{
-			CachedCreationTokens: 10,
-		},
-		ClaudeCacheCreation5mTokens: 2,
-		ClaudeCacheCreation1hTokens: 3,
-	}
-
-	summary := calculateTextQuotaSummary(ctx, relayInfo, usage)
-
-	// 100 + remaining(5)*1 + 2*2 + 3*3 = 118
-	require.Equal(t, 118, summary.Quota)
 }
 
 func TestCalculateTextQuotaSummaryUsesAnthropicUsageSemanticFromUpstreamUsage(t *testing.T) {
@@ -412,12 +365,6 @@ func TestCalculateTextQuotaSummaryUsesAnthropicUsageSemanticFromUpstreamUsage(t 
 		RelayFormat:     types.RelayFormatOpenAI,
 		OriginModelName: "claude-3-7-sonnet",
 		PriceData: hosttypes.PriceData{
-			ModelRatio:           1,
-			CompletionRatio:      2,
-			CacheRatio:           0.1,
-			CacheCreationRatio:   1.25,
-			CacheCreation5mRatio: 1.25,
-			CacheCreation1hRatio: 2,
 			GroupRatioInfo: hosttypes.GroupRatioInfo{
 				GroupRatio: 1,
 			},
@@ -441,7 +388,6 @@ func TestCalculateTextQuotaSummaryUsesAnthropicUsageSemanticFromUpstreamUsage(t 
 
 	require.True(t, summary.IsClaudeUsageSemantic)
 	require.Equal(t, "anthropic", summary.UsageSemantic)
-	require.Equal(t, 1488, summary.Quota)
 }
 
 func TestCalculateTextQuotaSummaryUsesClaudeBillingUsageBeforeTopLevelUsage(t *testing.T) {
@@ -453,13 +399,7 @@ func TestCalculateTextQuotaSummaryUsesClaudeBillingUsageBeforeTopLevelUsage(t *t
 		RelayFormat:     types.RelayFormatOpenAI,
 		OriginModelName: "claude-3-7-sonnet",
 		PriceData: hosttypes.PriceData{
-			ModelRatio:           1,
-			CompletionRatio:      2,
-			CacheRatio:           0.1,
-			CacheCreationRatio:   1.25,
-			CacheCreation5mRatio: 1.25,
-			CacheCreation1hRatio: 2,
-			GroupRatioInfo:       hosttypes.GroupRatioInfo{GroupRatio: 1},
+			GroupRatioInfo: hosttypes.GroupRatioInfo{GroupRatio: 1},
 		},
 		StartTime: time.Now(),
 	}
@@ -490,7 +430,6 @@ func TestCalculateTextQuotaSummaryUsesClaudeBillingUsageBeforeTopLevelUsage(t *t
 	require.Equal(t, 20, summary.CacheCreationTokens)
 	require.Equal(t, 12, summary.CacheCreationTokens5m)
 	require.Equal(t, 8, summary.CacheCreationTokens1h)
-	require.Equal(t, 118, summary.Quota)
 }
 
 func TestCalculateTextQuotaSummaryUsesGeminiBillingUsageBeforeTopLevelUsage(t *testing.T) {
@@ -502,10 +441,7 @@ func TestCalculateTextQuotaSummaryUsesGeminiBillingUsageBeforeTopLevelUsage(t *t
 		RelayFormat:     types.RelayFormatOpenAI,
 		OriginModelName: "gemini-2.5-flash",
 		PriceData: hosttypes.PriceData{
-			ModelRatio:      1,
-			CompletionRatio: 2,
-			CacheRatio:      0.1,
-			GroupRatioInfo:  hosttypes.GroupRatioInfo{GroupRatio: 1},
+			GroupRatioInfo: hosttypes.GroupRatioInfo{GroupRatio: 1},
 		},
 		StartTime: time.Now(),
 	}
@@ -532,7 +468,6 @@ func TestCalculateTextQuotaSummaryUsesGeminiBillingUsageBeforeTopLevelUsage(t *t
 	require.Equal(t, 23, summary.CompletionTokens)
 	require.Equal(t, 7, summary.CacheTokens)
 	require.Equal(t, 128, summary.TotalTokens)
-	require.Equal(t, 145, summary.Quota)
 }
 
 func TestCalculateTextQuotaSummaryUsesOpenAIBillingUsageBeforeTopLevelUsage(t *testing.T) {
@@ -544,9 +479,7 @@ func TestCalculateTextQuotaSummaryUsesOpenAIBillingUsageBeforeTopLevelUsage(t *t
 		RelayFormat:     types.RelayFormatClaude,
 		OriginModelName: "gpt-4o",
 		PriceData: hosttypes.PriceData{
-			ModelRatio:      1,
-			CompletionRatio: 2,
-			GroupRatioInfo:  hosttypes.GroupRatioInfo{GroupRatio: 1},
+			GroupRatioInfo: hosttypes.GroupRatioInfo{GroupRatio: 1},
 		},
 		StartTime: time.Now(),
 	}
@@ -569,7 +502,6 @@ func TestCalculateTextQuotaSummaryUsesOpenAIBillingUsageBeforeTopLevelUsage(t *t
 	require.Equal(t, 80, summary.PromptTokens)
 	require.Equal(t, 9, summary.CompletionTokens)
 	require.Equal(t, 89, summary.TotalTokens)
-	require.Equal(t, 98, summary.Quota)
 }
 
 func TestCalculateTextQuotaSummaryUsesOpenAIResponsesInputTokenDetails(t *testing.T) {
@@ -579,10 +511,7 @@ func TestCalculateTextQuotaSummaryUsesOpenAIResponsesInputTokenDetails(t *testin
 		RelayFormat:     types.RelayFormatOpenAI,
 		OriginModelName: "gpt-4o",
 		PriceData: hosttypes.PriceData{
-			ModelRatio:      1,
-			CompletionRatio: 2,
-			CacheRatio:      0.25,
-			GroupRatioInfo:  hosttypes.GroupRatioInfo{GroupRatio: 1},
+			GroupRatioInfo: hosttypes.GroupRatioInfo{GroupRatio: 1},
 		},
 		StartTime: time.Now(),
 	}
@@ -611,8 +540,6 @@ func TestCalculateTextQuotaSummaryUsesOpenAIResponsesInputTokenDetails(t *testin
 
 	summary := calculateTextQuotaSummary(ctx, relayInfo, effectiveUsage)
 	require.Equal(t, 40, summary.CacheTokens)
-	// 60 uncached input + 40*0.25 cached input + 10*2 output = 90.
-	require.Equal(t, 90, summary.Quota)
 }
 
 func TestUsageFromOpenAIBillingUsageNormalizesCacheDetailsWithoutOverwritingCanonicalValues(t *testing.T) {
@@ -667,11 +594,7 @@ func TestCalculateTextQuotaSummaryNormalizesOpenAIResponsesBillingUsageDetails(t
 		RelayFormat:     types.RelayFormatClaude,
 		OriginModelName: "gpt-5.6-sol",
 		PriceData: hosttypes.PriceData{
-			ModelRatio:         1,
-			CompletionRatio:    2,
-			CacheRatio:         0.5,
-			CacheCreationRatio: 2,
-			GroupRatioInfo:     hosttypes.GroupRatioInfo{GroupRatio: 1},
+			GroupRatioInfo: hosttypes.GroupRatioInfo{GroupRatio: 1},
 		},
 		StartTime: time.Now(),
 	}
@@ -701,8 +624,6 @@ func TestCalculateTextQuotaSummaryNormalizesOpenAIResponsesBillingUsageDetails(t
 	require.Equal(t, 10, summary.CompletionTokens)
 	require.Equal(t, 80, summary.CacheTokens)
 	require.Equal(t, 10, summary.CacheCreationTokens)
-	// (100-80-10) + 80*0.5 + 10*2 + 10*2 = 90
-	require.Equal(t, 90, summary.Quota)
 }
 
 func TestUsageBillingPathForLog(t *testing.T) {
@@ -774,41 +695,6 @@ func TestCacheWriteTokensTotal(t *testing.T) {
 	})
 }
 
-func TestCalculateTextQuotaSummaryHandlesLegacyClaudeDerivedOpenAIUsage(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	w := httptest.NewRecorder()
-	ctx, _ := gin.CreateTestContext(w)
-
-	relayInfo := &relaycommon.RelayInfo{
-		RelayFormat:     types.RelayFormatOpenAI,
-		OriginModelName: "claude-3-7-sonnet",
-		PriceData: hosttypes.PriceData{
-			ModelRatio:           1,
-			CompletionRatio:      5,
-			CacheRatio:           0.1,
-			CacheCreationRatio:   1.25,
-			CacheCreation5mRatio: 1.25,
-			CacheCreation1hRatio: 2,
-			GroupRatioInfo:       hosttypes.GroupRatioInfo{GroupRatio: 1},
-		},
-		StartTime: time.Now(),
-	}
-
-	usage := &dto.Usage{
-		PromptTokens:     62,
-		CompletionTokens: 95,
-		PromptTokensDetails: dto.InputTokenDetails{
-			CachedTokens: 3544,
-		},
-		ClaudeCacheCreation5mTokens: 586,
-	}
-
-	summary := calculateTextQuotaSummary(ctx, relayInfo, usage)
-
-	// 62 + 3544*0.1 + 586*1.25 + 95*5 = 1624.9 => 1624
-	require.Equal(t, 1624, summary.Quota)
-}
-
 func TestCalculateTextQuotaSummaryBillsOpenAICacheWriteTokens(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	w := httptest.NewRecorder()
@@ -818,11 +704,7 @@ func TestCalculateTextQuotaSummaryBillsOpenAICacheWriteTokens(t *testing.T) {
 		RelayFormat:     types.RelayFormatOpenAI,
 		OriginModelName: "gpt-5.1",
 		PriceData: hosttypes.PriceData{
-			ModelRatio:         1,
-			CompletionRatio:    2,
-			CacheRatio:         0.1,
-			CacheCreationRatio: 1.25,
-			GroupRatioInfo:     hosttypes.GroupRatioInfo{GroupRatio: 1},
+			GroupRatioInfo: hosttypes.GroupRatioInfo{GroupRatio: 1},
 		},
 		StartTime: time.Now(),
 	}
@@ -839,8 +721,6 @@ func TestCalculateTextQuotaSummaryBillsOpenAICacheWriteTokens(t *testing.T) {
 		summary := calculateTextQuotaSummary(ctx, relayInfo, usage)
 
 		require.Equal(t, 1470, summary.CacheCreationTokens)
-		// (1473-0-1470) + 1470*1.25 + 19*2 = 3 + 1837.5 + 38 = 1878.5 => 1879
-		require.Equal(t, 1879, summary.Quota)
 	})
 
 	t.Run("uncached remainder clamps to zero", func(t *testing.T) {
@@ -860,8 +740,6 @@ func TestCalculateTextQuotaSummaryBillsOpenAICacheWriteTokens(t *testing.T) {
 
 		require.Equal(t, 3619, summary.PromptTokens)
 		require.Equal(t, 3616, summary.CacheCreationTokens)
-		// max(3619-2921-3616, 0) + 2921*0.1 + 3616*1.25 + 36*2 = 4884.1 => 4884
-		require.Equal(t, 4884, summary.Quota)
 	})
 }
 
@@ -874,11 +752,7 @@ func TestCalculateTextQuotaSummaryBillsCacheCreationInputTokens(t *testing.T) {
 		RelayFormat:     types.RelayFormatOpenAI,
 		OriginModelName: "cache-creation-input",
 		PriceData: hosttypes.PriceData{
-			ModelRatio:         1,
-			CompletionRatio:    1,
-			CacheRatio:         0.1,
-			CacheCreationRatio: 1.25,
-			GroupRatioInfo:     hosttypes.GroupRatioInfo{GroupRatio: 1},
+			GroupRatioInfo: hosttypes.GroupRatioInfo{GroupRatio: 1},
 		},
 		StartTime: time.Now(),
 	}
@@ -893,8 +767,6 @@ func TestCalculateTextQuotaSummaryBillsCacheCreationInputTokens(t *testing.T) {
 		assert.Equal(t, 300, summary.CacheCreationTokens)
 		assert.Zero(t, summary.CacheCreationTokens5m)
 		assert.Zero(t, summary.CacheCreationTokens1h)
-		// (1510-1200-300) + 1200*0.1 + 300*1.25 + 20 = 525
-		assert.Equal(t, 525, summary.Quota)
 	})
 
 	t.Run("missing creation field stays in prompt price", func(t *testing.T) {
@@ -903,8 +775,6 @@ func TestCalculateTextQuotaSummaryBillsCacheCreationInputTokens(t *testing.T) {
 		summary := calculateTextQuotaSummary(ctx, relayInfo, &usage)
 
 		assert.Zero(t, summary.CacheCreationTokens)
-		// (1510-1200) + 1200*0.1 + 20 = 450
-		assert.Equal(t, 450, summary.Quota)
 	})
 
 	t.Run("cache write and creation scalar take the larger count", func(t *testing.T) {
@@ -915,12 +785,11 @@ func TestCalculateTextQuotaSummaryBillsCacheCreationInputTokens(t *testing.T) {
 		assert.Equal(t, 300, summary.CacheCreationTokens)
 		assert.Zero(t, summary.CacheCreationTokens5m)
 		assert.Zero(t, summary.CacheCreationTokens1h)
-		assert.Equal(t, 525, summary.Quota)
 	})
 }
 
 // OpenAI 12h cache writes bill at twice the write price and keep their own
-// count in the consume log, with ratio and expression pricing alike.
+// count in the consume log.
 func TestPostTextConsumeQuotaBillsOpenAI12hCacheWrites(t *testing.T) {
 	truncate(t)
 	const userID, channelID = 63, 63
@@ -933,46 +802,30 @@ func TestPostTextConsumeQuotaBillsOpenAI12hCacheWrites(t *testing.T) {
 		CachedTokens: 4000, CacheWriteTokens: 7000,
 		CacheWriteTokensDetails: &dto.CacheWriteTokenDetails{TTL30mTokens: 3000, TTL12hTokens: 4000},
 	}}
-	for _, tc := range []struct {
-		name     string
-		price    hosttypes.PriceData
-		expr     string
-		ratio12h float64
-	}{
-		{"ratio", hosttypes.PriceData{ModelRatio: 5, CompletionRatio: 5, CacheRatio: 0.1, CacheCreationRatio: 1.25, CacheCreation12hRatio: 2.5}, "", 2.5},
-		{"expression without cc12h", hosttypes.PriceData{}, `tier("standard", p * 10 + c * 50 + cr * 1 + cc * 12.5)`, 0},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
-			ctx.Request = httptest.NewRequest("POST", "/v1/responses", nil)
-			tc.price.GroupRatioInfo = hosttypes.GroupRatioInfo{GroupRatio: 1}
-			info := &relaycommon.RelayInfo{
-				UserId:          userID,
-				OriginModelName: "gpt-6-astra",
-				UsingGroup:      "default",
-				StartTime:       time.Now(),
-				RelayFormat:     types.RelayFormatOpenAIResponses,
-				ChannelMeta:     &relaycommon.ChannelMeta{ChannelId: channelID},
-				PriceData:       tc.price,
-			}
-			if tc.expr != "" {
-				info.TieredBillingSnapshot = makeSnapshot(tc.expr, 1, 0, 0)
-			}
-
-			PostTextConsumeQuota(ctx, info, usage, nil)
-
-			log := getLastLog(t)
-			require.NotNil(t, log)
-			// 1000 input + 4000 cached + 3000 30m + 4000 12h writes = $0.1515.
-			assert.Equal(t, 75750, log.Quota)
-			var other map[string]any
-			require.NoError(t, common.UnmarshalJsonStr(log.Other, &other))
-			assert.Equal(t, float64(7000), other["cache_creation_tokens"])
-			assert.Equal(t, float64(7000), other["cache_write_tokens"])
-			assert.Equal(t, float64(4000), other["cache_creation_tokens_12h"])
-			assert.Equal(t, tc.ratio12h, other["cache_creation_ratio_12h"])
-		})
+	ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+	ctx.Request = httptest.NewRequest("POST", "/v1/responses", nil)
+	info := &relaycommon.RelayInfo{
+		UserId:                userID,
+		OriginModelName:       "gpt-6-astra",
+		UsingGroup:            "default",
+		StartTime:             time.Now(),
+		RelayFormat:           types.RelayFormatOpenAIResponses,
+		ChannelMeta:           &relaycommon.ChannelMeta{ChannelId: channelID},
+		PriceData:             hosttypes.PriceData{GroupRatioInfo: hosttypes.GroupRatioInfo{GroupRatio: 1}},
+		TieredBillingSnapshot: makeSnapshot(`tier("standard", p * 10 + c * 50 + cr * 1 + cc * 12.5)`, 1, 0, 0),
 	}
+
+	PostTextConsumeQuota(ctx, info, usage, nil)
+
+	log := getLastLog(t)
+	require.NotNil(t, log)
+	// 1000 input + 4000 cached + 3000 30m + 4000 12h writes = $0.1515.
+	assert.Equal(t, 75750, log.Quota)
+	var other map[string]any
+	require.NoError(t, common.UnmarshalJsonStr(log.Other, &other))
+	assert.Equal(t, float64(7000), other["cache_creation_tokens"])
+	assert.Equal(t, float64(7000), other["cache_write_tokens"])
+	assert.Equal(t, float64(4000), other["cache_creation_tokens_12h"])
 }
 
 func TestCalculateTextQuotaSummarySeparatesOpenRouterCacheReadFromPromptBilling(t *testing.T) {
@@ -986,11 +839,7 @@ func TestCalculateTextQuotaSummarySeparatesOpenRouterCacheReadFromPromptBilling(
 			ChannelType: constant.ChannelTypeOpenRouter,
 		},
 		PriceData: hosttypes.PriceData{
-			ModelRatio:         1,
-			CompletionRatio:    1,
-			CacheRatio:         0.1,
-			CacheCreationRatio: 1.25,
-			GroupRatioInfo:     hosttypes.GroupRatioInfo{GroupRatio: 1},
+			GroupRatioInfo: hosttypes.GroupRatioInfo{GroupRatio: 1},
 		},
 		StartTime: time.Now(),
 	}
@@ -1005,11 +854,8 @@ func TestCalculateTextQuotaSummarySeparatesOpenRouterCacheReadFromPromptBilling(
 
 	summary := calculateTextQuotaSummary(ctx, relayInfo, usage)
 
-	// OpenRouter OpenAI-format display keeps prompt_tokens as total input,
-	// but billing still separates normal input from cache read tokens.
-	// quota = (2604 - 2432) + 2432*0.1 + 383 = 798.2 => 798
+	// OpenRouter OpenAI-format usage keeps prompt_tokens as total input.
 	require.Equal(t, 2604, summary.PromptTokens)
-	require.Equal(t, 798, summary.Quota)
 }
 
 func TestCalculateTextQuotaSummarySeparatesOpenRouterCacheCreationFromPromptBilling(t *testing.T) {
@@ -1023,10 +869,7 @@ func TestCalculateTextQuotaSummarySeparatesOpenRouterCacheCreationFromPromptBill
 			ChannelType: constant.ChannelTypeOpenRouter,
 		},
 		PriceData: hosttypes.PriceData{
-			ModelRatio:         1,
-			CompletionRatio:    1,
-			CacheCreationRatio: 1.25,
-			GroupRatioInfo:     hosttypes.GroupRatioInfo{GroupRatio: 1},
+			GroupRatioInfo: hosttypes.GroupRatioInfo{GroupRatio: 1},
 		},
 		StartTime: time.Now(),
 	}
@@ -1041,10 +884,8 @@ func TestCalculateTextQuotaSummarySeparatesOpenRouterCacheCreationFromPromptBill
 
 	summary := calculateTextQuotaSummary(ctx, relayInfo, usage)
 
-	// prompt_tokens is still logged as total input, but cache creation is billed separately.
-	// quota = (2604 - 100) + 100*1.25 + 383 = 3012
+	// prompt_tokens is still logged as total input.
 	require.Equal(t, 2604, summary.PromptTokens)
-	require.Equal(t, 3012, summary.Quota)
 }
 
 func TestCalculateTextQuotaSummaryKeepsPrePRClaudeOpenRouterBilling(t *testing.T) {
@@ -1059,11 +900,7 @@ func TestCalculateTextQuotaSummaryKeepsPrePRClaudeOpenRouterBilling(t *testing.T
 			ChannelType: constant.ChannelTypeOpenRouter,
 		},
 		PriceData: hosttypes.PriceData{
-			ModelRatio:         1,
-			CompletionRatio:    1,
-			CacheRatio:         0.1,
-			CacheCreationRatio: 1.25,
-			GroupRatioInfo:     hosttypes.GroupRatioInfo{GroupRatio: 1},
+			GroupRatioInfo: hosttypes.GroupRatioInfo{GroupRatio: 1},
 		},
 		StartTime: time.Now(),
 	}
@@ -1078,12 +915,9 @@ func TestCalculateTextQuotaSummaryKeepsPrePRClaudeOpenRouterBilling(t *testing.T
 
 	summary := calculateTextQuotaSummary(ctx, relayInfo, usage)
 
-	// Pre-PR PostClaudeConsumeQuota behavior for OpenRouter:
-	// prompt = 2604 - 2432 = 172
-	// quota = 172 + 2432*0.1 + 383 = 798.2 => 798
+	// OpenRouter Claude usage reports input including cache reads: 2604 - 2432.
 	require.True(t, summary.IsClaudeUsageSemantic)
 	require.Equal(t, 172, summary.PromptTokens)
-	require.Equal(t, 798, summary.Quota)
 }
 
 func TestComposeTieredTextQuotaKeepsToolCallSurcharges(t *testing.T) {
@@ -1100,9 +934,7 @@ func TestComposeTieredTextQuotaKeepsToolCallSurcharges(t *testing.T) {
 	relayInfo := &relaycommon.RelayInfo{
 		OriginModelName: "o1",
 		PriceData: hosttypes.PriceData{
-			ModelRatio:      1,
-			CompletionRatio: 1,
-			GroupRatioInfo:  hosttypes.GroupRatioInfo{GroupRatio: 1},
+			GroupRatioInfo: hosttypes.GroupRatioInfo{GroupRatio: 1},
 		},
 		ResponsesUsageInfo: &relaycommon.ResponsesUsageInfo{
 			BuiltInTools: map[string]*relaycommon.BuildInToolInfo{
@@ -1149,9 +981,7 @@ func TestComposeTieredTextQuotaFallbackKeepsToolCallSurcharges(t *testing.T) {
 	relayInfo := &relaycommon.RelayInfo{
 		OriginModelName: "claude-3-7-sonnet",
 		PriceData: hosttypes.PriceData{
-			ModelRatio:      1,
-			CompletionRatio: 1,
-			GroupRatioInfo:  hosttypes.GroupRatioInfo{GroupRatio: 1.25},
+			GroupRatioInfo: hosttypes.GroupRatioInfo{GroupRatio: 1.25},
 		},
 		ResponsesUsageInfo: &relaycommon.ResponsesUsageInfo{
 			BuiltInTools: map[string]*relaycommon.BuildInToolInfo{
@@ -1187,9 +1017,7 @@ func TestComposeTieredTextQuotaErrorFallbackUsesPreConsumedQuota(t *testing.T) {
 	relayInfo := &relaycommon.RelayInfo{
 		OriginModelName: "claude-3-7-sonnet",
 		PriceData: hosttypes.PriceData{
-			ModelRatio:      1,
-			CompletionRatio: 1,
-			GroupRatioInfo:  hosttypes.GroupRatioInfo{GroupRatio: 1.25},
+			GroupRatioInfo: hosttypes.GroupRatioInfo{GroupRatio: 1.25},
 		},
 		ResponsesUsageInfo: &relaycommon.ResponsesUsageInfo{
 			BuiltInTools: map[string]*relaycommon.BuildInToolInfo{
@@ -1269,34 +1097,6 @@ func TestTryTieredSettleNoClampInRange(t *testing.T) {
 	require.True(t, ok)
 	require.NotNil(t, result)
 	require.Nil(t, relayInfo.QuotaClamp, "in-range settlement must not record a clamp")
-}
-
-func TestCalculateTextQuotaSummaryFixedPriceAppliesImageCountOnceAndAllowsOverride(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
-	priceData := hosttypes.PriceData{
-		ModelPrice: 0.12,
-		UsePrice:   true,
-		GroupRatioInfo: hosttypes.GroupRatioInfo{
-			GroupRatio: 1,
-		},
-	}
-	priceData.AddOtherRatio("n", 3)
-	relayInfo := &relaycommon.RelayInfo{
-		OriginModelName: "dall-e-3",
-		PriceData:       priceData,
-		StartTime:       time.Now(),
-	}
-	usage := &dto.Usage{PromptTokens: 1, TotalTokens: 1}
-
-	summary := calculateTextQuotaSummary(ctx, relayInfo, usage)
-	require.Equal(t, 180000, summary.Quota)
-
-	// An adaptor-reported actual count replaces the requested count rather
-	// than multiplying it a second time.
-	relayInfo.PriceData.AddOtherRatio("n", 2)
-	summary = calculateTextQuotaSummary(ctx, relayInfo, usage)
-	require.Equal(t, 120000, summary.Quota)
 }
 
 func TestCalculateTextToolCallSurchargeGeneralizedBuiltInTools(t *testing.T) {
@@ -1457,61 +1257,29 @@ func TestCalculateTextQuotaSummaryZeroTokensStillBillsToolSurcharge(t *testing.T
 func TestClaudeCacheOnlyUsageRemainsBillable(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	for _, tc := range []struct {
-		name      string
-		usage     dto.ClaudeUsage
-		wantQuota int
+		name     string
+		usage    dto.ClaudeUsage
+		billable bool
 	}{
-		{name: "one-hour cache write", usage: dto.ClaudeUsage{CacheCreationInputTokens: 20000, CacheCreation: &dto.ClaudeCacheCreationUsage{Ephemeral1hInputTokens: 20000}}, wantQuota: 100000},
-		{name: "five-minute cache write", usage: dto.ClaudeUsage{CacheCreationInputTokens: 100, CacheCreation: &dto.ClaudeCacheCreationUsage{Ephemeral5mInputTokens: 100}}, wantQuota: 313},
-		{name: "cache read", usage: dto.ClaudeUsage{CacheReadInputTokens: 100}, wantQuota: 25},
-		{name: "no usage", usage: dto.ClaudeUsage{}, wantQuota: 0},
+		{name: "one-hour cache write", usage: dto.ClaudeUsage{CacheCreationInputTokens: 20000, CacheCreation: &dto.ClaudeCacheCreationUsage{Ephemeral1hInputTokens: 20000}}, billable: true},
+		{name: "five-minute cache write", usage: dto.ClaudeUsage{CacheCreationInputTokens: 100, CacheCreation: &dto.ClaudeCacheCreationUsage{Ephemeral5mInputTokens: 100}}, billable: true},
+		{name: "cache read", usage: dto.ClaudeUsage{CacheReadInputTokens: 100}, billable: true},
+		{name: "no usage", usage: dto.ClaudeUsage{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
 			info := &relaycommon.RelayInfo{
 				RelayFormat:     types.RelayFormatClaude,
 				OriginModelName: "claude-opus-4-8",
-				PriceData: hosttypes.PriceData{
-					ModelRatio: 2.5, CompletionRatio: 5, CacheRatio: 0.1,
-					CacheCreationRatio: 1.25, CacheCreation5mRatio: 1.25, CacheCreation1hRatio: 2,
-					GroupRatioInfo: hosttypes.GroupRatioInfo{GroupRatio: 1},
-				},
+				PriceData:       hosttypes.PriceData{GroupRatioInfo: hosttypes.GroupRatioInfo{GroupRatio: 1}},
 			}
 			usage := &dto.Usage{UsageSemantic: dto.BillingUsageSemanticAnthropic, BillingUsage: dto.NewClaudeMessagesBillingUsage(&tc.usage)}
 			summary := calculateTextQuotaSummary(ctx, info, effectiveBillingUsage(usage))
 			assert.Zero(t, summary.PromptTokens)
 			assert.Zero(t, summary.CompletionTokens)
-			assert.Equal(t, tc.wantQuota, summary.Quota)
-			assert.Equal(t, tc.wantQuota > 0, summary.hasBillableUsage())
-			t.Logf("input=%d output=%d quota=%d", summary.PromptTokens, summary.CompletionTokens, summary.Quota)
+			assert.Equal(t, tc.billable, summary.hasBillableUsage())
 		})
 	}
-}
-
-func TestCalculateTextQuotaSummaryDoesNotApplyRequestMultipliersToToolSurcharge(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
-
-	relayInfo := &relaycommon.RelayInfo{
-		OriginModelName: "o1",
-		PriceData: hosttypes.PriceData{
-			ModelRatio:      1,
-			CompletionRatio: 1,
-			GroupRatioInfo:  hosttypes.GroupRatioInfo{GroupRatio: 1},
-		},
-		ResponsesUsageInfo: &relaycommon.ResponsesUsageInfo{
-			BuiltInTools: map[string]*relaycommon.BuildInToolInfo{
-				dto.BuildInToolWebSearchPreview: {CallCount: 1},
-			},
-		},
-	}
-	relayInfo.PriceData.AddOtherRatio("n", 3)
-
-	summary := calculateTextQuotaSummary(ctx, relayInfo, &dto.Usage{})
-
-	expected := decimal.NewFromFloat(10.0 / 1000).Mul(decimal.NewFromFloat(common.QuotaPerUnit))
-	assert.True(t, expected.Equal(summary.ToolCallSurchargeQuota))
-	assert.Equal(t, common.QuotaFromDecimal(expected), summary.Quota)
 }
 
 func TestCalculateTextToolCallSurchargeGeminiGoogleSearch(t *testing.T) {
@@ -1638,8 +1406,6 @@ func TestCalculateTextQuotaSummaryImageGenerationUsesStructuredSurcharge(t *test
 		},
 	}
 	relayInfo.PriceData.GroupRatioInfo.GroupRatio = 1
-	relayInfo.PriceData.ModelRatio = 1
-	relayInfo.PriceData.CompletionRatio = 1
 
 	usage := &dto.Usage{PromptTokens: 10, CompletionTokens: 5, TotalTokens: 15}
 	summary := calculateTextQuotaSummary(ctx, relayInfo, usage)
@@ -1691,7 +1457,7 @@ func TestPostTextConsumeQuotaLogsMissingUsageAsStructuredContent(t *testing.T) {
 		UsingGroup:      "default",
 		StartTime:       time.Now(),
 		ChannelMeta:     &relaycommon.ChannelMeta{ChannelId: channelID},
-		PriceData:       hosttypes.PriceData{ModelRatio: 1, CompletionRatio: 1, GroupRatioInfo: hosttypes.GroupRatioInfo{GroupRatio: 1}},
+		PriceData:       hosttypes.PriceData{GroupRatioInfo: hosttypes.GroupRatioInfo{GroupRatio: 1}},
 	}
 
 	PostTextConsumeQuota(ctx, info, &dto.Usage{}, nil)

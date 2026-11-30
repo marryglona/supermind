@@ -24,18 +24,13 @@ import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { combineBillingExpr } from '@/features/pricing/lib/billing-expr'
 
-import type { PricingSyncValues } from '../types'
 import {
   getPriceChangeKind,
-  hasPricingValue,
   type ModelPricingSnapshot,
   type ModelRow,
   type PriceChangeKind,
 } from './model-pricing-snapshots'
-import {
-  getSyncExpressionPricing,
-  getSyncPriceLines,
-} from './upstream-ratio-sync-helpers'
+import { getSyncExpressionPricing } from './upstream-ratio-sync-helpers'
 
 type Translate = (key: string) => string
 
@@ -56,17 +51,6 @@ export function PriceChangeBadge(props: { kind: PriceChangeKind }) {
     />
   )
 }
-
-const SYNC_FIELDS = [
-  ['price', 'model_price'],
-  ['ratio', 'model_ratio'],
-  ['completionRatio', 'completion_ratio'],
-  ['cacheRatio', 'cache_ratio'],
-  ['createCacheRatio', 'create_cache_ratio'],
-  ['imageRatio', 'image_ratio'],
-  ['audioRatio', 'audio_ratio'],
-  ['audioCompletionRatio', 'audio_completion_ratio'],
-] as const
 
 type PriceLine = { label: string; value: string }
 type PriceGroup = { key: string; title?: string; lines: PriceLine[] }
@@ -115,7 +99,7 @@ function getPriceGroups(
 ): PriceGroup[] {
   if (!snapshot) return []
   const groups: PriceGroup[] = []
-  if (snapshot.billingMode === 'tiered_expr' && snapshot.billingExpr) {
+  if (snapshot.billingExpr) {
     groups.push(
       ...getExpressionGroups(
         combineBillingExpr(
@@ -125,13 +109,6 @@ function getPriceGroups(
         t
       )
     )
-  } else {
-    const values: PricingSyncValues = {}
-    for (const [from, to] of SYNC_FIELDS) {
-      if (hasPricingValue(snapshot[from])) values[to] = Number(snapshot[from])
-    }
-    const lines = getSyncPriceLines(values, t)
-    if (lines.length > 0) groups.push({ key: '', lines })
   }
   const providers = Object.entries(snapshot.pluginBillingExpr ?? {}).sort(
     ([a], [b]) => a.localeCompare(b)

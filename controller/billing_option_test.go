@@ -326,7 +326,7 @@ func TestPreConsumePolicyDatabaseMatrix(t *testing.T) {
 					ctx.Set("token_quota", tc.token)
 					info := &relaycommon.RelayInfo{UserId: user.Id, TokenId: token.Id, TokenKey: token.Key, TokenUnlimited: tc.unlimited, ForcePreConsume: tc.force, OriginModelName: "policy-model", UserGroup: "default", UsingGroup: "default", BillingRequestInput: &billingexpr.RequestInput{}}
 					info.UserSetting.BillingPreference = "wallet_only"
-					price, err := helper.ModelPriceHelper(ctx, info, 1000, &types.TokenCountMeta{MaxTokens: 10000})
+					price, err := helper.ModelPriceHelper(ctx, info, 1000)
 					require.NoError(t, err)
 					require.Nil(t, service.PreConsumeBilling(ctx, price.QuotaToPreConsume, info))
 					assert.Equal(t, tc.wantHeld, info.FinalPreConsumedQuota)
@@ -365,7 +365,7 @@ func TestPreConsumeMultiplierRejectsInvalidRuntimeAndOverflow(t *testing.T) {
 		ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
 		ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
 		info := &relaycommon.RelayInfo{OriginModelName: "policy-overflow", UserGroup: "default", UsingGroup: "default", BillingRequestInput: &billingexpr.RequestInput{}}
-		_, err := helper.ModelPriceHelper(ctx, info, 1000, &types.TokenCountMeta{})
+		_, err := helper.ModelPriceHelper(ctx, info, 1000)
 		require.Error(t, err)
 		assert.Nil(t, info.Billing)
 	}

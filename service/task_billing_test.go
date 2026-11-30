@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -17,11 +16,9 @@ import (
 	"github.com/SuperMind/supermind/pkg/billingexpr"
 	"github.com/SuperMind/supermind/pkg/jsplugin"
 	relaycommon "github.com/SuperMind/supermind/relay/common"
-	"github.com/SuperMind/supermind/setting/ratio_setting"
 	"github.com/SuperMind/supermind/types"
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
-	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -160,90 +157,11 @@ func makeTask(userId, channelId, quota, tokenId int, billingSource string, subsc
 			SubscriptionId: subscriptionId,
 			TokenId:        tokenId,
 			BillingContext: &model.TaskBillingContext{
-				ModelPrice:      0.02,
 				GroupRatio:      1.0,
 				OriginModelName: "test-model",
 			},
 		},
 	}
-}
-
-func TestPriceDataOtherRatiosFilterAndSnapshot(t *testing.T) {
-	priceData := types.PriceData{}
-
-	priceData.AddOtherRatio("zero", 0)
-	priceData.AddOtherRatio("negative", -0.5)
-	priceData.AddOtherRatio("nan", math.NaN())
-	priceData.AddOtherRatio("inf", math.Inf(1))
-	priceData.AddOtherRatio("one", 1)
-	priceData.AddOtherRatio("positive", 2.5)
-
-	ratios := priceData.OtherRatios()
-	require.Len(t, ratios, 2)
-	assert.Equal(t, 1.0, ratios["one"])
-	assert.Equal(t, 2.5, ratios["positive"])
-	assert.True(t, priceData.HasOtherRatio("one"))
-	assert.False(t, priceData.HasOtherRatio("zero"))
-
-	ratios["positive"] = 99
-	ratios["new"] = 3
-	nextSnapshot := priceData.OtherRatios()
-	assert.Equal(t, 2.5, nextSnapshot["positive"])
-	assert.NotContains(t, nextSnapshot, "new")
-}
-
-func TestPriceDataReplaceAndApplyOtherRatios(t *testing.T) {
-	priceData := types.PriceData{}
-
-	replaced := priceData.ReplaceOtherRatios(map[string]float64{
-		"zero":     0,
-		"negative": -3,
-		"nan":      math.NaN(),
-		"inf":      math.Inf(1),
-		"one":      1,
-		"duration": 2,
-		"size":     1.5,
-	})
-
-	require.True(t, replaced)
-	assert.Equal(t, 3.0, priceData.OtherRatioMultiplier())
-	assert.Equal(t, 30.0, priceData.ApplyOtherRatiosToFloat(10))
-	assert.Equal(t, 10.0, priceData.RemoveOtherRatiosFromFloat(30))
-	assert.True(t, decimal.NewFromInt(30).Equal(priceData.ApplyOtherRatiosToDecimal(decimal.NewFromInt(10))))
-
-	replaced = priceData.ReplaceOtherRatios(map[string]float64{
-		"zero": 0,
-		"nan":  math.NaN(),
-	})
-
-	require.False(t, replaced)
-	assert.Nil(t, priceData.OtherRatios())
-	assert.Equal(t, 1.0, priceData.OtherRatioMultiplier())
-}
-
-func TestTaskBillingOtherFiltersHistoricalOtherRatios(t *testing.T) {
-	task := makeTask(1, 1, 100, 0, BillingSourceWallet, 0)
-	task.PrivateData.BillingContext.OtherRatios = map[string]float64{
-		"seconds":  2,
-		"identity": 1,
-		"zero":     0,
-		"negative": -1,
-		"nan":      math.NaN(),
-		"inf":      math.Inf(1),
-	}
-
-	other := taskBillingOther(task).Snapshot()
-
-	assert.Equal(t, 2.0, other["seconds"])
-	assert.Equal(t, 1.0, other["identity"])
-	assert.NotContains(t, other, "zero")
-	assert.NotContains(t, other, "negative")
-	assert.NotContains(t, other, "nan")
-	assert.NotContains(t, other, "inf")
-	assert.NotContains(t, other, "billing_mode")
-	assert.NotContains(t, other, "expr_b64")
-	assert.NotContains(t, other, "matched_tier")
-	assert.NotContains(t, other, "usage_facts")
 }
 
 func TestTaskBillingOtherIncludesTieredSnapshotAndKeepsUsageFactsNested(t *testing.T) {
@@ -318,7 +236,6 @@ func TestLogTaskConsumptionIncludesTieredSnapshotUsageFacts(t *testing.T) {
 		ChannelMeta:     &relaycommon.ChannelMeta{ChannelId: channelID},
 		TaskRelayInfo:   &relaycommon.TaskRelayInfo{Action: "GENERATE"},
 		PriceData: types.PriceData{
-			ModelPrice:     0.02,
 			Quota:          100,
 			GroupRatioInfo: types.GroupRatioInfo{GroupRatio: 1},
 		},
@@ -350,48 +267,6 @@ func TestLogTaskConsumptionIncludesTieredSnapshotUsageFacts(t *testing.T) {
 	assert.Contains(t, log.Content, "seconds: 5")
 }
 
-func TestLogTaskConsumptionWithoutSnapshotKeepsRatioMode(t *testing.T) {
-	truncate(t)
-	const userID, channelID = 41, 41
-	seedUser(t, userID, 10_000)
-	seedChannel(t, channelID)
-
-	priceData := types.PriceData{
-		ModelPrice:     0.02,
-		Quota:          100,
-		GroupRatioInfo: types.GroupRatioInfo{GroupRatio: 1},
-	}
-	priceData.AddOtherRatio("size", 2)
-	task := makeTask(userID, channelID, 100, 0, BillingSourceWallet, 0)
-	info := &relaycommon.RelayInfo{
-		UserId:          userID,
-		TokenId:         0,
-		OriginModelName: "test-model",
-		UsingGroup:      "default",
-		ChannelMeta:     &relaycommon.ChannelMeta{ChannelId: channelID},
-		TaskRelayInfo:   &relaycommon.TaskRelayInfo{Action: "GENERATE"},
-		PriceData:       priceData,
-	}
-
-	log := callLogTaskConsumption(t, info, task)
-
-	var other map[string]any
-	require.NoError(t, common.UnmarshalJsonStr(log.Other, &other))
-	assert.Equal(t, true, other["is_task"])
-	assert.Equal(t, "/v1/videos", other["request_path"])
-	assert.NotContains(t, other, "billing_mode")
-	assert.NotContains(t, other, "expr_b64")
-	assert.NotContains(t, other, "matched_tier")
-	assert.NotContains(t, other, "usage_facts")
-	assert.Equal(t, "Action GENERATE, Billing parameters: size: 2.00", log.Content)
-	// The web console renders content_parts in the viewer's language; content
-	// keeps the English text.
-	assert.Equal(t, []any{
-		map[string]any{"key": "Action {{action}}", "params": map[string]any{"action": "GENERATE"}},
-		map[string]any{"key": "Billing parameters: {{params}}", "params": map[string]any{"params": "size: 2.00"}},
-	}, other["content_parts"])
-}
-
 // Task logs distinguish jobs the client polls from requests whose HTTP call
 // returned the deliverable itself, and flag results the gateway did not keep.
 func TestLogTaskConsumptionMarksInlineResultsAndDiscardedArtifacts(t *testing.T) {
@@ -419,7 +294,7 @@ func TestLogTaskConsumptionMarksInlineResultsAndDiscardedArtifacts(t *testing.T)
 				UserId: userID, OriginModelName: "qwen-image-plus", UsingGroup: "default",
 				ChannelMeta:   &relaycommon.ChannelMeta{ChannelId: channelID},
 				TaskRelayInfo: &relaycommon.TaskRelayInfo{Action: "text_to_image"},
-				PriceData:     types.PriceData{ModelPrice: 0.03, Quota: 100, GroupRatioInfo: types.GroupRatioInfo{GroupRatio: 1}},
+				PriceData:     types.PriceData{Quota: 100, GroupRatioInfo: types.GroupRatioInfo{GroupRatio: 1}},
 			}
 			gin.SetMode(gin.TestMode)
 			ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
@@ -489,28 +364,6 @@ func TestTaskBillingOtherSeparatesPluginAndRootDiagnostics(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, uint64(42), runtimeInfo["generation"])
 	assert.NotContains(t, runtimeInfo, "author")
-}
-
-func TestTaskBillingContextPriceDataFiltersMultiplier(t *testing.T) {
-	priceData := taskBillingContextPriceData(&model.TaskBillingContext{
-		OtherRatios: map[string]float64{
-			"seconds":  2,
-			"size":     3,
-			"identity": 1,
-			"zero":     0,
-			"negative": -1,
-			"nan":      math.NaN(),
-			"inf":      math.Inf(1),
-		},
-	})
-
-	require.NotNil(t, priceData)
-	assert.Equal(t, 6.0, priceData.OtherRatioMultiplier())
-	assert.Equal(t, map[string]float64{
-		"seconds":  2,
-		"size":     3,
-		"identity": 1,
-	}, priceData.OtherRatios())
 }
 
 // ---------------------------------------------------------------------------
@@ -1400,117 +1253,6 @@ func TestNonTerminalUpdate_NoBilling(t *testing.T) {
 	assert.Equal(t, "50%", reloaded.Progress)
 }
 
-// ===========================================================================
-// Mock adaptor for settleTaskBillingOnComplete tests
-// ===========================================================================
-
-type mockAdaptor struct {
-	adjustReturn int
-}
-
-func (m *mockAdaptor) Init(_ *relaycommon.RelayInfo) {}
-func (m *mockAdaptor) FetchTask(string, string, *model.Task, string) (*http.Response, error) {
-	return nil, nil
-}
-func (m *mockAdaptor) ParseTaskResult(*model.Task, *http.Response, []byte) (*relaycommon.TaskInfo, error) {
-	return nil, nil
-}
-func (m *mockAdaptor) AdjustBillingOnComplete(_ *model.Task, _ *relaycommon.TaskInfo) int {
-	return m.adjustReturn
-}
-
-// ===========================================================================
-// PerCallBilling tests — settleTaskBillingOnComplete
-// ===========================================================================
-
-func TestSettle_PerCallBilling_SkipsAdaptorAdjust(t *testing.T) {
-	truncate(t)
-	ctx := context.Background()
-
-	const userID, tokenID, channelID = 30, 30, 30
-	const initQuota, preConsumed = 10000, 5000
-	const tokenRemain = 8000
-
-	seedUser(t, userID, initQuota)
-	seedToken(t, tokenID, userID, "sk-percall-adaptor", tokenRemain)
-	seedChannel(t, channelID)
-
-	task := makeTask(userID, channelID, preConsumed, tokenID, BillingSourceWallet, 0)
-	task.PrivateData.BillingContext.PerCallBilling = true
-
-	adaptor := &mockAdaptor{adjustReturn: 2000}
-	taskResult := &relaycommon.TaskInfo{Status: model.TaskStatusSuccess}
-
-	settled := settleTaskBillingOnComplete(ctx, adaptor, task, taskResult)
-
-	// Per-call: no adjustment despite adaptor returning 2000
-	assert.False(t, settled)
-	assert.Equal(t, initQuota, getUserQuota(t, userID))
-	assert.Equal(t, tokenRemain, getTokenRemainQuota(t, tokenID))
-	assert.Equal(t, preConsumed, task.Quota)
-	assert.Equal(t, int64(0), countLogs(t))
-}
-
-func TestSettle_PerCallBilling_SkipsTotalTokens(t *testing.T) {
-	truncate(t)
-	ctx := context.Background()
-
-	const userID, tokenID, channelID = 31, 31, 31
-	const initQuota, preConsumed = 10000, 4000
-	const tokenRemain = 7000
-
-	seedUser(t, userID, initQuota)
-	seedToken(t, tokenID, userID, "sk-percall-tokens", tokenRemain)
-	seedChannel(t, channelID)
-
-	task := makeTask(userID, channelID, preConsumed, tokenID, BillingSourceWallet, 0)
-	task.PrivateData.BillingContext.PerCallBilling = true
-
-	adaptor := &mockAdaptor{adjustReturn: 0}
-	taskResult := &relaycommon.TaskInfo{Status: model.TaskStatusSuccess, TotalTokens: 9999}
-
-	settled := settleTaskBillingOnComplete(ctx, adaptor, task, taskResult)
-
-	// Per-call: no recalculation by tokens
-	assert.False(t, settled)
-	assert.Equal(t, initQuota, getUserQuota(t, userID))
-	assert.Equal(t, tokenRemain, getTokenRemainQuota(t, tokenID))
-	assert.Equal(t, preConsumed, task.Quota)
-	assert.Equal(t, int64(0), countLogs(t))
-}
-
-func TestSettle_NonPerCallBilling_AppliesAdaptorAdjustment(t *testing.T) {
-	truncate(t)
-	ctx := context.Background()
-
-	const userID, tokenID, channelID = 32, 32, 32
-	const initQuota, preConsumed = 10000, 5000
-	const adaptorQuota = 3000
-	const tokenRemain = 8000
-
-	seedUser(t, userID, initQuota)
-	seedToken(t, tokenID, userID, "sk-nonpercall-adj", tokenRemain)
-	seedChannel(t, channelID)
-
-	task := makeTask(userID, channelID, preConsumed, tokenID, BillingSourceWallet, 0)
-	// PerCallBilling defaults to false
-
-	adaptor := &mockAdaptor{adjustReturn: adaptorQuota}
-	taskResult := &relaycommon.TaskInfo{Status: model.TaskStatusSuccess}
-
-	settled := settleTaskBillingOnComplete(ctx, adaptor, task, taskResult)
-
-	// Non-per-call: adaptor adjustment applies (refund 2000)
-	assert.True(t, settled)
-	assert.Equal(t, initQuota+(preConsumed-adaptorQuota), getUserQuota(t, userID))
-	assert.Equal(t, tokenRemain+(preConsumed-adaptorQuota), getTokenRemainQuota(t, tokenID))
-	assert.Equal(t, adaptorQuota, task.Quota)
-
-	log := getLastLog(t)
-	require.NotNil(t, log)
-	assert.Equal(t, model.LogTypeRefund, log.Type)
-}
-
 func TestSettle_TieredEvaluationFailureKeepsPreConsumedCharge(t *testing.T) {
 	truncate(t)
 	ctx := context.Background()
@@ -1529,7 +1271,7 @@ func TestSettle_TieredEvaluationFailureKeepsPreConsumedCharge(t *testing.T) {
 		TaskUsageBilling: true,
 	}
 
-	settled := settleTaskBillingOnComplete(ctx, &mockAdaptor{}, task, &relaycommon.TaskInfo{Status: model.TaskStatusFailure})
+	settled := settleTaskBillingOnComplete(ctx, task, &relaycommon.TaskInfo{Status: model.TaskStatusFailure})
 
 	assert.True(t, settled)
 	assert.Equal(t, preConsumed, task.Quota)
@@ -1561,7 +1303,6 @@ func TestSettle_TieredFailureReturnsFalseForCallerRefund(t *testing.T) {
 
 	settled := settleTaskBillingOnComplete(
 		ctx,
-		&mockAdaptor{adjustReturn: 1},
 		task,
 		&relaycommon.TaskInfo{Status: model.TaskStatusFailure, UsageFacts: map[string]any{"seconds": float64(8)}},
 	)
@@ -1598,7 +1339,6 @@ func TestSettle_TieredSuccessStillRecomputes(t *testing.T) {
 
 	settled := settleTaskBillingOnComplete(
 		ctx,
-		&mockAdaptor{adjustReturn: 1},
 		task,
 		&relaycommon.TaskInfo{Status: model.TaskStatusSuccess, UsageFacts: map[string]any{"seconds": float64(8)}},
 	)
@@ -1671,7 +1411,6 @@ func TestSettle_TieredUsageFactsMergeCompletionOverSubmission(t *testing.T) {
 
 			settled := settleTaskBillingOnComplete(
 				context.Background(),
-				&mockAdaptor{},
 				task,
 				&relaycommon.TaskInfo{Status: model.TaskStatusSuccess, UsageFacts: testCase.completionFacts},
 			)
@@ -1720,7 +1459,6 @@ func TestSettle_TieredSnapshotWriteBackUsesSettledFactsAndMatchedTier(t *testing
 
 	settled := settleTaskBillingOnComplete(
 		context.Background(),
-		&mockAdaptor{},
 		task,
 		&relaycommon.TaskInfo{
 			Status:     model.TaskStatusSuccess,
@@ -1747,66 +1485,4 @@ func TestSettle_TieredSnapshotWriteBackUsesSettledFactsAndMatchedTier(t *testing
 	assert.Equal(t, float64(5), facts["seconds"])
 	assert.NotContains(t, other, "resolution")
 	assert.NotContains(t, other, "seconds")
-}
-
-func TestSettle_TokenRecalcFallsBackToCompletionTokens(t *testing.T) {
-	previousRatios := ratio_setting.ModelRatio2JSONString()
-	require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(`{"test-model":1}`))
-	t.Cleanup(func() {
-		require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(previousRatios))
-	})
-
-	tests := []struct {
-		name             string
-		totalTokens      int
-		completionTokens int
-		wantSettled      bool
-		wantQuota        int
-	}{
-		{
-			name:             "total tokens still win when both are present",
-			totalTokens:      80,
-			completionTokens: 20,
-			wantSettled:      true,
-			wantQuota:        80,
-		},
-		{
-			name:             "completion tokens trigger recalc when total is zero",
-			totalTokens:      0,
-			completionTokens: 80,
-			wantSettled:      true,
-			wantQuota:        80,
-		},
-		{
-			name:        "neither token count skips recalc",
-			wantSettled: false,
-			wantQuota:   50,
-		},
-	}
-
-	for _, testCase := range tests {
-		t.Run(testCase.name, func(t *testing.T) {
-			truncate(t)
-			const userID, tokenID, channelID = 35, 35, 35
-			const initialQuota, preConsumed, tokenRemain = 10_000, 50, 8_000
-			seedUser(t, userID, initialQuota)
-			seedToken(t, tokenID, userID, "sk-completion-fallback", tokenRemain)
-			seedChannel(t, channelID)
-
-			task := makeTask(userID, channelID, preConsumed, tokenID, BillingSourceWallet, 0)
-			settled := settleTaskBillingOnComplete(
-				context.Background(),
-				&mockAdaptor{},
-				task,
-				&relaycommon.TaskInfo{
-					Status:           model.TaskStatusSuccess,
-					TotalTokens:      testCase.totalTokens,
-					CompletionTokens: testCase.completionTokens,
-				},
-			)
-
-			assert.Equal(t, testCase.wantSettled, settled)
-			assert.Equal(t, testCase.wantQuota, task.Quota)
-		})
-	}
 }

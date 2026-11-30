@@ -133,12 +133,18 @@ func newRelayHarness(t *testing.T) *relayHarness {
 	t.Helper()
 	setupRelayRouterTestDB(t)
 	require.NoError(t, i18n.Init())
-	ratio_setting.InitRatioSettings()
 	previousGroupRatios := ratio_setting.GroupRatio2JSONString()
 	require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"default":1}`))
 	t.Cleanup(func() {
 		require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(previousGroupRatios))
 	})
+	// Expressions price per 1M units, so image_count * 40000 is $0.04 per image.
+	previousBilling := config.GlobalConfig.ExportAllConfigs()
+	require.NoError(t, config.GlobalConfig.LoadFromDB(map[string]string{
+		"billing_setting.billing_mode": `{"` + relayTestModel + `":"tiered_expr","mj_imagine":"tiered_expr"}`,
+		"billing_setting.billing_expr": `{"` + relayTestModel + `":"tier(\"base\", p * 0.15 + c * 0.6 + image_count * 40000)","mj_imagine":"tier(\"request\", fixed(0.1))"}`,
+	}))
+	t.Cleanup(func() { require.NoError(t, config.GlobalConfig.LoadFromDB(previousBilling)) })
 	require.NoError(t, model.DB.AutoMigrate(&model.Channel{}, &model.Log{}, &model.Option{}, &model.Task{}, &model.QuotaData{},
 		&model.UserSubscription{}, &model.SubscriptionPreConsumeRecord{}, &model.UserAccessToken{}))
 	previousMemory, previousLog, previousBatch, previousTimeout := common.MemoryCacheEnabled, common.LogConsumeEnabled, common.BatchUpdateEnabled, constant.StreamingTimeout

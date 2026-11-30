@@ -266,10 +266,7 @@ func TestSettleTestQuotaUsesTieredBilling(t *testing.T) {
 		},
 	}
 
-	quota, result := settleTestQuota(info, types.PriceData{
-		ModelRatio:      1,
-		CompletionRatio: 2,
-	}, &dto.Usage{
+	quota, result := settleTestQuota(info, &dto.Usage{
 		PromptTokens: 1000,
 	})
 
@@ -288,9 +285,7 @@ func TestBuildTestLogOtherInjectsTieredInfo(t *testing.T) {
 			ExprString:  `tier("base", p * 2)`,
 		},
 		ChannelMeta: &relaycommon.ChannelMeta{},
-	}
-	priceData := types.PriceData{
-		GroupRatioInfo: types.GroupRatioInfo{GroupRatio: 1},
+		PriceData:   types.PriceData{GroupRatioInfo: types.GroupRatioInfo{GroupRatio: 1}},
 	}
 	usage := &dto.Usage{
 		PromptTokensDetails: dto.InputTokenDetails{
@@ -303,7 +298,7 @@ func TestBuildTestLogOtherInjectsTieredInfo(t *testing.T) {
 		Multiplier: 2,
 		Matched:    true,
 	}}
-	other := buildTestLogOther(ctx, info, priceData, usage, &billingexpr.TieredResult{
+	other := buildTestLogOther(ctx, info, usage, &billingexpr.TieredResult{
 		MatchedTier:  "base",
 		RequestRules: requestRules,
 	})

@@ -111,8 +111,7 @@ func TestVertexAIResponsesProtocol(t *testing.T) {
 
 	t.Run("extracts schema-declared usage", func(t *testing.T) {
 		value, callErr := plugin.Engine.Call(t.Context(), "extractUsage", map[string]any{
-			"requestBody":  map[string]any{"duration": 8, "size": "1920x1080", "metadata": map[string]any{}},
-			"usagePurpose": "facts",
+			"requestBody": map[string]any{"duration": 8, "size": "1920x1080", "metadata": map[string]any{}},
 		})
 		require.NoError(t, callErr)
 		assert.Equal(t, map[string]any{"seconds": int64(8), "resolution": "1080p", "generate_audio": true}, value)

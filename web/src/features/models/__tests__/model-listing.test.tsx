@@ -357,7 +357,10 @@ it('keeps prices and channel explanations readable in the mobile card and detail
         model_name: metadata.model_name,
         version: 'v1',
         configured: {},
-        effective: { ModelRatio: 0.625, CompletionRatio: 8 },
+        effective: {
+          'billing_setting.billing_mode': 'tiered_expr',
+          'billing_setting.billing_expr': 'tier("base", p * 1.25 + c * 10)',
+        },
       },
     ],
   })
@@ -541,12 +544,6 @@ it('opens a long translated reason by touch in the mobile card without requiring
 
 it.each([
   {
-    name: 'legacy',
-    effective: { ModelRatio: 1.5, CompletionRatio: 5, CacheRatio: 0.1 },
-    catalog: { model_ratio: 1.5, completion_ratio: 5 },
-    text: 'Input3Output15',
-  },
-  {
     name: 'single-expression',
     effective: {
       'billing_setting.billing_mode': 'tiered_expr',
@@ -574,15 +571,15 @@ it.each([
   },
   {
     name: 'free-request',
-    effective: { ModelPrice: 0 },
-    catalog: { quota_type: 1, model_price: 0 },
-    text: 'Per-request0USD/request',
-  },
-  {
-    name: 'free-tokens',
-    effective: { ModelRatio: 0, CompletionRatio: 2 },
-    catalog: { model_ratio: 0, completion_ratio: 2 },
-    text: 'Input0Output0',
+    effective: {
+      'billing_setting.billing_mode': 'tiered_expr',
+      'billing_setting.billing_expr': 'tier("free", fixed(0))',
+    },
+    catalog: {
+      billing_mode: 'tiered_expr',
+      billing_expr: 'tier("free", fixed(0))',
+    },
+    text: 'Per-call0/requestUSD',
   },
   {
     name: 'free-expression',
@@ -614,9 +611,6 @@ it.each([
         model={{
           id: 1,
           model_name: name,
-          quota_type: 0,
-          model_ratio: 0,
-          completion_ratio: 0,
           enable_groups: [],
           ...catalog,
         }}
@@ -838,7 +832,10 @@ it.each([
           model_name: channel.model_name,
           version: 'v1',
           configured: {},
-          effective: { ModelRatio: 0.25, CompletionRatio: 2 },
+          effective: {
+            'billing_setting.billing_mode': 'tiered_expr',
+            'billing_setting.billing_expr': 'tier("base", p * 0.5 + c * 1)',
+          },
         },
       ],
     })

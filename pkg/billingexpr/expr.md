@@ -83,26 +83,6 @@ Without image-cache details, `img_cr=0` and all cache reads stay in `cr` at the 
 
 Image-cache expressions store `image_cache_tokens` and `billing_tokens` in consume logs. Settlement returns the latter; the shared logging code records the quantities actually billed on text, audio and realtime requests. When evaluation fails and settlement falls back to the reservation, it does not fabricate actual usage. Fixed pricing and expressions that do not reference `img_cr` do not add these fields. Text and image logs keep the upstream cache total in `cache_tokens`. For Images, `output_tokens` counts image output: the built-in price uses `c` without requiring `output_tokens_details.image_tokens`.
 
-### Legacy price conversion
-
-Legacy ratio and per-call pricing still work. The administration UI marks both deprecated and defaults new prices to expressions. `POST /api/option/model_pricing/convert` accepts `{model_name, pricing}`, where `pricing` is the complete legacy pricing draft. Missing keys inherit runtime defaults. The endpoint returns the expression and a snapshot of the effective prices used for conversion, or a specific reason conversion is unsupported. It does not write to the database. The UI uses that snapshot for a side-by-side preview. Confirmation updates the draft; cancellation leaves it untouched. Saving still uses `PATCH /api/option/model_pricing` and the `expected_version` conflict check.
-
-Ratio conversion uses `ModelRatio * 1000000 / QuotaPerUnit` as the base price in USD per million tokens. It preserves the effective ratios for output, cache reads, applicable cache writes and image input, including explicit zeros. Ordinary per-call prices convert to `tier("request", fixed(price))`. Legacy fields remain stored for switching back. Converted reservations and rounding use expression rules; individual requests need not round to the same amount as under legacy pricing.
-
-Conversion, the saved-price display and the draft preview resolve effective prices the same way. Output pricing uses the model family's built-in fallback or mandatory ratio. Unconfigured cache reads, cache writes and image input use runtime ratios of 1, 1.25 and 1 respectively.
-
-- With an image ratio of 1, image tokens remain in `p` at the same price. Any other ratio, including an explicit zero, produces a separate `img` term.
-- The preview groups a cache-read ratio of 1 with the input price. Conversion omits `cr` when there is no separate image-input or cache-write term. Otherwise the counts may overlap: because the remaining input count cannot fall below zero, merging the terms could change the charge. Conversion then keeps `cr` in the calculation without listing the same price twice. A base input price of zero also permits omitting `cr` at ratio 1. Other cache-read ratios, including explicit zero, keep their own term. When `cr` is omitted, Anthropic's separately reported cache reads are added back to `p`; `len` still counts the full context.
-- Cache writes depend on the public billing name and original configuration. A name containing `claude` (case-insensitive) retains `cc` and `cc1h`; the 1-hour price uses the legacy `CreateCacheRatio * 6 / 3.75` multiplier. Other names get `cc` only if the draft sets `CreateCacheRatio`, even to zero, and never get `cc1h`. In this case, a name containing `gpt` (case-insensitive) also gets `cc12h` at `CreateCacheRatio * 2`. The unconfigured 1.25x fallback does not add a charge term. Channel mappings and model allowlists do not add cache types, and administrators do not need to select a type.
-
-Pricing snapshot entries, draft previews and conversion results carry read-only `cache_write_mode` (`none`, `standard`, `claude_ttl` or `openai_ttl`) for consistent display. `POST /api/option/model_pricing/preview` returns `{success, message, data: {effective, cache_write_mode, billing_details}}`; clients read effective prices from `data.effective`. Conversion and snapshot JSON structures otherwise remain unchanged. This metadata is neither persisted nor evaluated. An unset price differs from an explicit zero: when a draft removes an override, resolve the fallback that would apply after saving, rather than reading the old override still held in memory.
-
-Image and ordinary audio rules can be converted automatically. For task plugins, video, Realtime and OpenRouter Claude pricing that infers cache writes from upstream cost, conversion returns the specific reason it cannot proceed. Channel type or an unknown endpoint alone is not grounds for rejecting conversion.
-
-Gemini audio input uses the USD unit price from legacy settlement for `ai`, without multiplying by the ordinary input ratio. Audio input therefore remains billable when the ordinary input price is zero. For ordinary audio, `ai` costs the base input price times `AudioRatio`; `ao` costs that result times `AudioCompletionRatio`. Missing ratios default to 1; explicit zeros are preserved. Ordinary audio settlement does not apply cache or image ratios. A model with those prices gets separate audio and text-only branches. The audio branch counts ordinary input with `max(len - ai, 0)` so cache variables in the text branch cannot affect the audio charge. Gemini text settlement keeps the zero floor on input remaining after cache/audio overlap. Read-only `billing_details` supplies actual audio prices, image quantities and request-multiplier rules for the preview; it is not another stored price source. If Gemini and compatible audio endpoints have conflicting unit prices for the same billing name, conversion reports the conflict rather than choosing one endpoint's rule for the others.
-
-Per-image prices convert to `tier("image", fixed(price)) * image_count`, followed by legacy size and quality multipliers. DALL·E size and quality rules follow the original request model name; model mapping cannot add them. OpenAI retired DALL·E 2/3 on 2026-05-12. Their validation, defaults and multipliers remain in a separate legacy file for historical configurations and compatible upstreams. Conversion reads the multipliers from the DTO's legacy billing logic rather than maintaining another table. Image-token prices are not multiplied by quantity. All amounts and multipliers are encoded in the expression; legacy `OtherRatios` do not apply again.
-
 ### Image Quantity
 
 `image_count` is a billable quantity independent of tokens. When context is omitted it defaults to 1; a supplied quantity must be an integer from 1 through `dto.MaxImageN` (128). A fixed price can be multiplied by `image_count`, but not by a token count.
@@ -265,10 +245,9 @@ its plugins show as unconfigured.
 A plugin can also relay a model: one of its relay routes other than the model
 list and balance routes accepts the client model. The model-level price is then
 that model's chat price too. Without the plugin's own override, its tasks use
-it only when it is a per-call price or an expression that reads `u()`; a token
-ratio alone or an expression without `u()` leaves the plugin unconfigured, and
-submission rejects its tasks with 400 `model_price_error`. A model the plugin
-does not relay keeps the legacy per-call charge derived from a token ratio.
+it only when it is an expression that reads `u()`; an expression without `u()`
+leaves the plugin unconfigured, and submission rejects its tasks with 400
+`model_price_error`.
 
 A model-level expression save smoke-tests each candidate's selected schema,
 skipping candidates with their own override in the same complete draft.
@@ -286,8 +265,6 @@ Administration exposes unavailable plugin/model bindings as `stale` and permits
 preserving or removing their existing expressions. Changes to those expressions
 still require a valid binding; writes compare against the locked database
 snapshot rather than the process cache. No overrides are silently pruned.
-Public provider variants include their effective `billing_mode` so inherited
-ratio/per-call pricing is distinct from an unconfigured usage expression.
 
 Plugins serving different model families can optionally declare
 `meta.usageProfiles: [{models: ["image-model"], schema: {...}, examples: [...]}]`.
@@ -307,8 +284,7 @@ An upstream name that no profile declares, such as a channel mapping to a vendor
 endpoint ID, falls back to the client-facing model's profile. Unmatched models
 and plugins without profiles retain the plugin defaults.
 
-Profiles do not introduce a request-body whitelist or remove legacy multiplier
-extensions. Numeric hook facts retain a consistent floating-point representation
+Profiles do not introduce a request-body whitelist. Numeric hook facts retain a consistent floating-point representation
 for expression evaluation, including fields outside the selected profile.
 Saving an expression checks literal usage keys against the selected schema;
 already stored expressions are not migrated. Single-plugin submissions retain
@@ -436,7 +412,7 @@ When a request arrives and the model uses `tiered_expr` billing:
 4. Converts output to quota: `rawCost / 1,000,000 * QuotaPerUnit`. For token-priced leaves, multiplies this reservation by `quota_setting.pre_consume_multiplier` (default 1; any finite positive decimal). The multiplier does not change context-length tier selection, actual settlement, or request-priced leaves. The snapshot freezes the multiplier for image quantity retries; group retries reuse the multiplied reservation. Older snapshots with no multiplier retain a factor of 1.
 5. Creates `BillingSnapshot` and stores it on `RelayInfo`. Expression and request state stay frozen for settlement. An auto-group retry refreshes group-dependent fields from the selected group before the next upstream attempt. If a free initial group skipped pre-consume and the retry selects a paid group, the billing session is created before that attempt. If an existing session moves to a more expensive group, its reservation is raised to that group's estimate before sending; cheaper groups are refunded only after actual usage is settled.
 
-Wallet trust bypass uses `quota_setting.trust_quota_usd` (default 10 USD; 0 disables bypass). Both the wallet and any limited API token must exceed the threshold. The wallet must still cover the estimated reservation before bypass is considered. Subscriptions and asynchronous tasks do not use this bypass. Legacy token-ratio pricing also reserves estimated input cost times the multiplier, without the former `PreConsumedQuota` floor or output-token estimate. Task usage pricing is unchanged.
+Wallet trust bypass uses `quota_setting.trust_quota_usd` (default 10 USD; 0 disables bypass). Both the wallet and any limited API token must exceed the threshold. The wallet must still cover the estimated reservation before bypass is considered. Subscriptions and asynchronous tasks do not use this bypass. Task usage pricing is unchanged.
 
 ### 4. Settlement (Actual Billing)
 
@@ -496,8 +472,6 @@ Expression coefficients are $/1M tokens. Conversion to internal quota:
 ```
 quota = exprOutput / 1,000,000 * QuotaPerUnit * groupRatio
 ```
-
-This matches the per-call billing pattern: `quota = modelPrice * QuotaPerUnit * groupRatio`.
 
 ### Expression Versioning
 

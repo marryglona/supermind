@@ -374,31 +374,6 @@
         ]
       }
     },
-    "/api/ratio_config": {
-      "get": {
-        "summary": "Get multiplier settings",
-        "deprecated": false,
-        "description": "🔓 No authentication required",
-        "tags": [
-          "System"
-        ],
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "headers": {}
-          }
-        },
-        "security": [
-          {
-            "Combination343": []
-          },
-          {
-            "Combination1243": []
-          }
-        ]
-      }
-    },
     "/api/verification": {
       "get": {
         "summary": "Send an email verification code",
@@ -5275,31 +5250,6 @@
         "summary": "Update system options",
         "deprecated": false,
         "description": "👑 Requires super administrator privileges (Root). During the compatibility period, writing theme.frontend=default is idempotent. Other theme values are rejected.",
-        "tags": [
-          "System Settings"
-        ],
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "headers": {}
-          }
-        },
-        "security": [
-          {
-            "Combination343": []
-          },
-          {
-            "Combination1243": []
-          }
-        ]
-      }
-    },
-    "/api/option/rest_model_ratio": {
-      "post": {
-        "summary": "Reset model multipliers",
-        "deprecated": false,
-        "description": "👑 Requires super administrator privileges (Root)",
         "tags": [
           "System Settings"
         ],

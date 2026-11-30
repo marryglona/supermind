@@ -211,10 +211,9 @@ func TestDoubaoImageSubmission(t *testing.T) {
 		})
 	}
 
-	// Legacy per-call pricing multiplies the price by every ratio, so the
-	// reservation ratio is only the total requested output count: one 1K image
-	// with two reference images reserves price × 1, not price × 1 × 2.
-	t.Run("legacy per-call pricing reserves only the total output count", func(t *testing.T) {
+	// The tiered image facts together reserve the total requested output
+	// count; reference images are counted apart.
+	t.Run("tiered facts reserve the total output count", func(t *testing.T) {
 		for _, tc := range []struct {
 			name  string
 			model string
@@ -230,12 +229,7 @@ func TestDoubaoImageSubmission(t *testing.T) {
 			resolved, err := decodeDoubaoImage(t, registry, plugin, request)
 			require.NoError(t, err, tc.name)
 			ctx := map[string]any{"upstreamModel": tc.model, "model": tc.model, "action": resolved["action"], "requestBody": resolved["requestBody"]}
-			ctx["usagePurpose"] = "billing_ratios"
 			value, err := plugin.Engine.Call(t.Context(), "extractUsage", ctx)
-			require.NoError(t, err, tc.name)
-			assert.Equal(t, map[string]any{"image_count": tc.want}, alibabaObject(t, value), tc.name)
-			ctx["usagePurpose"] = "facts"
-			value, err = plugin.Engine.Call(t.Context(), "extractUsage", ctx)
 			require.NoError(t, err, tc.name)
 			facts := alibabaObject(t, value)
 			assert.NotContains(t, facts, "image_count", tc.name)
@@ -661,17 +655,9 @@ func TestDoubaoImageResults(t *testing.T) {
 		value, err := plugin.Engine.CallPath(t.Context(), "native", []string{"imageCreated"}, map[string]any{}, map[string]any{"task_id": "task_public", "status": "SUCCESS", "data": groupBody})
 		require.NoError(t, err)
 		assert.Equal(t, alibabaObject(t, groupBody), alibabaObject(t, value))
-
-		value, err = plugin.Engine.Call(t.Context(), "extractUsageOnSubmit", queryContext, groupBody)
-		require.NoError(t, err)
-		assert.Equal(t, map[string]any{"image_count": float64(2)}, alibabaObject(t, value), "legacy per-call pricing settles on the delivered count")
 	})
 
-	// Legacy per-call pricing multiplies the price by every ratio the plugin
-	// returns, so the submit-time settlement carries only the total delivered
-	// output count; a mixed-tier result with a reference image must settle 5
-	// images, not price × 4 × 1 × 1.
-	t.Run("legacy per-call pricing settles the total output count", func(t *testing.T) {
+	t.Run("completion settles the tiered facts", func(t *testing.T) {
 		tieredBody := map[string]any{
 			"model": pro,
 			"data": []any{
@@ -685,23 +671,7 @@ func TestDoubaoImageResults(t *testing.T) {
 		}
 		value, err := plugin.Engine.Call(t.Context(), "extractUsageOnComplete", proQuery, map[string]any{"status": "SUCCESS"}, tieredBody)
 		require.NoError(t, err)
-		assert.Equal(t, map[string]any{"images_up_to_1_5k": float64(4), "images_above_1_5k": float64(1), "input_images": float64(1)}, alibabaObject(t, value), "task expressions keep the tiered facts")
-		for _, tc := range []struct {
-			name string
-			body map[string]any
-			want float64
-		}{
-			{"mixed tiers with a reference image", tieredBody, 5},
-			{"layer decomposition", layerBody, 3},
-			{"single image from two reference images", referenceBody, 1},
-		} {
-			value, err := plugin.Engine.Call(t.Context(), "extractUsageOnSubmit", queryContext, tc.body)
-			require.NoError(t, err, tc.name)
-			assert.Equal(t, map[string]any{"image_count": tc.want}, alibabaObject(t, value), tc.name)
-		}
-		value, err = plugin.Engine.Call(t.Context(), "extractUsageOnSubmit", queryContext, map[string]any{"data": []any{map[string]any{"error": map[string]any{"code": "x"}}}})
-		require.NoError(t, err)
-		assert.Empty(t, alibabaObject(t, value), "no delivered image leaves the reservation in place")
+		assert.Equal(t, map[string]any{"images_up_to_1_5k": float64(4), "images_above_1_5k": float64(1), "input_images": float64(1)}, alibabaObject(t, value))
 	})
 
 	t.Run("mixed-tier layers settle per layer with the input image count", func(t *testing.T) {
@@ -953,17 +923,13 @@ func TestDoubaoOpenAIImageProtocol(t *testing.T) {
 			"model": lite, "prompt": "merge the two", "image": images, "size": "2K", "watermark": false, "seed": float64(7),
 			"sequential_image_generation": "auto", "sequential_image_generation_options": map[string]any{"max_images": float64(2)},
 		}, resolved["requestBody"])
-		driver := map[string]any{"upstreamModel": lite, "model": lite, "action": "image_to_image", "requestBody": resolved["requestBody"], "baseUrl": doubaoBaseURL, "apiKey": "k", "usagePurpose": "facts"}
+		driver := map[string]any{"upstreamModel": lite, "model": lite, "action": "image_to_image", "requestBody": resolved["requestBody"], "baseUrl": doubaoBaseURL, "apiKey": "k"}
 		value, err := plugin.Engine.Call(t.Context(), "buildSubmitRequest", driver)
 		require.NoError(t, err)
 		assert.Equal(t, images, alibabaObject(t, value)["body"].(map[string]any)["image"], "placeholders reach the upstream body for the host to inline")
 		value, err = plugin.Engine.Call(t.Context(), "extractUsage", driver)
 		require.NoError(t, err)
 		assert.Equal(t, facts(0, 2, 3, false), alibabaObject(t, value))
-		driver["usagePurpose"] = "billing_ratios"
-		value, err = plugin.Engine.Call(t.Context(), "extractUsage", driver)
-		require.NoError(t, err)
-		assert.Equal(t, map[string]any{"image_count": float64(2)}, alibabaObject(t, value))
 	})
 
 	t.Run("requests Ark cannot honor are rejected before billing", func(t *testing.T) {

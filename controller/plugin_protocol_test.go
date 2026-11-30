@@ -378,18 +378,15 @@ func (a *terminalSettlementPollingAdaptor) FetchTask(string, string, *model.Task
 	}, nil
 }
 
+// ParseTaskResult blocks the background poll that settles the terminal task.
 func (a *terminalSettlementPollingAdaptor) ParseTaskResult(*model.Task, *http.Response, []byte) (*relaycommon.TaskInfo, error) {
+	close(a.started)
+	<-a.release
+	a.completed = true
 	return &relaycommon.TaskInfo{
 		Status:   model.TaskStatusSuccess,
 		Progress: "100%",
 	}, nil
-}
-
-func (a *terminalSettlementPollingAdaptor) AdjustBillingOnComplete(task *model.Task, _ *relaycommon.TaskInfo) int {
-	close(a.started)
-	<-a.release
-	a.completed = true
-	return task.Quota
 }
 
 func TestPluginProtocolBridgeBoundsDatabaseReadBelowHeartbeat(t *testing.T) {
@@ -1891,9 +1888,14 @@ func TestServeTaskPluginImageProtocolAppliesChannelOverrides(t *testing.T) {
 							assert.EqualValues(t, 7, upstream["seed"])
 						}
 					}
-					ratios, err := adaptor.EstimateBillingValidated(c, info)
+					facts, err := adaptor.ExtractUsageFactsValidated(c, info)
 					require.NoError(t, err)
-					assert.Equal(t, max(1, tc.wantCount), ratios["image_count"], "usage follows the submitted request")
+					images := 0.0
+					for _, key := range []string{"image_count", "images_up_to_1_5k", "images_above_1_5k"} {
+						count, _ := facts[key].(float64)
+						images += count
+					}
+					assert.Equal(t, max(1, tc.wantCount), images, "usage follows the submitted request")
 					finalAdaptor = adaptor
 				}
 				task := &model.Task{TaskID: "task_image", Platform: constant.TaskPlatform(pluginKey), UserId: info.UserId, Status: model.TaskStatusSuccess,
@@ -1916,7 +1918,6 @@ func TestServeTaskPluginImageProtocolAppliesChannelOverrides(t *testing.T) {
 						require.NotNil(t, parsed.Immediate)
 						assert.Equal(t, "SUCCESS", parsed.Immediate.Status)
 						assert.EqualValues(t, 1, parsed.Immediate.UsageFacts["image_count"], "completion uses the delivered count rather than the overridden reservation")
-						assert.EqualValues(t, 1, finalAdaptor.AdjustBillingOnSubmit(info, parsed.TaskData)["image_count"])
 					}
 				}
 				return &taskSubmissionOutcome{Task: task, RelayInfo: info}, nil

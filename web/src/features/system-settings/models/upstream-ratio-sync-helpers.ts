@@ -33,20 +33,11 @@ import { compileBillingExpression } from '@/features/pricing/lib/billing-express
 import { toIntlLocale } from '@/i18n/languages'
 
 import type { PricingSyncValues } from '../types'
-import {
-  OFFICIAL_CHANNEL_ID,
-  OFFICIAL_CHANNEL_NAME,
-  MODELS_DEV_PRESET_ID,
-  MODELS_DEV_PRESET_NAME,
-} from './constants'
-import { formatPricingNumber } from './pricing-format'
+import { MODELS_DEV_PRESET_ID, MODELS_DEV_PRESET_NAME } from './constants'
 import type {
   PriceAdjustment,
   AdjustedSyncPrice,
 } from './upstream-price-adjustment'
-
-const LEGACY_OFFICIAL_CHANNEL_NAME = '\u5b98\u65b9\u500d\u7387\u9884\u8bbe'
-const LEGACY_MODELS_DEV_PRESET_NAME = 'models.dev \u4ef7\u683c\u9884\u8bbe'
 
 export type PricingSourceSelection = { model: string; source: string }
 export type PricingSourceSelections = Record<string, string>
@@ -56,37 +47,19 @@ export function getUpstreamDisplayName(
   t: (key: string) => string
 ): string {
   if (
-    sourceName === OFFICIAL_CHANNEL_NAME ||
-    sourceName === `${OFFICIAL_CHANNEL_NAME}(${OFFICIAL_CHANNEL_ID})` ||
-    sourceName === LEGACY_OFFICIAL_CHANNEL_NAME ||
-    sourceName === `${LEGACY_OFFICIAL_CHANNEL_NAME}(${OFFICIAL_CHANNEL_ID})`
-  ) {
-    return t('Official pricing preset')
-  }
-  if (
     sourceName === MODELS_DEV_PRESET_NAME ||
-    sourceName === `${MODELS_DEV_PRESET_NAME}(${MODELS_DEV_PRESET_ID})` ||
-    sourceName === LEGACY_MODELS_DEV_PRESET_NAME ||
-    sourceName === `${LEGACY_MODELS_DEV_PRESET_NAME}(${MODELS_DEV_PRESET_ID})`
+    sourceName === `${MODELS_DEV_PRESET_NAME}(${MODELS_DEV_PRESET_ID})`
   ) {
     return t('models.dev pricing preset')
   }
   return sourceName
 }
 
-export function getSyncPriceKind(
-  values?: PricingSyncValues
-): 'expression' | 'request' | 'token' | 'unset' {
-  if (
-    values?.billing_mode === 'tiered_expr' &&
-    typeof values.billing_expr === 'string' &&
-    values.billing_expr.trim()
-  ) {
-    return 'expression'
-  }
-  if (typeof values?.model_price === 'number') return 'request'
-  if (typeof values?.model_ratio === 'number') return 'token'
-  return 'unset'
+export function getSyncExpression(values?: PricingSyncValues): string {
+  return values?.billing_mode === 'tiered_expr' &&
+    typeof values.billing_expr === 'string'
+    ? values.billing_expr.trim()
+    : ''
 }
 
 export function sameSyncPrice(
@@ -114,58 +87,6 @@ function formatSyncPriceAmount(
     return `${currency.symbol}${amount}`
   }
   return formatted
-}
-
-// Prices are USD before group or recharge adjustments. Audio output uses
-// the audio input price as its base, matching realtime quota calculation.
-export function getSyncPriceLines(
-  values: PricingSyncValues,
-  t: (key: string) => string,
-  currency = USD_PRICING_CURRENCY
-): Array<{ label: string; value: string }> {
-  if (getSyncPriceKind(values) === 'request') {
-    return [
-      {
-        label: t('Per-request'),
-        value: formatSyncPriceAmount(Number(values.model_price), currency),
-      },
-    ]
-  }
-  if (getSyncPriceKind(values) !== 'token') return []
-  const input = Number(values.model_ratio) * 2
-  const formattedInput = formatPricingNumber(input)
-  const lines = [
-    {
-      label: t('Input'),
-      value: formattedInput ? formatSyncPriceAmount(input, currency) : '—',
-    },
-  ]
-  const multipliers = [
-    ['completion_ratio', t('Output')],
-    ['cache_ratio', t('Cache Read')],
-    ['create_cache_ratio', t('Cache write')],
-    ['image_ratio', t('Image input')],
-    ['audio_ratio', t('Audio input')],
-    ['audio_completion_ratio', t('Audio output')],
-  ] as const
-  for (const [field, label] of multipliers) {
-    const ratio = values[field]
-    if (typeof ratio !== 'number') continue
-    let price = input * ratio
-    if (field === 'audio_completion_ratio') {
-      if (typeof values.audio_ratio !== 'number') {
-        lines.push({ label, value: '—' })
-        continue
-      }
-      price *= values.audio_ratio
-    }
-    const formatted = formatPricingNumber(price)
-    lines.push({
-      label,
-      value: formatted ? formatSyncPriceAmount(price, currency) : '—',
-    })
-  }
-  return lines
 }
 
 export function getSyncExpressionPricing(
@@ -222,40 +143,22 @@ export function describeSyncPrice(
   t: (key: string) => string,
   currency = USD_PRICING_CURRENCY
 ): string {
-  const kind = getSyncPriceKind(values)
-  if (kind === 'expression') {
-    const parsed = getSyncExpressionPricing(
-      String(values.billing_expr),
-      t,
-      currency
-    )
-    if (parsed) {
-      return [
-        t('Expression pricing'),
-        `${currency.label} / ${t('1M token')}`,
-        ...parsed.tiers.flatMap((tier) => [
-          ...(parsed.tiers.length > 1
-            ? [tier.condition || tier.label || t('Default')]
-            : []),
-          ...tier.lines.map((line) => `${line.label}: ${line.value}`),
-        ]),
-        ...(parsed.requestRuleExpr
-          ? [`${t('Includes request rules')}: ${parsed.requestRuleExpr}`]
-          : []),
-      ].join('\n')
-    }
-    return `${t('Expression pricing')}\n${values.billing_expr}`
-  }
-  if (kind === 'unset') return t('Unset price')
-  const unit =
-    kind === 'request'
-      ? `${currency.label} / ${t('request')}`
-      : `${currency.label} / ${t('1M token')}`
+  const expression = getSyncExpression(values)
+  if (!expression) return t('Unset price')
+  const parsed = getSyncExpressionPricing(expression, t, currency)
+  if (!parsed) return `${t('Expression pricing')}\n${expression}`
   return [
-    unit,
-    ...getSyncPriceLines(values, t, currency).map(
-      (line) => `${line.label}: ${line.value}`
-    ),
+    t('Expression pricing'),
+    `${currency.label} / ${t('1M token')}`,
+    ...parsed.tiers.flatMap((tier) => [
+      ...(parsed.tiers.length > 1
+        ? [tier.condition || tier.label || t('Default')]
+        : []),
+      ...tier.lines.map((line) => `${line.label}: ${line.value}`),
+    ]),
+    ...(parsed.requestRuleExpr
+      ? [`${t('Includes request rules')}: ${parsed.requestRuleExpr}`]
+      : []),
   ].join('\n')
 }
 

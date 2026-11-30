@@ -61,8 +61,6 @@ import {
   DEFAULT_ENDPOINT,
   MODELS_DEV_PRESET_ENDPOINT,
   MODELS_DEV_PRESET_ID,
-  OFFICIAL_CHANNEL_ENDPOINT,
-  OFFICIAL_CHANNEL_ID,
   OPENROUTER_CHANNEL_TYPE,
   OPENROUTER_ENDPOINT,
 } from './constants'
@@ -73,6 +71,7 @@ import {
 } from './upstream-price-adjustment'
 import {
   describeSyncPrice,
+  getSyncExpression,
   getSyncExpressionPricing,
   getUpstreamDisplayName,
   type PricingSourceSelection,
@@ -81,7 +80,6 @@ import { UpstreamRatioSyncTable } from './upstream-ratio-sync-table'
 
 function getDefaultEndpointForChannel(channel: UpstreamChannel): string {
   if (channel.id === MODELS_DEV_PRESET_ID) return MODELS_DEV_PRESET_ENDPOINT
-  if (channel.id === OFFICIAL_CHANNEL_ID) return OFFICIAL_CHANNEL_ENDPOINT
   if (channel.type === OPENROUTER_CHANNEL_TYPE) return OPENROUTER_ENDPOINT
   return DEFAULT_ENDPOINT
 }
@@ -345,8 +343,7 @@ export function UpstreamRatioSync() {
         adjustment,
         siteVal:
           isValidPricingCurrency(currency) &&
-          (selected.billing_mode !== 'tiered_expr' ||
-            getSyncExpressionPricing(String(selected.billing_expr), t))
+          getSyncExpressionPricing(getSyncExpression(selected), t)
             ? describeSyncPrice(selected, t, currency)
             : undefined,
       })

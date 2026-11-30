@@ -45,38 +45,30 @@ import { SyncPriceCell } from '../models/upstream-price-cells'
 import { UpstreamRatioSync } from '../models/upstream-ratio-sync'
 import {
   getSyncExpressionPricing,
-  getSyncPriceLines,
   type PricingSourceSelections,
 } from '../models/upstream-ratio-sync-helpers'
 import { UpstreamRatioSyncTable } from '../models/upstream-ratio-sync-table'
 import type { PricingSyncModels } from '../types'
 
 const expression = 'tier("base", p * 2 + cr * 0 + c * 8)'
+const priced = (billing_expr: string) => ({
+  billing_mode: 'tiered_expr',
+  billing_expr,
+})
+const fixed = (price: number) => priced(`tier("request", fixed(${price}))`)
 const differences = {
   m: {
-    model_ratio: {
-      current: 0.5,
-      upstreams: { upstream: 1 },
-      confidence: { upstream: true },
-    },
-    completion_ratio: {
-      current: 2,
-      upstreams: { upstream: 4 },
+    billing_expr: {
+      current: 'tier("base", p * 1 + c * 2)',
+      upstreams: { upstream: expression },
       confidence: { upstream: true },
     },
   },
 }
 const prices: PricingSyncModels = {
   m: {
-    current: { model_ratio: 0.5, completion_ratio: 2, billing_mode: 'ratio' },
-    upstreams: {
-      upstream: {
-        model_ratio: 1,
-        completion_ratio: 4,
-        cache_ratio: 0,
-        billing_mode: 'ratio',
-      },
-    },
+    current: priced('tier("base", p * 1 + c * 2)'),
+    upstreams: { upstream: priced(expression) },
   },
 }
 function TableFixture(props: { prices: PricingSyncModels }) {
@@ -117,32 +109,19 @@ afterEach(() => {
 })
 
 describe('pricing synchronization', () => {
-  it('shows every dollar price inline, including explicit zero cache and audio prices', () => {
-    render(<TableFixture prices={prices} />)
-    expect(screen.queryAllByText('Model ratio')).toHaveLength(0)
-    expect(screen.getAllByText('$2')).toHaveLength(2)
+  it('shows every dollar price inline, including an explicit zero cache price', () => {
+    render(
+      <TableFixture
+        prices={{ m: { current: {}, upstreams: prices.m.upstreams } }}
+      />
+    )
+    expect(screen.getByText('$2')).toBeVisible()
     expect(screen.getByText('$8')).toBeVisible()
     expect(screen.getByText('$0')).toBeVisible()
     expect(screen.getByText('Cache Read')).toBeVisible()
     expect(
       screen.queryByRole('button', { name: /details/i })
     ).not.toBeInTheDocument()
-    expect(
-      getSyncPriceLines(
-        {
-          model_ratio: 2,
-          audio_ratio: 3,
-          audio_completion_ratio: 4,
-          image_ratio: 0,
-        },
-        (key) => key
-      )
-    ).toEqual([
-      { label: 'Input', value: '$4' },
-      { label: 'Image input', value: '$0' },
-      { label: 'Audio input', value: '$12' },
-      { label: 'Audio output', value: '$48' },
-    ])
   })
 
   it('parses expression prices inline while copying the unchanged source expression', async () => {
@@ -301,8 +280,8 @@ describe('pricing synchronization', () => {
     const candidates: PricingSyncModels = {
       ...prices,
       z: {
-        current: { model_ratio: 1, billing_mode: 'ratio' },
-        upstreams: { upstream: { model_price: 0, billing_mode: 'ratio' } },
+        current: priced('tier("base", p * 2)'),
+        upstreams: { upstream: fixed(0) },
       },
     }
     candidates.m = {
@@ -358,39 +337,30 @@ describe('pricing synchronization', () => {
     ).not.toBeChecked()
   })
 
-  it('replaces the selected pricing bundle without mixing legacy fields into expressions', () => {
+  it('replaces only the selected model with the upstream expression', () => {
     const options = pricingOptions({
-      ModelRatio: '{"m":1,"untouched":2}',
-      CompletionRatio: '{"m":2}',
-      CacheRatio: '{"m":0.5}',
+      BillingMode: '{"m":"tiered_expr","untouched":"tiered_expr"}',
+      BillingExpr: JSON.stringify({
+        m: 'tier("base", p * 1)',
+        untouched: 'tier("base", p * 2)',
+      }),
     })
-    const applied = applyPriceSyncSelections(options, {
-      m: {
-        billing_mode: 'tiered_expr',
-        billing_expr: expression,
-        model_ratio: 9,
-        model_price: 1,
-      },
-    })
+    const applied = applyPriceSyncSelections(options, { m: priced(expression) })
     expect(pricingValuesByModel(applied).get('m')).toEqual({
       'billing_setting.billing_mode': 'tiered_expr',
       'billing_setting.billing_expr': expression,
     })
     expect(pricingValuesByModel(applied).get('untouched')).toEqual({
-      ModelRatio: 2,
-    })
-    const legacy = applyPriceSyncSelections(applied, {
-      m: { model_ratio: 1, completion_ratio: 4, cache_ratio: 0 },
-    })
-    expect(pricingValuesByModel(legacy).get('m')).toEqual({
-      'billing_setting.billing_mode': 'ratio',
-      ModelRatio: 1,
-      CompletionRatio: 4,
-      CacheRatio: 0,
+      'billing_setting.billing_mode': 'tiered_expr',
+      'billing_setting.billing_expr': 'tier("base", p * 2)',
     })
   })
 
-  it('previews the expression, rejects a stale save and reloads before applying without residual ratio differences', async () => {
+  it('previews the expression, rejects a stale save and reloads before applying', async () => {
+    const currentPricing = {
+      'billing_setting.billing_mode': 'tiered_expr',
+      'billing_setting.billing_expr': 'tier("base", p * 1 + c * 2)',
+    }
     let version = 'v1'
     const get = vi.spyOn(api, 'get').mockImplementation(async (url) => {
       if (url === '/api/ratio_sync/channels') {
@@ -417,14 +387,17 @@ describe('pricing synchronization', () => {
               {
                 model_name: 'm',
                 version,
-                configured: { ModelRatio: 1, CompletionRatio: 2 },
-                effective: { ModelRatio: 1, CompletionRatio: 2 },
+                configured: currentPricing,
+                effective: currentPricing,
               },
             ],
             empty_version: 'empty',
             options: pricingOptions({
-              ModelRatio: '{"m":1,"untouched":2}',
-              CompletionRatio: '{"m":2}',
+              BillingMode: '{"m":"tiered_expr","untouched":"tiered_expr"}',
+              BillingExpr: JSON.stringify({
+                m: 'tier("base", p * 1 + c * 2)',
+                untouched: 'tier("base", p * 2)',
+              }),
             }),
           },
         },
@@ -437,7 +410,7 @@ describe('pricing synchronization', () => {
           differences: {
             m: {
               billing_expr: {
-                current: null,
+                current: 'tier("base", p * 1 + c * 2)',
                 upstreams: { 'Upstream(7)': expression },
                 confidence: { 'Upstream(7)': true },
               },
@@ -445,11 +418,7 @@ describe('pricing synchronization', () => {
           },
           prices: {
             m: {
-              current: {
-                model_ratio: 1,
-                completion_ratio: 2,
-                billing_mode: 'ratio',
-              },
+              current: priced('tier("base", p * 1 + c * 2)'),
               upstreams: {
                 'Upstream(7)': {
                   billing_mode: 'tiered_expr',
@@ -507,12 +476,10 @@ describe('pricing synchronization', () => {
     const preview = screen.getByRole('alertdialog', {
       name: 'Preview price changes',
     })
-    expect(within(preview).getByText(/Expression pricing/)).toHaveTextContent(
-      'Input: $2'
-    )
-    expect(within(preview).getByText(/Expression pricing/)).toHaveTextContent(
-      'Output: $8'
-    )
+    const [current, next] = within(preview).getAllByText(/Expression pricing/)
+    expect(current).toHaveTextContent('Input: $1')
+    expect(next).toHaveTextContent('Input: $2')
+    expect(next).toHaveTextContent('Output: $8')
     expect(within(preview).queryByText(expression)).not.toBeInTheDocument()
     expect(patch).not.toHaveBeenCalled()
     await user.click(
@@ -643,24 +610,14 @@ it('preserves upstream expression text so a repeated comparison remains unchange
 })
 
 describe('sync price adjustments', () => {
-  it('keeps source prices by default and scales only the base amount of legacy prices', () => {
-    const source = {
-      model_ratio: 3.5,
-      completion_ratio: 4,
-      cache_ratio: 0,
-      audio_ratio: 2,
-      audio_completion_ratio: 3,
-    }
+  it('keeps source prices by default and leaves a free fixed price free', () => {
+    const source = priced('tier("base", p * 7 + c * 28 + cr * 0)')
     expect(adjustSyncPrice(source, 'keep', null)).toEqual({ values: source })
     expect(adjustSyncPrice(source, 'divide', 7)).toEqual({
-      values: { ...source, model_ratio: 0.5 },
+      values: priced('tier("base", p * 1 + c * 4 + cr * 0)'),
     })
-    expect(adjustSyncPrice(source, 'multiply', 7)).toEqual({
-      values: { ...source, model_ratio: 24.5 },
-    })
-    expect(source.model_ratio).toBe(3.5)
-    expect(adjustSyncPrice({ model_price: 0 }, 'divide', 7)).toEqual({
-      values: { model_price: 0 },
+    expect(adjustSyncPrice(fixed(0), 'divide', 7)).toEqual({
+      values: fixed(0),
     })
   })
 
@@ -685,7 +642,7 @@ describe('sync price adjustments', () => {
   it('rejects unsupported expressions, invalid rates and overflow without changing source prices', () => {
     for (const rate of [null, 0, -1, Number.NaN, Infinity]) {
       expect(
-        adjustSyncPrice({ model_price: 1 }, 'divide', rate)
+        adjustSyncPrice(fixed(1), 'divide', rate)
       ).toHaveProperty('error')
     }
     for (const expr of [
@@ -702,10 +659,10 @@ describe('sync price adjustments', () => {
       ).toHaveProperty('error')
     }
     expect(
-      adjustSyncPrice({ model_price: Number.MAX_VALUE }, 'multiply', 7)
+      adjustSyncPrice(fixed(Number.MAX_VALUE), 'multiply', 7)
     ).toHaveProperty('error')
     expect(
-      adjustSyncPrice({ model_price: Number.MIN_VALUE }, 'divide', 7)
+      adjustSyncPrice(fixed(Number.MIN_VALUE), 'divide', 7)
     ).toHaveProperty('error')
   })
 })
@@ -715,21 +672,17 @@ async function renderAdjustmentSync(
     a: {
       current: {},
       upstreams: {
-        'Upstream(7)': { model_price: 7 },
-        alternative: { model_price: 14 },
+        'Upstream(7)': fixed(7),
+        alternative: fixed(14),
       },
     },
     b: {
       current: {},
       upstreams: {
-        'Upstream(7)': {
-          model_ratio: 3.5,
-          completion_ratio: 4,
-          cache_ratio: 0,
-        },
+        'Upstream(7)': priced('tier("base", p * 7 + c * 28 + cr * 0)'),
       },
     },
-    c: { current: {}, upstreams: { 'Upstream(7)': { model_price: 21 } } },
+    c: { current: {}, upstreams: { 'Upstream(7)': fixed(21) } },
   }
 ) {
   useSystemConfigStore.getState().setConfig({
@@ -857,14 +810,14 @@ it('applies bulk changes only to existing selections, allows row overrides and s
   const dialog = screen.getByRole('alertdialog', {
     name: 'Preview price changes',
   })
-  const rowA = within(dialog).getByText('a').closest('tr')
-  expect(rowA).toHaveTextContent('Per-request: $1')
-  expect(rowA).toHaveTextContent('Per-request: ¥7')
-  expect(within(dialog).getByText('b').closest('tr')).toHaveTextContent(
-    'Input: $49'
+  expect(within(dialog).getByText('a').closest('tr')).toHaveTextContent(
+    'fixed(1)'
   )
+  const rowB = within(dialog).getByText('b').closest('tr')
+  expect(rowB).toHaveTextContent('Input: $49')
+  expect(rowB).toHaveTextContent('Input: ¥343')
   expect(within(dialog).getByText('c').closest('tr')).toHaveTextContent(
-    'Per-request: $21'
+    'fixed(21)'
   )
   await act(async () =>
     useSystemConfigStore.getState().setConfig({
@@ -888,22 +841,27 @@ it('applies bulk changes only to existing selections, allows row overrides and s
         {
           model_name: 'a',
           expected_version: 'empty',
-          pricing: { 'billing_setting.billing_mode': 'ratio', ModelPrice: 1 },
+          pricing: {
+            'billing_setting.billing_mode': 'tiered_expr',
+            'billing_setting.billing_expr': 'tier("request", fixed(1))',
+          },
         },
         {
           model_name: 'b',
           expected_version: 'empty',
           pricing: {
-            'billing_setting.billing_mode': 'ratio',
-            ModelRatio: 24.5,
-            CompletionRatio: 4,
-            CacheRatio: 0,
+            'billing_setting.billing_mode': 'tiered_expr',
+            'billing_setting.billing_expr':
+              'tier("base", p * 49 + c * 196 + cr * 0)',
           },
         },
         {
           model_name: 'c',
           expected_version: 'empty',
-          pricing: { 'billing_setting.billing_mode': 'ratio', ModelPrice: 21 },
+          pricing: {
+            'billing_setting.billing_mode': 'tiered_expr',
+            'billing_setting.billing_expr': 'tier("request", fixed(21))',
+          },
         },
       ]),
     })
@@ -928,7 +886,7 @@ it('does not compound repeated bulk conversion and resets adjustments when switc
   }
   await user.click(screen.getByRole('button', { name: 'Apply Sync' }))
   expect(
-    within(screen.getByRole('alertdialog')).getByText(/Per-request: \$1/)
+    within(screen.getByRole('alertdialog')).getByText(/fixed\(1\)/)
   ).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Cancel' }))
   await user.click(
@@ -975,8 +933,8 @@ it('allows matching prices to be selected and adjusted in the mobile list', asyn
   }))
   const { user, patch } = await renderAdjustmentSync({
     same: {
-      current: { model_price: 7 },
-      upstreams: { 'Upstream(7)': { model_price: 7 } },
+      current: fixed(7),
+      upstreams: { 'Upstream(7)': fixed(7) },
     },
   })
   expect(
@@ -1001,7 +959,7 @@ it('allows matching prices to be selected and adjusted in the mobile list', asyn
     screen.getByRole('menuitemradio', { name: 'Divide by exchange rate (÷ 7)' })
   )
   await user.click(screen.getByRole('button', { name: 'Apply Sync' }))
-  expect(screen.getByRole('alertdialog')).toHaveTextContent('Per-request: $1')
+  expect(screen.getByRole('alertdialog')).toHaveTextContent('fixed(1)')
   await user.click(screen.getByRole('button', { name: 'Confirm Changes' }))
   await waitFor(() => expect(patch).toHaveBeenCalled())
 })
@@ -1092,8 +1050,7 @@ it('uses the custom currency rate and blocks an invalid rate after a conversion 
   )
   await user.click(screen.getByRole('button', { name: 'Apply Sync' }))
   const dialog = screen.getByRole('alertdialog')
-  expect(dialog).toHaveTextContent('Per-request: $3.5')
-  expect(dialog).toHaveTextContent('Per-request: €7')
+  expect(dialog).toHaveTextContent('fixed(3.5)')
   await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
   await act(async () =>
     useSystemConfigStore.getState().setConfig({
@@ -1120,12 +1077,20 @@ it('uses the custom currency rate and blocks an invalid rate after a conversion 
   expect(screen.getByRole('button', { name: 'Apply Sync' })).toBeEnabled()
 })
 
-it('shows a positive converted price below display precision without labeling it free', () => {
-  const adjusted = adjustSyncPrice({ model_price: 1e-10 }, 'divide', 1e7)
-  expect(adjusted.values).toBeDefined()
-  expect(getSyncPriceLines(adjusted.values ?? {}, (key) => key)).toEqual([
-    { label: 'Per-request', value: '$1e-17' },
-  ])
+it('keeps a positive converted price below display precision instead of rounding it to free', () => {
+  const adjusted = adjustSyncPrice(
+    priced('tier("base", p * 0.0001)'),
+    'divide',
+    1e7
+  )
+  const lines = getSyncExpressionPricing(
+    adjusted.values?.billing_expr ?? '',
+    (key) => key
+  )?.tiers[0].lines
+  expect(lines).toHaveLength(1)
+  expect(lines?.[0].label).toBe('Input')
+  expect(Number(lines?.[0].value.slice(1))).toBeCloseTo(1e-11, 20)
+  expect(lines?.[0].value).not.toBe('$0')
 })
 
 it('adjusts a price from its source cell without expanding the model column or requiring prior selection', async () => {
@@ -1135,7 +1100,7 @@ it('adjusts a price from its source cell without expanding the model column or r
   })
   const row = button.closest('tr')
   expect(row).not.toBeNull()
-  expect(button.closest('td')).toHaveTextContent('$7')
+  expect(button.closest('td')).toHaveTextContent('fixed(7)')
   expect(
     screen.queryByRole('combobox', { name: /Price adjustment for/ })
   ).not.toBeInTheDocument()
@@ -1161,8 +1126,8 @@ it('adjusts a price from its source cell without expanding the model column or r
     })
   ).toBeChecked()
   expect(button).toHaveTextContent('÷ 7')
-  expect(button.closest('td')).toHaveTextContent('$1')
-  expect(button.closest('td')).not.toHaveTextContent('$7')
+  expect(button.closest('td')).toHaveTextContent('fixed(1)')
+  expect(button.closest('td')).not.toHaveTextContent('fixed(7)')
   expect(screen.getByText('a').closest('td')).not.toHaveTextContent('÷ 7')
   expect(screen.queryByText('Final saved price')).not.toBeInTheDocument()
   await user.click(button)
@@ -1172,7 +1137,7 @@ it('adjusts a price from its source cell without expanding the model column or r
   await user.click(
     screen.getByRole('menuitemradio', { name: 'Keep source price' })
   )
-  expect(button.closest('td')).toHaveTextContent('$7')
+  expect(button.closest('td')).toHaveTextContent('fixed(7)')
   expect(button).toHaveAttribute('title', 'Keep source price')
 })
 
@@ -1232,13 +1197,13 @@ it('applies multiply and divide shortcuts to selected models across filters with
   await user.click(screen.getByRole('button', { name: 'Apply Sync' }))
   const dialog = screen.getByRole('alertdialog')
   expect(within(dialog).getByText('a').closest('tr')).toHaveTextContent(
-    'Per-request: $1'
+    'fixed(1)'
   )
   expect(within(dialog).getByText('b').closest('tr')).toHaveTextContent(
     'Input: $1'
   )
   expect(within(dialog).getByText('c').closest('tr')).toHaveTextContent(
-    'Per-request: $21'
+    'fixed(21)'
   )
 })
 

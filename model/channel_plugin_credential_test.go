@@ -219,24 +219,6 @@ func TestPricingProviderChannelUsesRelayRoutes(t *testing.T) {
 	assert.Equal(t, common.GetEndpointTypesByChannelType(constant.ChannelTypeTaskPlugin, "gpt-4o"), byModel["gpt-4o"], "without its plugin the channel has no relay routes")
 }
 
-func TestPricingConversionOfProviderChannelModels(t *testing.T) {
-	truncateTables(t)
-	require.NoError(t, DB.AutoMigrate(&Option{}))
-	registerModelTestPlugin(t, dualPluginSource, "conversion-dual")
-	registerModelTestPlugin(t, taskOnlyPluginSource, "conversion-task")
-	dual, task := `{"task_plugin_key":"conversion-dual"}`, `{"task_plugin_key":"conversion-task"}`
-	require.NoError(t, (&Channel{Id: 980001, Type: constant.ChannelTypeTaskPlugin, Status: common.ChannelStatusEnabled, Name: "dual", Models: "relay-model", Group: "default", Setting: &dual}).Insert())
-	require.NoError(t, (&Channel{Id: 980002, Type: constant.ChannelTypeTaskPlugin, Status: common.ChannelStatusEnabled, Name: "task", Models: "task-model", Group: "default", Setting: &task}).Insert())
-
-	conversion, err := PreviewModelPricingConversion("relay-model", PricingValues{})
-	require.NoError(t, err)
-	assert.NotEqual(t, "Task pricing must be converted manually using the task usage schema.", conversion.UnsupportedReason, "a relay model prices like an ordinary model")
-
-	conversion, err = PreviewModelPricingConversion("task-model", PricingValues{})
-	require.NoError(t, err)
-	assert.Equal(t, "Task pricing must be converted manually using the task usage schema.", conversion.UnsupportedReason)
-}
-
 // useScheduledChannelDatabase isolates these locked-update tests on each real
 // dialect selected through TEST_TASK_DB_DIALECT and the standard test DSNs.
 func useScheduledChannelDatabase(t *testing.T) {

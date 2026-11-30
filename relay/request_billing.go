@@ -42,7 +42,7 @@ func PrepareRequestBilling(c *gin.Context, info *relaycommon.RelayInfo) *types.S
 	}
 	info.SetEstimatePromptTokens(tokens)
 
-	priceData, err := helper.ModelPriceHelper(c, info, tokens, meta)
+	priceData, err := helper.ModelPriceHelper(c, info, tokens)
 	if err != nil {
 		return types.NewError(err, types.ErrorCodeModelPriceError, types.ErrOptionWithStatusCode(http.StatusBadRequest))
 	}

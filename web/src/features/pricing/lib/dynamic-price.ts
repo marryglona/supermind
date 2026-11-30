@@ -149,9 +149,8 @@ function isTaskPricingTier(tier: DynamicPricingTier): tier is ParsedTaskTier {
 
 export function isDynamicPricingModel(model: PricingModel): boolean {
   if (model.billing_plugin_variants?.length) {
-    return model.billing_plugin_variants.some(
-      (variant) =>
-        variant.billing_mode !== 'ratio' && Boolean(variant.billing_expr)
+    return model.billing_plugin_variants.some((variant) =>
+      Boolean(variant.billing_expr)
     )
   }
   return model.billing_mode === 'tiered_expr' && Boolean(model.billing_expr)
@@ -167,17 +166,11 @@ export function isTaskUsagePricingModel(model: PricingModel): boolean {
 
 export function isUnconfiguredTaskUsageModel(model: PricingModel): boolean {
   if (model.billing_plugin_variants?.length) {
-    return model.billing_plugin_variants.every((variant) =>
-      variant.billing_mode === 'ratio'
-        ? isUnconfiguredTaskUsageModel(withPluginPricing(model, variant))
-        : !variant.billing_expr
+    return model.billing_plugin_variants.every(
+      (variant) => !variant.billing_expr
     )
   }
-  return (
-    model.quota_type !== 1 &&
-    hasTaskUsageSchema(model) &&
-    !isDynamicPricingModel(model)
-  )
+  return hasTaskUsageSchema(model) && !isDynamicPricingModel(model)
 }
 
 export function getTaskPricingUnit(
@@ -398,31 +391,11 @@ export function getDynamicPricingSummary(
       )
       return summary ? [summary] : []
     })
-    const perCallEntries: DynamicPriceEntry[] = []
-    if (
-      model.quota_type === 1 &&
-      typeof model.model_price === 'number' &&
-      variants.some((variant) => variant.billing_mode === 'ratio')
-    ) {
-      perCallEntries.push({
-        key: 'modelPrice',
-        field: 'modelPrice',
-        label: 'Price per request',
-        shortLabel: 'Per-call',
-        labelKind: 'i18n',
-        value: model.model_price,
-        formatted: formatTaskUsageUnitPrice(model.model_price, options),
-        unit: 'request',
-      })
-    }
     const ranges = new Map<
       string,
       { entry: DynamicPriceEntry; min: number; max: number }
     >()
-    for (const providerEntries of [
-      ...summaries.map((summary) => summary.entries),
-      perCallEntries,
-    ]) {
+    for (const providerEntries of summaries.map((summary) => summary.entries)) {
       for (const entry of providerEntries) {
         // Identical field names with different units describe different prices.
         const key = `${entry.field}:${entry.unit}`
@@ -461,9 +434,7 @@ export function getDynamicPricingSummary(
       )
     )
     const primary = entries.filter(
-      (entry) =>
-        (entry.unit !== 'request' && entry.unit !== 'image') ||
-        entry.field === 'modelPrice'
+      (entry) => entry.unit !== 'request' && entry.unit !== 'image'
     )
     primary.sort(
       (a, b) => Number(primaryKeys.has(b.key)) - Number(primaryKeys.has(a.key))
@@ -475,23 +446,18 @@ export function getDynamicPricingSummary(
       tierCount: tiers.length,
       hasRequestRules: summaries.some((summary) => summary.hasRequestRules),
       isSpecialExpression:
-        perCallEntries.length === 0 &&
         summaries.length > 0 &&
         summaries.every((summary) => summary.isSpecialExpression),
       rawExpression: summaries[0]?.rawExpression ?? '',
       entries,
       primaryEntries: primary,
       secondaryEntries: entries.filter(
-        (entry) =>
-          (entry.unit === 'request' || entry.unit === 'image') &&
-          entry.field !== 'modelPrice'
+        (entry) => entry.unit === 'request' || entry.unit === 'image'
       ),
       isTaskUsage: true,
       providerCount: variants.length >= 2 ? variants.length : undefined,
-      hasUnconfiguredProviders: variants.some((variant) =>
-        variant.billing_mode === 'ratio'
-          ? isUnconfiguredTaskUsageModel(withPluginPricing(model, variant))
-          : !variant.billing_expr
+      hasUnconfiguredProviders: variants.some(
+        (variant) => !variant.billing_expr
       ),
     }
   }

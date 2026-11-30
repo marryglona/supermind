@@ -19,7 +19,6 @@ import {
   SORT_OPTIONS,
   FILTER_ALL,
   QUOTA_TYPES,
-  QUOTA_TYPE_VALUES,
   ENDPOINT_TYPES,
   type QuotaTypeOption,
   type SortOption,
@@ -31,11 +30,8 @@ import {
   getCardExamplePrice,
   getDynamicPricingSummary,
   hasTaskUsageSchema,
-  isUnconfiguredTaskUsageModel,
 } from './dynamic-price'
-import { isTokenBasedModel } from './model-helpers'
 import { withBasePricing } from './plugin-pricing'
-import { calculateTokenPrice } from './price'
 
 // ----------------------------------------------------------------------------
 // Filter Utilities
@@ -107,12 +103,6 @@ export function getModelQuotaType(
       return hasTokenPricing ? QUOTA_TYPES.TOKEN : QUOTA_TYPES.REQUEST
     }
   }
-
-  // Preserve legacy classification when the expression cannot be parsed.
-  if (model.quota_type === QUOTA_TYPE_VALUES.TOKEN) return QUOTA_TYPES.TOKEN
-  if (model.quota_type === QUOTA_TYPE_VALUES.REQUEST) {
-    return QUOTA_TYPES.REQUEST
-  }
   return undefined
 }
 
@@ -168,24 +158,14 @@ function getSortPrice(
     if (example) return example.total
   }
   const summary = getDynamicPricingSummary(model, { tokenUnit: 'M' })
+  if (!summary) return undefined
   if (kind === 'request') {
-    if (summary) {
-      return summary.entries.find(
-        (entry) => entry.field === 'fixedPrice' || entry.field === 'modelPrice'
-      )?.value
-    }
-    return isTokenBasedModel(model) ? undefined : model.model_price
+    return summary.entries.find((entry) => entry.field === 'fixedPrice')?.value
   }
-  if (summary) {
-    const field = kind === 'input' ? 'inputPrice' : 'outputPrice'
-    return summary.entries.find(
-      (entry) => entry.field === field && entry.unit === 'token'
-    )?.value
-  }
-  if (!isTokenBasedModel(model) || isUnconfiguredTaskUsageModel(model)) {
-    return undefined
-  }
-  return calculateTokenPrice(model, kind, 1)
+  const field = kind === 'input' ? 'inputPrice' : 'outputPrice'
+  return summary.entries.find(
+    (entry) => entry.field === field && entry.unit === 'token'
+  )?.value
 }
 
 /**
