@@ -30,7 +30,7 @@ type ModelPricingChange struct {
 }
 
 type ModelPricingEntry struct {
-	Effective      PricingValues                        `json:"effective,omitempty"`
+	Effective      PricingValues                        `json:"effective"`
 	PluginVariants []ModelPricingPluginVariant          `json:"plugin_variants,omitempty"`
 	ModelName      string                               `json:"model_name"`
 	Version        string                               `json:"version"`

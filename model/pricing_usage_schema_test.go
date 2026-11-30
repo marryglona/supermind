@@ -557,4 +557,12 @@ func TestModelPricingSnapshotListsUsedBuiltinPrices(t *testing.T) {
 			assert.Equal(t, builtin, namedExpressions[tc.name])
 		})
 	}
+
+	// The editor and model list read effective unconditionally, so an
+	// unpriced model still carries an empty object.
+	unpriced, err := GetModelPricingSnapshot([]string{"unpriced-model"})
+	require.NoError(t, err)
+	encoded, err := common.Marshal(unpriced.Entries[0])
+	require.NoError(t, err)
+	assert.Contains(t, string(encoded), `"effective":{}`)
 }
