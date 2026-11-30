@@ -641,9 +641,7 @@ describe('sync price adjustments', () => {
 
   it('rejects unsupported expressions, invalid rates and overflow without changing source prices', () => {
     for (const rate of [null, 0, -1, Number.NaN, Infinity]) {
-      expect(
-        adjustSyncPrice(fixed(1), 'divide', rate)
-      ).toHaveProperty('error')
+      expect(adjustSyncPrice(fixed(1), 'divide', rate)).toHaveProperty('error')
     }
     for (const expr of [
       'max(p * 7, 10)',

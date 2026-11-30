@@ -110,9 +110,7 @@ export function ModelPriceCell(props: {
         </span>
         {providerCaption && (
           <span className='text-muted-foreground block text-xs'>
-            {[providerCaption, unconfiguredCaption]
-              .filter(Boolean)
-              .join(' · ')}
+            {[providerCaption, unconfiguredCaption].filter(Boolean).join(' · ')}
           </span>
         )}
         {props.showExpression !== false && (
@@ -141,9 +139,7 @@ export function ModelPriceCell(props: {
       }
       return {
         label:
-          entry.labelKind === 'schema'
-            ? entry.shortLabel
-            : t(entry.shortLabel),
+          entry.labelKind === 'schema' ? entry.shortLabel : t(entry.shortLabel),
         value: `${entry.formattedRange ?? entry.formatted}${suffix}`,
       }
     })
@@ -155,9 +151,7 @@ export function ModelPriceCell(props: {
           : t('Dynamic Pricing')}
         {providerCaption && (
           <span className='block text-xs'>
-            {[providerCaption, unconfiguredCaption]
-              .filter(Boolean)
-              .join(' · ')}
+            {[providerCaption, unconfiguredCaption].filter(Boolean).join(' · ')}
           </span>
         )}
       </span>

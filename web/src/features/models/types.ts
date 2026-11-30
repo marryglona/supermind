@@ -343,4 +343,3 @@ export type SyncSource = 'official'
  * Model tab type
  */
 export type ModelTabCategory = 'metadata' | 'vendors'
-

@@ -371,9 +371,7 @@ it('opens task expression pricing when only provider metadata supplies a schema'
       compatible: false,
     }))
   )
-  expect(
-    await screen.findByRole('textbox', { name: 'seconds' })
-  ).toBeVisible()
+  expect(await screen.findByRole('textbox', { name: 'seconds' })).toBeVisible()
 })
 
 it('configures ordinary pricing while preserving inherited and saved plugin prices', async () => {
@@ -480,7 +478,7 @@ it.each([
     const { ref } = renderEditor(
       {
         name: 'shared',
-          billingExpr: expression,
+        billingExpr: expression,
         pluginBillingExpr: { alpha: override },
       },
       [
