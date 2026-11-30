@@ -3,7 +3,6 @@ package channel
 import (
 	"bytes"
 	"context"
-	"crypto/tls"
 	"fmt"
 	"io"
 	"net"
@@ -427,11 +426,12 @@ func runGoAwayAfterFirstRequestServer(ln net.Listener) <-chan h2ServerResult {
 	return resCh
 }
 
-//nolint:staticcheck // HTTP/2 prior-knowledge is the behavior under test; net/http.Transport cannot configure it.
-func newH2PriorKnowledgeClient(ln net.Listener) (*http.Client, *http2.Transport) {
-	transport := &http2.Transport{
-		AllowHTTP: true,
-		DialTLSContext: func(ctx context.Context, network, _ string, _ *tls.Config) (net.Conn, error) {
+func newH2PriorKnowledgeClient(ln net.Listener) (*http.Client, *http.Transport) {
+	protocols := new(http.Protocols)
+	protocols.SetUnencryptedHTTP2(true)
+	transport := &http.Transport{
+		Protocols: protocols,
+		DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
 			var dialer net.Dialer
 			return dialer.DialContext(ctx, network, ln.Addr().String())
 		},
@@ -460,7 +460,7 @@ func TestUpstreamGetBody_HTTP2RetryAfterUpstreamStreamReset(t *testing.T) {
 	resCh := runResetOnFirstStreamServer(ln, true)
 
 	client, transport := newH2PriorKnowledgeClient(ln)
-	defer transport.CloseIdleConnections() //nolint:staticcheck // test needs the h2 prior-knowledge transport
+	defer transport.CloseIdleConnections()
 
 	// Build the upstream request exactly the way DoApiRequest does: pass the
 	// original replayable body to the metadata helper after NewRequest.
@@ -495,7 +495,7 @@ func TestUpstreamGetBody_HTTP2RetryAfterUpstreamStreamReset_PassThrough(t *testi
 	resCh := runResetOnFirstStreamServer(ln, true)
 
 	client, transport := newH2PriorKnowledgeClient(ln)
-	defer transport.CloseIdleConnections() //nolint:staticcheck // test needs the h2 prior-knowledge transport
+	defer transport.CloseIdleConnections()
 
 	body, storage := newPassThroughBody(t, payload)
 	defer func() { _ = storage.Close() }()
@@ -527,7 +527,7 @@ func TestUpstreamGetBody_HTTP2RetryAfterGracefulGoAway_PassThrough(t *testing.T)
 	resCh := runGoAwayAfterFirstRequestServer(ln)
 
 	client, transport := newH2PriorKnowledgeClient(ln)
-	defer transport.CloseIdleConnections() //nolint:staticcheck // test needs the h2 prior-knowledge transport
+	defer transport.CloseIdleConnections()
 
 	body, storage := newPassThroughBody(t, payload)
 	defer func() { _ = storage.Close() }()
@@ -561,7 +561,7 @@ func TestUpstreamGetBody_HTTP2CannotRetryWithoutGetBody(t *testing.T) {
 	resCh := runResetOnFirstStreamServer(ln, false)
 
 	client, transport := newH2PriorKnowledgeClient(ln)
-	defer transport.CloseIdleConnections() //nolint:staticcheck // test needs the h2 prior-knowledge transport
+	defer transport.CloseIdleConnections()
 
 	body, closer, err := relaycommon.NewOutboundJSONBody(payload)
 	require.NoError(t, err)
