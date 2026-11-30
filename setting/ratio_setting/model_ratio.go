@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/SuperMind/supermind/common"
-	"github.com/SuperMind/supermind/setting/operation_setting"
 	hostreasoning "github.com/SuperMind/supermind/setting/reasoning"
 	"github.com/SuperMind/supermind/types"
 )
@@ -383,7 +382,7 @@ func GetModelRatio(name string) (float64, bool, string) {
 
 	ratio, ok := modelRatioMap.Get(name)
 	if !ok {
-		return 37.5, operation_setting.SelfUseModeEnabled, name
+		return 37.5, false, name
 	}
 	return ratio, true, name
 }
@@ -709,7 +708,7 @@ func RoutingMatchModelName(name string) string {
 }
 
 // HasConfiguredModelRatio reports whether name has an explicit ratio entry
-// after wildcard normalization. Self-use fallback does not count.
+// after wildcard normalization.
 func HasConfiguredModelRatio(name string) bool {
 	name = FormatMatchingModelName(name)
 	_, ok := modelRatioMap.Get(name)

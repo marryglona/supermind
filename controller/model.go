@@ -21,7 +21,6 @@ import (
 	"github.com/SuperMind/supermind/relaykit/dto"
 	"github.com/SuperMind/supermind/relaykit/types"
 	"github.com/SuperMind/supermind/service"
-	"github.com/SuperMind/supermind/setting/operation_setting"
 	"github.com/SuperMind/supermind/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/samber/lo"
@@ -231,11 +230,9 @@ func getModelListGroups(c *gin.Context) (modelListGroups, error) {
 }
 
 // keyVisibleModels lists the models the requesting key may call: the enabled
-// models of its groups, narrowed by the key's model limit and, outside self-use
-// mode, by billing configuration.
+// models of its groups, narrowed by the key's model limit and by billing
+// configuration.
 func keyVisibleModels(c *gin.Context) ([]dto.OpenAIModels, error) {
-	acceptUnsetRatioModel := operation_setting.SelfUseModeEnabled
-
 	userModelNames := make([]string, 0)
 	groups, err := getModelListGroups(c)
 	if err != nil {
@@ -261,7 +258,7 @@ func keyVisibleModels(c *gin.Context) ([]dto.OpenAIModels, error) {
 				continue
 			}
 		}
-		if !acceptUnsetRatioModel && !helper.HasModelBillingConfig(modelName) {
+		if !helper.HasModelBillingConfig(modelName) {
 			continue
 		}
 		userModelNames = append(userModelNames, modelName)

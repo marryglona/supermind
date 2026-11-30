@@ -334,10 +334,6 @@ func TestModelPriceHelperUsesSuffixedOriginLikeMain(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(string(ratioJSON)))
 
-	oldSelfUse := operation_setting.SelfUseModeEnabled
-	operation_setting.SelfUseModeEnabled = true
-	t.Cleanup(func() { operation_setting.SelfUseModeEnabled = oldSelfUse })
-
 	ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
 	ctx.Set("group", "default")
 
@@ -394,10 +390,6 @@ func TestModelPriceHelperHonorsCustomClaudeThinkingAlias(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(string(ratioJSON)))
 
-	oldSelfUse := operation_setting.SelfUseModeEnabled
-	operation_setting.SelfUseModeEnabled = false
-	t.Cleanup(func() { operation_setting.SelfUseModeEnabled = oldSelfUse })
-
 	claudeSettings := model_setting.GetClaudeSettings()
 	oldThinking := claudeSettings.ThinkingAdapterEnabled
 	claudeSettings.ThinkingAdapterEnabled = true
@@ -424,10 +416,6 @@ func TestModelPriceHelperCanonicalBillingLadder(t *testing.T) {
 	t.Cleanup(func() {
 		require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(savedRatios))
 	})
-	oldSelfUse := operation_setting.SelfUseModeEnabled
-	operation_setting.SelfUseModeEnabled = false
-	t.Cleanup(func() { operation_setting.SelfUseModeEnabled = oldSelfUse })
-
 	ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
 	ctx.Set("group", "default")
 
@@ -525,10 +513,6 @@ func TestModelPriceHelperMigratesLegacyGeminiWildcardToCanonical(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(string(ratioJSON)))
 
-	oldSelfUse := operation_setting.SelfUseModeEnabled
-	operation_setting.SelfUseModeEnabled = false
-	t.Cleanup(func() { operation_setting.SelfUseModeEnabled = oldSelfUse })
-
 	geminiSettings := model_setting.GetGeminiSettings()
 	oldThinking := geminiSettings.ThinkingAdapterEnabled
 	geminiSettings.ThinkingAdapterEnabled = true
@@ -559,10 +543,6 @@ func TestModelPriceHelperModifierNameFallsBackToBase(t *testing.T) {
 	ratioJSON, err := common.Marshal(ratios)
 	require.NoError(t, err)
 	require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(string(ratioJSON)))
-
-	oldSelfUse := operation_setting.SelfUseModeEnabled
-	operation_setting.SelfUseModeEnabled = false
-	t.Cleanup(func() { operation_setting.SelfUseModeEnabled = oldSelfUse })
 
 	ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
 	ctx.Set("group", "default")
@@ -596,10 +576,6 @@ func TestModelPriceHelperExemptAtNameBillsVerbatim(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(string(ratioJSON)))
 
-	oldSelfUse := operation_setting.SelfUseModeEnabled
-	operation_setting.SelfUseModeEnabled = false
-	t.Cleanup(func() { operation_setting.SelfUseModeEnabled = oldSelfUse })
-
 	ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
 	ctx.Set("group", "default")
 	info := &relaycommon.RelayInfo{
@@ -627,10 +603,6 @@ func TestModelPriceHelperPreservesGpt51CodexMaxIdentity(t *testing.T) {
 	ratioJSON, err := common.Marshal(ratios)
 	require.NoError(t, err)
 	require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(string(ratioJSON)))
-
-	oldSelfUse := operation_setting.SelfUseModeEnabled
-	operation_setting.SelfUseModeEnabled = false
-	t.Cleanup(func() { operation_setting.SelfUseModeEnabled = oldSelfUse })
 
 	ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
 	ctx.Set("group", "default")
@@ -662,9 +634,6 @@ func TestModelPriceHelperDeepSeekThinkingTailsBillAtBase(t *testing.T) {
 		"billing_setting.billing_mode": `{}`,
 		"billing_setting.billing_expr": `{}`,
 	}))
-	oldSelfUse := operation_setting.SelfUseModeEnabled
-	operation_setting.SelfUseModeEnabled = false
-	t.Cleanup(func() { operation_setting.SelfUseModeEnabled = oldSelfUse })
 	settings := model_setting.GetGlobalSettings()
 	originalBlacklist := append([]string(nil), settings.ThinkingModelBlacklist...)
 	t.Cleanup(func() { settings.ThinkingModelBlacklist = originalBlacklist })
@@ -712,10 +681,6 @@ func TestModelPriceHelperNativeGeminiNoThinkingDoesNotAliasBillingModel(t *testi
 	ratioJSON, err := common.Marshal(ratios)
 	require.NoError(t, err)
 	require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(string(ratioJSON)))
-
-	oldSelfUse := operation_setting.SelfUseModeEnabled
-	operation_setting.SelfUseModeEnabled = true
-	t.Cleanup(func() { operation_setting.SelfUseModeEnabled = oldSelfUse })
 
 	geminiSettings := model_setting.GetGeminiSettings()
 	oldThinking := geminiSettings.ThinkingAdapterEnabled

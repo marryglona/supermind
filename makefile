@@ -60,13 +60,13 @@ reset-setup:
 			psql -v ON_ERROR_STOP=1 --single-transaction -U $(DEV_POSTGRES_USER) -d $(DEV_POSTGRES_DB) \
 			-c 'DELETE FROM setups;' \
 			-c 'DELETE FROM users WHERE role = 100;' \
-			-c "DELETE FROM options WHERE key IN ('SelfUseModeEnabled', 'DemoSiteEnabled');" || exit 1; \
+			-c "DELETE FROM options WHERE key = 'DemoSiteEnabled';" || exit 1; \
 		echo "Restarting docker dev api so setup status is recalculated..."; \
 		docker compose -f $(DEV_COMPOSE_FILE) restart $(DEV_API_SERVICE); \
 	elif db_path="$${SQLITE_PATH:-$(DEV_SQLITE_PATH)}"; db_path="$${db_path%%\?*}"; [ -f "$$db_path" ]; then \
 		echo "Detected local SQLite database: $$db_path"; \
 		sqlite3 -bail "$$db_path" \
-			"BEGIN; DELETE FROM setups; DELETE FROM users WHERE role = 100; DELETE FROM options WHERE key IN ('SelfUseModeEnabled', 'DemoSiteEnabled'); COMMIT;" || exit 1; \
+			"BEGIN; DELETE FROM setups; DELETE FROM users WHERE role = 100; DELETE FROM options WHERE key = 'DemoSiteEnabled'; COMMIT;" || exit 1; \
 		echo "SQLite setup state reset. Restart the local api process before testing the setup wizard."; \
 	else \
 		echo "No running docker dev PostgreSQL or local SQLite database found."; \

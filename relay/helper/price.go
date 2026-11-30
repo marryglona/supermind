@@ -283,8 +283,7 @@ func HasModelBillingConfig(modelName string) bool {
 }
 
 // HasPriceOrRatioEntry reports whether name has a configured price, ratio, or
-// tiered billing-mode entry after a single wildcard normalization. Self-use
-// fallback does not count as a configured ratio.
+// tiered billing-mode entry after a single wildcard normalization.
 func HasPriceOrRatioEntry(name string) bool {
 	formatted := ratio_setting.FormatMatchingModelName(name)
 	if _, ok := ratio_setting.GetModelPrice(formatted, false); ok {

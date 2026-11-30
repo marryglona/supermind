@@ -2649,7 +2649,6 @@
     "Failed to save FAQ": "Не удалось сохранить FAQ",
     "Failed to save model pricing": "Не удалось сохранить цены модели",
     "Failed to save the demo site mode setting: {{error}}": "Не удалось сохранить настройку режима демо-сайта: {{error}}",
-    "Failed to save the self-use mode setting: {{error}}": "Не удалось сохранить настройку режима личного использования: {{error}}",
     "Failed to save Uptime Kuma groups": "Не удалось сохранить группы Uptime Kuma",
     "Failed to search API keys": "Не удалось найти API ключи",
     "Failed to search redemption codes": "Не удалось найти коды активации",

@@ -16,7 +16,6 @@ import (
 	"github.com/SuperMind/supermind/relaykit/dto"
 	"github.com/SuperMind/supermind/setting"
 	"github.com/SuperMind/supermind/setting/config"
-	"github.com/SuperMind/supermind/setting/operation_setting"
 	"github.com/SuperMind/supermind/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
@@ -121,26 +120,6 @@ func withTieredBillingConfig(t *testing.T, modes map[string]string, exprs map[st
 		"billing_setting.billing_expr": string(exprBytes),
 	}))
 	model.InvalidatePricingCache()
-}
-
-func withSelfUseModeDisabled(t *testing.T) {
-	t.Helper()
-
-	original := operation_setting.SelfUseModeEnabled
-	operation_setting.SelfUseModeEnabled = false
-	t.Cleanup(func() {
-		operation_setting.SelfUseModeEnabled = original
-	})
-}
-
-func withSelfUseModeEnabled(t *testing.T) {
-	t.Helper()
-
-	original := operation_setting.SelfUseModeEnabled
-	operation_setting.SelfUseModeEnabled = true
-	t.Cleanup(func() {
-		operation_setting.SelfUseModeEnabled = original
-	})
 }
 
 func decodeListModelsPayload(t *testing.T, recorder *httptest.ResponseRecorder) listModelsResponse {
@@ -361,7 +340,6 @@ func TestGetUserModelsExpandsAutoGroupsInConfiguredOrder(t *testing.T) {
 }
 
 func TestListModelsIncludesTieredBillingModel(t *testing.T) {
-	withSelfUseModeDisabled(t)
 	withTieredBillingConfig(t, map[string]string{
 		"zz-tiered-visible-model":      "tiered_expr",
 		"zz-tiered-empty-expr-model":   "tiered_expr",
@@ -417,7 +395,7 @@ func TestListModelsIncludesTieredBillingModel(t *testing.T) {
 }
 
 func TestListModelsUsesAdvancedCustomEndpointTypesFromPricingCache(t *testing.T) {
-	withSelfUseModeEnabled(t)
+	withTieredBillingConfig(t, map[string]string{"gemini-3.5-flash": "tiered_expr"}, map[string]string{"gemini-3.5-flash": `tier("base", p * 1)`})
 	db := setupModelListControllerTestDB(t)
 
 	originalMemoryCacheEnabled := common.MemoryCacheEnabled
@@ -488,7 +466,6 @@ func TestListModelsUsesAdvancedCustomEndpointTypesFromPricingCache(t *testing.T)
 }
 
 func TestListModelsTokenLimitIncludesTieredBillingModel(t *testing.T) {
-	withSelfUseModeDisabled(t)
 	withTieredBillingConfig(t, map[string]string{
 		"zz-token-tiered-visible-model":      "tiered_expr",
 		"zz-token-tiered-empty-expr-model":   "tiered_expr",
@@ -527,7 +504,6 @@ func TestListModelsTokenLimitIncludesTieredBillingModel(t *testing.T) {
 }
 
 func TestListModelsTokenLimitUsesResolvedCustomAutoGroups(t *testing.T) {
-	withSelfUseModeEnabled(t)
 	originalMax := setting.GetMaxTokenAutoGroups()
 	originalUsableGroups := setting.UserUsableGroups2JSONString()
 	originalRatios := ratio_setting.GroupRatio2JSONString()
@@ -540,6 +516,15 @@ func TestListModelsTokenLimitUsesResolvedCustomAutoGroups(t *testing.T) {
 		require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(originalRatios))
 	})
 
+	withTieredBillingConfig(t, map[string]string{
+		"zz-vip-allowed":              "tiered_expr",
+		"zz-vip-denied":               "tiered_expr",
+		"zz-default-outside-snapshot": "tiered_expr",
+	}, map[string]string{
+		"zz-vip-allowed":              `tier("base", p * 1)`,
+		"zz-vip-denied":               `tier("base", p * 1)`,
+		"zz-default-outside-snapshot": `tier("base", p * 1)`,
+	})
 	db := setupModelListControllerTestDB(t)
 	require.NoError(t, db.Create(&[]model.Ability{
 		{Group: "vip", Model: "zz-vip-allowed", ChannelId: 1, Enabled: true},
@@ -626,7 +611,7 @@ func TestSetupLoginDoesNotTouchPasswordWhenPasswordFieldOmitted(t *testing.T) {
 }
 
 func TestRetrieveModelUsesTheModelsListedForTheKey(t *testing.T) {
-	withSelfUseModeEnabled(t)
+	withTieredBillingConfig(t, map[string]string{"zz-custom-model": "tiered_expr"}, map[string]string{"zz-custom-model": `tier("base", p * 1)`})
 	db := setupModelListControllerTestDB(t)
 	require.NoError(t, db.Create(&model.Ability{Group: "default", Model: "zz-custom-model", ChannelId: 1, Enabled: true}).Error)
 	retrieve := func(modelType int, modelID string) *httptest.ResponseRecorder {

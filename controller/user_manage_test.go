@@ -66,11 +66,11 @@ func TestSetupConcurrentSubmissionsInitializeOnce(t *testing.T) {
 	db := setupManageUserTestDB(t)
 	require.NoError(t, db.AutoMigrate(&model.Option{}, &model.Setup{}))
 	previousSetup, previousOptions := constant.Setup, common.OptionMap
-	previousSelfUse, previousDemo := operation_setting.SelfUseModeEnabled, operation_setting.DemoSiteEnabled
+	previousDemo := operation_setting.DemoSiteEnabled
 	constant.Setup, common.OptionMap = false, map[string]string{}
 	t.Cleanup(func() {
 		constant.Setup, common.OptionMap = previousSetup, previousOptions
-		operation_setting.SelfUseModeEnabled, operation_setting.DemoSiteEnabled = previousSelfUse, previousDemo
+		operation_setting.DemoSiteEnabled = previousDemo
 	})
 	gin.SetMode(gin.TestMode)
 
