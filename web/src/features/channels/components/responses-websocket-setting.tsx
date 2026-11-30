@@ -59,7 +59,7 @@ export function ResponsesWebSocketSetting(props: {
                 <>
                   {' '}
                   {t(
-                    'For advanced custom channels this applies only to /v1/responses routes without protocol conversion.'
+                    'For custom channels this applies only to /v1/responses routes without protocol conversion.'
                   )}
                 </>
               )}

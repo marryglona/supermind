@@ -136,8 +136,7 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
         if (props.isCreating && option.value === 16) continue
         if (props.isCreating && option.value === 7) continue
         if (replacedTypes.has(option.value)) continue
-        const isCustom =
-          option.value === 8 || option.value === CHANNEL_TYPE_ADVANCED_CUSTOM
+        const isCustom = option.value === CHANNEL_TYPE_ADVANCED_CUSTOM
         const isGateway =
           option.value === CHANNEL_TYPE_NEW_API ||
           option.value === CHANNEL_TYPE_SUB2API
@@ -321,18 +320,10 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
                         {option.badge && (
                           <StatusBadge
                             label={t(option.badge.labelKey)}
-                            variant={
-                              option.badge.tone === 'warning'
-                                ? 'warning'
-                                : 'info'
-                            }
+                            variant='info'
                             copyable={false}
                             size='sm'
-                            className={
-                              option.badge.tone === 'warning'
-                                ? 'bg-warning/10 text-xs text-[color-mix(in_oklab,var(--warning)_50%,var(--foreground))]'
-                                : 'bg-primary/10 text-xs text-[color-mix(in_oklab,var(--primary)_50%,var(--foreground))]'
-                            }
+                            className='bg-primary/10 text-xs text-[color-mix(in_oklab,var(--primary)_50%,var(--foreground))]'
                           />
                         )}
                       </span>

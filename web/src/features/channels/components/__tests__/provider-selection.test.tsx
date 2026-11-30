@@ -562,12 +562,9 @@ test('custom providers have their own tab and keep the search when switching cat
   expect(within(tabs).getAllByRole('tab')).toHaveLength(5)
   await user.click(within(tabs).getByRole('tab', { name: 'Custom' }))
   const panel = screen.getByRole('tabpanel', { name: 'Custom' })
-  expect(within(panel).getAllByRole('option')).toHaveLength(2)
+  expect(within(panel).getAllByRole('option')).toHaveLength(1)
   expect(
-    within(panel).getByRole('option', { name: 'Advanced Custom Built-in #58' })
-  ).toBeVisible()
-  expect(
-    within(panel).getByRole('option', { name: 'Custom Built-in #8' })
+    within(panel).getByRole('option', { name: 'Custom Built-in #58' })
   ).toBeVisible()
   expect(
     within(panel).queryByRole('option', { name: /Plugin/ })
@@ -578,10 +575,7 @@ test('custom providers have their own tab and keep the search when switching cat
     screen.getByRole('option', { name: 'OpenAI Built-in #1' })
   ).toBeVisible()
   expect(
-    screen.queryByRole('option', { name: 'Advanced Custom Built-in #58' })
-  ).not.toBeInTheDocument()
-  expect(
-    screen.queryByRole('option', { name: 'Custom Built-in #8' })
+    screen.queryByRole('option', { name: 'Custom Built-in #58' })
   ).not.toBeInTheDocument()
   await user.type(screen.getByRole('combobox'), '58')
   expect(screen.queryByRole('option')).not.toBeInTheDocument()
@@ -589,7 +583,7 @@ test('custom providers have their own tab and keep the search when switching cat
   expect(screen.getByRole('combobox')).toHaveValue('58')
   expect(screen.getAllByRole('option')).toHaveLength(1)
   expect(
-    screen.getByRole('option', { name: 'Advanced Custom Built-in #58' })
+    screen.getByRole('option', { name: 'Custom Built-in #58' })
   ).toBeVisible()
 })
 
@@ -657,7 +651,7 @@ test('removing plugin binding permission returns an active plugin tab to all pro
     screen.queryByRole('option', { name: /Plugin/ })
   ).not.toBeInTheDocument()
   expect(
-    screen.getByRole('option', { name: 'Advanced Custom Built-in #58' })
+    screen.getByRole('option', { name: 'Custom Built-in #58' })
   ).toBeVisible()
 })
 
@@ -702,7 +696,7 @@ test('every built-in provider has a description and Anthropic includes compatibl
   ).toBeVisible()
 })
 
-test('deprecated and flexible integration badges preserve provider selection and expose the full explanation', async () => {
+test('flexible integration badge preserves provider selection and expose the full explanation', async () => {
   const select = vi.fn()
   const user = userEvent.setup()
   const props = {
@@ -715,16 +709,9 @@ test('deprecated and flexible integration badges preserve provider selection and
     onSelect: select,
   }
   const view = render(<ChannelProviderPicker {...props} />)
-  const custom = screen.getByRole('option', { name: 'Custom Built-in #8' })
   const advanced = screen.getByRole('option', {
-    name: 'Advanced Custom Built-in #58',
+    name: 'Custom Built-in #58',
   })
-  expect(custom).toHaveAccessibleDescription(
-    'Deprecated · Legacy full-URL integration; use Advanced Custom for new channels'
-  )
-  await user.click(within(custom).getByText('Deprecated'))
-  expect(select).toHaveBeenNthCalledWith(1, { kind: 'builtin', type: 8 })
-
   const details =
     "SuperMind's flexible channel lets you configure upstream addresses and authentication per endpoint, choose native forwarding or supported protocol conversions, and configure model listing and balance queries independently"
   expect(advanced).toHaveAccessibleDescription(
@@ -736,12 +723,12 @@ test('deprecated and flexible integration badges preserve provider selection and
     )
   ).toHaveAttribute('title', details)
   await user.click(within(advanced).getByText('Flexible integration'))
-  expect(select).toHaveBeenNthCalledWith(2, { kind: 'builtin', type: 58 })
+  expect(select).toHaveBeenNthCalledWith(1, { kind: 'builtin', type: 58 })
 
   view.rerender(<ChannelProviderPicker {...props} disabled />)
   expect(advanced).toHaveAttribute('aria-disabled', 'true')
   await user.click(within(advanced).getByText('Flexible integration'))
-  expect(select).toHaveBeenCalledTimes(2)
+  expect(select).toHaveBeenCalledTimes(1)
 })
 
 test('plugin descriptions follow the current language with an English fallback and remain selectable', async () => {

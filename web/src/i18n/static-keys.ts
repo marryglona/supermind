@@ -55,8 +55,6 @@ export const STATIC_I18N_KEYS = [
   'Connect to local or self-hosted Ollama models',
   'Generate Midjourney images through MjProxyPlus',
   'Access model services through the OhMyGPT gateway',
-  'Legacy full-URL integration; use Advanced Custom for new channels',
-  'Deprecated',
   'Connect to the Anthropic API or compatible services',
   'Access Baidu Qianfan models through the legacy API',
   'Access Zhipu models through the legacy API',
@@ -660,7 +658,7 @@ export const STATIC_I18N_KEYS = [
   'Batch detection failed',
   'Batch detection complete: {{channels}} channels, {{add}} to add, {{remove}} to remove, {{fails}} failed',
 
-  // Advanced Custom model discovery
+  // Custom channel model discovery
   'Only one OpenAI Models route is allowed',
   'OpenAI Models route does not support client model rules',
   'OpenAI Models route must use native forwarding',

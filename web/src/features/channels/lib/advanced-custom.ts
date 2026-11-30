@@ -615,14 +615,14 @@ export function validateAdvancedCustomConfig(
   config: AdvancedCustomConfig | null
 ): AdvancedCustomValidationError | null {
   if (!config) {
-    return { message: 'Advanced custom configuration is required' }
+    return { message: 'Custom channel configuration is required' }
   }
 
   const normalized = normalizeAdvancedCustomConfig(config)
   const routes = normalized.advanced_routes || []
   if (routes.length === 0) {
     return {
-      message: 'Advanced custom configuration requires at least one route',
+      message: 'Custom channel configuration requires at least one route',
     }
   }
 

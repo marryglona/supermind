@@ -46,7 +46,6 @@ export const CHANNEL_TYPES = {
   5: 'MjProxyPlus',
   // 6: 'OpenAIMax',
   7: 'OhMyGPT',
-  8: 'Custom',
   // 9: 'AILS',
   // 10: 'AI Proxy',
   // 11: 'PaLM',
@@ -92,7 +91,7 @@ export const CHANNEL_TYPES = {
   55: 'Sora',
   56: 'Replicate',
   57: 'ChatGPT Subscription (Codex)',
-  58: 'Advanced Custom',
+  58: 'Custom',
   59: 'Sub2API',
   60: 'SuperMind',
   61: 'Task Plugin',
@@ -103,7 +102,7 @@ export const CHANNEL_TYPES = {
 export type ChannelProviderPresentation = {
   descriptionKey: string
   detailKey?: string
-  badge?: { labelKey: string; tone: 'warning' | 'primary' }
+  badge?: { labelKey: string }
 }
 
 // Display copy only; channel routing, availability and ordering remain independent.
@@ -116,11 +115,6 @@ export const CHANNEL_PROVIDER_PRESENTATION: Partial<
   4: { descriptionKey: 'Connect to local or self-hosted Ollama models' },
   5: { descriptionKey: 'Generate Midjourney images through MjProxyPlus' },
   7: { descriptionKey: 'Access model services through the OhMyGPT gateway' },
-  8: {
-    descriptionKey:
-      'Legacy full-URL integration; use Advanced Custom for new channels',
-    badge: { labelKey: 'Deprecated', tone: 'warning' },
-  },
   14: { descriptionKey: 'Connect to the Anthropic API or compatible services' },
   15: { descriptionKey: 'Access Baidu Qianfan models through the legacy API' },
   16: { descriptionKey: 'Access Zhipu models through the legacy API' },
@@ -172,7 +166,7 @@ export const CHANNEL_PROVIDER_PRESENTATION: Partial<
       'Configure endpoint routing, authentication and protocol conversion for different upstream services',
     detailKey:
       "SuperMind's flexible channel lets you configure upstream addresses and authentication per endpoint, choose native forwarding or supported protocol conversions, and configure model listing and balance queries independently",
-    badge: { labelKey: 'Flexible integration', tone: 'primary' },
+    badge: { labelKey: 'Flexible integration' },
   },
   59: { descriptionKey: 'Connect to model services through a Sub2API gateway' },
   60: {
@@ -188,8 +182,8 @@ export const CHANNEL_PROVIDER_PRESENTATION: Partial<
 
 const CHANNEL_TYPE_DISPLAY_ORDER: number[] = [
   1, 14, 24, 33, 43, 3, 41, 17, 45, 25, 26, 23, 48, 60, 58, 59, 61, 42, 34, 20,
-  4, 62, 40, 27, 15, 46, 18, 31, 35, 49, 19, 47, 37, 38, 39, 11, 8, 57, 22, 21,
-  44, 2, 5, 36, 50, 51, 52, 53, 54, 55, 56,
+  4, 62, 40, 27, 15, 46, 18, 31, 35, 49, 19, 47, 37, 38, 39, 11, 57, 22, 21, 44,
+  2, 5, 36, 50, 51, 52, 53, 54, 55, 56,
 ]
 
 export const CHANNEL_TYPE_OPTIONS: { value: number; label: string }[] = (() => {
@@ -529,7 +523,7 @@ export const MODEL_FETCHABLE_TYPES = new Set([
 ])
 
 // A plugin channel relays the formats its plugin's routes serve, so it takes
-// every field control, as an Advanced Custom channel does.
+// every field control, as a Custom channel does.
 export const FIELD_PASSTHROUGH_TYPES = new Set([
   1,
   14,
@@ -580,6 +574,5 @@ export const TYPE_TO_KEY_PROMPT: Record<number, string> = {
 
 export const CHANNEL_TYPE_WARNINGS: Record<number, string> = {
   3: 'For channels added after May 10, 2025, no need to remove "." from model names during deployment',
-  8: 'If connecting to upstream One API or SuperMind relay projects, use OpenAI type instead unless you know what you are doing',
   37: 'Dify channels only support chatflow and agent, and agent does not support images',
 }

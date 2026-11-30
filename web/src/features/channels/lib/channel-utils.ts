@@ -49,8 +49,7 @@ export function getChannelTypeIcon(type: number): string {
     1: 'OpenAI', // OpenAI
     6: 'OpenAI', // OpenAIMax
     7: 'OpenAI', // OhMyGPT
-    8: 'OpenAI', // Custom
-    58: 'SuperMind', // Advanced Custom
+    58: 'SuperMind', // Custom
     59: 'Sub2API', // Sub2API
     60: 'SuperMind', // SuperMind
     62: 'Vllm', // vLLM

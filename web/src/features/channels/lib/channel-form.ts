@@ -308,7 +308,6 @@ export const channelFormSchema = z
     if (
       [
         3,
-        8,
         36,
         45,
         CHANNEL_TYPE_NEW_API,

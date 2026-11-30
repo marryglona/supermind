@@ -1298,7 +1298,7 @@ export function ChannelMutateDrawer({
     [currentModelsArray, form]
   )
 
-  // Ordinary edits use the saved channel. Advanced Custom retains its existing
+  // Ordinary edits use the saved channel. The Custom channel retains its existing
   // preview path, which reuses the saved credential on the server.
   const previewModels =
     !isEditing ||
@@ -3819,37 +3819,6 @@ export function ChannelMutateDrawer({
               </>
             )}
 
-            {/* Custom (type 8) */}
-            {currentType === 8 && (
-              <FormField
-                control={form.control}
-                name='base_url'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel required>
-                      {t('Full Base URL (supports')} {'{'}
-                      {t('model')}
-                      {'}'} {t('variable)')}
-                    </FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder={t(
-                          'e.g., https://api.openai.com/v1/chat/completions'
-                        )}
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t('Enter the complete URL, supports')} {'{'}
-                      {t('model')}
-                      {'}'} {t('variable')}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            )}
-
             {/* Xunfei/Spark (type 18) */}
             {currentType === 18 && (
               <FormField
@@ -4397,7 +4366,7 @@ export function ChannelMutateDrawer({
             )}
 
             {/* General base_url for other types */}
-            {![3, 8, 22, 36, 45].includes(currentType) && (
+            {![3, 22, 36, 45].includes(currentType) && (
               <FormField
                 control={form.control}
                 name='base_url'
@@ -4493,7 +4462,7 @@ export function ChannelMutateDrawer({
                   <FormItem className='space-y-3 border-y py-4'>
                     <div className='flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between'>
                       <div className='space-y-2'>
-                        <FormLabel>{t('Advanced Custom Routes')}</FormLabel>
+                        <FormLabel>{t('Custom Routes')}</FormLabel>
                         <div className='flex flex-wrap gap-2'>
                           <Badge variant='secondary'>
                             {t('Routes')}: {advancedCustomStats.routeCount}

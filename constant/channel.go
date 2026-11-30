@@ -9,7 +9,6 @@ const (
 	ChannelTypeMidjourneyPlus = 5
 	ChannelTypeOpenAIMax      = 6
 	ChannelTypeOhMyGPT        = 7
-	ChannelTypeCustom         = 8
 	ChannelTypeAILS           = 9
 	ChannelTypeAIProxy        = 10
 	ChannelTypePaLM           = 11
@@ -150,7 +149,6 @@ var ChannelTypeNames = map[int]string{
 	ChannelTypeMidjourneyPlus: "MidjourneyPlus",
 	ChannelTypeOpenAIMax:      "OpenAIMax",
 	ChannelTypeOhMyGPT:        "OhMyGPT",
-	ChannelTypeCustom:         "Custom",
 	ChannelTypeAILS:           "AILS",
 	ChannelTypeAIProxy:        "AIProxy",
 	ChannelTypePaLM:           "PaLM",
@@ -196,7 +194,7 @@ var ChannelTypeNames = map[int]string{
 	ChannelTypeSora:           "Sora",
 	ChannelTypeReplicate:      "Replicate",
 	ChannelTypeCodex:          "ChatGPT Subscription (Codex)",
-	ChannelTypeAdvancedCustom: "Advanced Custom",
+	ChannelTypeAdvancedCustom: "Custom",
 	ChannelTypeSub2API:        "Sub2API",
 	ChannelTypeSuperMind:      "SuperMind",
 	ChannelTypeTaskPlugin:     "Task Plugin",
