@@ -2,7 +2,8 @@ export const meta = {
   apiVersion: 1,
   key: "param-override",
   name: "Global parameter override",
-  description: "Applies parameter override rules to all requests or to chosen groups, with the same syntax as a channel's parameter override. To change a single channel, use that channel's own parameter override; on the same parameter, the channel's setting wins",
+  description:
+    "Applies parameter override rules to all requests or to chosen groups, with the same syntax as a channel's parameter override. To change a single channel, use that channel's own parameter override; on the same parameter, the channel's setting wins",
   version: "1.0.0",
   author: { name: "SuperMind" },
   configSchema: {

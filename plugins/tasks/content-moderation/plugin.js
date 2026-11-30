@@ -57,10 +57,7 @@ export const meta = {
         title: "Text to check",
         description: "User messages sent to the moderation API",
         enum: ["last_user", "all_user"],
-        enumTitles: [
-          "Last user message",
-          "All user messages",
-        ],
+        enumTitles: ["Last user message", "All user messages"],
         default: "last_user",
       },
       images: {

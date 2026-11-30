@@ -15,10 +15,7 @@ export const meta = {
         title: "Compression mode",
         description: "Lossless keeps every pixel and turns PNG and GIF images into WebP, so the upstream must accept WebP",
         enum: ["lossless", "lossy"],
-        enumTitles: [
-          "Lossless",
-          "Lossy",
-        ],
+        enumTitles: ["Lossless", "Lossy"],
         default: "lossless",
       },
       minBytes: {

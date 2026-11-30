@@ -23,14 +23,7 @@ export const meta = {
           title: "Type",
           description: "Type of information",
           enum: CATEGORIES,
-          enumTitles: [
-            "Email addresses",
-            "Phone numbers",
-            "ID card numbers",
-            "Bank card numbers",
-            "API keys and tokens",
-            "IPv4 addresses",
-          ],
+          enumTitles: ["Email addresses", "Phone numbers", "ID card numbers", "Bank card numbers", "API keys and tokens", "IPv4 addresses"],
         },
       },
       rules: {
@@ -84,10 +77,7 @@ export const meta = {
         title: "Check before sending",
         description: "Action when the request to be sent still contains such information",
         enum: ["reject", "off"],
-        enumTitles: [
-          "Reject the request",
-          "Off",
-        ],
+        enumTitles: ["Reject the request", "Off"],
         default: "reject",
       },
       replies: {
@@ -337,7 +327,7 @@ function activeRules(config) {
     try {
       regex = new RegExp(source, flags);
     } catch (error) {
-      throw new Error('Rule "' + id + '" has an invalid regular expression');
+      throw new Error('Rule "' + id + '" has an invalid regular expression', { cause: error });
     }
     rules.push({
       id: id,

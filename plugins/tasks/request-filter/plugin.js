@@ -33,10 +33,7 @@ export const meta = {
               title: "Match type",
               description: "How the pattern is matched",
               enum: ["keyword", "regex"],
-              enumTitles: [
-                "Keyword",
-                "Regular expression",
-              ],
+              enumTitles: ["Keyword", "Regular expression"],
               default: "keyword",
             },
             caseSensitive: {
@@ -295,7 +292,7 @@ function compileRule(rule, id) {
   try {
     return { id: id, regex: new RegExp(source, insensitive ? "i" : "") };
   } catch (error) {
-    throw new Error('Rule "' + id + '" has an invalid regular expression');
+    throw new Error('Rule "' + id + '" has an invalid regular expression', { cause: error });
   }
 }
 

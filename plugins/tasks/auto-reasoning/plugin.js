@@ -1,21 +1,14 @@
 // Efforts in ascending strength; "none" turns thinking off.
 const EFFORTS = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
-const EFFORT_TITLES = [
-  "Off",
-  "Minimal",
-  "Low",
-  "Medium",
-  "High",
-  "Extra high",
-  "Max",
-];
+const EFFORT_TITLES = ["Off", "Minimal", "Low", "Medium", "High", "Extra high", "Max"];
 const NOT_SET_TITLE = "Not set";
 
 export const meta = {
   apiVersion: 1,
   key: "auto-reasoning",
   name: "Automatic reasoning effort",
-  description: "Sets the reasoning effort from the size of each request; under Where it runs, choose models that support reasoning, as other models may refuse the request",
+  description:
+    "Sets the reasoning effort from the size of each request; under Where it runs, choose models that support reasoning, as other models may refuse the request",
   version: "1.0.0",
   author: { name: "SuperMind" },
   // A failure keeps the effort the request has, which is safe.
