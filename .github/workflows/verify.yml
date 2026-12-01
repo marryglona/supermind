@@ -23,7 +23,7 @@ jobs:
         with:
           bun-version-file: web/package.json
       - run: make build-web
-      - run: bun run typecheck && bun run test
+      - run: bun run typecheck && bun run lint && bun run format:check && bun run test
         working-directory: web
       - run: node --test electron/test
       - name: Check all Go modules independently

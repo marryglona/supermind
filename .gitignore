@@ -14,11 +14,9 @@ logs
 web/dist
 web/node_modules
 .env
-one-api
 /supermind
 /__debug_bin*
 .DS_Store
-tiktoken_cache
 .eslintcache
 .gocache
 .gomodcache/
@@ -33,7 +31,6 @@ electron/dist
 .gocache-temp
 .gopath
 .test
-token_estimator_test.go
 skills-lock.json
 .playwright-mcp
 
@@ -43,3 +40,4 @@ relaykit/relayconvert/chat_responses_live_local_test.go
 service/openaicompat/chat_responses_live_local_test.go
 go.work
 go.work.sum
+graphify-out/

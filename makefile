@@ -1,7 +1,7 @@
 WEB_DIR = ./web
 API_DIR = .
 DEV_WEB_PORT ?= 5173
-DEV_COMPOSE_FILE = docker-compose.dev.yml
+DEV_COMPOSE_FILE = deploy/docker-compose.dev.yml
 DEV_POSTGRES_SERVICE = postgres
 DEV_API_SERVICE = supermind
 DEV_POSTGRES_DB = supermind

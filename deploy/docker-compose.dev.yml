@@ -1,24 +1,26 @@
 # Frontend Development - Backend built from local source
 #
 # Usage:
-#   1. DEV_POSTGRES_PASSWORD=... DEV_REDIS_PASSWORD=... docker compose -f docker-compose.dev.yml up -d
+#   1. DEV_POSTGRES_PASSWORD=... DEV_REDIS_PASSWORD=... docker compose -f deploy/docker-compose.dev.yml up -d
 #   2. make dev-web
 #   3. Open http://localhost:5173 (Rsbuild dev server, API auto-proxied to :3000)
 #
 # Rebuild backend after Go code changes:
-#   docker compose -f docker-compose.dev.yml up -d --build supermind
+#   docker compose -f deploy/docker-compose.dev.yml up -d --build supermind
 #
 # Stop:
-#   docker compose -f docker-compose.dev.yml down
+#   docker compose -f deploy/docker-compose.dev.yml down
 #
 # Reset data:
-#   docker compose -f docker-compose.dev.yml down -v
+#   docker compose -f deploy/docker-compose.dev.yml down -v
+
+name: supermind
 
 services:
   supermind:
     build:
-      context: .
-      dockerfile: Dockerfile.dev
+      context: ..
+      dockerfile: deploy/Dockerfile.dev
     image: supermind-dev:local
     container_name: supermind-dev
     restart: unless-stopped

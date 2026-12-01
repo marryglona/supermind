@@ -1,6 +1,6 @@
 # Translation Glossary
 
-Use these English terms and definitions as a reference when translating the project. See also the [French](translation-glossary.fr.md) and [Russian](translation-glossary.ru.md) glossaries for language-specific guidance.
+Use these English terms and definitions as a reference when translating the project. See also the [Russian](translation-glossary.ru.md) glossary for language-specific guidance.
 
 ## Core Concepts
 
