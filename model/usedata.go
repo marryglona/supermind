@@ -55,6 +55,9 @@ func UpdateQuotaData() {
 var CacheQuotaData = make(map[string]*QuotaData)
 var CacheQuotaDataLock = sync.Mutex{}
 
+// quotaDataSaveLock keeps concurrent saves from inserting duplicate rows for the same key.
+var quotaDataSaveLock sync.Mutex
+
 func logQuotaDataCache(quotaData *QuotaData) {
 	key := fmt.Sprintf("%d\x00%s\x00%s\x00%d\x00%s\x00%d\x00%d\x00%s",
 		quotaData.UserID,
@@ -106,14 +109,16 @@ func LogQuotaData(params QuotaDataLogParams) {
 }
 
 func SaveQuotaDataCache() {
+	quotaDataSaveLock.Lock()
+	defer quotaDataSaveLock.Unlock()
+	// Swap the cache under the lock so request-path LogQuotaData never waits on database round trips.
 	CacheQuotaDataLock.Lock()
-	defer CacheQuotaDataLock.Unlock()
-	size := len(CacheQuotaData)
-	// Persist cached usage to the database.
-	// Check whether a matching row exists.
-	// Update an existing row,
-	// or insert a new one.
-	for _, quotaData := range CacheQuotaData {
+	pending := CacheQuotaData
+	CacheQuotaData = make(map[string]*QuotaData)
+	CacheQuotaDataLock.Unlock()
+	size := len(pending)
+	// Update an existing row or insert a new one.
+	for _, quotaData := range pending {
 		quotaDataDB := &QuotaData{}
 		DB.Table("quota_data").
 			Where("user_id = ? and username = ? and model_name = ? and created_at = ? and use_group = ? and token_id = ? and channel_id = ? and node_name = ?",
@@ -125,10 +130,11 @@ func SaveQuotaDataCache() {
 			//DB.Table("quota_data").Save(quotaDataDB)
 			increaseQuotaData(quotaData)
 		} else {
-			DB.Table("quota_data").Create(quotaData)
+			if err := DB.Table("quota_data").Create(quotaData).Error; err != nil {
+				common.SysLog(common.LogText("save quota data error: %s", err))
+			}
 		}
 	}
-	CacheQuotaData = make(map[string]*QuotaData)
 	common.SysLog(common.LogText("saved dashboard data, %d records", size))
 }
 

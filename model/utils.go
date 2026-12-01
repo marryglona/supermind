@@ -41,6 +41,11 @@ func InitBatchUpdater() {
 	})
 }
 
+// FlushBatchUpdates writes queued usage counters so shutdown does not drop them.
+func FlushBatchUpdates() {
+	batchUpdate()
+}
+
 func addNewRecord(type_ int, id int, value int) {
 	batchUpdateLocks[type_].Lock()
 	defer batchUpdateLocks[type_].Unlock()

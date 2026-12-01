@@ -279,6 +279,9 @@ func main() {
 	if common.DataExportEnabled {
 		model.SaveQuotaDataCache()
 	}
+	if common.BatchUpdateEnabled {
+		model.FlushBatchUpdates()
+	}
 	common.SysLog(common.LogText("server exited"))
 }
 
