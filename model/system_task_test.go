@@ -167,6 +167,39 @@ func TestDeleteFinishedSystemTasksDatabaseMatrix(t *testing.T) {
 	}
 }
 
+// Each log cleanup batch removes at most limit of the oldest rows on every
+// database, so the caller's progress loop and lease heartbeat stay bounded.
+func TestDeleteOldLogBatchDatabaseMatrix(t *testing.T) {
+	for _, dialect := range []string{"sqlite", "mysql", "postgres"} {
+		t.Run(dialect, func(t *testing.T) {
+			db := useSystemTaskMatrixDB(t, dialect)
+			previousLogDB := LOG_DB
+			LOG_DB = db
+			t.Cleanup(func() {
+				LOG_DB = previousLogDB
+				require.NoError(t, db.Migrator().DropTable(&Log{}))
+			})
+			require.NoError(t, db.AutoMigrate(&Log{}))
+			logs := []Log{{CreatedAt: 30}, {CreatedAt: 10}, {CreatedAt: 20}, {CreatedAt: 100}}
+			require.NoError(t, db.Create(&logs).Error)
+
+			deleted, err := DeleteOldLogBatch(context.Background(), 50, 2)
+			require.NoError(t, err)
+			assert.EqualValues(t, 2, deleted)
+			var remaining []int64
+			require.NoError(t, db.Model(&Log{}).Order("created_at").Pluck("created_at", &remaining).Error)
+			assert.Equal(t, []int64{30, 100}, remaining)
+
+			deleted, err = DeleteOldLogBatch(context.Background(), 50, 2)
+			require.NoError(t, err)
+			assert.EqualValues(t, 1, deleted)
+			deleted, err = DeleteOldLogBatch(context.Background(), 50, 2)
+			require.NoError(t, err)
+			assert.Zero(t, deleted)
+		})
+	}
+}
+
 type testSystemTaskPayload struct {
 	TargetTimestamp int64 `json:"target_timestamp"`
 	BatchSize       int   `json:"batch_size"`
