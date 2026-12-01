@@ -309,6 +309,37 @@ func TestRechargeEpayRejectsQuotaOverflowBeforeCompletingOrder(t *testing.T) {
 	assert.Equal(t, common.TopUpStatusPending, getTopUpStatusForPaymentGuardTest(t, order.TradeNo))
 }
 
+func TestManualCompleteTopUpCreditsSameQuotaAsProviderCallback(t *testing.T) {
+	oldQuotaPerUnit := common.QuotaPerUnit
+	common.QuotaPerUnit = 500000
+	t.Cleanup(func() { common.QuotaPerUnit = oldQuotaPerUnit })
+
+	// The stored order has Amount 2 and Money 10.
+	testCases := []struct {
+		provider  string
+		wantQuota int
+	}{
+		{provider: PaymentProviderEpay, wantQuota: 2 * 500000},
+		{provider: PaymentProviderStripe, wantQuota: 10 * 500000},
+		{provider: PaymentProviderCreem, wantQuota: 2},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.provider, func(t *testing.T) {
+			truncateTables(t)
+			user := insertUserForPaymentGuardTest(t, 507, 0)
+			order := createEpayTestOrder(t, user.Id, "MANUALTEST"+tc.provider, tc.provider, common.TopUpStatusPending)
+
+			require.NoError(t, ManualCompleteTopUp(order.TradeNo, "127.0.0.1"))
+			assert.Equal(t, tc.wantQuota, getUserQuotaForPaymentGuardTest(t, user.Id))
+			assert.Equal(t, common.TopUpStatusSuccess, getTopUpStatusForPaymentGuardTest(t, order.TradeNo))
+
+			require.NoError(t, ManualCompleteTopUp(order.TradeNo, "127.0.0.1"))
+			assert.Equal(t, tc.wantQuota, getUserQuotaForPaymentGuardTest(t, user.Id))
+		})
+	}
+}
+
 func TestRechargeEpayEnforcesFinalWalletQuotaLimit(t *testing.T) {
 	oldQuotaPerUnit := common.QuotaPerUnit
 	common.QuotaPerUnit = 500000

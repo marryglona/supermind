@@ -467,13 +467,17 @@ func ManualCompleteTopUp(tradeNo string, callerIp string) error {
 
 		// Convert the order value to quota using QuotaPerUnit:
 		// Stripe stores the group-adjusted USD amount in Money.
+		// Creem stores the integer quota credit directly in Amount, as RechargeCreem credits it.
 		// Other providers, such as Epay, store the USD amount in Amount.
 		var quotaErr error
-		if topUp.PaymentProvider == PaymentProviderStripe {
+		switch topUp.PaymentProvider {
+		case PaymentProviderStripe:
 			quotaToAdd, quotaErr = common.WalletQuotaFromDecimalStrict(
 				decimal.NewFromFloat(topUp.Money).Mul(decimal.NewFromFloat(common.QuotaPerUnit)),
 			)
-		} else {
+		case PaymentProviderCreem:
+			quotaToAdd, quotaErr = common.WalletQuotaFromDecimalStrict(decimal.NewFromInt(topUp.Amount))
+		default:
 			quotaToAdd, quotaErr = common.WalletQuotaFromDecimalStrict(
 				decimal.NewFromInt(topUp.Amount).Mul(decimal.NewFromFloat(common.QuotaPerUnit)),
 			)
