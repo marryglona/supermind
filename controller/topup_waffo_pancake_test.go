@@ -72,6 +72,13 @@ func TestGetWaffoPancakePayMoney(t *testing.T) {
 			expected:         4.5,
 		},
 		{
+			name:             "tokens display charges only the whole units that are credited",
+			amount:           int64(common.QuotaPerUnit*3 + common.QuotaPerUnit/2),
+			group:            "vip",
+			quotaDisplayType: operation_setting.QuotaDisplayTypeTokens,
+			expected:         9,
+		},
+		{
 			name:             "non-positive discount falls back to no discount",
 			amount:           20,
 			group:            "default",

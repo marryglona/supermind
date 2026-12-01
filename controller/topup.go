@@ -176,8 +176,9 @@ func getPayMoney(amount int64, group string) float64 {
 	// The display type determines the unit of the requested amount:
 	// USD/CNY clients send currency units; TOKENS clients send a count to convert to USD.
 	if operation_setting.GetQuotaDisplayType() == operation_setting.QuotaDisplayTypeTokens {
+		// Charge only the whole units getTopUpQuota credits.
 		dQuotaPerUnit := decimal.NewFromFloat(common.QuotaPerUnit)
-		dAmount = dAmount.Div(dQuotaPerUnit)
+		dAmount = dAmount.Div(dQuotaPerUnit).Floor()
 	}
 
 	topupGroupRatio := common.GetTopupGroupRatio(group)

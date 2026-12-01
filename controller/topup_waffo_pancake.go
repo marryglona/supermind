@@ -56,7 +56,8 @@ func RequestWaffoPancakeAmount(c *gin.Context) {
 func getWaffoPancakePayMoney(amount int64, group string) float64 {
 	dAmount := decimal.NewFromInt(amount)
 	if operation_setting.GetQuotaDisplayType() == operation_setting.QuotaDisplayTypeTokens {
-		dAmount = dAmount.Div(decimal.NewFromFloat(common.QuotaPerUnit))
+		// Charge only the whole units normalizeWaffoPancakeTopUpAmount credits.
+		dAmount = dAmount.Div(decimal.NewFromFloat(common.QuotaPerUnit)).Floor()
 	}
 
 	topupGroupRatio := common.GetTopupGroupRatio(group)
