@@ -33,11 +33,11 @@ No official SuperMind website, support endpoint, container registry, or update f
 
 ### Linux system service
 
-For a new systemd installation, install the built binary at `/usr/local/bin/supermind` and `supermind.service` under `/etc/systemd/system/`. The unit runs with a dynamic unprivileged identity and stores its SQLite database and logs under `/var/lib/supermind`. Set environment-specific values in `/etc/supermind/supermind.env` (owned by root, mode `0600`); for a reverse-proxied deployment set `HOST=127.0.0.1`. On an existing installation, preserve the existing database, working directory and secrets with a systemd override before switching units. Starting with an empty state directory will launch first-time setup.
+For a new systemd installation, install the built binary at `/usr/local/bin/supermind` and `deploy/supermind.service` under `/etc/systemd/system/`. The unit runs with a dynamic unprivileged identity and stores its SQLite database and logs under `/var/lib/supermind`. Set environment-specific values in `/etc/supermind/supermind.env` (owned by root, mode `0600`); for a reverse-proxied deployment set `HOST=127.0.0.1`. On an existing installation, preserve the existing database, working directory and secrets with a systemd override before switching units. Starting with an empty state directory will launch first-time setup.
 
 ## Docker Compose
 
-Use Docker Compose v2 and a clean source checkout. The Dockerfile requires the project's `LICENSE`, `NOTICE`, and `THIRD-PARTY-LICENSES.md` at its root. If any are missing, stop before upgrading the running stack and obtain the complete source distribution.
+Use Docker Compose v2 and a clean source checkout. The Dockerfile requires the project's `LICENSE` and `NOTICE` at its root. If any are missing, stop before upgrading the running stack and obtain the complete source distribution.
 
 Keep the deployment directory (Compose file, `./data`, `./logs`) separate from the checkout: the Dockerfile copies the build context. Copy `docker-compose.yml` into the deployment directory and set `SUPERMIND_BUILD_CONTEXT` to the absolute path of the clean checkout. Keep credentials outside both directories. The commands below are run **in the deployment directory**, in the same shell:
 

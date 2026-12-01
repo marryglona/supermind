@@ -38,7 +38,7 @@ RUN apt-get update \
     && chown supermind:supermind /data /app/logs
 
 COPY --from=builder2 /build/supermind /
-COPY LICENSE NOTICE THIRD-PARTY-LICENSES.md /licenses/
+COPY LICENSE NOTICE /licenses/
 EXPOSE 3000
 WORKDIR /data
 USER 10001:10001

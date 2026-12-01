@@ -21,4 +21,3 @@ docs
 **/*.db-journal
 **/*.db-shm
 **/*.db-wal
-!THIRD-PARTY-LICENSES.md

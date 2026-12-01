@@ -4,7 +4,7 @@ Install Docker from the panel's **Docker** page. In a terminal, run `docker comp
 
 ## New installation
 
-1. Start with a clean, complete source directory. Check that its root contains the files the Dockerfile needs: `LICENSE`, `NOTICE` and `THIRD-PARTY-LICENSES.md`. Stop the build if any are missing.
+1. Start with a clean, complete source directory. Check that its root contains the files the Dockerfile needs: `LICENSE` and `NOTICE`. Stop the build if any are missing.
 2. Create a deployment directory outside the public web root and copy the repository's `docker-compose.yml` there. The `./data` and `./logs` mounts are relative to the deployment directory. Keep runtime data and passwords outside the Docker build context.
 3. Open a terminal in the deployment directory and follow the [Docker Compose instructions](../../README.md#docker-compose). Set `SUPERMIND_BUILD_CONTEXT` to the absolute source path. Generate `POSTGRES_PASSWORD` and `REDIS_PASSWORD` separately and store them in a protected file. Use `openssl rand -hex 32` for each: both passwords are used directly in connection URLs. Do not paste configuration output containing passwords into panel logs.
 4. Using the `dc` command from the README, run `dc config --quiet`, `dc build supermind` and `dc up -d` in order. Check the result with `dc ps`. The published port defaults to `3000`. With the panel's HTTPS reverse proxy, you can bind it to `127.0.0.1:3000:3000`; follow the comments in the Compose file to configure secure cookies and trusted HTTPS origins.

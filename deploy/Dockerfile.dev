@@ -32,7 +32,7 @@ RUN apt-get update \
     && update-ca-certificates
 
 COPY --from=builder /build/supermind /
-COPY LICENSE NOTICE THIRD-PARTY-LICENSES.md /licenses/
+COPY LICENSE NOTICE /licenses/
 EXPOSE 3000
 WORKDIR /data
 ENTRYPOINT ["/supermind"]
