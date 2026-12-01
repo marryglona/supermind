@@ -5,6 +5,10 @@ on: [push, pull_request]
 permissions:
   contents: read
 
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   gateway:
     runs-on: ubuntu-24.04
@@ -31,3 +35,45 @@ jobs:
           for module in . relaykit tokenkit; do
             (cd "$module" && go mod verify && go mod tidy -diff && go vet ./... && go build ./... && go test -race -timeout=20m ./...)
           done
+      - name: Scan Go modules for called vulnerabilities
+        run: |
+          for module in . relaykit tokenkit; do
+            (cd "$module" && go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...)
+          done
+
+  database:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      GOWORK: 'off'
+      TEST_MYSQL_DSN: 'root:ci@tcp(127.0.0.1:3306)/ci?parseTime=true'
+      TEST_POSTGRES_DSN: 'postgres://postgres:ci@127.0.0.1:5432/ci?sslmode=disable'
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci
+          MYSQL_DATABASE: ci
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -pci"
+          --health-interval 5s --health-timeout 5s --health-retries 30
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: '1.26.11'
+          cache-dependency-path: '**/go.sum'
+      # Packages share one database per engine, so run them one at a time.
+      - run: go test -p 1 -timeout=30m ./model/... ./controller/... ./middleware/... ./service/...
