@@ -15,7 +15,14 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Gift, ExternalLink, Loader2, Receipt, WalletCards } from 'lucide-react'
+import {
+  Gift,
+  ExternalLink,
+  Info,
+  Loader2,
+  Receipt,
+  WalletCards,
+} from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 
@@ -487,6 +494,7 @@ export function RechargeFormCard({
         </div>
       ) : (
         <Alert>
+          <Info aria-hidden='true' />
           <AlertDescription>
             {t(
               'Online topup is not enabled. Please use redemption code or contact administrator.'
