@@ -80,44 +80,46 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
   return (
     <PageFooterProvider container={footerContainer}>
       <Main>
-        <div className='border-border/60 shrink-0 border-b px-3 pt-3 pb-3 sm:px-5 sm:pt-5 sm:pb-4'>
-          {breadcrumb != null && (
-            <div className='mb-2 sm:mb-3'>{breadcrumb}</div>
-          )}
-          <div className='flex flex-wrap items-end justify-between gap-x-3 gap-y-2 sm:gap-x-4'>
-            <div
-              className={
-                props.stackActionsOnMobile
-                  ? 'min-w-0 flex-1 max-sm:basis-full'
-                  : 'min-w-0 flex-1'
-              }
-            >
-              <h1 className='text-lg leading-tight font-semibold tracking-tight wrap-anywhere sm:text-xl'>
-                {title}
-              </h1>
-            </div>
-            {actions != null && (
-              <div className='flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2 sm:gap-x-4'>
-                {actions}
-              </div>
+        <div className='mx-auto flex min-h-0 w-full max-w-[96rem] flex-1 flex-col'>
+          <div className='border-border/60 shrink-0 border-b px-3 pt-3 pb-3 sm:px-5 sm:pt-5 sm:pb-4'>
+            {breadcrumb != null && (
+              <div className='mb-2 sm:mb-3'>{breadcrumb}</div>
             )}
+            <div className='flex flex-wrap items-end justify-between gap-x-3 gap-y-2 sm:gap-x-4'>
+              <div
+                className={
+                  props.stackActionsOnMobile
+                    ? 'min-w-0 flex-1 max-sm:basis-full'
+                    : 'min-w-0 flex-1'
+                }
+              >
+                <h1 className='text-xl leading-tight font-semibold tracking-tight wrap-anywhere sm:text-2xl'>
+                  {title}
+                </h1>
+              </div>
+              {actions != null && (
+                <div className='flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2 sm:gap-x-4'>
+                  {actions}
+                </div>
+              )}
+            </div>
           </div>
-        </div>
 
-        <div
-          className={
-            props.fixedContent
-              ? 'min-h-0 flex-1 overflow-hidden px-3 pt-3 pb-3 sm:px-5 sm:pt-4 sm:pb-4'
-              : 'min-h-0 flex-1 overflow-auto px-3 pt-3 pb-3 sm:px-5 sm:pt-4 sm:pb-4'
-          }
-        >
-          {content}
-        </div>
+          <div
+            className={
+              props.fixedContent
+                ? 'min-h-0 flex-1 overflow-hidden px-3 pt-3 pb-3 sm:px-5 sm:pt-4 sm:pb-4'
+                : 'min-h-0 flex-1 overflow-auto px-3 pt-3 pb-3 sm:px-5 sm:pt-4 sm:pb-4'
+            }
+          >
+            {content}
+          </div>
 
-        <div
-          ref={setFooterContainer}
-          className='bg-background shrink-0 border-t px-3 py-2.5 empty:hidden sm:px-4 sm:py-3'
-        />
+          <div
+            ref={setFooterContainer}
+            className='bg-background shrink-0 border-t px-3 py-2.5 empty:hidden sm:px-4 sm:py-3'
+          />
+        </div>
       </Main>
     </PageFooterProvider>
   )
