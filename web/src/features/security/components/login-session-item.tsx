@@ -77,7 +77,7 @@ export function LoginSessionItem({ session, onRevoke }: LoginSessionItemProps) {
       </div>
       <Button
         type='button'
-        variant={session.current ? 'outline' : 'ghost'}
+        variant='outline'
         size='sm'
         onClick={() => onRevoke(session)}
       >

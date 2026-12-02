@@ -236,12 +236,14 @@ function getTableSizing<TData>(props: DataTableViewProps<TData>): {
 
   // Column sizes are proportions of the available width; the floor keeps wide
   // tables from squeezing every cell into an ellipsis and scrolls them instead.
+  // Empty tables skip it so the empty state stays centered in the viewport.
   const declaredWidth = props.table
     .getVisibleLeafColumns()
     .reduce((sum, column) => sum + column.getSize(), 0)
+  const hasRows = props.table.getRowModel().rows.length > 0
   return {
     colgroup: <DataTableColgroup table={props.table} />,
-    style: { minWidth: declaredWidth },
+    style: hasRows ? { minWidth: declaredWidth } : undefined,
   }
 }
 
