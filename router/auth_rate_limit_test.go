@@ -3,6 +3,7 @@ package router
 import (
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -43,4 +44,40 @@ func TestSessionRefreshDoesNotConsumeSignInRateLimit(t *testing.T) {
 		send("/api/user/auth/refresh")
 	}
 	assert.Equal(t, http.StatusTooManyRequests, send("/api/user/auth/refresh"))
+}
+
+// One exhausted sensitive action group, such as password reset, must not
+// block sign-in from the same IP.
+func TestCriticalRateLimitScopesDoNotShareBudget(t *testing.T) {
+	previousEnable, previousGlobal, previousRedis := common.CriticalRateLimitEnable, common.GlobalApiRateLimitEnable, common.RedisEnabled
+	common.CriticalRateLimitEnable, common.GlobalApiRateLimitEnable, common.RedisEnabled = true, false, false
+	t.Cleanup(func() {
+		common.CriticalRateLimitEnable, common.GlobalApiRateLimitEnable, common.RedisEnabled = previousEnable, previousGlobal, previousRedis
+	})
+	gin.SetMode(gin.TestMode)
+	engine := gin.New()
+	SetApiRouter(engine)
+	send := func(path string) *httptest.ResponseRecorder {
+		recorder := httptest.NewRecorder()
+		request := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{}`))
+		request.RemoteAddr = "198.51.100.74:4321"
+		request.Header.Set("Content-Type", "application/json")
+		engine.ServeHTTP(recorder, request)
+		return recorder
+	}
+
+	for range common.CriticalRateLimitNum {
+		send("/api/user/reset")
+	}
+	rejected := send("/api/user/reset")
+	require.Equal(t, http.StatusTooManyRequests, rejected.Code)
+	retryAfter, err := strconv.ParseInt(rejected.Header().Get("Retry-After"), 10, 64)
+	require.NoError(t, err)
+	assert.Positive(t, retryAfter)
+	assert.LessOrEqual(t, retryAfter, common.CriticalRateLimitDuration)
+
+	for range common.CriticalRateLimitNum {
+		require.NotEqual(t, http.StatusTooManyRequests, send("/api/user/login").Code)
+	}
+	assert.Equal(t, http.StatusTooManyRequests, send("/api/user/login").Code)
 }

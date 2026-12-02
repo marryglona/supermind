@@ -128,15 +128,13 @@ func redisRateLimiter(c *gin.Context, maxRequestNum int, duration int64, mark st
 func memoryRateLimiter(c *gin.Context, maxRequestNum int, duration int64, mark string) {
 	key := mark + c.ClientIP()
 	if !inMemoryRateLimiter.Request(key, maxRequestNum, duration) {
-		writeRateLimited(c, duration)
+		writeRateLimited(c, inMemoryRateLimiter.RetryAfter(key, duration))
 		return
 	}
 }
 
 // writeRateLimited rejects the request with 429 and a Retry-After hint so
 // clients can back off instead of treating the rejection as a fatal error.
-// The in-memory limiter cannot report the remaining window, so callers
-// without a TTL pass the full window duration as a conservative upper bound.
 func writeRateLimited(c *gin.Context, retryAfterSeconds int64) {
 	if retryAfterSeconds > 0 {
 		c.Header("Retry-After", strconv.FormatInt(retryAfterSeconds, 10))
@@ -187,9 +185,12 @@ func GlobalAPIRateLimit() func(c *gin.Context) {
 	return defNext
 }
 
-func CriticalRateLimit() func(c *gin.Context) {
+// CriticalRateLimit limits sensitive actions per IP. Each scope has its own
+// bucket, so routine actions such as revealing keys or paying cannot use up
+// the sign-in budget of every browser behind the same address.
+func CriticalRateLimit(scope string) func(c *gin.Context) {
 	if common.CriticalRateLimitEnable {
-		return rateLimitFactory(common.CriticalRateLimitNum, common.CriticalRateLimitDuration, "CT")
+		return rateLimitFactory(common.CriticalRateLimitNum, common.CriticalRateLimitDuration, "CT:"+scope)
 	}
 	return defNext
 }
@@ -240,7 +241,7 @@ func userRateLimitFactory(maxRequestNum int, duration int64, mark string) func(c
 		}
 		key := fmt.Sprintf("%s:user:%d", mark, userID)
 		if !inMemoryRateLimiter.Request(key, maxRequestNum, duration) {
-			writeRateLimited(c, duration)
+			writeRateLimited(c, inMemoryRateLimiter.RetryAfter(key, duration))
 			return
 		}
 	}
