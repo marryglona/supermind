@@ -204,6 +204,7 @@ describe('server performance summaries', () => {
         <PerformanceHealthPanel />
       </QueryClientProvider>
     )
+    expect(screen.getAllByText('—')).toHaveLength(3)
     expect(
       screen.getByText('No performance data available')
     ).toBeInTheDocument()
