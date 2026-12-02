@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 
-	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/setting/config"
 	"github.com/SuperMind/supermind/types"
 )
@@ -71,7 +70,6 @@ func UpdateGroupRatioByJSONString(jsonStr string) error {
 func GetGroupRatio(name string) float64 {
 	ratio, ok := groupRatioMap.Get(name)
 	if !ok {
-		common.SysLog(common.LogText("group ratio not found: %s", name))
 		return 1
 	}
 	return ratio
