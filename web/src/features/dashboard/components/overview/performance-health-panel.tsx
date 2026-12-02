@@ -63,9 +63,9 @@ export function PerformanceHealthPanel() {
   return (
     <section
       aria-busy={loading}
-      className='bg-card h-full overflow-hidden rounded-xl border'
+      className='shadow-panel bg-card h-full overflow-hidden rounded-xl border border-border/70'
     >
-      <div className='bg-muted/20 flex flex-wrap items-center gap-2 border-b px-4 py-3 sm:px-5'>
+      <div className='border-border/60 flex flex-wrap items-center gap-2 border-b px-4 py-3 sm:px-5'>
         <IconBadge tone='primary' size='sm'>
           <HeartPulse />
         </IconBadge>
@@ -85,6 +85,7 @@ export function PerformanceHealthPanel() {
         </div>
       ) : (
         <div className='grid gap-5 p-4 sm:p-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]'>
+          {(loading || hasData) && (
           <div className='grid grid-cols-1 gap-2 sm:grid-cols-3'>
             <MetricCell
               icon={HeartPulse}
@@ -111,10 +112,11 @@ export function PerformanceHealthPanel() {
               tone='neutral'
             />
           </div>
+          )}
           {!loading && !hasData && (
             <p
               role='status'
-              className='text-muted-foreground self-center text-sm'
+              className='text-muted-foreground self-center py-2 text-sm'
             >
               {t('No performance data available')}
             </p>

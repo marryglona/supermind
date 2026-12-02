@@ -147,7 +147,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   --overview-accent-2: var(--chart-2);
   --overview-accent-3: var(--chart-3);
   /* Sidebar shares the canvas: navigation is structure, not a separate world. */
-  --sidebar: var(--background);
+  --sidebar: oklch(0.995 0 0);
   --sidebar-foreground: oklch(0.16 0.006 270);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: oklch(0.995 0 0);

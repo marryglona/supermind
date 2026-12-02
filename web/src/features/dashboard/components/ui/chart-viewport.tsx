@@ -51,8 +51,8 @@ export function ChartViewport(props: {
     content = (
       <div role='status'>
         <EmptyState
+          compact
           icon={ChartNoAxesCombined}
-          className='min-h-36'
           title={props.emptyMessage ?? t('No data available')}
         />
       </div>

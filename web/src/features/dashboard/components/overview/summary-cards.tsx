@@ -245,13 +245,9 @@ export function SummaryCards() {
   })
 
   return (
-    <section className='bg-card overflow-hidden rounded-xl border'>
+    <section className='shadow-panel bg-card overflow-hidden rounded-xl border border-border/70'>
       <div className='grid lg:grid-cols-[minmax(15rem,.42fr)_minmax(0,1fr)]'>
-        <div className='from-primary/12 via-muted/50 to-card relative isolate flex min-w-0 flex-col justify-between gap-4 overflow-hidden border-b bg-linear-to-br p-5 sm:p-6 lg:border-r lg:border-b-0'>
-          <div
-            aria-hidden='true'
-            className='text-primary/15 pointer-events-none absolute inset-y-0 right-0 -z-10 w-2/3 bg-[radial-gradient(currentColor_1px,transparent_1px)] mask-l-from-0% bg-size-[12px_12px]'
-          />
+        <div className='from-primary/10 to-card relative isolate flex min-w-0 flex-col justify-between gap-4 overflow-hidden border-b bg-linear-to-br to-60% p-5 sm:p-6 lg:border-r lg:border-b-0'>
           <div className='flex flex-wrap items-center justify-between gap-2'>
             <h3 className='flex items-center gap-2 text-sm font-medium'>
               <WalletCards aria-hidden='true' className='text-primary size-4' />

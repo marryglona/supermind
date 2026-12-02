@@ -37,6 +37,8 @@ interface EmptyStateProps {
   action?: ReactNode
   className?: string
   bordered?: boolean
+  /** Drops the page-sized minimum height for empty states inside a card. */
+  compact?: boolean
 }
 
 export function EmptyState(props: EmptyStateProps) {
@@ -47,7 +49,7 @@ export function EmptyState(props: EmptyStateProps) {
     <FadeIn>
       <Empty
         className={cn(
-          'min-h-[300px]',
+          props.compact ? 'min-h-24 gap-3 p-4' : 'min-h-[300px]',
           props.bordered && 'border',
           props.className
         )}

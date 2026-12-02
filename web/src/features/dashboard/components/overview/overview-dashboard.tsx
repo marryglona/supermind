@@ -56,7 +56,7 @@ export function OverviewDashboard() {
           <SummaryCards />
 
           {showContentPanels && (
-            <CardStaggerContainer className='grid grid-cols-1 gap-4 lg:grid-cols-2'>
+            <CardStaggerContainer className='grid grid-cols-1 gap-4 lg:grid-cols-3'>
               {showLeftContentPanels && (
                 <div className='contents'>
                   {isAdmin && (
@@ -64,25 +64,30 @@ export function OverviewDashboard() {
                       <PerformanceHealthPanel />
                     </CardStaggerItem>
                   )}
-                  {showApiInfoPanel && (
-                    <CardStaggerItem>
-                      <ApiInfoPanel />
+                  {showUptimePanel && (
+                    <CardStaggerItem className='lg:col-span-1'>
+                      <UptimePanel />
                     </CardStaggerItem>
                   )}
                   {showAnnouncementsPanel && (
-                    <CardStaggerItem>
+                    <CardStaggerItem className='lg:col-span-2'>
                       <AnnouncementsPanel />
                     </CardStaggerItem>
                   )}
+                  {showApiInfoPanel && (
+                    <CardStaggerItem className='lg:col-span-1'>
+                      <ApiInfoPanel />
+                    </CardStaggerItem>
+                  )}
                   {showFAQPanel && (
-                    <CardStaggerItem>
+                    <CardStaggerItem className='lg:col-span-2'>
                       <FAQPanel />
                     </CardStaggerItem>
                   )}
                 </div>
               )}
-              {showUptimePanel && (
-                <CardStaggerItem className='lg:col-span-1'>
+              {!showLeftContentPanels && showUptimePanel && (
+                <CardStaggerItem>
                   <UptimePanel />
                 </CardStaggerItem>
               )}

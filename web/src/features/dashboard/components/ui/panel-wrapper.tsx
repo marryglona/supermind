@@ -52,7 +52,7 @@ function PanelHeader(props: {
   )
 
   return (
-    <div className='bg-muted/20 border-b p-4 sm:px-5'>
+    <div className='border-border/60 border-b p-4 sm:px-5'>
       {props.actions != null ? (
         <div className='flex items-start justify-between gap-2'>
           {heading}
@@ -69,7 +69,7 @@ export function PanelWrapper(props: PanelWrapperProps) {
   const { t } = useTranslation()
   const resolvedEmptyMessage = props.emptyMessage ?? t('No data available')
   const frameClassName = cn(
-    'min-w-0 overflow-hidden rounded-xl border bg-card',
+    'shadow-panel min-w-0 overflow-hidden rounded-xl border border-border/70 bg-card',
     props.className
   )
 
@@ -81,19 +81,19 @@ export function PanelWrapper(props: PanelWrapperProps) {
   if (props.loading) {
     body = (
       <div role='status'>
-        <LoadingState size='sm' className='min-h-32' />
+        <LoadingState size='sm' className='min-h-24' />
       </div>
     )
   } else if (props.error) {
     body = (
       <div role='alert'>
-        <ErrorState title={t('Failed to load')} className='min-h-32' />
+        <ErrorState title={t('Failed to load')} className='min-h-24' />
       </div>
     )
   } else if (props.empty) {
     body = (
       <div role='status'>
-        <EmptyState className='min-h-32' title={resolvedEmptyMessage} />
+        <EmptyState compact title={resolvedEmptyMessage} />
       </div>
     )
   }
