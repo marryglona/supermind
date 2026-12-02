@@ -141,6 +141,31 @@ func TestSMTPAndLegacyConfigurationNeverUseResend(t *testing.T) {
 	}
 }
 
+func TestEmailDeliveryConfiguredMatchesSelectedProvider(t *testing.T) {
+	tests := []struct {
+		name            string
+		options         map[string]string
+		server, account string
+		expected        bool
+	}{
+		{name: "fresh install", options: map[string]string{"EmailProvider": "smtp"}},
+		{name: "smtp account without server", options: map[string]string{"EmailProvider": "smtp"}, account: "sender@example.com"},
+		{name: "smtp server without sender", options: map[string]string{"EmailProvider": "smtp"}, server: "smtp.example.com"},
+		{name: "smtp", options: map[string]string{"EmailProvider": "smtp"}, server: "smtp.example.com", account: "sender@example.com", expected: true},
+		{name: "legacy empty provider", options: map[string]string{}, server: "smtp.example.com", account: "sender@example.com", expected: true},
+		{name: "resend ignores smtp", options: map[string]string{"EmailProvider": "resend"}, server: "smtp.example.com", account: "sender@example.com"},
+		{name: "resend", options: map[string]string{"EmailProvider": "resend", "ResendApiKey": "test-key", "ResendFrom": "sender@example.com"}, expected: true},
+		{name: "unknown provider", options: map[string]string{"EmailProvider": "invalid"}, server: "smtp.example.com", account: "sender@example.com"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			configureEmailDelivery(t, test.options)
+			common.SMTPServer, common.SMTPAccount = test.server, test.account
+			assert.Equal(t, test.expected, common.EmailDeliveryConfigured())
+		})
+	}
+}
+
 func TestEmailOptionsNeverReturnResendCredentials(t *testing.T) {
 	configureEmailDelivery(t, map[string]string{"EmailProvider": "resend", "ResendApiKey": "private-email-credential", "ResendFrom": "sender@example.com"})
 	response := httptest.NewRecorder()
@@ -233,6 +258,37 @@ func TestResendSettingsChangesKeepActiveDeliveryWorking(t *testing.T) {
 			assert.Equal(t, before, common.OptionMap[test.key])
 		})
 	}
+}
+
+func TestEmailVerificationRequiresEmailDelivery(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(&model.Option{}))
+	previousDB, previousRedis, previousEnabled := model.DB, common.RedisEnabled, common.EmailVerificationEnabled
+	model.DB, common.RedisEnabled, common.EmailVerificationEnabled = db, false, false
+	t.Cleanup(func() {
+		model.DB, common.RedisEnabled, common.EmailVerificationEnabled = previousDB, previousRedis, previousEnabled
+	})
+	update := func(value bool) string {
+		response := httptest.NewRecorder()
+		context, _ := gin.CreateTestContext(response)
+		context.Request = httptest.NewRequest(http.MethodPut, "/api/option/", strings.NewReader(`{"key":"EmailVerificationEnabled","value":`+strconv.FormatBool(value)+`}`))
+		UpdateOption(context)
+		return response.Body.String()
+	}
+
+	configureEmailDelivery(t, map[string]string{"EmailProvider": "smtp"})
+	body := update(true)
+	assert.Contains(t, body, `"message_key":"Cannot enable email verification. Configure email delivery first."`)
+	assert.False(t, common.EmailVerificationEnabled)
+
+	common.SMTPServer, common.SMTPAccount = "smtp.example.com", "sender@example.com"
+	assert.Contains(t, update(true), `"success":true`)
+	assert.True(t, common.EmailVerificationEnabled)
+
+	common.SMTPServer = ""
+	assert.Contains(t, update(false), `"success":true`, "turning verification off must stay possible")
+	assert.False(t, common.EmailVerificationEnabled)
 }
 
 func TestEmailKeyStatusIsDerivedAndReadOnly(t *testing.T) {

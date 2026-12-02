@@ -15,7 +15,6 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Link2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -28,7 +27,6 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
-import { TitledCard } from '@/components/ui/titled-card'
 import { useProfile } from '@/features/profile/hooks/use-profile'
 
 import { AccessTokensCard } from './components/access-tokens-card'
@@ -85,17 +83,7 @@ export function Security() {
               hasPassword={profile.has_password}
               onUpdate={refreshProfile}
             />
-            <TitledCard
-              title={t('Account Bindings')}
-              icon={<Link2 className='size-4' />}
-              headerClassName='px-3 py-2.5 !pb-2.5 sm:px-4 sm:py-2.5 sm:!pb-2.5'
-              contentClassName='p-3 sm:p-3'
-              titleClassName='text-sm sm:text-sm'
-              iconClassName='size-7 sm:size-7'
-              disableHoverEffect
-            >
-              <AccountBindings profile={profile} onUpdate={refreshProfile} />
-            </TitledCard>
+            <AccountBindings profile={profile} onUpdate={refreshProfile} />
           </section>
           <section aria-labelledby='security-access' className='space-y-4'>
             <h3 id='security-access' className='text-sm font-semibold'>

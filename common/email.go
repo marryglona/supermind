@@ -75,6 +75,27 @@ func newSMTPClient(addr string) (*smtp.Client, error) {
 	return client, nil
 }
 
+// EmailDeliveryConfigured reports whether SendEmail has the settings the
+// selected provider needs. It does not contact the provider.
+func EmailDeliveryConfigured() bool {
+	OptionMapRWMutex.RLock()
+	provider := OptionMap["EmailProvider"]
+	resendKey := OptionMap["ResendApiKey"]
+	resendFrom := OptionMap["ResendFrom"]
+	OptionMapRWMutex.RUnlock()
+	switch provider {
+	case "resend":
+		return ValidateResendConfiguration(resendKey, resendFrom) == nil
+	case "", "smtp":
+		from := SMTPFrom
+		if from == "" {
+			from = SMTPAccount
+		}
+		return SMTPServer != "" && strings.Contains(from, "@")
+	}
+	return false
+}
+
 func SendEmail(subject string, receiver string, content string) error {
 	OptionMapRWMutex.RLock()
 	provider := OptionMap["EmailProvider"]

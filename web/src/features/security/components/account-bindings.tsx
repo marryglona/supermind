@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Mail, Send } from 'lucide-react'
+import { Link2, Mail, Send } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -23,6 +23,7 @@ import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
+import { TitledCard } from '@/components/ui/titled-card'
 import { createOAuthAuthorization } from '@/features/auth/api'
 import {
   openOAuthPopup,
@@ -151,6 +152,7 @@ export function AccountBindings({ profile, onUpdate }: AccountBindingsProps) {
 
   if (!profile || !status || loading) return null
 
+  const emailDeliveryConfigured = Boolean(status.email_delivery_configured)
   const bindings: BindingItem[] = [
     {
       id: 'email',
@@ -158,7 +160,8 @@ export function AccountBindings({ profile, onUpdate }: AccountBindingsProps) {
       icon: Mail,
       value: profile.email,
       isBound: Boolean(profile.email),
-      isEnabled: true,
+      // A bound address stays visible even when mail delivery is off.
+      isEnabled: emailDeliveryConfigured || Boolean(profile.email),
       onBind: () => dialogs.open('email'),
     },
     {
@@ -176,8 +179,18 @@ export function AccountBindings({ profile, onUpdate }: AccountBindingsProps) {
     },
   ].filter((binding) => binding.isEnabled)
 
+  if (bindings.length === 0) return null
+
   return (
-    <>
+    <TitledCard
+      title={t('Account Bindings')}
+      icon={<Link2 className='size-4' />}
+      headerClassName='px-3 py-2.5 !pb-2.5 sm:px-4 sm:py-2.5 sm:!pb-2.5'
+      contentClassName='p-3 sm:p-3'
+      titleClassName='text-sm sm:text-sm'
+      iconClassName='size-7 sm:size-7'
+      disableHoverEffect
+    >
       <ul
         aria-label={t('Account Bindings')}
         className='grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-2'
@@ -226,7 +239,9 @@ export function AccountBindings({ profile, onUpdate }: AccountBindingsProps) {
                 className='h-7 shrink-0 px-2.5 text-xs'
                 onClick={binding.onBind}
                 disabled={
-                  bindingsLocked || (binding.isBound && binding.id !== 'email')
+                  bindingsLocked ||
+                  (binding.isBound && binding.id !== 'email') ||
+                  (binding.id === 'email' && !emailDeliveryConfigured)
                 }
               >
                 {actionLabel}
@@ -261,6 +276,6 @@ export function AccountBindings({ profile, onUpdate }: AccountBindingsProps) {
         currentEmail={profile.email}
         onSuccess={onUpdate}
       />
-    </>
+    </TitledCard>
   )
 }

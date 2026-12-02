@@ -105,13 +105,18 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-async function renderPage(path = '/security') {
+async function renderPage(
+  path = '/security',
+  status: Record<string, unknown> = {}
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
   client.setQueryData(['status'], {
     checkin_enabled: false,
     telegram_oauth: true,
+    email_delivery_configured: true,
+    ...status,
   })
   const root = createRootRoute()
   const security = createRoute({
@@ -191,6 +196,24 @@ describe('security page migration', () => {
       'gap-2'
     )
     expect(screen.queryByText('Custom OAuth')).not.toBeInTheDocument()
+  })
+
+  it('hides email binding until mail delivery is configured', async () => {
+    await renderPage('/security', { email_delivery_configured: false })
+    const bindings = await screen.findByRole('list', {
+      name: 'Account Bindings',
+    })
+    expect(within(bindings).getAllByRole('listitem')).toHaveLength(1)
+    expect(within(bindings).queryByText('Email')).not.toBeInTheDocument()
+  })
+
+  it('hides the bindings card when no binding is available', async () => {
+    await renderPage('/security', {
+      email_delivery_configured: false,
+      telegram_oauth: false,
+    })
+    await screen.findByRole('button', { name: 'Change Password' })
+    expect(screen.queryByText('Account Bindings')).not.toBeInTheDocument()
   })
 
   it('the password action opens the existing dialog by keyboard and Escape closes it', async () => {

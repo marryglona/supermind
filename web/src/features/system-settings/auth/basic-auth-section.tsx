@@ -32,6 +32,7 @@ import {
 } from '@/components/ui/form'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import { useStatus } from '@/hooks/use-status'
 
 import {
   SettingsForm,
@@ -62,6 +63,8 @@ type BasicAuthSectionProps = {
 export function BasicAuthSection({ defaultValues }: BasicAuthSectionProps) {
   const { t } = useTranslation()
   const updateOption = useUpdateOption()
+  const { status } = useStatus()
+  const emailDeliveryConfigured = Boolean(status?.email_delivery_configured)
 
   const formDefaults = useMemo<BasicAuthFormValues>(
     () => ({
@@ -182,13 +185,18 @@ export function BasicAuthSection({ defaultValues }: BasicAuthSectionProps) {
                 <SettingsSwitchContent>
                   <FormLabel>{t('Email Verification')}</FormLabel>
                   <FormDescription>
-                    {t('Require email verification for new accounts')}
+                    {emailDeliveryConfigured
+                      ? t('Require email verification for new accounts')
+                      : t(
+                          'Cannot enable email verification. Configure email delivery first.'
+                        )}
                   </FormDescription>
                 </SettingsSwitchContent>
                 <FormControl>
                   <Switch
                     checked={field.value}
                     onCheckedChange={field.onChange}
+                    disabled={!emailDeliveryConfigured && !field.value}
                   />
                 </FormControl>
               </SettingsSwitchItem>

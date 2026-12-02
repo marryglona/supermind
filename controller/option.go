@@ -115,6 +115,12 @@ func UpdateOption(c *gin.Context) {
 				return
 			}
 		}
+	case "EmailVerificationEnabled":
+		// Registration would require a code that can never be delivered.
+		if option.Value == "true" && !common.EmailDeliveryConfigured() {
+			common.ApiErrorT(c, "Cannot enable email verification. Configure email delivery first.")
+			return
+		}
 	case "EmailDomainRestrictionEnabled":
 		if option.Value == "true" && len(common.EmailDomainWhitelist) == 0 {
 			common.ApiErrorT(c, "Cannot enable the email domain restriction. Enter the allowed email domains first.")

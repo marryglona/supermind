@@ -40,6 +40,7 @@ func TestStatus(c *gin.Context) {
 func GetStatus(c *gin.Context) {
 
 	cs := console_setting.GetConsoleSetting()
+	emailDeliveryConfigured := common.EmailDeliveryConfigured()
 	common.OptionMapRWMutex.RLock()
 	defer common.OptionMapRWMutex.RUnlock()
 
@@ -48,6 +49,7 @@ func GetStatus(c *gin.Context) {
 	data := gin.H{
 		"start_time":                common.StartTime,
 		"email_verification":        common.EmailVerificationEnabled,
+		"email_delivery_configured": emailDeliveryConfigured,
 		"telegram_oauth":            common.TelegramOAuthEnabled,
 		"telegram_oauth_configured": oauth.TelegramConfigurationError() == nil,
 		"telegram_bot_name":         common.TelegramBotName,
