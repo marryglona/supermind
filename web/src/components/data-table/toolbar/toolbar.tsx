@@ -243,7 +243,7 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
   }
 
   const searchInput = (
-    <InputGroup className='bg-background h-9 w-full sm:w-56 lg:w-72'>
+    <InputGroup className='h-9 w-full sm:w-56 lg:w-72'>
       <InputGroupAddon aria-hidden='true'>
         <Search />
       </InputGroupAddon>

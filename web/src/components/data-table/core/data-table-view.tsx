@@ -234,10 +234,14 @@ function getTableSizing<TData>(props: DataTableViewProps<TData>): {
     return {}
   }
 
-  // No inline min-width: column sizes are proportions of the available width,
-  // so a table fits the content area instead of forcing a horizontal scrollbar.
+  // Column sizes are proportions of the available width; the floor keeps wide
+  // tables from squeezing every cell into an ellipsis and scrolls them instead.
+  const declaredWidth = props.table
+    .getVisibleLeafColumns()
+    .reduce((sum, column) => sum + column.getSize(), 0)
   return {
     colgroup: <DataTableColgroup table={props.table} />,
+    style: { minWidth: declaredWidth },
   }
 }
 
