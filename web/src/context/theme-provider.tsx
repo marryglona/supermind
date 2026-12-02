@@ -33,7 +33,7 @@ import {
 type Theme = 'dark' | 'light' | 'system'
 type ResolvedTheme = Exclude<Theme, 'system'>
 
-const DEFAULT_THEME = 'dark'
+const DEFAULT_THEME = 'system'
 const THEMES = new Set<Theme>(['dark', 'light', 'system'])
 
 type ThemeProviderProps = {
@@ -52,7 +52,7 @@ type ThemeProviderState = {
 
 const initialState: ThemeProviderState = {
   defaultTheme: DEFAULT_THEME,
-  resolvedTheme: DEFAULT_THEME,
+  resolvedTheme: 'light',
   theme: DEFAULT_THEME,
   setTheme: () => null,
   resetTheme: () => null,

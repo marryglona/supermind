@@ -81,6 +81,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* Elevation: one soft ambient layer plus a hairline, so surfaces separate
+   * by depth instead of by heavy borders. Mapped per theme in :root/.dark. */
+  --shadow-panel: var(--elevation-panel);
+  --shadow-float: var(--elevation-float);
 }
 
 :root {
@@ -94,7 +99,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   --text-2xl: 1.75rem;
   --text-3xl: 2rem;
   --spacing: 0.25rem;
-  --motion-feedback: 130ms;
+  --motion-feedback: 160ms;
+  --motion-enter: 220ms;
+  --elevation-panel: 0 1px 2px rgb(16 17 20 / 4%), 0 10px 28px -24px rgb(16 17 20 / 30%);
+  --elevation-float: 0 2px 8px -4px rgb(16 17 20 / 10%), 0 16px 40px -16px rgb(16 17 20 / 22%);
   --font-ui-sans:
     'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui,
     sans-serif;
@@ -183,6 +191,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   /* Native controls follow the theme; Dark Reader also reads this to detect
      the built-in dark theme. */
   color-scheme: dark;
+  --elevation-panel:
+    inset 0 1px 0 rgb(255 255 255 / 3%),
+    0 20px 36px -30px rgb(0 0 0 / 90%);
+  --elevation-float:
+    0 0 0 1px rgb(255 255 255 / 6%), 0 28px 64px -28px rgb(0 0 0 / 92%);
   /* Near-black operator console: one neutral hue, lightness carries depth. */
   --background: #101114;
   --foreground: oklch(0.965 0.002 265);

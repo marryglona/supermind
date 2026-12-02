@@ -22,9 +22,9 @@
          Keep in sync with ThemeProvider and THEME_STORAGE_KEYS.mode. -->
     <script>
       ;(function () {
-        var theme = 'dark'
+        var theme = 'system'
         try {
-          theme = localStorage.getItem('supermind:theme:v1:mode') || 'dark'
+          theme = localStorage.getItem('supermind:theme:v1:mode') || 'system'
         } catch (e) {}
         if (theme === 'system') {
           theme = window.matchMedia('(prefers-color-scheme: dark)').matches
