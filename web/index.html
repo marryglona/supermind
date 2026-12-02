@@ -26,7 +26,7 @@
         try {
           theme = localStorage.getItem('supermind:theme:v1:mode') || 'system'
         } catch (e) {}
-        if (theme === 'system') {
+        if (theme !== 'light' && theme !== 'dark') {
           theme = window.matchMedia('(prefers-color-scheme: dark)').matches
             ? 'dark'
             : 'light'
