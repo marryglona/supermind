@@ -22,7 +22,6 @@ import { useTranslation } from 'react-i18next'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
 import { LoadingState } from '@/components/loading-state'
-import { StatusBadge } from '@/components/status-badge'
 import { Badge } from '@/components/ui/badge'
 import {
   Command,
@@ -33,9 +32,7 @@ import {
   CommandList,
 } from '@/components/ui/command'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { AutoGroupFlowBorder } from '@/features/keys/components/auto-group-visuals'
 import { PluginIcon } from '@/features/task-plugins/components/plugin-icon'
-import { useMediaQuery } from '@/hooks/use-media-query'
 import { resolveLocalizedText } from '@/lib/localized-text'
 
 import type { TaskPluginOption } from '../../api'
@@ -45,7 +42,6 @@ import {
   CHANNEL_TYPE_OPTIONS,
   CHANNEL_TYPE_SUB2API,
   CHANNEL_TYPE_TASK_PLUGIN,
-  type ChannelProviderPresentation,
 } from '../../constants'
 import { CHANNEL_TYPE_ADVANCED_CUSTOM } from '../../lib/advanced-custom'
 import type { ChannelProviderTarget } from '../../lib/channel-configuration'
@@ -69,7 +65,6 @@ type ChannelProviderPickerProps = {
 
 export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
   const { t, i18n } = useTranslation()
-  const shouldReduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   const [search, setSearch] = useState('')
   const [selectedFilter, setSelectedFilter] = useState('all')
   const filter =
@@ -110,7 +105,6 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
       detail?: string
       extensionNames?: string
       extensionSummary?: string
-      badge?: ChannelProviderPresentation['badge']
       searchText: string
     }> = []
     for (const option of CHANNEL_TYPE_OPTIONS) {
@@ -168,7 +162,6 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
           detail: presentation?.detailKey
             ? t(presentation.detailKey)
             : undefined,
-          badge: presentation?.badge,
           extensionNames: extensions.map((plugin) => plugin.name).join(' · '),
           extensionSummary,
           searchText: `${option.value} ${option.label} ${t(option.label)} ${extensions.map((plugin) => `${plugin.name} ${plugin.key}`).join(' ')}`,
@@ -273,7 +266,6 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
                   }
                   aria-description={
                     [
-                      option.badge && t(option.badge.labelKey),
                       option.detail || option.description,
                       option.extensionSummary &&
                         t('Supports plugin extensions'),
@@ -286,14 +278,6 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
                   onSelect={() => props.onSelect(option.target)}
                   className='data-selected:border-primary/50 data-selected:bg-primary/5 min-h-24 flex-col items-stretch justify-between gap-2.5 rounded-lg border p-3 md:min-h-32 [&>svg]:hidden'
                 >
-                  {option.target.kind === 'builtin' &&
-                    option.target.type === CHANNEL_TYPE_ADVANCED_CUSTOM && (
-                      <AutoGroupFlowBorder
-                        shouldReduceMotion={
-                          shouldReduceMotion || props.disabled
-                        }
-                      />
-                    )}
                   <span className='flex min-w-0 items-start gap-2.5'>
                     <span className='shrink-0'>
                       {option.plugin ? (
@@ -317,15 +301,6 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
                         >
                           {option.label}
                         </span>
-                        {option.badge && (
-                          <StatusBadge
-                            label={t(option.badge.labelKey)}
-                            variant='info'
-                            copyable={false}
-                            size='sm'
-                            className='bg-primary/10 text-xs text-[color-mix(in_oklab,var(--primary)_50%,var(--foreground))]'
-                          />
-                        )}
                       </span>
                       {option.description && (
                         <span

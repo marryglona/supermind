@@ -102,7 +102,6 @@ export const CHANNEL_TYPES = {
 export type ChannelProviderPresentation = {
   descriptionKey: string
   detailKey?: string
-  badge?: { labelKey: string }
 }
 
 // Display copy only; channel routing, availability and ordering remain independent.
@@ -166,7 +165,6 @@ export const CHANNEL_PROVIDER_PRESENTATION: Partial<
       'Configure endpoint routing, authentication and protocol conversion for different upstream services',
     detailKey:
       "SuperMind's flexible channel lets you configure upstream addresses and authentication per endpoint, choose native forwarding or supported protocol conversions, and configure model listing and balance queries independently",
-    badge: { labelKey: 'Flexible integration' },
   },
   59: { descriptionKey: 'Connect to model services through a Sub2API gateway' },
   60: {

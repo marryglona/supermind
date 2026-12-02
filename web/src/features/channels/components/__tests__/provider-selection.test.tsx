@@ -714,20 +714,18 @@ test('flexible integration badge preserves provider selection and expose the ful
   })
   const details =
     "SuperMind's flexible channel lets you configure upstream addresses and authentication per endpoint, choose native forwarding or supported protocol conversions, and configure model listing and balance queries independently"
-  expect(advanced).toHaveAccessibleDescription(
-    `Flexible integration · ${details}`
-  )
+  expect(advanced).toHaveAccessibleDescription(details)
   expect(
     within(advanced).getByText(
       'Configure endpoint routing, authentication and protocol conversion for different upstream services'
     )
   ).toHaveAttribute('title', details)
-  await user.click(within(advanced).getByText('Flexible integration'))
+  await user.click(advanced)
   expect(select).toHaveBeenNthCalledWith(1, { kind: 'builtin', type: 58 })
 
   view.rerender(<ChannelProviderPicker {...props} disabled />)
   expect(advanced).toHaveAttribute('aria-disabled', 'true')
-  await user.click(within(advanced).getByText('Flexible integration'))
+  await user.click(advanced)
   expect(select).toHaveBeenCalledTimes(1)
 })
 

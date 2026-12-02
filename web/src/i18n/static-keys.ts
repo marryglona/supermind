@@ -96,7 +96,6 @@ export const STATIC_I18N_KEYS = [
   'Access Codex using ChatGPT subscription credentials',
   'Configure endpoint routing, authentication and protocol conversion for different upstream services',
   "SuperMind's flexible channel lets you configure upstream addresses and authentication per endpoint, choose native forwarding or supported protocol conversions, and configure model listing and balance queries independently",
-  'Flexible integration',
   'Connect to model services through a Sub2API gateway',
   'Connect to SuperMind model services with support for multiple task plugins',
   'SGLang',
