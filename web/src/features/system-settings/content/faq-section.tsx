@@ -51,6 +51,8 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { handleServerError } from '@/lib/handle-server-error'
 
+import { FormDirtyIndicator } from '../components/form-dirty-indicator'
+import { FormNavigationGuard } from '../components/form-navigation-guard'
 import { SettingsSwitchField } from '../components/settings-form-layout'
 import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
@@ -230,6 +232,8 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
 
   return (
     <SettingsSection title={t('FAQ')}>
+      <FormNavigationGuard when={hasChanges} />
+      <FormDirtyIndicator isDirty={hasChanges} />
       <div className='space-y-4'>
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <div className='flex flex-wrap items-center gap-2'>

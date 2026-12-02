@@ -22,7 +22,13 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState, type ReactNode } from 'react'
 import { Toaster, toast } from 'sonner'
@@ -31,6 +37,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { api } from '@/lib/api'
 
 import { SettingsPageProvider } from '../components/settings-page-context'
+import { FAQSection } from '../content/faq-section'
 import { WorkerSettingsSection } from '../integrations/worker-settings-section'
 import { NoticeSection } from '../maintenance/notice-section'
 import { SSRFSection } from '../request-limits/ssrf-section'
@@ -73,6 +80,7 @@ async function renderSection(section: ReactNode) {
     </QueryClientProvider>
   )
   await router.load()
+  return router
 }
 
 beforeEach(() => {
@@ -158,5 +166,26 @@ test('an invalid port is shown under the field and not saved', async () => {
       'Enter ports or ranges from 1 to 65535, such as 80,443,8000-9000'
     )
   ).toBeVisible()
+  expect(put).not.toHaveBeenCalled()
+})
+
+test('leaving with a staged FAQ entry asks before the edit is lost', async () => {
+  const router = await renderSection(<FAQSection enabled data='[]' />)
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Add FAQ' }))
+  const dialog = await screen.findByRole('dialog')
+  fireEvent.change(within(dialog).getByRole('textbox', { name: 'Question' }), {
+    target: { value: 'Staged question' },
+  })
+  fireEvent.change(within(dialog).getByRole('textbox', { name: 'Answer' }), {
+    target: { value: 'Staged answer' },
+  })
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Add' }))
+  expect(await screen.findByText('Staged question')).toBeVisible()
+
+  router.history.push('/elsewhere')
+
+  expect(await screen.findByRole('alertdialog')).toBeVisible()
+  expect(router.state.location.pathname).toBe('/')
   expect(put).not.toHaveBeenCalled()
 })
