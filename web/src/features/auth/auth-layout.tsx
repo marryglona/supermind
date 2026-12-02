@@ -19,6 +19,7 @@ import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
 import { LanguageSwitcher } from '@/components/language-switcher'
+import { SiteFooter } from '@/components/layout/components/site-footer'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -85,6 +86,8 @@ export function AuthLayout({ children }: AuthLayoutProps) {
           {children}
         </Card>
       </main>
+
+      <SiteFooter />
     </div>
   )
 }

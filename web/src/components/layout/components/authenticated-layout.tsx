@@ -27,6 +27,7 @@ import { useAuthStore } from '@/stores/auth-store'
 
 import { AppHeader } from './app-header'
 import { AppSidebar } from './app-sidebar'
+import { SiteFooter } from './site-footer'
 
 type AuthenticatedLayoutProps = {
   children?: React.ReactNode
@@ -55,6 +56,7 @@ export function AuthenticatedLayout(props: AuthenticatedLayoutProps) {
               )}
             >
               {props.children ?? <AnimatedOutlet />}
+              <SiteFooter className='shrink-0' />
             </SidebarInset>
           </div>
         </SidebarProvider>

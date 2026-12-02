@@ -41,6 +41,7 @@ export interface SystemConfig {
   systemName: string
   logo: string
   footerHtml?: string
+  docsLink?: string
   displayTokenStatEnabled?: boolean
   currency: CurrencyConfig
 }

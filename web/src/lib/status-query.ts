@@ -95,6 +95,7 @@ export function mapStatusDataToConfig(
     systemName: (data.system_name as string | undefined) || DEFAULT_SYSTEM_NAME,
     logo: (data.logo as string | undefined) || DEFAULT_LOGO,
     footerHtml: data.footer_html as string | undefined,
+    docsLink: data.docs_link as string | undefined,
     displayTokenStatEnabled: data.display_token_stat_enabled as
       | boolean
       | undefined,

@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import type { TopNavLink } from '../types'
 import { PublicHeader, type PublicHeaderProps } from './public-header'
+import { SiteFooter } from './site-footer'
 
 type PublicLayoutProps = {
   children: React.ReactNode
@@ -52,6 +53,8 @@ export function PublicLayout(props: PublicLayoutProps) {
       ) : (
         props.children
       )}
+
+      <SiteFooter />
     </div>
   )
 }
