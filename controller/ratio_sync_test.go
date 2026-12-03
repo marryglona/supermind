@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -117,6 +118,10 @@ func TestPricingSyncCompleteSourcesAndArrayFormats(t *testing.T) {
 func TestFillMissingChannelModelPricesKeepsConfiguredPrices(t *testing.T) {
 	db := modelManagementDB(t, "sqlite", "")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/pricing" {
+			http.NotFound(w, r)
+			return
+		}
 		assert.Equal(t, "/v1/models", r.URL.Path)
 		assert.Equal(t, "Bearer sk-test", r.Header.Get("Authorization"))
 		_, _ = w.Write([]byte(`{"data":[
@@ -154,4 +159,22 @@ func TestFillMissingChannelModelPricesKeepsConfiguredPrices(t *testing.T) {
 		_, ok := billing_setting.GetBillingExpr(name)
 		assert.False(t, ok, name)
 	}
+
+	// The sync dialog's default /api/pricing falls back to the channel's /v1/models.
+	var response struct {
+		Success bool
+		Data    struct {
+			Prices map[string]struct {
+				Upstreams map[string]map[string]any
+			}
+			TestResults []dto.TestResult `json:"test_results"`
+		}
+	}
+	body := map[string]any{"include_unchanged": true, "upstreams": []map[string]any{{"id": channel.Id, "name": "fill", "base_url": server.URL, "endpoint": "/api/pricing"}}}
+	recorder := modelManagementRequest(t, FetchUpstreamRatios, http.MethodPost, "/api/ratio_sync/fetch", body, &response)
+	require.True(t, response.Success, recorder.Body.String())
+	require.Len(t, response.Data.TestResults, 1)
+	require.Equal(t, "success", response.Data.TestResults[0].Status, response.Data.TestResults[0].Error)
+	upstream := fmt.Sprintf("fill(%d)", channel.Id)
+	assert.Equal(t, want["fill-claude"], response.Data.Prices["fill-claude"].Upstreams[upstream]["billing_expr"])
 }

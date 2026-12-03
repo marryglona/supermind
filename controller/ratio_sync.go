@@ -276,6 +276,19 @@ func FetchUpstreamRatios(c *gin.Context) {
 				return
 			}
 			defer func() { _ = resp.Body.Close() }()
+			// Upstreams without /api/pricing may still publish prices on /v1/models.
+			if resp.StatusCode == http.StatusNotFound && !isOpenRouter && chItem.ID != 0 && endpoint == defaultEndpoint {
+				result := upstreamResult{Name: uniqueName}
+				dbCh, err := model.GetChannelById(chItem.ID, true)
+				if err == nil {
+					result.Data, err = channelModelsPricing(dbCh)
+				}
+				if err != nil {
+					result.Err = err.Error()
+				}
+				ch <- result
+				return
+			}
 			if resp.StatusCode != http.StatusOK {
 				logger.LogWarn(c.Request.Context(), common.LogText("non-200 from %s: %s", chItem.Name, resp.Status))
 				ch <- upstreamResult{Name: uniqueName, Err: resp.Status}
@@ -823,6 +836,19 @@ func GetSyncableChannels(c *gin.Context) {
 // that have no price yet from the channel's /v1/models pricing, or nil when
 // there is nothing to price. Configured prices are never changed. The channel
 // is read by the caller so only the upstream request runs in the background.
+// channelModelsPricing reads prices from the channel's own /v1/models with its key and proxy.
+func channelModelsPricing(channel *model.Channel) (map[string]any, error) {
+	baseURL := constant.GetChannelBaseURL(channel.Type)
+	if channel.GetBaseURL() != "" {
+		baseURL = channel.GetBaseURL()
+	}
+	body, err := fetchChannelModelsBody(channel, baseURL)
+	if err != nil {
+		return nil, err
+	}
+	return convertOpenRouterToPricingData(bytes.NewReader(body))
+}
+
 func prepareChannelPriceFill(channelID int) func() {
 	channel, err := model.GetChannelById(channelID, true)
 	if err != nil {
@@ -848,17 +874,9 @@ func prepareChannelPriceFill(channelID int) func() {
 }
 
 func fillChannelModelPrices(channel *model.Channel, mapping map[string]string, missing []string) {
-	baseURL := constant.GetChannelBaseURL(channel.Type)
-	if channel.GetBaseURL() != "" {
-		baseURL = channel.GetBaseURL()
-	}
-	body, err := fetchChannelModelsBody(channel, baseURL)
+	pricing, err := channelModelsPricing(channel)
 	if err != nil {
 		common.SysLog(common.LogText("channel #%d price auto-fill skipped: %v", channel.Id, err))
-		return
-	}
-	pricing, err := convertOpenRouterToPricingData(bytes.NewReader(body))
-	if err != nil {
 		return
 	}
 	expressions, _ := pricing[billing_setting.BillingExprField].(map[string]any)
