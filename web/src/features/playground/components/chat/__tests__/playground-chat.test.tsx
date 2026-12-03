@@ -15,7 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { render, screen } from '@testing-library/react'
+import { EditorView } from '@codemirror/view'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it } from 'vitest'
 
@@ -40,4 +41,40 @@ it('reveals hidden older messages on demand', async () => {
   expect(
     screen.queryByRole('button', { name: /Show earlier messages/ })
   ).not.toBeInTheDocument()
+})
+
+it('keeps the edit draft when the history changes while editing', () => {
+  const messages: Message[] = [
+    {
+      key: 'm0',
+      from: 'user',
+      versions: [{ id: 'v0', content: 'original' }],
+      status: 'complete',
+    },
+  ]
+  const { container, rerender } = render(
+    <PlaygroundChat editingKey='m0' messages={messages} />
+  )
+  const editor = container.querySelector('.cm-content') as HTMLElement
+  const view = EditorView.findFromDOM(editor)
+  act(() => {
+    view?.dispatch({ changes: { from: 8, insert: ' draft' } })
+  })
+  expect(editor).toHaveTextContent('original draft')
+
+  rerender(
+    <PlaygroundChat
+      editingKey='m0'
+      messages={[
+        ...messages,
+        {
+          key: 'm1',
+          from: 'user',
+          versions: [{ id: 'v1', content: 'next' }],
+          status: 'complete',
+        },
+      ]}
+    />
+  )
+  expect(editor).toHaveTextContent('original draft')
 })

@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -101,14 +101,14 @@ export function PlaygroundChat({
     })
   }
 
-  useEffect(() => {
-    if (!editingKey) return
+  // Load the draft only when editing starts so later history updates keep it
+  const [draftKey, setDraftKey] = useState<string | null>()
+  if (draftKey !== editingKey) {
+    setDraftKey(editingKey)
     const content = getEditingMessageContent(messages, editingKey)
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setEditText(content)
-
     setOriginalText(content)
-  }, [editingKey, messages])
+  }
 
   let chatContent = visibleMessages.map((message, visibleMessageIndex) => {
     const messageIndex = visibleMessageOffset + visibleMessageIndex
