@@ -22,6 +22,17 @@ export type MessageStatus = 'loading' | 'streaming' | 'complete' | 'error'
 
 export type PlaygroundMessageLayoutMode = 'alternating' | 'left'
 
+export interface MessageSource {
+  href: string
+  title: string
+}
+
+// OpenAI chat annotations; the relay emits url_citation for web search results
+export interface ChatCompletionAnnotation {
+  type?: string
+  url_citation?: { url?: string; title?: string }
+}
+
 export interface MessageVersion {
   id: string
   content: string
@@ -37,7 +48,7 @@ export interface Message {
   startedAt?: number
   completedAt?: number
   durationMs?: number
-  sources?: { href: string; title: string }[]
+  sources?: MessageSource[]
   reasoning?: {
     content: string
     duration: number
@@ -92,6 +103,7 @@ export interface ChatCompletionChunk {
       content?: string
       reasoning_content?: string | null
       reasoning?: string | null
+      annotations?: ChatCompletionAnnotation[] | null
     }
     finish_reason: string | null
   }>
@@ -109,6 +121,7 @@ export interface ChatCompletionResponse {
       content: string
       reasoning_content?: string | null
       reasoning?: string | null
+      annotations?: ChatCompletionAnnotation[] | null
     }
     finish_reason: string
   }>

@@ -23,6 +23,7 @@ import { handleServerError } from '@/lib/handle-server-error'
 import { sendChatCompletion } from '../api'
 import { ERROR_MESSAGES } from '../constants'
 import {
+  addMessageSources,
   applyStreamingChunk,
   buildChatCompletionPayload,
   updateAssistantMessageWithError,
@@ -35,7 +36,12 @@ import {
   isAssistantMessagePending,
   interruptAssistantMessage,
 } from '../lib'
-import type { Message, PlaygroundConfig, ParameterEnabled } from '../types'
+import type {
+  Message,
+  MessageSource,
+  PlaygroundConfig,
+  ParameterEnabled,
+} from '../types'
 import { useStreamRequest } from './use-stream-request'
 
 interface UseChatHandlerOptions {
@@ -187,6 +193,19 @@ export function useChatHandler({
     [scheduleStreamFlush]
   )
 
+  const handleStreamSources = useCallback(
+    (generation: number, sources: MessageSource[]) => {
+      if (generation !== requestGenerationRef.current) return
+      onMessageUpdate((prev) => {
+        if (generation !== requestGenerationRef.current) return prev
+        return updateLastAssistantMessage(prev, (message) =>
+          addMessageSources(message, sources)
+        )
+      })
+    },
+    [onMessageUpdate]
+  )
+
   // Handle stream complete
   const handleStreamComplete = useCallback(
     (generation: number) => {
@@ -244,6 +263,7 @@ export function useChatHandler({
       void sendStreamRequest(
         payload,
         (type, chunk) => handleStreamUpdate(generation, type, chunk),
+        (sources) => handleStreamSources(generation, sources),
         () => handleStreamComplete(generation),
         (error, errorCode) => handleStreamError(generation, error, errorCode)
       )
@@ -254,6 +274,7 @@ export function useChatHandler({
       sendStreamRequest,
       discardPendingStreamUpdates,
       handleStreamUpdate,
+      handleStreamSources,
       handleStreamComplete,
       handleStreamError,
     ]

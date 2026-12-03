@@ -18,7 +18,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { t } from 'i18next'
 
 import { ERROR_MESSAGES, MESSAGE_ROLES, MESSAGE_STATUS } from '../../constants'
-import type { ChatCompletionResponse, Message } from '../../types'
+import type {
+  ChatCompletionResponse,
+  Message,
+  MessageSource,
+} from '../../types'
+import { parseAnnotationSources } from '../streaming/stream-utils'
 import { parseThinkTags } from './message-reasoning-utils'
 import {
   completeAssistantTiming,
@@ -68,6 +73,19 @@ export function processStreamingContent(
 }
 
 export type StreamChunkType = 'reasoning' | 'content'
+
+export function addMessageSources(
+  message: Message,
+  sources: MessageSource[]
+): Message {
+  const known = message.sources ?? []
+  const added = sources.filter(
+    (source) => !known.some((item) => item.href === source.href)
+  )
+  return added.length > 0
+    ? { ...message, sources: [...known, ...added] }
+    : message
+}
 
 export function applyStreamingChunk(
   message: Message,
@@ -178,7 +196,10 @@ export function applyChatCompletionChoice(
 ): Message {
   return completeAssistantTiming({
     ...finalizeMessage(
-      updateCurrentVersionContent(message, choice.message?.content || ''),
+      addMessageSources(
+        updateCurrentVersionContent(message, choice.message?.content || ''),
+        parseAnnotationSources(choice.message?.annotations)
+      ),
       choice.message?.reasoning_content ?? choice.message?.reasoning
     ),
     status: MESSAGE_STATUS.COMPLETE,

@@ -25,6 +25,7 @@ import {
 import { buildChatCompletionPayload } from '../../streaming/payload-builder'
 import { parseStreamMessageUpdates } from '../../streaming/stream-utils'
 import {
+  addMessageSources,
   applyChatCompletionResponse,
   applyStreamingChunk,
   completeAssistantMessage,
@@ -90,6 +91,7 @@ describe('chat completion reasoning', () => {
 
     for (const update of updates) {
       if (update.type === 'error') throw new Error(update.error.errorMessage)
+      if (update.type === 'sources') continue
       message = applyStreamingChunk(message, update.type, update.chunk)
     }
     const completed = completeAssistantMessage(message)
@@ -136,6 +138,58 @@ describe('chat completion reasoning', () => {
       { type: 'reasoning', chunk: 'Thought' },
       { type: 'content', chunk: 'Answer' },
     ])
+  })
+})
+
+describe('web search citations', () => {
+  const annotations = [
+    {
+      type: 'url_citation',
+      url_citation: { url: 'https://a.example/x', title: 'A' },
+    },
+    { type: 'url_citation', url_citation: { url: 'https://a.example/x' } },
+    { type: 'url_citation', url_citation: { url: 'https://b.example/' } },
+    { type: 'url_citation', url_citation: { url: 'javascript:alert(1)' } },
+    { type: 'file_citation', url_citation: { url: 'https://c.example/' } },
+  ]
+  const expected = [
+    { href: 'https://a.example/x', title: 'A' },
+    { href: 'https://b.example/', title: 'https://b.example/' },
+  ]
+
+  test('streaming: collects unique http sources from delta annotations', () => {
+    const [update] = parseStreamMessageUpdates(
+      JSON.stringify({ choices: [{ delta: { annotations } }] })
+    )
+    if (update?.type !== 'sources') throw new Error('expected sources')
+
+    const message = addMessageSources(
+      addMessageSources(createLoadingAssistantMessage(0), update.sources),
+      update.sources
+    )
+
+    expect(message.sources).toEqual(expected)
+  })
+
+  test('non-streaming: collects sources from message annotations', () => {
+    const completed = applyChatCompletionResponse(
+      createLoadingAssistantMessage(0),
+      {
+        id: 'chatcmpl-test',
+        object: 'chat.completion',
+        created: 0,
+        model: 'test-model',
+        choices: [
+          {
+            index: 0,
+            message: { role: 'assistant', content: 'Answer', annotations },
+            finish_reason: 'stop',
+          },
+        ],
+      }
+    )
+
+    expect(completed?.sources).toEqual(expected)
   })
 })
 

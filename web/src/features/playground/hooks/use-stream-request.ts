@@ -27,7 +27,7 @@ import {
   parseStreamErrorDetails,
   parseStreamMessageUpdates,
 } from '../lib'
-import type { ChatCompletionRequest } from '../types'
+import type { ChatCompletionRequest, MessageSource } from '../types'
 
 interface StreamEventSource {
   readyState?: number
@@ -41,6 +41,7 @@ interface StreamEventSource {
 
 interface StreamRequestCallbacks {
   onUpdate: (type: 'reasoning' | 'content', chunk: string) => void
+  onSources?: (sources: MessageSource[]) => void
   onComplete: () => void
   onError: (error: string, errorCode?: string) => void
 }
@@ -128,6 +129,10 @@ export function createStreamRequestController(
             return
           }
           receivedUpdate = true
+          if (update.type === 'sources') {
+            callbacks.onSources?.(update.sources)
+            continue
+          }
           callbacks.onUpdate(update.type, update.chunk)
         }
       } catch (error) {
@@ -210,11 +215,13 @@ export function useStreamRequest() {
     (
       payload: ChatCompletionRequest,
       onUpdate: (type: 'reasoning' | 'content', chunk: string) => void,
+      onSources: (sources: MessageSource[]) => void,
       onComplete: () => void,
       onError: (error: string, errorCode?: string) => void
     ) =>
       controllerRef.current?.send(payload, {
         onUpdate,
+        onSources,
         onComplete,
         onError,
       }),
