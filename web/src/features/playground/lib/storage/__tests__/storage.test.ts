@@ -106,3 +106,18 @@ test('storage calls without a signed-in user do not persist shared data', () => 
   expect(loadParameterEnabled()).toEqual({})
   expect(localStorage.length).toBe(0)
 })
+
+test('long history keeps its most recent messages instead of being wiped on load', () => {
+  useAuthStore.getState().auth.setUser({ id: 1, username: 'A', role: 1 })
+  const longHistory: Message[] = Array.from({ length: 100 }, (_, index) => ({
+    key: `m-${index}`,
+    from: 'user',
+    versions: [{ id: `v-${index}`, content: `${index}:`.padEnd(20_000, 'x') }],
+  }))
+
+  saveMessages(longHistory)
+  const loaded = loadMessages()
+
+  expect(loaded?.length).toBeGreaterThan(0)
+  expect(loaded?.at(-1)?.key).toBe('m-99')
+})

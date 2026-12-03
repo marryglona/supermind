@@ -30,7 +30,6 @@ import {
   MAX_LOADED_MESSAGE_CHARS,
   MAX_LOADED_MESSAGES_CHARS,
   MAX_STORED_MESSAGES,
-  MAX_STORED_MESSAGES_BYTES,
   STORAGE_VERSION,
   messagesSchema,
   parameterEnabledSchema,
@@ -61,20 +60,6 @@ function readStoredValue(baseKey: string): unknown | null {
   if (!key) return null
   const saved = localStorage.getItem(key)
   if (!saved) return null
-
-  return JSON.parse(saved) as unknown
-}
-
-function readStoredMessagesValue(): unknown | null {
-  const key = getUserStorageKey(STORAGE_KEYS.MESSAGES)
-  if (!key) return null
-  const saved = localStorage.getItem(key)
-  if (!saved) return null
-
-  if (saved.length > MAX_STORED_MESSAGES_BYTES) {
-    localStorage.removeItem(key)
-    return null
-  }
 
   return JSON.parse(saved) as unknown
 }
@@ -356,7 +341,7 @@ export function saveParameterEnabled(
  */
 export function loadMessages(): Message[] | null {
   try {
-    const saved = readStoredMessagesValue()
+    const saved = readStoredValue(STORAGE_KEYS.MESSAGES)
     if (!saved) return null
 
     const parsed = messagesSchema.parse(unwrapStoredValue(saved)) as Message[]
@@ -390,7 +375,8 @@ export function loadMessages(): Message[] | null {
  */
 export function saveMessages(messages: Message[]): void {
   try {
-    const trimmed = trimMessages(messages)
+    // Store only what loadMessages would keep so history never outgrows the quota
+    const trimmed = trimMessagesByContentSize(trimMessages(messages))
     const parsed = messagesSchema.parse(trimmed) as Message[]
     writeStoredValue(STORAGE_KEYS.MESSAGES, parsed)
   } catch (error) {
