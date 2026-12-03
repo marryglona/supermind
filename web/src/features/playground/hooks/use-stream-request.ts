@@ -22,7 +22,6 @@ import { getFreshAuthHeaders } from '@/lib/api'
 
 import { API_ENDPOINTS, ERROR_MESSAGES } from '../constants'
 import {
-  getStreamReadyStateError,
   isStreamClosedReadyState,
   isStreamDoneMessage,
   parseStreamErrorDetails,
@@ -98,6 +97,7 @@ export function createStreamRequestController(
     source = nextSource
     runtime.setStreaming(true)
     let completed = false
+    let receivedUpdate = false
 
     const isCurrent = () =>
       generation === requestGeneration && source === nextSource
@@ -123,6 +123,11 @@ export function createStreamRequestController(
         const updates = parseStreamMessageUpdates(data)
 
         for (const update of updates) {
+          if (update.type === 'error') {
+            handleError(update.error.errorMessage, update.error.errorCode)
+            return
+          }
+          receivedUpdate = true
           callbacks.onUpdate(update.type, update.chunk)
         }
       } catch (error) {
@@ -142,16 +147,17 @@ export function createStreamRequestController(
       }
     })
 
+    // A stream that closes without [DONE] or an error event was cut off.
     nextSource.addEventListener('readystatechange', (event) => {
       if (!isCurrent() || completed) return
-      const errorMessage = getStreamReadyStateError(
-        event.readyState,
-        nextSource
-      )
-
-      if (errorMessage) {
-        handleError(errorMessage)
+      if (!isStreamClosedReadyState(event.readyState)) return
+      if (!receivedUpdate) {
+        handleError(ERROR_MESSAGES.CONNECTION_CLOSED)
+        return
       }
+      completed = true
+      closeActiveSource(nextSource)
+      callbacks.onComplete()
     })
 
     try {

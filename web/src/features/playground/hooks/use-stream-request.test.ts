@@ -196,3 +196,64 @@ describe('latest-wins stream request coordination', () => {
     expect(updates).toEqual(['current'])
   })
 })
+
+describe('stream termination', () => {
+  async function startStream() {
+    const source = new FakeStreamSource()
+    const events: string[] = []
+    const streamingStates: boolean[] = []
+    const controller = createStreamRequestController({
+      getHeaders: () => Promise.resolve({}),
+      createSource: () => source,
+      setStreaming: (streaming) => streamingStates.push(streaming),
+    })
+    await controller.send(payload, {
+      onUpdate: (type, chunk) => events.push(`${type}:${chunk}`),
+      onComplete: () => events.push('complete'),
+      onError: (error, code) => events.push(`error:${error}:${code}`),
+    })
+    return { source, events, streamingStates }
+  }
+
+  test('surfaces an in-band error chunk instead of completing', async () => {
+    const { source, events, streamingStates } = await startStream()
+
+    source.emit(
+      'message',
+      JSON.stringify({ choices: [{ delta: { content: 'partial' } }] })
+    )
+    source.emit(
+      'message',
+      JSON.stringify({ error: { message: 'quota exceeded', code: 429 } })
+    )
+    source.emit('message', '[DONE]')
+
+    expect(events).toEqual(['content:partial', 'error:quota exceeded:429'])
+    expect(source.closed).toBe(true)
+    expect(streamingStates.at(-1)).toBe(false)
+  })
+
+  test('completes a stream that closes after content without [DONE]', async () => {
+    const { source, events, streamingStates } = await startStream()
+
+    source.emit(
+      'message',
+      JSON.stringify({ choices: [{ delta: { content: 'Answer' } }] })
+    )
+    source.readyState = 2
+    source.emit('readystatechange')
+
+    expect(events).toEqual(['content:Answer', 'complete'])
+    expect(streamingStates.at(-1)).toBe(false)
+  })
+
+  test('reports a stream that closes before any content as an error', async () => {
+    const { source, events, streamingStates } = await startStream()
+
+    source.readyState = 2
+    source.emit('readystatechange')
+
+    expect(events).toEqual(['error:Connection closed:undefined'])
+    expect(streamingStates.at(-1)).toBe(false)
+  })
+})

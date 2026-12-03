@@ -83,6 +83,7 @@ describe('chat completion reasoning', () => {
     let message = createLoadingAssistantMessage(0)
 
     for (const update of updates) {
+      if (update.type === 'error') throw new Error(update.error.errorMessage)
       message = applyStreamingChunk(message, update.type, update.chunk)
     }
     const completed = completeAssistantMessage(message)
@@ -129,6 +130,20 @@ describe('chat completion reasoning', () => {
       { type: 'reasoning', chunk: 'Thought' },
       { type: 'content', chunk: 'Answer' },
     ])
+  })
+})
+
+describe('applyStreamingChunk', () => {
+  test('appends deltas that repeat or extend the current text verbatim', () => {
+    let message = createLoadingAssistantMessage(0)
+
+    for (const chunk of ['ha', 'ha!', ' no', ' no']) {
+      message = applyStreamingChunk(message, 'content', chunk)
+      message = applyStreamingChunk(message, 'reasoning', chunk)
+    }
+
+    expect(message.versions[0].content).toBe('haha! no no')
+    expect(message.reasoning?.content).toBe('haha! no no')
   })
 })
 

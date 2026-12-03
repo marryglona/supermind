@@ -23,14 +23,13 @@ const STREAM_CLOSED_READY_STATE = 2
 
 export type StreamUpdateType = 'reasoning' | 'content'
 
-export type StreamMessageUpdate = {
-  type: StreamUpdateType
-  chunk: string
-}
+export type StreamMessageUpdate =
+  | { type: StreamUpdateType; chunk: string }
+  | { type: 'error'; error: StreamErrorDetails }
 
 type StreamErrorPayload = {
   error?: {
-    code?: string
+    code?: string | number | null
     message?: string
   }
 }
@@ -55,7 +54,7 @@ export function parseStreamErrorDetails(data?: string): StreamErrorDetails {
     }
 
     return {
-      errorCode: parsed.error.code || undefined,
+      errorCode: parsed.error.code ? String(parsed.error.code) : undefined,
       errorMessage: parsed.error.message || fallbackMessage,
     }
   } catch {
@@ -64,7 +63,12 @@ export function parseStreamErrorDetails(data?: string): StreamErrorDetails {
 }
 
 export function parseStreamMessageUpdates(data: string): StreamMessageUpdate[] {
-  const chunk = JSON.parse(data) as ChatCompletionChunk
+  const chunk = JSON.parse(data) as ChatCompletionChunk & StreamErrorPayload
+  // The relay reports failures after headers are sent as an in-band error chunk.
+  if (chunk.error) {
+    return [{ type: 'error', error: parseStreamErrorDetails(data) }]
+  }
+
   const delta = chunk.choices?.[0]?.delta
 
   if (!delta) {
@@ -91,22 +95,4 @@ export function isStreamDoneMessage(data: string): boolean {
 
 export function isStreamClosedReadyState(readyState?: number): boolean {
   return readyState === STREAM_CLOSED_READY_STATE
-}
-
-export function getStreamReadyStateError(
-  eventReadyState: number | undefined,
-  source: unknown
-): string | null {
-  const status = (source as { status?: number }).status
-
-  if (
-    eventReadyState !== undefined &&
-    eventReadyState >= STREAM_CLOSED_READY_STATE &&
-    status !== undefined &&
-    status !== 200
-  ) {
-    return `HTTP ${status}: ${ERROR_MESSAGES.CONNECTION_CLOSED}`
-  }
-
-  return null
 }
