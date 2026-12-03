@@ -20,7 +20,6 @@ import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { handleServerError } from '@/lib/handle-server-error'
-import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { getUserGroups, getUserModels } from '../api'
 import {
@@ -58,8 +57,7 @@ export function usePlaygroundOptions({
     isLoading: isLoadingModels,
   } = useQuery({
     queryKey: ['playground-models', currentGroup],
-    queryFn: async () =>
-      requireServerSuccess(await getUserModels(currentGroup)),
+    queryFn: () => getUserModels(currentGroup),
     enabled: currentGroup !== '',
   })
 
@@ -69,7 +67,7 @@ export function usePlaygroundOptions({
     isError: isGroupsError,
   } = useQuery({
     queryKey: ['playground-groups'],
-    queryFn: async () => requireServerSuccess(await getUserGroups()),
+    queryFn: getUserGroups,
   })
 
   useEffect(() => {
