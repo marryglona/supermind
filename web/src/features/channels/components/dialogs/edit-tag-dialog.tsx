@@ -37,7 +37,7 @@ import { requireServerSuccess } from '@/lib/server-error-message'
 import {
   editTagChannels,
   getTagModels,
-  getAllModels,
+  getEnabledModels,
   getGroups,
 } from '../../api'
 import { channelsQueryKeys } from '../../lib'
@@ -72,10 +72,10 @@ export function EditTagDialog({ open, onOpenChange }: EditTagDialogProps) {
     enabled: open && !!currentTag,
   })
 
-  // Fetch all available models
-  const { data: allModelsData } = useQuery({
-    queryKey: ['all-models'],
-    queryFn: async () => requireServerSuccess(await getAllModels()),
+  // Models already configured on channels
+  const { data: enabledModelsData } = useQuery({
+    queryKey: ['enabled-models'],
+    queryFn: async () => requireServerSuccess(await getEnabledModels()),
     enabled: open,
   })
 
@@ -86,8 +86,7 @@ export function EditTagDialog({ open, onOpenChange }: EditTagDialogProps) {
     enabled: open,
   })
 
-  const availableModels =
-    allModelsData?.data?.map((m) => m.id).filter(Boolean) || []
+  const availableModels = enabledModelsData?.data || []
   const availableGroups = groupsData?.data || []
 
   // Initialize form when tag changes

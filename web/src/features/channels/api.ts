@@ -795,18 +795,6 @@ export async function getChannelBalanceTask(taskId: string): Promise<{
 }
 
 /**
- * Get all available models
- */
-export async function getAllModels(): Promise<{
-  success: boolean
-  message?: string
-  data?: Array<{ id: string; [key: string]: unknown }>
-}> {
-  const res = await api.get('/api/channel/models')
-  return res.data
-}
-
-/**
  * Get all enabled models
  */
 export async function getEnabledModels(): Promise<{

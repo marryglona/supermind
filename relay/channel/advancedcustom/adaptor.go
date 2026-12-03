@@ -20,7 +20,6 @@ import (
 	"github.com/SuperMind/supermind/relaykit/types"
 	"github.com/SuperMind/supermind/service"
 	"github.com/gin-gonic/gin"
-	"github.com/samber/lo"
 )
 
 const ChannelName = "advanced_custom"
@@ -347,14 +346,6 @@ func (a *Adaptor) DoResponse(c *gin.Context, resp *http.Response, info *relaycom
 	default:
 		return nil, types.NewOpenAIError(fmt.Errorf("unsupported advanced custom converter: %s", a.converter), types.ErrorCodeInvalidRequest, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
 	}
-}
-
-func (a *Adaptor) GetModelList() []string {
-	models := make([]string, 0, len(openai.ModelList)+len(claude.ModelList)+len(gemini.ModelList))
-	models = append(models, openai.ModelList...)
-	models = append(models, claude.ModelList...)
-	models = append(models, gemini.ModelList...)
-	return lo.Uniq(models)
 }
 
 func (a *Adaptor) GetChannelName() string {

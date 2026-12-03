@@ -146,11 +146,6 @@ func (a *Adaptor) GetChannelName() string {
 	return ChannelName
 }
 
-// GetModelList implements channel.Adaptor.
-func (a *Adaptor) GetModelList() []string {
-	return ModelList
-}
-
 // GetRequestURL implements channel.Adaptor.
 func (a *Adaptor) GetRequestURL(info *relaycommon.RelayInfo) (string, error) {
 	return fmt.Sprintf("%s/v3/chat", info.ChannelBaseUrl), nil

@@ -172,9 +172,6 @@ beforeEach(() => {
         data: { success: true, data: { instances: requestPluginInstances } },
       }
     }
-    if (url === '/api/channel/models') {
-      return { data: { success: true, data: [{ id: 'custom-model' }] } }
-    }
     if (url === '/api/channel/default_base_urls') {
       return {
         data: {
@@ -2846,9 +2843,6 @@ test('redirecting a recognized upstream name opens an empty alias draft without 
     if (url === '/api/channel/fetch_models/42') {
       return { data: { success: true, data: ['gpt-4o-all'] } }
     }
-    if (url === '/api/channel/models') {
-      return { data: { success: true, data: [{ id: 'gpt-4o' }] } }
-    }
     return baseGet?.(url, ...rest)
   })
   const user = userEvent.setup()
@@ -2883,9 +2877,6 @@ test('the redirect panel batch action starts empty and only applies explicitly s
   vi.spyOn(api, 'get').mockImplementation(async (url, ...rest) => {
     if (url === '/api/channel/fetch_models/42') {
       return { data: { success: true, data: ['gpt-4o-all', 'o3-all'] } }
-    }
-    if (url === '/api/channel/models') {
-      return { data: { success: true, data: [{ id: 'gpt-4o' }] } }
     }
     return baseGet?.(url, ...rest)
   })

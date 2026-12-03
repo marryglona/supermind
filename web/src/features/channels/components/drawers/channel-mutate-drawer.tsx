@@ -132,7 +132,6 @@ import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
 import {
-  getAllModels,
   getChannel,
   getChannelDefaultBaseURLs,
   getGroups,
@@ -604,13 +603,6 @@ export function ChannelMutateDrawer({
     enabled: open && !showProviderPicker,
   })
 
-  // Fetch all available models
-  const { data: allModelsData } = useQuery({
-    queryKey: ['channel_models'],
-    queryFn: async () => requireServerSuccess(await getAllModels()),
-    enabled: open && !showProviderPicker,
-  })
-
   // Fetch prefill model groups
   const { data: prefillGroupsData } = useQuery({
     queryKey: ['prefill_groups', 'model'],
@@ -773,24 +765,6 @@ export function ChannelMutateDrawer({
     hiddenAdvancedCustomRouteTypeCount > 0
       ? advancedCustomStats.routeTypeLabels.join(', ')
       : undefined
-
-  // Get all models list
-  const allModelsList = useMemo(
-    () => allModelsData?.data?.map((model) => model.id).filter(Boolean) || [],
-    [allModelsData]
-  )
-
-  // Get basic models for the current channel type
-  const basicModels = useMemo(() => {
-    if (!allModelsList.length) return []
-    // Filter models based on common patterns for specific types
-    if (currentType === 1) {
-      return allModelsList.filter(
-        (model) => model.startsWith('gpt-') || model.startsWith('text-')
-      )
-    }
-    return allModelsList
-  }, [allModelsList, currentType])
 
   // Get prefill groups
   const prefillGroups = useMemo(
@@ -1079,7 +1053,6 @@ export function ChannelMutateDrawer({
       modelMappingGuardrail.entries.map((entry) => [entry.source, entry.target])
     )
     const allModels = new Set([
-      ...allModelsList,
       ...currentModelsArray,
       ...pluginExtensions.flatMap((plugin) => plugin.models),
     ])
@@ -1093,13 +1066,7 @@ export function ChannelMutateDrawer({
           : undefined,
       }
     })
-  }, [
-    allModelsList,
-    currentModelsArray,
-    pluginExtensions,
-    modelMappingGuardrail.entries,
-    t,
-  ])
+  }, [currentModelsArray, pluginExtensions, modelMappingGuardrail.entries, t])
 
   const upstreamUpdateMeta = useMemo(() => {
     const settings = parseSettingsRecord(currentSettings)
@@ -1372,18 +1339,6 @@ export function ChannelMutateDrawer({
     t,
     fetchDiscoveredModels,
   ])
-
-  // Handle model operations
-  const handleFillRelatedModels = useCallback(() => {
-    if (!basicModels.length) {
-      toast.info(t('No related models available for this channel type'))
-      return
-    }
-    updateModels(basicModels)
-    toast.success(
-      t('Filled {{count}} related model(s)', { count: basicModels.length })
-    )
-  }, [basicModels, updateModels, t])
 
   const handleClearModels = useCallback(() => {
     form.setValue('models', '')
@@ -3604,16 +3559,6 @@ export function ChannelMutateDrawer({
                 </p>
               </div>
               <div className='flex flex-wrap gap-2'>
-                <Button
-                  type='button'
-                  variant='outline'
-                  size='sm'
-                  onClick={handleFillRelatedModels}
-                  disabled={!basicModels.length}
-                >
-                  <FileText className='mr-2 h-4 w-4' aria-hidden='true' />
-                  {t('Fill Related Models')}
-                </Button>
                 {modelFetchable && (
                   <>
                     <Button

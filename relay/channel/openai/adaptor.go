@@ -801,23 +801,6 @@ func (a *Adaptor) DoResponse(c *gin.Context, resp *http.Response, info *relaycom
 	return
 }
 
-func (a *Adaptor) GetModelList() []string {
-	switch a.ChannelType {
-	case constant.ChannelType360:
-		return ai360.ModelList
-	case constant.ChannelTypeLingYiWanWu:
-		return lingyiwanwu.ModelList
-	//case constant.ChannelTypeMiniMax:
-	//	return minimax.ModelList
-	case constant.ChannelTypeXinference:
-		return xinference.ModelList
-	case constant.ChannelTypeOpenRouter:
-		return openrouter.ModelList
-	default:
-		return ModelList
-	}
-}
-
 func (a *Adaptor) GetChannelName() string {
 	switch a.ChannelType {
 	case constant.ChannelType360:

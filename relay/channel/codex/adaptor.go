@@ -130,10 +130,6 @@ func (a *Adaptor) DoResponse(c *gin.Context, resp *http.Response, info *relaycom
 	}
 }
 
-func (a *Adaptor) GetModelList() []string {
-	return ModelList
-}
-
 func (a *Adaptor) GetChannelName() string {
 	return ChannelName
 }

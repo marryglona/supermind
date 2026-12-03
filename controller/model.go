@@ -3,19 +3,13 @@ package controller
 import (
 	"fmt"
 	"net/http"
-	"slices"
 	"strings"
 	"time"
 
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/constant"
 	"github.com/SuperMind/supermind/model"
-	"github.com/SuperMind/supermind/pkg/jsplugin"
 	"github.com/SuperMind/supermind/relay"
-	"github.com/SuperMind/supermind/relay/channel/ai360"
-	"github.com/SuperMind/supermind/relay/channel/lingyiwanwu"
-	"github.com/SuperMind/supermind/relay/channel/minimax"
-	"github.com/SuperMind/supermind/relay/channel/moonshot"
 	relaycommon "github.com/SuperMind/supermind/relay/common"
 	"github.com/SuperMind/supermind/relay/helper"
 	"github.com/SuperMind/supermind/relaykit/dto"
@@ -23,116 +17,7 @@ import (
 	"github.com/SuperMind/supermind/service"
 	"github.com/SuperMind/supermind/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
-	"github.com/samber/lo"
 )
-
-// https://platform.openai.com/docs/api-reference/models/list
-
-var openAIModels []dto.OpenAIModels
-var openAIModelsMap map[string]dto.OpenAIModels
-var channelId2Models map[int][]string
-
-func init() {
-	// https://platform.openai.com/docs/models/model-endpoint-compatibility
-	for i := range constant.APITypeDummy {
-		if i == constant.APITypeAIProxyLibrary {
-			continue
-		}
-		adaptor := relay.GetAdaptor(i)
-		channelName := adaptor.GetChannelName()
-		modelNames := adaptor.GetModelList()
-		for _, modelName := range modelNames {
-			openAIModels = append(openAIModels, dto.OpenAIModels{
-				Id:      modelName,
-				Object:  "model",
-				Created: 1626777600,
-				OwnedBy: channelName,
-			})
-		}
-	}
-	for _, modelName := range ai360.ModelList {
-		openAIModels = append(openAIModels, dto.OpenAIModels{
-			Id:      modelName,
-			Object:  "model",
-			Created: 1626777600,
-			OwnedBy: ai360.ChannelName,
-		})
-	}
-	for _, modelName := range moonshot.ModelList {
-		openAIModels = append(openAIModels, dto.OpenAIModels{
-			Id:      modelName,
-			Object:  "model",
-			Created: 1626777600,
-			OwnedBy: moonshot.ChannelName,
-		})
-	}
-	for _, modelName := range lingyiwanwu.ModelList {
-		openAIModels = append(openAIModels, dto.OpenAIModels{
-			Id:      modelName,
-			Object:  "model",
-			Created: 1626777600,
-			OwnedBy: lingyiwanwu.ChannelName,
-		})
-	}
-	for _, modelName := range minimax.ModelList {
-		openAIModels = append(openAIModels, dto.OpenAIModels{
-			Id:      modelName,
-			Object:  "model",
-			Created: 1626777600,
-			OwnedBy: minimax.ChannelName,
-		})
-	}
-	for modelName := range constant.MidjourneyModel2Action {
-		openAIModels = append(openAIModels, dto.OpenAIModels{
-			Id:      modelName,
-			Object:  "model",
-			Created: 1626777600,
-			OwnedBy: "midjourney",
-		})
-	}
-	openAIModelsMap = make(map[string]dto.OpenAIModels)
-	for _, aiModel := range openAIModels {
-		openAIModelsMap[aiModel.Id] = aiModel
-	}
-	channelId2Models = make(map[int][]string)
-	for i := 1; i <= constant.ChannelTypeDummy; i++ {
-		apiType, success := common.ChannelType2APIType(i)
-		if !success || apiType == constant.APITypeAIProxyLibrary {
-			if models := channelTypePluginModels(i); len(models) > 0 {
-				channelId2Models[i] = models
-			}
-			continue
-		}
-		meta := &relaycommon.RelayInfo{ChannelMeta: &relaycommon.ChannelMeta{
-			ChannelType: i,
-		}}
-		adaptor := relay.GetAdaptor(apiType)
-		adaptor.Init(meta)
-		channelId2Models[i] = adaptor.GetModelList()
-		if len(channelId2Models[i]) == 0 {
-			if models := channelTypePluginModels(i); len(models) > 0 {
-				channelId2Models[i] = models
-			}
-		}
-	}
-	openAIModels = lo.UniqBy(openAIModels, func(m dto.OpenAIModels) string {
-		return m.Id
-	})
-}
-
-// channelTypePluginModels lists the models of every plugin declaring a
-// built-in channel type, each once, in plugin key order.
-func channelTypePluginModels(channelType int) []string {
-	var models []string
-	for _, plugin := range jsplugin.DefaultRegistry.PluginsByChannelType(channelType) {
-		for _, name := range plugin.Meta.Models {
-			if !slices.Contains(models, name) {
-				models = append(models, name)
-			}
-		}
-	}
-	return models
-}
 
 func channelOwnerName(channelType int) string {
 	apiType, success := common.ChannelType2APIType(channelType)
@@ -175,16 +60,11 @@ func getPreferredModelOwners(modelNames []string, groups []string) map[string]st
 }
 
 func buildOpenAIModel(modelName string, ownerByModel map[string]string) dto.OpenAIModels {
-	var oaiModel dto.OpenAIModels
-	if staticModel, ok := openAIModelsMap[modelName]; ok {
-		oaiModel = staticModel
-	} else {
-		oaiModel = dto.OpenAIModels{
-			Id:      modelName,
-			Object:  "model",
-			Created: 1626777600,
-			OwnedBy: "custom",
-		}
+	oaiModel := dto.OpenAIModels{
+		Id:      modelName,
+		Object:  "model",
+		Created: 1626777600,
+		OwnedBy: "custom",
 	}
 	if owner, ok := ownerByModel[modelName]; ok && owner != "" {
 		oaiModel.OwnedBy = owner
@@ -327,29 +207,6 @@ func ListModels(c *gin.Context, modelType int) {
 			"object":  "list",
 		})
 	}
-}
-
-func ChannelListModels(c *gin.Context) {
-	c.JSON(200, gin.H{
-		"success": true,
-		"data":    openAIModels,
-	})
-}
-
-func DashboardListModels(c *gin.Context) {
-	modelsByChannel := make(map[int][]string, len(channelId2Models))
-	for channelType, models := range channelId2Models {
-		modelsByChannel[channelType] = append([]string(nil), models...)
-	}
-	for channelType := 1; channelType <= constant.ChannelTypeDummy; channelType++ {
-		if models := channelTypePluginModels(channelType); len(models) > 0 {
-			modelsByChannel[channelType] = models
-		}
-	}
-	c.JSON(200, gin.H{
-		"success": true,
-		"data":    modelsByChannel,
-	})
 }
 
 func EnabledListModels(c *gin.Context) {

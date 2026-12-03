@@ -29,10 +29,6 @@ func (a *DispatchAdaptor) Init(info *relaycommon.RelayInfo) {
 	a.Adaptor.Init(info)
 }
 
-func (a *DispatchAdaptor) GetModelList() []string {
-	return ModelList
-}
-
 func (a *DispatchAdaptor) GetChannelName() string {
 	return ChannelName
 }

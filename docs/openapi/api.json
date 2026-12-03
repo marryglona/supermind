@@ -349,31 +349,6 @@
         ]
       }
     },
-    "/api/models": {
-      "get": {
-        "summary": "List models",
-        "deprecated": false,
-        "description": "🔐 Requires login (User privileges)",
-        "tags": [
-          "System"
-        ],
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "headers": {}
-          }
-        },
-        "security": [
-          {
-            "Combination343": []
-          },
-          {
-            "Combination1243": []
-          }
-        ]
-      }
-    },
     "/api/verification": {
       "get": {
         "summary": "Send an email verification code",
@@ -2925,31 +2900,6 @@
             }
           }
         ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "headers": {}
-          }
-        },
-        "security": [
-          {
-            "Combination343": []
-          },
-          {
-            "Combination1243": []
-          }
-        ]
-      }
-    },
-    "/api/channel/models": {
-      "get": {
-        "summary": "List channel models",
-        "deprecated": false,
-        "description": "👨‍💼 Requires administrator privileges (Admin)",
-        "tags": [
-          "Channel Management"
-        ],
-        "parameters": [],
         "responses": {
           "200": {
             "description": "Success",

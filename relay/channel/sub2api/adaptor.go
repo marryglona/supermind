@@ -8,10 +8,6 @@ type Adaptor struct {
 	supermind.Adaptor
 }
 
-func (a *Adaptor) GetModelList() []string {
-	return ModelList
-}
-
 func (a *Adaptor) GetChannelName() string {
 	return ChannelName
 }

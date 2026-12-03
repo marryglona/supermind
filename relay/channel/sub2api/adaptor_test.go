@@ -44,7 +44,6 @@ func TestAdaptorInheritsSuperMindResponsesCompactSupport(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "https://sub2api.example/v1/responses/compact", url)
 	assert.Equal(t, "sub2api", adaptor.GetChannelName())
-	assert.Empty(t, adaptor.GetModelList())
 }
 
 func TestConvertClaudeRequestPreservesAdaptiveThinkingForCompatibleModel(t *testing.T) {

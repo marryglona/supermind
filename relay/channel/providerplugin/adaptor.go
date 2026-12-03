@@ -506,10 +506,6 @@ func maxBodyBytes() int64 {
 	return 128 << 20
 }
 
-func (a *Adaptor) GetModelList() []string {
-	return nil
-}
-
 func (a *Adaptor) GetChannelName() string {
 	return ChannelName
 }

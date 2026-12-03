@@ -970,7 +970,6 @@ func TestTaskAdaptorMapsJSContract(t *testing.T) {
 	assert.Equal(t, "text_to_video", info.Action)
 	assert.Equal(t, "mock-v1", info.OriginModelName)
 	assert.Equal(t, "mock-upstream", info.UpstreamModelName)
-	assert.Equal(t, []string{"mock-v1"}, adaptor.GetModelList())
 	assert.Equal(t, "Mock Task", adaptor.GetChannelName())
 	facts, err := adaptor.ExtractUsageFactsValidated(c, info)
 	require.NoError(t, err)
