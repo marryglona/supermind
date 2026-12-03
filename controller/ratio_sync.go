@@ -832,23 +832,23 @@ func GetSyncableChannels(c *gin.Context) {
 	})
 }
 
-// prepareChannelPriceFill returns the work that prices the channel's models
-// that have no price yet from the channel's /v1/models pricing, or nil when
-// there is nothing to price. Configured prices are never changed. The channel
-// is read by the caller so only the upstream request runs in the background.
 // channelModelsPricing reads prices from the channel's own /v1/models with its key and proxy.
 func channelModelsPricing(channel *model.Channel) (map[string]any, error) {
 	baseURL := constant.GetChannelBaseURL(channel.Type)
 	if channel.GetBaseURL() != "" {
 		baseURL = channel.GetBaseURL()
 	}
-	body, err := fetchChannelModelsBody(channel, baseURL)
+	body, err := fetchChannelModelsBody(channel, baseURL, true)
 	if err != nil {
 		return nil, err
 	}
 	return convertOpenRouterToPricingData(bytes.NewReader(body))
 }
 
+// prepareChannelPriceFill returns the work that prices the channel's models
+// that have no price yet from the channel's /v1/models pricing, or nil when
+// there is nothing to price. Configured prices are never changed. The channel
+// is read by the caller so only the upstream request runs in the background.
 func prepareChannelPriceFill(channelID int) func() {
 	channel, err := model.GetChannelById(channelID, true)
 	if err != nil {

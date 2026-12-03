@@ -124,6 +124,7 @@ func TestFillMissingChannelModelPricesKeepsConfiguredPrices(t *testing.T) {
 		}
 		assert.Equal(t, "/v1/models", r.URL.Path)
 		assert.Equal(t, "Bearer sk-test", r.Header.Get("Authorization"))
+		assert.Empty(t, r.Header.Get("anthropic-version"), "compatible relays omit prices from the Anthropic-format list")
 		_, _ = w.Write([]byte(`{"data":[
 			{"id":"fill-priced","pricing":{"input":9,"output":9,"unit":"usd_per_1m_tokens"}},
 			{"id":"fill-claude","pricing":{"input":2,"output":10,"cached_input":0.04,"cache_write":1.9,"cache_write_1h":3,"unit":"usd_per_1m_tokens"}},
@@ -136,7 +137,7 @@ func TestFillMissingChannelModelPricesKeepsConfiguredPrices(t *testing.T) {
 	configured := `tier("base", p * 1 + c * 1)`
 	require.NoError(t, model.UpdateModelPricing([]model.ModelPricingChange{{ModelName: "fill-priced", ExpectedVersion: model.ModelPricingVersion(model.PricingValues{}), Pricing: exprPricing(configured)}}))
 	baseURL, mapping := server.URL+"/v1/", `{"fill-alias":"fill-upstream"}`
-	channel := model.Channel{Type: constant.ChannelTypeOpenAI, Name: "fill", Key: "sk-test", Status: common.ChannelStatusEnabled, BaseURL: &baseURL, ModelMapping: &mapping,
+	channel := model.Channel{Type: constant.ChannelTypeAnthropic, Name: "fill", Key: "sk-test", Status: common.ChannelStatusEnabled, BaseURL: &baseURL, ModelMapping: &mapping,
 		Models: "fill-priced,fill-claude,fill-alias,fill-router,fill-dynamic,fill-absent"}
 	require.NoError(t, db.Create(&channel).Error)
 

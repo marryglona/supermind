@@ -422,7 +422,7 @@ func fetchChannelUpstreamModelIDs(channel *model.Channel) ([]string, error) {
 		return service.FetchCodexChannelModels(channel)
 	}
 
-	body, err := fetchChannelModelsBody(channel, baseURL)
+	body, err := fetchChannelModelsBody(channel, baseURL, false)
 	if err != nil {
 		return nil, err
 	}
@@ -441,7 +441,9 @@ func fetchChannelUpstreamModelIDs(channel *model.Channel) ([]string, error) {
 }
 
 // fetchChannelModelsBody reads the raw OpenAI-style model list of a channel.
-func fetchChannelModelsBody(channel *model.Channel, baseURL string) ([]byte, error) {
+// openAIAuth sends Bearer auth even to Anthropic channels, because compatible
+// relays only include prices in the OpenAI-format list.
+func fetchChannelModelsBody(channel *model.Channel, baseURL string, openAIAuth bool) ([]byte, error) {
 	var url string
 	switch channel.Type {
 	case constant.ChannelTypeAli:
@@ -477,7 +479,14 @@ func fetchChannelModelsBody(channel *model.Channel, baseURL string) ([]byte, err
 	}
 	key = strings.TrimSpace(key)
 
-	headers, err := buildFetchModelsHeaders(channel, key)
+	var headers http.Header
+	var err error
+	if openAIAuth {
+		headers = GetAuthHeader(key)
+		err = applyFetchModelsHeaderOverrides(channel, key, headers)
+	} else {
+		headers, err = buildFetchModelsHeaders(channel, key)
+	}
 	if err != nil {
 		return nil, sanitizeFetchModelsError(err, key)
 	}
