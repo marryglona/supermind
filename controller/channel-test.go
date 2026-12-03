@@ -904,6 +904,13 @@ func TestChannel(c *gin.Context) {
 		requestCtx = c.Request.Context()
 	}
 	result := testChannel(requestCtx, channel, testUserID, testModel, endpointType, isStream)
+	if result.localErr != nil || result.newAPIError != nil {
+		testErr := result.localErr
+		if testErr == nil {
+			testErr = result.newAPIError
+		}
+		common.SysError(common.LogText("channel #%d test with model %s failed: %s", channel.Id, testModel, testErr.Error()))
+	}
 	if result.localErr != nil {
 		resp := gin.H{
 			"success": false,
