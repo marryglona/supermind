@@ -5884,7 +5884,7 @@
     "Source vendors": "Исходные поставщики",
     "Source vendors will be deleted after their model assignments are moved. The target vendor’s details are preserved.": "После переноса моделей исходные поставщики будут удалены. Данные целевого поставщика сохраняются.",
     "Source: global settings. Changes take effect after saving.": "Источник: глобальные настройки. Изменения вступают в силу после сохранения.",
-    "sources": "источники",
+    "Sources: {{count}}": "Источники: {{count}}",
     "Space-separated OAuth scopes": "Области доступа OAuth, разделенные пробелами",
     "Spark model version, e.g., v2.1 (version number in API URL)": "Версия модели Spark, например, v2.1 (номер версии в URL API)",
     "Spec": "Спецификация",

@@ -5884,7 +5884,7 @@
     "Source vendors": "Source vendors",
     "Source vendors will be deleted after their model assignments are moved. The target vendor’s details are preserved.": "Source vendors will be deleted after their model assignments are moved. The target vendor’s details are preserved.",
     "Source: global settings. Changes take effect after saving.": "Source: global settings. Changes take effect after saving.",
-    "sources": "sources",
+    "Sources: {{count}}": "Sources: {{count}}",
     "Space-separated OAuth scopes": "Space-separated OAuth scopes",
     "Spark model version, e.g., v2.1 (version number in API URL)": "Spark model version, e.g., v2.1 (version number in API URL)",
     "Spec": "Spec",

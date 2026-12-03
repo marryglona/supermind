@@ -55,9 +55,7 @@ export const SourcesTrigger = ({
     >
       {children ?? (
         <>
-          <p className='font-medium'>
-            {t('Used')} {count} {t('sources')}
-          </p>
+          <p className='font-medium'>{t('Sources: {{count}}', { count })}</p>
           <ChevronDownIcon className='h-4 w-4' />
         </>
       )}
