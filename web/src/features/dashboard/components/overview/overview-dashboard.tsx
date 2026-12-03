@@ -15,54 +15,54 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { useTranslation } from "react-i18next";
+import { useTranslation } from 'react-i18next'
 
-import { SectionPageLayout } from "@/components/layout";
+import { SectionPageLayout } from '@/components/layout'
 import {
   CardStaggerContainer,
   CardStaggerItem,
-} from "@/components/page-transition";
-import { ROLE } from "@/lib/roles";
-import { cn } from "@/lib/utils";
-import { useAuthStore } from "@/stores/auth-store";
+} from '@/components/page-transition'
+import { ROLE } from '@/lib/roles'
+import { cn } from '@/lib/utils'
+import { useAuthStore } from '@/stores/auth-store'
 
-import { useDashboardContentVisibility } from "../../hooks/use-status-data";
-import { AnnouncementsPanel } from "./announcements-panel";
-import { ApiInfoPanel } from "./api-info-panel";
-import { FAQPanel } from "./faq-panel";
-import { PerformanceHealthPanel } from "./performance-health-panel";
-import { SummaryCards } from "./summary-cards";
-import { UptimePanel } from "./uptime-panel";
+import { useDashboardContentVisibility } from '../../hooks/use-status-data'
+import { AnnouncementsPanel } from './announcements-panel'
+import { ApiInfoPanel } from './api-info-panel'
+import { FAQPanel } from './faq-panel'
+import { PerformanceHealthPanel } from './performance-health-panel'
+import { SummaryCards } from './summary-cards'
+import { UptimePanel } from './uptime-panel'
 
 export function OverviewDashboard() {
-  const { t } = useTranslation();
-  const user = useAuthStore((state) => state.auth.user);
+  const { t } = useTranslation()
+  const user = useAuthStore((state) => state.auth.user)
   const {
     apiInfo: showApiInfoPanel,
     announcements: showAnnouncementsPanel,
     faq: showFAQPanel,
     uptimeKuma: showUptimePanel,
-  } = useDashboardContentVisibility();
+  } = useDashboardContentVisibility()
 
-  const isAdmin = Boolean(user?.role && user.role >= ROLE.ADMIN);
-  const showMainColumn = isAdmin || showAnnouncementsPanel || showFAQPanel;
-  const showSideColumn = showUptimePanel || showApiInfoPanel;
-  const showContentPanels = showMainColumn || showSideColumn;
+  const isAdmin = Boolean(user?.role && user.role >= ROLE.ADMIN)
+  const showMainColumn = isAdmin || showAnnouncementsPanel || showFAQPanel
+  const showSideColumn = showUptimePanel || showApiInfoPanel
+  const showContentPanels = showMainColumn || showSideColumn
 
   return (
     <SectionPageLayout>
-      <SectionPageLayout.Title>{t("Overview")}</SectionPageLayout.Title>
+      <SectionPageLayout.Title>{t('Overview')}</SectionPageLayout.Title>
       <SectionPageLayout.Content>
-        <div className="flex flex-col gap-4">
+        <div className='flex flex-col gap-4'>
           <SummaryCards />
 
           {showContentPanels && (
-            <CardStaggerContainer className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
+            <CardStaggerContainer className='grid grid-cols-1 items-start gap-4 lg:grid-cols-3'>
               {showMainColumn && (
                 <div
                   className={cn(
-                    "flex min-w-0 flex-col gap-4",
-                    showSideColumn ? "lg:col-span-2" : "lg:col-span-3",
+                    'flex min-w-0 flex-col gap-4',
+                    showSideColumn ? 'lg:col-span-2' : 'lg:col-span-3'
                   )}
                 >
                   {isAdmin && (
@@ -85,8 +85,8 @@ export function OverviewDashboard() {
               {showSideColumn && (
                 <div
                   className={cn(
-                    "flex min-w-0 flex-col gap-4",
-                    !showMainColumn && "lg:col-span-3",
+                    'flex min-w-0 flex-col gap-4',
+                    !showMainColumn && 'lg:col-span-3'
                   )}
                 >
                   {showUptimePanel && (
@@ -106,5 +106,5 @@ export function OverviewDashboard() {
         </div>
       </SectionPageLayout.Content>
     </SectionPageLayout>
-  );
+  )
 }

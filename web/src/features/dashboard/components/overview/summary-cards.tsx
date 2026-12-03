@@ -245,7 +245,7 @@ export function SummaryCards() {
   })
 
   return (
-    <section className='shadow-panel bg-card overflow-hidden rounded-xl border border-border/70'>
+    <section className='shadow-panel bg-card border-border/70 overflow-hidden rounded-xl border'>
       <div className='grid lg:grid-cols-[minmax(15rem,.42fr)_minmax(0,1fr)]'>
         <div className='from-primary/10 to-card relative isolate flex min-w-0 flex-col justify-between gap-4 overflow-hidden border-b bg-linear-to-br to-60% p-5 sm:p-6 lg:border-r lg:border-b-0'>
           <div className='flex flex-wrap items-center justify-between gap-2'>
