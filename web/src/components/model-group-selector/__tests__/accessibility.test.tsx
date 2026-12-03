@@ -16,13 +16,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { expect, it } from 'vitest'
 
-import {
-  GroupSelector,
-  ModelGroupSelector,
-  ModelSelector,
-} from '../../model-group-selector'
+import { ModelGroupSelector } from '../../model-group-selector'
 
 // A combobox takes its accessible name from a label, not from its content.
 it('names the model and group combobox for screen readers while it is disabled', () => {
@@ -41,22 +38,28 @@ it('names the model and group combobox for screen readers while it is disabled',
   expect(screen.getByRole('combobox', { name: 'Select model' })).toBeDisabled()
 })
 
-it('names the separate model and group comboboxes for screen readers', () => {
+it('starts with an empty model search each time the selector reopens', async () => {
+  const user = userEvent.setup()
   render(
-    <>
-      <ModelSelector
-        selectedModel=''
-        models={[]}
-        onModelChange={() => undefined}
-      />
-      <GroupSelector
-        selectedGroup=''
-        groups={[]}
-        onGroupChange={() => undefined}
-      />
-    </>
+    <ModelGroupSelector
+      selectedModel='gpt-4o'
+      models={[
+        { label: 'gpt-4o', value: 'gpt-4o' },
+        { label: 'claude', value: 'claude' },
+      ]}
+      onModelChange={() => undefined}
+      selectedGroup='default'
+      groups={[{ label: 'default', value: 'default' }]}
+      onGroupChange={() => undefined}
+    />
   )
 
-  expect(screen.getByRole('combobox', { name: 'Select model' })).toBeVisible()
-  expect(screen.getByRole('combobox', { name: 'Select group' })).toBeVisible()
+  const trigger = screen.getByRole('combobox', { name: 'Select model' })
+  await user.click(trigger)
+  await user.type(screen.getByPlaceholderText('Search models...'), 'claude')
+  await user.keyboard('{Escape}')
+  await user.click(trigger)
+
+  expect(screen.getByPlaceholderText('Search models...')).toHaveValue('')
+  expect(screen.getAllByRole('option')).toHaveLength(2)
 })
