@@ -18,6 +18,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 
+import { toIntlLocale } from '@/i18n/languages'
 import { cn } from '@/lib/utils'
 
 import type { MessageAlignment } from '../../lib'
@@ -28,12 +29,15 @@ type MessageMetadataProps = {
   message: Message
 }
 
-function formatMessageTime(timestamp?: number): string | undefined {
+function formatMessageTime(
+  locale: string | undefined,
+  timestamp?: number
+): string | undefined {
   if (typeof timestamp !== 'number' || !Number.isFinite(timestamp)) {
     return undefined
   }
 
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(locale, {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
@@ -56,8 +60,11 @@ function formatDuration(
 }
 
 export function MessageMetadata(props: MessageMetadataProps) {
-  const { t } = useTranslation()
-  const messageTime = formatMessageTime(props.message.createdAt)
+  const { t, i18n } = useTranslation()
+  const messageTime = formatMessageTime(
+    toIntlLocale(i18n.resolvedLanguage || i18n.language),
+    props.message.createdAt
+  )
   const duration = formatDuration(props.message.durationMs, t)
 
   if (!messageTime && !duration) {
