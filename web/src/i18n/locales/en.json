@@ -5065,6 +5065,7 @@
     "Show referrals in the wallet": "Show referrals in the wallet",
     "Hiding this section keeps referral links valid and does not change rewards or balances.": "Hiding this section keeps referral links valid and does not change rewards or balances.",
     "Show all plans ({{count}})": "Show all plans ({{count}})",
+    "Show earlier messages ({{count}})": "Show earlier messages ({{count}})",
     "Show fewer plans": "Show fewer plans",
     "Refine models by provider, group, type, and tags.": "Refine models by provider, group, type, and tags.",
     "Refresh": "Refresh",

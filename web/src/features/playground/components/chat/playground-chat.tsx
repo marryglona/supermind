@@ -25,6 +25,7 @@ import {
 } from '@/components/ai-elements/conversation'
 import { Loader } from '@/components/ai-elements/loader'
 import { Message } from '@/components/ai-elements/message'
+import { Button } from '@/components/ui/button'
 
 import {
   getChatMessageRenderState,
@@ -82,10 +83,8 @@ export function PlaygroundChat({
   const [sourceMessageKeys, setSourceMessageKeys] = useState<
     ReadonlySet<string>
   >(() => new Set())
-  const visibleMessageOffset = Math.max(
-    0,
-    messages.length - MAX_RENDERED_HISTORY_MESSAGES
-  )
+  const [renderLimit, setRenderLimit] = useState(MAX_RENDERED_HISTORY_MESSAGES)
+  const visibleMessageOffset = Math.max(0, messages.length - renderLimit)
   const visibleMessages = messages.slice(visibleMessageOffset)
 
   function handleToggleMessageSource(message: MessageType): void {
@@ -214,7 +213,26 @@ export function PlaygroundChat({
     <Conversation>
       {/* Remove outer padding; apply padding to inner centered container to align with input */}
       <ConversationContent className='p-0'>
-        <div className='mx-auto w-full max-w-4xl px-4 py-4'>{chatContent}</div>
+        <div className='mx-auto w-full max-w-4xl px-4 py-4'>
+          {!isLoadingMessages && visibleMessageOffset > 0 && (
+            <div className='flex justify-center pb-2'>
+              <Button
+                onClick={() =>
+                  setRenderLimit(
+                    (limit) => limit + MAX_RENDERED_HISTORY_MESSAGES
+                  )
+                }
+                size='sm'
+                variant='ghost'
+              >
+                {t('Show earlier messages ({{count}})', {
+                  count: visibleMessageOffset,
+                })}
+              </Button>
+            </div>
+          )}
+          {chatContent}
+        </div>
       </ConversationContent>
       <ConversationScrollButton />
     </Conversation>

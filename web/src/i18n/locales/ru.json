@@ -5065,6 +5065,7 @@
     "Show referrals in the wallet": "Показывать реферальную программу в кошельке",
     "Hiding this section keeps referral links valid and does not change rewards or balances.": "Если скрыть раздел, реферальные ссылки продолжат работать, а вознаграждения и балансы не изменятся.",
     "Show all plans ({{count}})": "Показать все тарифы ({{count}})",
+    "Show earlier messages ({{count}})": "Показать предыдущие сообщения ({{count}})",
     "Show fewer plans": "Свернуть список тарифов",
     "Refine models by provider, group, type, and tags.": "Уточняйте список моделей по поставщику, группе, типу и тегам.",
     "Refresh": "Обновить",
