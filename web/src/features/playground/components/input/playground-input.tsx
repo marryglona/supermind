@@ -93,7 +93,8 @@ export function PlaygroundInput({
   const handleSubmit = (message: PromptInputMessage) => {
     const submittableText = getSubmittableInputText(message, disabled)
 
-    if (!submittableText) return
+    // PromptInput clears attachments unless submit throws, so keep them for a retry
+    if (!submittableText) throw new Error('Nothing to submit')
     onSubmit(
       submittableText,
       (message.files ?? []).map((file) => file.url)

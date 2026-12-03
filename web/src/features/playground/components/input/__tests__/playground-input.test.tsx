@@ -1,0 +1,55 @@
+/*
+Copyright (C) 2023-2026 SuperMind
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+*/
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { expect, it, vi } from 'vitest'
+
+import { DEFAULT_CONFIG, DEFAULT_PARAMETER_ENABLED } from '../../../constants'
+import { PlaygroundInput } from '../playground-input'
+
+it('keeps attached images when submitted without text', async () => {
+  vi.spyOn(URL, 'createObjectURL').mockReturnValue('data:image/png;base64,AA==')
+  const user = userEvent.setup()
+  const onSubmit = vi.fn()
+  render(
+    <PlaygroundInput
+      config={DEFAULT_CONFIG}
+      groups={[]}
+      groupValue='default'
+      modelValue='gpt-4o'
+      models={[]}
+      onConfigChange={vi.fn()}
+      onGroupChange={vi.fn()}
+      onModelChange={vi.fn()}
+      onParameterEnabledChange={vi.fn()}
+      onSubmit={onSubmit}
+      parameterEnabled={DEFAULT_PARAMETER_ENABLED}
+    />
+  )
+
+  await user.upload(
+    screen.getByTitle('Upload files'),
+    new File(['x'], 'cat.png', { type: 'image/png' })
+  )
+  expect(await screen.findByAltText('cat.png')).toBeInTheDocument()
+
+  await user.type(screen.getByRole('textbox'), '{Enter}')
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  expect(screen.getByAltText('cat.png')).toBeInTheDocument()
+  expect(onSubmit).not.toHaveBeenCalled()
+})
