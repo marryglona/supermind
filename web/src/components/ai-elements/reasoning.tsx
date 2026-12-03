@@ -78,9 +78,10 @@ export const Reasoning = memo(
     children,
     ...props
   }: ReasoningProps) => {
+    // Finished reasoning (e.g. from history) starts collapsed instead of flashing open
     const [isOpen, setIsOpen] = useControllableState({
       prop: open,
-      defaultProp: defaultOpen,
+      defaultProp: defaultOpen && isStreaming,
       onChange: onOpenChange,
     })
     const [duration, setDuration] = useControllableState({
@@ -88,7 +89,7 @@ export const Reasoning = memo(
       defaultProp: 0,
     })
 
-    const [hasAutoClosed, setHasAutoClosed] = useState(false)
+    const [hasAutoClosed, setHasAutoClosed] = useState(!isStreaming)
     const [startTime, setStartTime] = useState<number | null>(null)
 
     // Track duration when streaming starts and ends
