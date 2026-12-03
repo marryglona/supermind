@@ -232,3 +232,21 @@ func TestGetTokenAutoGroupsReturnsFullFilteredGlobalOrderAndLimit(t *testing.T) 
 	assert.Equal(t, []string{"vip", "default"}, data.Groups)
 	assert.Equal(t, 1, data.MaxCount)
 }
+
+func TestGetUserGroupsIncludesOwnGroupWithoutRatio(t *testing.T) {
+	configureTokenAutoGroupsTest(t, "1", `[]`)
+	require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{}`))
+	require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{}`))
+	db := modelManagementDB(t, "sqlite", "")
+	user := &model.User{Id: 101, Username: "group-user", Password: "password", Group: "default", Status: common.UserStatusEnabled}
+	require.NoError(t, db.Create(user).Error)
+
+	ctx, recorder := newAuthenticatedContext(t, http.MethodGet, "/api/user/self/groups", nil, user.Id)
+	GetUserGroups(ctx)
+
+	response := decodeAPIResponse(t, recorder)
+	require.True(t, response.Success)
+	var data map[string]map[string]any
+	require.NoError(t, common.Unmarshal(response.Data, &data))
+	assert.Equal(t, map[string]map[string]any{"default": {"ratio": float64(1), "desc": "User group"}}, data)
+}

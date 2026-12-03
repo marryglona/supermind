@@ -38,6 +38,13 @@ func GetUserGroups(c *gin.Context) {
 			}
 		}
 	}
+	// The user's own group stays usable even when no group ratio is configured for it.
+	if _, ok := usableGroups[userGroup]; !ok && userGroup != "" {
+		usableGroups[userGroup] = map[string]any{
+			"ratio": service.GetUserGroupRatio(userGroup, userGroup),
+			"desc":  userUsableGroups[userGroup],
+		}
+	}
 	if _, ok := userUsableGroups["auto"]; ok {
 		usableGroups["auto"] = map[string]any{
 			"ratio": "auto",
