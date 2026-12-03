@@ -31,6 +31,8 @@ export interface Message {
   key: string
   from: MessageRole
   versions: MessageVersion[]
+  // Image data URLs stay in memory only; stored history would exceed the storage limit.
+  images?: string[]
   createdAt?: number
   startedAt?: number
   completedAt?: number
@@ -75,6 +77,7 @@ export interface ChatCompletionRequest {
   frequency_penalty?: number
   presence_penalty?: number
   seed?: number
+  web_search_options?: Record<string, never>
 }
 
 export interface ChatCompletionChunk {
@@ -127,6 +130,7 @@ export interface PlaygroundConfig {
   presence_penalty: number
   seed: number | null
   stream: boolean
+  webSearch: boolean
 }
 
 export interface ParameterEnabled {

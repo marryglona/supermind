@@ -17,10 +17,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 
 import {
   PromptInput,
+  PromptInputAttachment,
+  PromptInputAttachments,
   PromptInputFooter,
+  PromptInputHeader,
   PromptInputTextarea,
   type PromptInputMessage,
 } from '@/components/ai-elements/prompt-input'
@@ -35,9 +39,12 @@ import type {
 import { PlaygroundInputControls } from './playground-input-controls'
 import { PlaygroundInputTools } from './playground-input-tools'
 
+const MAX_IMAGES = 4
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024
+
 interface PlaygroundInputProps {
   config: PlaygroundConfig
-  onSubmit: (text: string) => void
+  onSubmit: (text: string, images: string[]) => void
   onStop?: () => void
   disabled?: boolean
   isGenerating?: boolean
@@ -87,17 +94,30 @@ export function PlaygroundInput({
     const submittableText = getSubmittableInputText(message, disabled)
 
     if (!submittableText) return
-    onSubmit(submittableText)
+    onSubmit(
+      submittableText,
+      (message.files ?? []).map((file) => file.url)
+    )
     setText('')
   }
 
   return (
     <div className='grid shrink-0 gap-4 px-1 md:pb-4'>
       <PromptInput
+        accept='image/*'
         className='relative'
         groupClassName='bg-card border-border focus-within:border-primary/55 focus-within:ring-primary/20 overflow-hidden rounded-xl shadow-sm transition-colors focus-within:ring-2'
+        maxFileSize={MAX_IMAGE_BYTES}
+        maxFiles={MAX_IMAGES}
+        multiple
+        onError={(error) => toast.error(error.message)}
         onSubmit={handleSubmit}
       >
+        <PromptInputHeader className='px-3 pt-3 empty:hidden'>
+          <PromptInputAttachments>
+            {(file) => <PromptInputAttachment data={file} />}
+          </PromptInputAttachments>
+        </PromptInputHeader>
         <PromptInputTextarea
           autoComplete='off'
           aria-label={t('Ask anything')}

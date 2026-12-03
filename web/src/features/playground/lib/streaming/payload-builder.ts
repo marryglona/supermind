@@ -67,5 +67,9 @@ export function buildChatCompletionPayload(
     payload.seed = config.seed
   }
 
+  if (config.webSearch) {
+    payload.web_search_options = {}
+  }
+
   return payload
 }

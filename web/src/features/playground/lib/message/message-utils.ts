@@ -75,13 +75,15 @@ export function updateCurrentVersionContent(
  */
 export function createUserMessage(
   content: string,
-  createdAt: number = Date.now()
+  createdAt: number = Date.now(),
+  images: string[] = []
 ): Message {
   return {
     key: nanoid(),
     from: MESSAGE_ROLES.USER,
     versions: [createMessageVersion(content)],
     createdAt,
+    ...(images.length > 0 && { images }),
   }
 }
 
@@ -133,29 +135,13 @@ export function buildMessageContent(
 }
 
 /**
- * Extract text content from message content
- */
-export function getTextContent(content: string | ContentPart[]): string {
-  if (typeof content === 'string') {
-    return content
-  }
-
-  if (Array.isArray(content)) {
-    const textPart = content.find((part) => part.type === 'text')
-    return textPart?.text || ''
-  }
-
-  return ''
-}
-
-/**
  * Format message for API request
  */
 export function formatMessageForAPI(message: Message): ChatCompletionMessage {
   const currentVersion = getCurrentVersion(message)
   return {
     role: message.from,
-    content: currentVersion.content,
+    content: buildMessageContent(currentVersion.content, message.images),
   }
 }
 

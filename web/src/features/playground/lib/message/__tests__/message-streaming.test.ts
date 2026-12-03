@@ -17,13 +17,18 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import { describe, expect, test } from 'vitest'
 
+import { DEFAULT_CONFIG, DEFAULT_PARAMETER_ENABLED } from '../../../constants'
+import { buildChatCompletionPayload } from '../../streaming/payload-builder'
 import { parseStreamMessageUpdates } from '../../streaming/stream-utils'
 import {
   applyChatCompletionResponse,
   applyStreamingChunk,
   completeAssistantMessage,
 } from '../message-streaming-utils'
-import { createLoadingAssistantMessage } from '../message-utils'
+import {
+  createLoadingAssistantMessage,
+  createUserMessage,
+} from '../message-utils'
 
 const reasoningCases = [
   {
@@ -124,5 +129,38 @@ describe('chat completion reasoning', () => {
       { type: 'reasoning', chunk: 'Thought' },
       { type: 'content', chunk: 'Answer' },
     ])
+  })
+})
+
+describe('buildChatCompletionPayload', () => {
+  test('sends attached images as content parts and web search when enabled', () => {
+    const image = 'data:image/png;base64,AAAA'
+    const payload = buildChatCompletionPayload(
+      [createUserMessage('Plain'), createUserMessage('Look', 1, [image])],
+      { ...DEFAULT_CONFIG, webSearch: true },
+      DEFAULT_PARAMETER_ENABLED
+    )
+
+    expect(payload.messages).toEqual([
+      { role: 'user', content: 'Plain' },
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'Look' },
+          { type: 'image_url', image_url: { url: image } },
+        ],
+      },
+    ])
+    expect(payload.web_search_options).toEqual({})
+  })
+
+  test('omits web search when disabled', () => {
+    const payload = buildChatCompletionPayload(
+      [createUserMessage('Hi')],
+      DEFAULT_CONFIG,
+      DEFAULT_PARAMETER_ENABLED
+    )
+
+    expect(payload).not.toHaveProperty('web_search_options')
   })
 })

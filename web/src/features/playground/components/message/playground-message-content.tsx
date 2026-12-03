@@ -133,6 +133,19 @@ export function PlaygroundMessageContent({
         </>
       )}
 
+      {message.images && message.images.length > 0 && (
+        <div className='mb-2 flex flex-wrap gap-2'>
+          {message.images.map((url, index) => (
+            <img
+              alt={t('Attached image {{index}}', { index: index + 1 })}
+              className='border-border max-h-40 max-w-60 rounded-md border object-cover'
+              key={url}
+              src={url}
+            />
+          ))}
+        </div>
+      )}
+
       {!isError && showMessageContent && (
         <>
           {isSourceVisible ? (
