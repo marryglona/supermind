@@ -50,6 +50,29 @@ func TestChannelValidateSettingsRejectsInvalidHTTPTransport(t *testing.T) {
 	}
 }
 
+func TestChannelGetBaseURLNormalizesPastedVersionSuffix(t *testing.T) {
+	tests := []struct {
+		channelType int
+		baseURL     string
+		want        string
+	}{
+		{constant.ChannelTypeOpenAI, "https://api.example.com", "https://api.example.com"},
+		{constant.ChannelTypeOpenAI, "https://api.example.com/", "https://api.example.com"},
+		{constant.ChannelTypeOpenAI, " https://api.example.com/v1/ ", "https://api.example.com"},
+		{constant.ChannelTypeAnthropic, "https://api.example.com/v1", "https://api.example.com"},
+		{constant.ChannelTypeOpenAI, "https://api.example.com/openai/v1beta", "https://api.example.com/openai/v1beta"},
+		{constant.ChannelTypePerplexity, "https://api.example.com/v1", "https://api.example.com/v1"},
+		{constant.ChannelTypeAzure, "https://res.openai.azure.com/v1", "https://res.openai.azure.com/v1"},
+		{constant.ChannelTypeOpenAI, "", constant.GetChannelBaseURL(constant.ChannelTypeOpenAI)},
+	}
+
+	for _, tt := range tests {
+		baseURL := tt.baseURL
+		channel := &Channel{Type: tt.channelType, BaseURL: &baseURL}
+		assert.Equal(t, tt.want, channel.GetBaseURL(), "type %d base %q", tt.channelType, tt.baseURL)
+	}
+}
+
 func TestAdvancedCustomChannelRequiresModelListRouteOnlyWhenUpdateChecksEnabled(t *testing.T) {
 	inferenceRoute := dto.AdvancedCustomRoute{
 		IncomingPath: "/v1/chat/completions",

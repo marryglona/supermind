@@ -585,9 +585,19 @@ func (channel *Channel) GetBaseURL() string {
 	if channel.BaseURL == nil {
 		return ""
 	}
-	url := *channel.BaseURL
+	url := strings.TrimRight(strings.TrimSpace(*channel.BaseURL), "/")
 	if url == "" {
-		url = constant.GetChannelBaseURL(channel.Type)
+		return constant.GetChannelBaseURL(channel.Type)
+	}
+	// These adaptors append /v1/... themselves, so a pasted ".../v1" base would become /v1/v1.
+	switch apiType, _ := common.ChannelType2APIType(channel.Type); apiType {
+	case constant.APITypeOpenAI, constant.APITypeAnthropic, constant.APITypeOpenRouter,
+		constant.APITypeDeepSeek, constant.APITypeMoonshot, constant.APITypeXai,
+		constant.APITypeMistral, constant.APITypeSiliconFlow, constant.APITypeSubmodel,
+		constant.APITypeJina, constant.APITypeCohere, constant.APITypeSuperMind, constant.APITypeSub2API:
+		if channel.Type != constant.ChannelTypeAzure {
+			url = strings.TrimRight(strings.TrimSuffix(url, "/v1"), "/")
+		}
 	}
 	return url
 }
