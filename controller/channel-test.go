@@ -558,6 +558,9 @@ func testChannel(ctx context.Context, channel *model.Channel, testUserID int, te
 		Group:            info.UsingGroup,
 		Other:            other,
 	})
+	// Keep account and channel totals in line with the consume log and dashboard data.
+	model.UpdateUserUsedQuotaAndRequestCount(testUserID, quota)
+	model.UpdateChannelUsedQuota(channel.Id, quota)
 	common.SysLog(common.LogText("testing channel #%d, response: \n%s", channel.Id, string(respBody)))
 	return testResult{
 		context:     c,

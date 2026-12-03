@@ -28,6 +28,7 @@ import { getUserQuotaDates } from '@/features/dashboard/api'
 import { useSummaryCardsConfig } from '@/features/dashboard/hooks/use-dashboard-config'
 import type { QuotaDataItem } from '@/features/dashboard/types'
 import { useStatus } from '@/hooks/use-status'
+import { getSelf } from '@/lib/api'
 import { getCurrencyLabel, isCurrencyDisplayEnabled } from '@/lib/currency'
 import { formatNumber, formatQuota } from '@/lib/format'
 import { requireServerSuccess } from '@/lib/server-error-message'
@@ -130,9 +131,17 @@ export function SummaryCards() {
   const { status, loading } = useStatus()
 
   const summaryTimeRange = useMemo(() => computeTimeRange(1), [])
-  const remainQuota = Number(user?.quota ?? 0)
-  const usedQuota = Number(user?.used_quota ?? 0)
-  const requestCount = Number(user?.request_count ?? 0)
+  // The signed-in user in the store is a login snapshot; read fresh totals on every visit.
+  const selfQuery = useQuery({
+    queryKey: ['dashboard', 'overview', 'self', user?.id],
+    queryFn: async () => requireServerSuccess(await getSelf()).data,
+    staleTime: 0,
+    enabled: Boolean(user),
+  })
+  const counters = selfQuery.data ?? user
+  const remainQuota = Number(counters?.quota ?? 0)
+  const usedQuota = Number(counters?.used_quota ?? 0)
+  const requestCount = Number(counters?.request_count ?? 0)
 
   const usageTrendQuery = useQuery({
     queryKey: [

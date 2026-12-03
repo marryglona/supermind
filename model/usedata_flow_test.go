@@ -175,7 +175,11 @@ func TestLogQuotaDataSplitsRowsByUseGroupTokenChannelAndNode(t *testing.T) {
 		TokenUsed: 10,
 	})
 
-	SaveQuotaDataCache()
+	// Readers flush buffered data, so the dashboard sees requests before the export interval.
+	selfRows, err := GetQuotaDataByUserId(1, 0, 7200)
+	require.NoError(t, err)
+	require.Len(t, selfRows, 1)
+	require.Equal(t, 175, selfRows[0].Quota)
 
 	var rows []QuotaData
 	require.NoError(t, DB.Order("quota DESC").Find(&rows).Error)

@@ -108,6 +108,7 @@ func LogQuotaData(params QuotaDataLogParams) {
 	logQuotaDataCache(quotaData)
 }
 
+// SaveQuotaDataCache flushes buffered dashboard data; readers call it so charts include recent requests.
 func SaveQuotaDataCache() {
 	quotaDataSaveLock.Lock()
 	defer quotaDataSaveLock.Unlock()
@@ -117,6 +118,9 @@ func SaveQuotaDataCache() {
 	CacheQuotaData = make(map[string]*QuotaData)
 	CacheQuotaDataLock.Unlock()
 	size := len(pending)
+	if size == 0 {
+		return
+	}
 	// Update an existing row or insert a new one.
 	for _, quotaData := range pending {
 		quotaDataDB := &QuotaData{}
@@ -155,6 +159,7 @@ func increaseQuotaData(quotaData *QuotaData) {
 }
 
 func GetQuotaDataByUsername(username string, startTime int64, endTime int64) (quotaData []*QuotaData, err error) {
+	SaveQuotaDataCache()
 	var quotaDatas []*QuotaData
 	// Query the quota_data table.
 	err = DB.Table("quota_data").
@@ -166,6 +171,7 @@ func GetQuotaDataByUsername(username string, startTime int64, endTime int64) (qu
 }
 
 func GetQuotaDataByUserId(userId int, startTime int64, endTime int64) (quotaData []*QuotaData, err error) {
+	SaveQuotaDataCache()
 	var quotaDatas []*QuotaData
 	// Query the quota_data table.
 	err = DB.Table("quota_data").
@@ -177,6 +183,7 @@ func GetQuotaDataByUserId(userId int, startTime int64, endTime int64) (quotaData
 }
 
 func GetQuotaDataGroupByUser(startTime int64, endTime int64) (quotaData []*QuotaData, err error) {
+	SaveQuotaDataCache()
 	var quotaDatas []*QuotaData
 	err = DB.Table("quota_data").
 		Select("username, created_at, sum(count) as count, sum(quota) as quota, sum(token_used) as token_used, sum(cache_read_tokens) as cache_read_tokens, sum(cache_creation_tokens) as cache_creation_tokens").
@@ -187,6 +194,7 @@ func GetQuotaDataGroupByUser(startTime int64, endTime int64) (quotaData []*Quota
 }
 
 func GetAllQuotaDates(startTime int64, endTime int64, username string) (quotaData []*QuotaData, err error) {
+	SaveQuotaDataCache()
 	if username != "" {
 		return GetQuotaDataByUsername(username, startTime, endTime)
 	}
