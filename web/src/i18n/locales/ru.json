@@ -4133,6 +4133,7 @@
     "No uptime monitoring configured": "Мониторинг доступности не настроен",
     "No usage guide for this version.": "Для этой версии нет руководства.",
     "No usage logs available. Logs will appear here once API calls are made.": "Нет логов использования. Они появятся после вызовов API.",
+    "Only asynchronous generation tasks (video, music, task plugins) appear here. Chat and model test calls are in the common usage logs.": "Здесь отображаются только асинхронные задачи генерации (видео, музыка, плагины задач). Вызовы чата и тесты моделей — в общих логах использования.",
     "No user information available": "Нет данных пользователя",
     "No user selected": "Пользователь не выбран",
     "No users": "Нет пользователей",

@@ -229,6 +229,14 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
   })
 
   const isCommon = logCategory === 'common'
+  const emptyDescription =
+    logCategory === 'task'
+      ? t(
+          'Only asynchronous generation tasks (video, music, task plugins) appear here. Chat and model test calls are in the common usage logs.'
+        )
+      : t(
+          'No usage logs available. Logs will appear here once API calls are made.'
+        )
 
   return (
     <DataTablePage
@@ -240,9 +248,7 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
       onRetry={() => void refetch()}
       isFetching={isFetching}
       emptyTitle={t('No Logs Found')}
-      emptyDescription={t(
-        'No usage logs available. Logs will appear here once API calls are made.'
-      )}
+      emptyDescription={emptyDescription}
       skeletonKeyPrefix='usage-log-skeleton'
       applyHeaderSize
       tableClassName={cn(
@@ -253,6 +259,7 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
           table={table}
           isLoading={isLoadingData}
           logCategory={logCategory}
+          emptyDescription={emptyDescription}
         />
       }
       toolbar={

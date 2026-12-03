@@ -4133,6 +4133,7 @@
     "No uptime monitoring configured": "No uptime monitoring configured",
     "No usage guide for this version.": "No usage guide for this version.",
     "No usage logs available. Logs will appear here once API calls are made.": "No usage logs available. Logs will appear here once API calls are made.",
+    "Only asynchronous generation tasks (video, music, task plugins) appear here. Chat and model test calls are in the common usage logs.": "Only asynchronous generation tasks (video, music, task plugins) appear here. Chat and model test calls are in the common usage logs.",
     "No user information available": "No user information available",
     "No user selected": "No user selected",
     "No users": "No users",
