@@ -17,14 +17,20 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import { describe, expect, test } from 'vitest'
 
-import { DEFAULT_CONFIG, DEFAULT_PARAMETER_ENABLED } from '../../../constants'
+import {
+  DEFAULT_CONFIG,
+  DEFAULT_PARAMETER_ENABLED,
+  MESSAGE_STATUS,
+} from '../../../constants'
 import { buildChatCompletionPayload } from '../../streaming/payload-builder'
 import { parseStreamMessageUpdates } from '../../streaming/stream-utils'
 import {
   applyChatCompletionResponse,
   applyStreamingChunk,
   completeAssistantMessage,
+  interruptAssistantMessage,
 } from '../message-streaming-utils'
+import { updateAssistantMessageWithError } from '../message-update-utils'
 import {
   createLoadingAssistantMessage,
   createUserMessage,
@@ -147,6 +153,27 @@ describe('applyStreamingChunk', () => {
   })
 })
 
+describe('interruptAssistantMessage', () => {
+  test('marks a stopped reply without output as interrupted', () => {
+    const stopped = interruptAssistantMessage(createLoadingAssistantMessage())
+
+    expect(stopped.status).toBe(MESSAGE_STATUS.ERROR)
+    expect(stopped.versions[0].content).toContain('Generation was interrupted')
+  })
+
+  test('keeps partial output of a stopped reply', () => {
+    const partial = applyStreamingChunk(
+      createLoadingAssistantMessage(),
+      'content',
+      'Hel'
+    )
+    const stopped = interruptAssistantMessage(partial)
+
+    expect(stopped.status).toBe(MESSAGE_STATUS.COMPLETE)
+    expect(stopped.versions[0].content).toBe('Hel')
+  })
+})
+
 describe('buildChatCompletionPayload', () => {
   test('sends attached images as content parts and web search when enabled', () => {
     const image = 'data:image/png;base64,AAAA'
@@ -177,5 +204,22 @@ describe('buildChatCompletionPayload', () => {
     )
 
     expect(payload).not.toHaveProperty('web_search_options')
+  })
+
+  test('leaves failed assistant turns out of the history', () => {
+    const failed = updateAssistantMessageWithError(
+      [createUserMessage('Hi'), createLoadingAssistantMessage()],
+      'quota exceeded'
+    )
+    const payload = buildChatCompletionPayload(
+      [...failed, createUserMessage('Again')],
+      DEFAULT_CONFIG,
+      DEFAULT_PARAMETER_ENABLED
+    )
+
+    expect(payload.messages).toEqual([
+      { role: 'user', content: 'Hi' },
+      { role: 'user', content: 'Again' },
+    ])
   })
 })

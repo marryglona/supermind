@@ -216,29 +216,34 @@ export function sanitizeMessagesOnLoad(messages: Message[]): Message[] {
 
   if (targetIndex === -1) return messages
 
-  const finalized = finalizeMessage(messages[targetIndex])
+  const result = [...messages]
+  result[targetIndex] = interruptAssistantMessage(messages[targetIndex])
+  return result
+}
+
+/**
+ * Settle a pending assistant message whose generation ended early: keep what
+ * arrived, or mark it interrupted when nothing did.
+ */
+export function interruptAssistantMessage(message: Message): Message {
+  const finalized = finalizeMessage(message)
   const hasContent = hasMessageContent(finalized)
   const hasReasoning = finalized.reasoning?.content?.trim()
 
-  const sanitized: Message =
-    hasContent || hasReasoning
-      ? completeAssistantTiming({
-          ...finalized,
-          status: MESSAGE_STATUS.COMPLETE,
-          isReasoningStreaming: false,
-        })
-      : completeAssistantTiming({
-          ...updateCurrentVersionContent(
-            finalized,
-            `${t(ERROR_MESSAGES.API_REQUEST_ERROR)}: ${t(
-              ERROR_MESSAGES.INTERRUPTED
-            )}`
-          ),
-          status: MESSAGE_STATUS.ERROR,
-          isReasoningStreaming: false,
-        })
-
-  const result = [...messages]
-  result[targetIndex] = sanitized
-  return result
+  return hasContent || hasReasoning
+    ? completeAssistantTiming({
+        ...finalized,
+        status: MESSAGE_STATUS.COMPLETE,
+        isReasoningStreaming: false,
+      })
+    : completeAssistantTiming({
+        ...updateCurrentVersionContent(
+          finalized,
+          `${t(ERROR_MESSAGES.API_REQUEST_ERROR)}: ${t(
+            ERROR_MESSAGES.INTERRUPTED
+          )}`
+        ),
+        status: MESSAGE_STATUS.ERROR,
+        isReasoningStreaming: false,
+      })
 }

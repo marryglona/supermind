@@ -157,5 +157,8 @@ export function isValidMessage(message: Message): boolean {
     return false
   }
 
+  // Failed turns hold local error text, not model output
+  if (message.status === MESSAGE_STATUS.ERROR) return false
+
   return true
 }

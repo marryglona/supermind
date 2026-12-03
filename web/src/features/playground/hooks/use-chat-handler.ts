@@ -33,6 +33,7 @@ import {
   hasChatCompletionChoice,
   isAssistantMessageFinal,
   isAssistantMessagePending,
+  interruptAssistantMessage,
 } from '../lib'
 import type { Message, PlaygroundConfig, ParameterEnabled } from '../types'
 import { useStreamRequest } from './use-stream-request'
@@ -358,7 +359,7 @@ export function useChatHandler({
       if (requestGenerationRef.current !== idleGeneration) return prev
       return updateLastAssistantMessage(prev, (message) =>
         isAssistantMessagePending(message)
-          ? completeAssistantMessage(message)
+          ? interruptAssistantMessage(message)
           : message
       )
     })
