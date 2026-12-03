@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { DEFAULT_CONFIG, DEFAULT_PARAMETER_ENABLED } from '../constants'
 import {
   saveConfig,
   saveParameterEnabled,
@@ -148,14 +147,6 @@ export function usePlaygroundState() {
     updateMessages([])
   }, [updateMessages])
 
-  // Reset config to defaults
-  const resetConfig = useCallback(() => {
-    setConfig(DEFAULT_CONFIG)
-    setParameterEnabled(DEFAULT_PARAMETER_ENABLED)
-    saveConfig(DEFAULT_CONFIG)
-    saveParameterEnabled(DEFAULT_PARAMETER_ENABLED)
-  }, [])
-
   return {
     // State
     config,
@@ -174,6 +165,5 @@ export function usePlaygroundState() {
     updateParameterEnabled,
     updateMessages,
     clearMessages,
-    resetConfig,
   }
 }
