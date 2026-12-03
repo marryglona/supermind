@@ -422,6 +422,26 @@ func fetchChannelUpstreamModelIDs(channel *model.Channel) ([]string, error) {
 		return service.FetchCodexChannelModels(channel)
 	}
 
+	body, err := fetchChannelModelsBody(channel, baseURL)
+	if err != nil {
+		return nil, err
+	}
+
+	var result OpenAIModelsResponse
+	if err := common.Unmarshal(body, &result); err != nil {
+		return nil, err
+	}
+	ids := lo.Map(result.Data, func(item OpenAIModel, _ int) string {
+		if channel.Type == constant.ChannelTypeGemini {
+			return strings.TrimPrefix(item.ID, "models/")
+		}
+		return item.ID
+	})
+	return normalizeModelNames(ids), nil
+}
+
+// fetchChannelModelsBody reads the raw OpenAI-style model list of a channel.
+func fetchChannelModelsBody(channel *model.Channel, baseURL string) ([]byte, error) {
 	var url string
 	switch channel.Type {
 	case constant.ChannelTypeAli:
@@ -466,18 +486,7 @@ func fetchChannelUpstreamModelIDs(channel *model.Channel) ([]string, error) {
 	if err != nil {
 		return nil, sanitizeAdvancedCustomRequestError(err, key, url)
 	}
-
-	var result OpenAIModelsResponse
-	if err := common.Unmarshal(body, &result); err != nil {
-		return nil, err
-	}
-	ids := lo.Map(result.Data, func(item OpenAIModel, _ int) string {
-		if channel.Type == constant.ChannelTypeGemini {
-			return strings.TrimPrefix(item.ID, "models/")
-		}
-		return item.ID
-	})
-	return normalizeModelNames(ids), nil
+	return body, nil
 }
 
 func fetchAdvancedCustomUpstreamModelIDs(channel *model.Channel, baseURL string) ([]string, error) {
@@ -638,6 +647,9 @@ func checkAndPersistChannelUpstreamModelUpdates(
 		model.BumpSyncTopic(model.SyncTopicChannels)
 		if err != nil {
 			return true, autoAdded, err
+		}
+		if fill := prepareChannelPriceFill(channel.Id); fill != nil {
+			go fill()
 		}
 	}
 	return modelsChanged, autoAdded, nil
@@ -1100,6 +1112,9 @@ func applyChannelUpstreamModelUpdates(
 		model.BumpSyncTopic(model.SyncTopicChannels)
 		if err != nil {
 			return addModels, removeModels, remainingModels, remainingRemoveModels, true, err
+		}
+		if fill := prepareChannelPriceFill(channel.Id); fill != nil {
+			go fill()
 		}
 	}
 	return addModels, removeModels, remainingModels, remainingRemoveModels, modelsChanged, nil

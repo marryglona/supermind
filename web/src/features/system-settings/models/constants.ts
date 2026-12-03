@@ -38,7 +38,7 @@ export const OPENROUTER_CHANNEL_TYPE = 20
 
 export const ENDPOINT_OPTIONS = [
   { label: 'pricing', value: '/api/pricing' },
-  { label: 'OpenRouter', value: OPENROUTER_ENDPOINT },
+  { label: '/v1/models', value: OPENROUTER_ENDPOINT },
   { label: 'custom', value: 'custom' },
 ] as const
 

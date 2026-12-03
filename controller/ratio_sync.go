@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -16,9 +17,11 @@ import (
 	"time"
 
 	"github.com/SuperMind/supermind/common"
+	"github.com/SuperMind/supermind/constant"
 	"github.com/SuperMind/supermind/logger"
 
 	"github.com/SuperMind/supermind/model"
+	"github.com/SuperMind/supermind/relay/helper"
 	"github.com/SuperMind/supermind/relaykit/dto"
 	"github.com/SuperMind/supermind/setting/billing_setting"
 	"github.com/samber/lo"
@@ -98,11 +101,17 @@ func modelPricingSyncValues(data map[string]any, name string) map[string]any {
 }
 
 // tokenPriceExpression builds an expression from USD prices per 1M tokens.
-// A nil cache read price leaves cache reads at the input price.
-func tokenPriceExpression(input, output decimal.Decimal, cacheRead *decimal.Decimal) string {
+// A nil cache price leaves those tokens at the input price.
+func tokenPriceExpression(input, output decimal.Decimal, cacheRead, cacheWrite, cacheWrite1h *decimal.Decimal) string {
 	expression := `tier("base", p * ` + input.String() + ` + c * ` + output.String()
 	if cacheRead != nil {
 		expression += ` + cr * ` + cacheRead.String()
+	}
+	if cacheWrite != nil {
+		expression += ` + cc * ` + cacheWrite.String()
+	}
+	if cacheWrite1h != nil {
+		expression += ` + cc1h * ` + cacheWrite1h.String()
 	}
 	return expression + `)`
 }
@@ -551,33 +560,47 @@ func isModelsDevAPIEndpoint(rawURL string) bool {
 	return path == modelsDevPath
 }
 
-// convertOpenRouterToPricingData parses OpenRouter's /v1/models response and
-// converts its USD prices per token into expressions priced per 1M tokens.
+// convertOpenRouterToPricingData parses a /v1/models response with pricing and
+// converts it into expressions priced per 1M tokens. It accepts OpenRouter's
+// USD prices per token as strings, and numeric USD prices per 1M tokens
+// (input/output/cached_input/cache_write/cache_write_1h) as served by some relays.
 func convertOpenRouterToPricingData(reader io.Reader) (map[string]any, error) {
 	var orResp struct {
 		Data []struct {
 			ID      string `json:"id"`
 			Pricing struct {
-				Prompt         string `json:"prompt"`
-				Completion     string `json:"completion"`
-				InputCacheRead string `json:"input_cache_read"`
+				Prompt         json.RawMessage `json:"prompt"`
+				Completion     json.RawMessage `json:"completion"`
+				InputCacheRead json.RawMessage `json:"input_cache_read"`
+				Input          json.RawMessage `json:"input"`
+				Output         json.RawMessage `json:"output"`
+				CachedInput    json.RawMessage `json:"cached_input"`
+				CacheWrite     json.RawMessage `json:"cache_write"`
+				CacheWrite1h   json.RawMessage `json:"cache_write_1h"`
 			} `json:"pricing"`
 		} `json:"data"`
 	}
 
 	if err := common.DecodeJson(reader, &orResp); err != nil {
-		return nil, fmt.Errorf("failed to decode OpenRouter response: %w", err)
+		return nil, fmt.Errorf("failed to decode models response: %w", err)
 	}
 
 	perMillion := decimal.NewFromInt(1_000_000)
 	// A price that is not a non-negative number cannot be converted; OpenRouter
 	// uses -1 for dynamic pricing.
-	parsePrice := func(raw string) (decimal.Decimal, bool) {
-		price, err := decimal.NewFromString(strings.TrimSpace(raw))
+	parsePrice := func(raw json.RawMessage, multiplier decimal.Decimal) (decimal.Decimal, bool) {
+		price, err := decimal.NewFromString(strings.Trim(strings.TrimSpace(string(raw)), `"`))
 		if err != nil || price.IsNegative() {
 			return decimal.Zero, false
 		}
-		return price.Mul(perMillion), true
+		return price.Mul(multiplier), true
+	}
+	optionalPrice := func(raw json.RawMessage, multiplier decimal.Decimal) *decimal.Decimal {
+		price, ok := parsePrice(raw, multiplier)
+		if !ok {
+			return nil
+		}
+		return &price
 	}
 	modes := make(map[string]any)
 	expressions := make(map[string]any)
@@ -585,19 +608,26 @@ func convertOpenRouterToPricingData(reader io.Reader) (map[string]any, error) {
 		if m.ID == "" {
 			continue
 		}
-		input, inputOK := parsePrice(m.Pricing.Prompt)
-		output, outputOK := parsePrice(m.Pricing.Completion)
-		if !inputOK || !outputOK {
-			continue
-		}
-		var cacheRead *decimal.Decimal
-		if m.Pricing.InputCacheRead != "" {
-			if price, ok := parsePrice(m.Pricing.InputCacheRead); ok {
-				cacheRead = &price
+		pricing := m.Pricing
+		var expression string
+		if len(pricing.Input) > 0 || len(pricing.Output) > 0 {
+			one := decimal.NewFromInt(1)
+			input, inputOK := parsePrice(pricing.Input, one)
+			output, outputOK := parsePrice(pricing.Output, one)
+			if !inputOK || !outputOK {
+				continue
 			}
+			expression = tokenPriceExpression(input, output, optionalPrice(pricing.CachedInput, one), optionalPrice(pricing.CacheWrite, one), optionalPrice(pricing.CacheWrite1h, one))
+		} else {
+			input, inputOK := parsePrice(pricing.Prompt, perMillion)
+			output, outputOK := parsePrice(pricing.Completion, perMillion)
+			if !inputOK || !outputOK {
+				continue
+			}
+			expression = tokenPriceExpression(input, output, optionalPrice(pricing.InputCacheRead, perMillion), nil, nil)
 		}
 		modes[m.ID] = billing_setting.BillingModeTieredExpr
-		expressions[m.ID] = tokenPriceExpression(input, output, cacheRead)
+		expressions[m.ID] = expression
 	}
 
 	return map[string]any{billing_setting.BillingModeField: modes, billing_setting.BillingExprField: expressions}, nil
@@ -747,7 +777,7 @@ func convertModelsDevToPricingData(reader io.Reader) (map[string]any, error) {
 			cacheRead = &price
 		}
 		modes[modelName] = billing_setting.BillingModeTieredExpr
-		expressions[modelName] = tokenPriceExpression(input, output, cacheRead)
+		expressions[modelName] = tokenPriceExpression(input, output, cacheRead, nil, nil)
 	}
 	return map[string]any{billing_setting.BillingModeField: modes, billing_setting.BillingExprField: expressions}, nil
 }
@@ -787,4 +817,80 @@ func GetSyncableChannels(c *gin.Context) {
 		"message": "",
 		"data":    syncableChannels,
 	})
+}
+
+// prepareChannelPriceFill returns the work that prices the channel's models
+// that have no price yet from the channel's /v1/models pricing, or nil when
+// there is nothing to price. Configured prices are never changed. The channel
+// is read by the caller so only the upstream request runs in the background.
+func prepareChannelPriceFill(channelID int) func() {
+	channel, err := model.GetChannelById(channelID, true)
+	if err != nil {
+		return nil
+	}
+	switch {
+	case channel.Type == constant.ChannelTypeTaskPlugin, channel.Type == constant.ChannelTypeOllama,
+		channel.Type == constant.ChannelTypeGemini, channel.Type == constant.ChannelTypeCodex,
+		constant.IsAdvancedCustomChannel(channel.Type):
+		return nil
+	}
+	mapping := normalizeChannelModelMapping(channel)
+	var missing []string
+	for _, name := range channel.GetModels() {
+		if !helper.HasModelBillingConfig(name) {
+			missing = append(missing, name)
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	return func() { fillChannelModelPrices(channel, mapping, missing) }
+}
+
+func fillChannelModelPrices(channel *model.Channel, mapping map[string]string, missing []string) {
+	baseURL := constant.GetChannelBaseURL(channel.Type)
+	if channel.GetBaseURL() != "" {
+		baseURL = channel.GetBaseURL()
+	}
+	body, err := fetchChannelModelsBody(channel, baseURL)
+	if err != nil {
+		common.SysLog(common.LogText("channel #%d price auto-fill skipped: %v", channel.Id, err))
+		return
+	}
+	pricing, err := convertOpenRouterToPricingData(bytes.NewReader(body))
+	if err != nil {
+		return
+	}
+	expressions, _ := pricing[billing_setting.BillingExprField].(map[string]any)
+	emptyVersion := model.ModelPricingVersion(model.PricingValues{})
+	filled := 0
+	for _, name := range missing {
+		upstream := name
+		if target, ok := mapping[name]; ok {
+			upstream = target
+		}
+		expression, ok := expressions[upstream].(string)
+		if !ok {
+			continue
+		}
+		// One change per call: a conflict means an admin priced the model meanwhile.
+		err := model.UpdateModelPricing([]model.ModelPricingChange{{
+			ModelName:       name,
+			ExpectedVersion: emptyVersion,
+			Pricing: model.PricingValues{
+				"billing_setting.billing_mode": billing_setting.BillingModeTieredExpr,
+				"billing_setting.billing_expr": expression,
+			},
+		}})
+		if err != nil {
+			if !errors.Is(err, model.ErrModelPricingConflict) {
+				common.SysLog(common.LogText("channel #%d price auto-fill failed for %s: %v", channel.Id, name, err))
+			}
+			continue
+		}
+		filled++
+	}
+	if filled > 0 {
+		common.SysLog(common.LogText("channel #%d: filled prices for %d models from upstream", channel.Id, filled))
+	}
 }

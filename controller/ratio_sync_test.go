@@ -6,7 +6,10 @@ import (
 	"testing"
 
 	"github.com/SuperMind/supermind/common"
+	"github.com/SuperMind/supermind/constant"
+	"github.com/SuperMind/supermind/model"
 	"github.com/SuperMind/supermind/relaykit/dto"
+	"github.com/SuperMind/supermind/setting/billing_setting"
 	"github.com/SuperMind/supermind/setting/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -109,4 +112,46 @@ func TestPricingSyncCompleteSourcesAndArrayFormats(t *testing.T) {
 	assert.NotContains(t, response.Data.Prices, "sync-unpriced")
 	assert.NotContains(t, response.Data.Prices, "sync-invalid-expression")
 	assert.NotContains(t, response.Data.Differences, "sync-already")
+}
+
+func TestFillMissingChannelModelPricesKeepsConfiguredPrices(t *testing.T) {
+	db := modelManagementDB(t, "sqlite", "")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/v1/models", r.URL.Path)
+		assert.Equal(t, "Bearer sk-test", r.Header.Get("Authorization"))
+		_, _ = w.Write([]byte(`{"data":[
+			{"id":"fill-priced","pricing":{"input":9,"output":9,"unit":"usd_per_1m_tokens"}},
+			{"id":"fill-claude","pricing":{"input":2,"output":10,"cached_input":0.04,"cache_write":1.9,"cache_write_1h":3,"unit":"usd_per_1m_tokens"}},
+			{"id":"fill-upstream","pricing":{"input":0,"output":0,"unit":"usd_per_1m_tokens"}},
+			{"id":"fill-router","pricing":{"prompt":"0.000001","completion":"0.000002"}},
+			{"id":"fill-dynamic","pricing":{"prompt":"-1","completion":"-1"}}
+		]}`))
+	}))
+	defer server.Close()
+	configured := `tier("base", p * 1 + c * 1)`
+	require.NoError(t, model.UpdateModelPricing([]model.ModelPricingChange{{ModelName: "fill-priced", ExpectedVersion: model.ModelPricingVersion(model.PricingValues{}), Pricing: exprPricing(configured)}}))
+	baseURL, mapping := server.URL+"/v1/", `{"fill-alias":"fill-upstream"}`
+	channel := model.Channel{Type: constant.ChannelTypeOpenAI, Name: "fill", Key: "sk-test", Status: common.ChannelStatusEnabled, BaseURL: &baseURL, ModelMapping: &mapping,
+		Models: "fill-priced,fill-claude,fill-alias,fill-router,fill-dynamic,fill-absent"}
+	require.NoError(t, db.Create(&channel).Error)
+
+	fill := prepareChannelPriceFill(channel.Id)
+	require.NotNil(t, fill)
+	fill()
+
+	want := map[string]string{
+		"fill-priced": configured,
+		"fill-claude": `tier("base", p * 2 + c * 10 + cr * 0.04 + cc * 1.9 + cc1h * 3)`,
+		"fill-alias":  `tier("base", p * 0 + c * 0)`,
+		"fill-router": `tier("base", p * 1 + c * 2)`,
+	}
+	for name, expression := range want {
+		got, ok := billing_setting.GetBillingExpr(name)
+		require.True(t, ok, name)
+		assert.Equal(t, expression, got, name)
+	}
+	for _, name := range []string{"fill-dynamic", "fill-absent"} {
+		_, ok := billing_setting.GetBillingExpr(name)
+		assert.False(t, ok, name)
+	}
 }
