@@ -162,6 +162,19 @@ func zhipuStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.
 	dataChan := make(chan string)
 	metaChan := make(chan string)
 	stopChan := make(chan bool)
+	// c.Stream returns when the client leaves; done and the closed body then
+	// release the reader goroutine instead of leaving it blocked on a send.
+	done := make(chan struct{})
+	defer service.CloseResponseBodyGracefully(resp)
+	defer close(done)
+	send := func(ch chan string, value string) bool {
+		select {
+		case ch <- value:
+			return true
+		case <-done:
+			return false
+		}
+	}
 	go func() {
 		for scanner.Scan() {
 			data := scanner.Text()
@@ -172,19 +185,23 @@ func zhipuStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.
 				}
 				switch line[:5] {
 				case "data:":
-					dataChan <- line[5:]
-					if i != len(lines)-1 {
-						dataChan <- "\n"
+					if !send(dataChan, line[5:]) || i != len(lines)-1 && !send(dataChan, "\n") {
+						return
 					}
 				case "meta:":
-					metaChan <- line[5:]
+					if !send(metaChan, line[5:]) {
+						return
+					}
 				}
 			}
 		}
 		if err := scanner.Err(); err != nil {
 			common.SysLog(common.LogText("error reading stream: %s", err.Error()))
 		}
-		stopChan <- true
+		select {
+		case stopChan <- true:
+		case <-done:
+		}
 	}()
 	helper.SetEventStreamHeaders(c)
 	c.Stream(func(w io.Writer) bool {
@@ -219,7 +236,6 @@ func zhipuStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.
 			return false
 		}
 	})
-	service.CloseResponseBodyGracefully(resp)
 	return usage, nil
 }
 

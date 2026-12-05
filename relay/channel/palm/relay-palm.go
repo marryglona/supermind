@@ -54,50 +54,63 @@ func palmStreamHandler(c *gin.Context, resp *http.Response) (*types.SuperMindErr
 	responseText := ""
 	responseId := helper.GetResponseID(c)
 	createdTime := common.GetTimestamp()
-	dataChan := make(chan string)
+	// The reply text travels with the event so it is read only after a receive.
+	type palmStreamEvent struct{ data, text string }
+	dataChan := make(chan palmStreamEvent)
 	stopChan := make(chan bool)
+	// c.Stream returns when the client leaves; done and the closed body then
+	// release the reader goroutine instead of leaving it blocked on a send.
+	done := make(chan struct{})
+	defer service.CloseResponseBodyGracefully(resp)
+	defer close(done)
 	go func() {
+		defer func() {
+			select {
+			case stopChan <- true:
+			case <-done:
+			}
+		}()
 		responseBody, err := io.ReadAll(resp.Body)
 		if err != nil {
 			common.SysLog(common.LogText("error reading stream response: %s", err.Error()))
-			stopChan <- true
 			return
 		}
-		service.CloseResponseBodyGracefully(resp)
 		var palmResponse PaLMChatResponse
 		err = json.Unmarshal(responseBody, &palmResponse)
 		if err != nil {
 			common.SysLog(common.LogText("error unmarshalling stream response: %s", err.Error()))
-			stopChan <- true
 			return
 		}
 		fullTextResponse := streamResponsePaLM2OpenAI(&palmResponse)
 		fullTextResponse.Id = responseId
 		fullTextResponse.Created = createdTime
+		event := palmStreamEvent{}
 		if len(palmResponse.Candidates) > 0 {
-			responseText = palmResponse.Candidates[0].Content
+			event.text = palmResponse.Candidates[0].Content
 		}
 		jsonResponse, err := json.Marshal(fullTextResponse)
 		if err != nil {
 			common.SysLog(common.LogText("error marshalling stream response: %s", err.Error()))
-			stopChan <- true
 			return
 		}
-		dataChan <- string(jsonResponse)
-		stopChan <- true
+		event.data = string(jsonResponse)
+		select {
+		case dataChan <- event:
+		case <-done:
+		}
 	}()
 	helper.SetEventStreamHeaders(c)
 	c.Stream(func(w io.Writer) bool {
 		select {
-		case data := <-dataChan:
-			c.Render(-1, common.CustomEvent{Data: "data: " + data})
+		case event := <-dataChan:
+			responseText = event.text
+			c.Render(-1, common.CustomEvent{Data: "data: " + event.data})
 			return true
 		case <-stopChan:
 			c.Render(-1, common.CustomEvent{Data: "data: [DONE]"})
 			return false
 		}
 	})
-	service.CloseResponseBodyGracefully(resp)
 	return nil, responseText
 }
 
