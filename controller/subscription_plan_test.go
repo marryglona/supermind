@@ -8,8 +8,10 @@ import (
 	"testing"
 
 	"github.com/SuperMind/supermind/common"
+	"github.com/SuperMind/supermind/middleware"
 	"github.com/SuperMind/supermind/model"
 	"github.com/gin-gonic/gin"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -146,4 +148,93 @@ func TestAdminSubscriptionActionsRespectRoleHierarchy(t *testing.T) {
 	require.Equal(t, common.TopUpStatusPending, model.GetTopUpByTradeNo("admin-own-order").Status)
 
 	require.True(t, call(AdminBindSubscription, "", bind(member.Id)), "admin manages an ordinary user")
+}
+
+// An administrator completes a subscription order whose payment they confirmed with the provider, for
+// example one paid before webhooks verified it, through the admin route with its role checks.
+func TestAdminCompleteSubscriptionOrderRequiresAdminAndRespectsRoleHierarchy(t *testing.T) {
+	db := setupManageUserTestDB(t)
+	require.NoError(t, db.AutoMigrate(&model.SubscriptionPlan{}, &model.UserSubscription{}, &model.SubscriptionOrder{}, &model.TopUp{}))
+	root := model.User{Username: "order-root", AffCode: "order-root", Password: "hash", Role: common.RoleRootUser, Status: common.UserStatusEnabled, AuthVersion: 1}
+	admin := model.User{Username: "order-admin", AffCode: "order-admin", Password: "hash", Role: common.RoleAdminUser, Status: common.UserStatusEnabled, AuthVersion: 1}
+	member := model.User{Username: "order-member", AffCode: "order-member", Password: "hash", Role: common.RoleCommonUser, Status: common.UserStatusEnabled, AuthVersion: 1}
+	for _, user := range []*model.User{&root, &admin, &member} {
+		require.NoError(t, db.Create(user).Error)
+	}
+	plan := model.SubscriptionPlan{Title: "Paid plan", PriceAmount: 20, Currency: "USD", Enabled: true, DurationUnit: "month", DurationValue: 1, TotalAmount: 1000}
+	require.NoError(t, db.Create(&plan).Error)
+	model.InvalidateSubscriptionPlanCache(plan.Id)
+	for _, order := range []model.SubscriptionOrder{
+		{UserId: member.Id, TradeNo: "sub_ref_member", Status: common.TopUpStatusPending},
+		{UserId: admin.Id, TradeNo: "sub_ref_admin", Status: common.TopUpStatusPending},
+		{UserId: member.Id, TradeNo: "sub_ref_expired", Status: common.TopUpStatusExpired},
+	} {
+		order.PlanId, order.Money, order.PaymentMethod, order.PaymentProvider = plan.Id, 20, model.PaymentMethodStripe, model.PaymentProviderStripe
+		require.NoError(t, db.Create(&order).Error)
+	}
+
+	router := gin.New()
+	router.Use(middleware.RequestId())
+	router.POST("/api/subscription/admin/orders/complete", middleware.AdminAuth(), AdminCompleteSubscriptionOrder)
+	tokens := map[int]string{}
+	for _, user := range []model.User{root, admin, member} {
+		tokens[user.Id], _ = createScopedAccessToken(t, user.Id, 0, "billing:write")
+	}
+	complete := func(operatorId int, tradeNo string) (int, bool, string) {
+		recorder := httptest.NewRecorder()
+		request := httptest.NewRequest(http.MethodPost, "/api/subscription/admin/orders/complete", strings.NewReader(`{"trade_no":"`+tradeNo+`"}`))
+		request.Header.Set("Content-Type", "application/json")
+		if operatorId != 0 {
+			request.Header.Set("Authorization", "Bearer "+tokens[operatorId])
+		}
+		router.ServeHTTP(recorder, request)
+		var result struct {
+			Success bool   `json:"success"`
+			Message string `json:"message"`
+		}
+		require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &result), recorder.Body.String())
+		return recorder.Code, result.Success, result.Message
+	}
+	subscriptionsOf := func(userId int) int64 {
+		var count int64
+		require.NoError(t, db.Model(&model.UserSubscription{}).Where("user_id = ?", userId).Count(&count).Error)
+		return count
+	}
+
+	status, success, _ := complete(0, "sub_ref_member")
+	assert.Equal(t, http.StatusUnauthorized, status)
+	assert.False(t, success)
+	status, success, _ = complete(member.Id, "sub_ref_member")
+	assert.Equal(t, http.StatusForbidden, status)
+	assert.False(t, success)
+	_, success, message := complete(admin.Id, "sub_ref_admin")
+	assert.False(t, success, "an admin completes their own order")
+	assert.Equal(t, "No permission to update users of same or higher permission level", message)
+	_, success, message = complete(admin.Id, "sub_ref_missing")
+	assert.False(t, success)
+	assert.Equal(t, "Subscription order does not exist", message)
+	_, success, message = complete(admin.Id, "sub_ref_expired")
+	assert.False(t, success)
+	assert.Equal(t, "Order is not pending payment and cannot be completed", message)
+	assert.Equal(t, common.TopUpStatusPending, model.GetSubscriptionOrderByTradeNo("sub_ref_member").Status)
+	assert.Equal(t, common.TopUpStatusPending, model.GetSubscriptionOrderByTradeNo("sub_ref_admin").Status)
+	assert.Zero(t, subscriptionsOf(member.Id))
+	assert.Zero(t, subscriptionsOf(admin.Id))
+
+	// Completing an order twice grants the plan once.
+	for range 2 {
+		_, success, message = complete(admin.Id, "sub_ref_member")
+		assert.True(t, success, message)
+	}
+	assert.Equal(t, common.TopUpStatusSuccess, model.GetSubscriptionOrderByTradeNo("sub_ref_member").Status)
+	assert.Equal(t, int64(1), subscriptionsOf(member.Id))
+	_, success, message = complete(root.Id, "sub_ref_admin")
+	assert.True(t, success, message)
+	assert.Equal(t, int64(1), subscriptionsOf(admin.Id))
+
+	// Each completion is audited with the operator.
+	var audits []model.AuditLog
+	require.NoError(t, model.LOG_DB.Where("action = ? AND success = ?", "subscription.order_complete", true).Order("id").Find(&audits).Error)
+	require.Len(t, audits, 3)
+	assert.Equal(t, []int{admin.Id, admin.Id, root.Id}, []int{audits[0].UserId, audits[1].UserId, audits[2].UserId})
 }

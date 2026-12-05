@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"errors"
 	"strconv"
 	"strings"
 
@@ -568,4 +569,42 @@ func AdminDeleteUserSubscription(c *gin.Context) {
 		return
 	}
 	subscriptionChangeSuccess(c, msg)
+}
+
+type AdminCompleteSubscriptionOrderRequest struct {
+	TradeNo string `json:"trade_no"`
+}
+
+// AdminCompleteSubscriptionOrder completes a pending subscription order whose payment an administrator
+// confirmed with the payment provider, as AdminCompleteTopUp does for top-ups. Completing an order that
+// is already complete grants nothing more.
+func AdminCompleteSubscriptionOrder(c *gin.Context) {
+	var req AdminCompleteSubscriptionOrderRequest
+	if err := c.ShouldBindJSON(&req); err != nil || req.TradeNo == "" {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	order := model.GetSubscriptionOrderByTradeNo(req.TradeNo)
+	if order == nil {
+		common.ApiErrorT(c, "Subscription order does not exist")
+		return
+	}
+	// Completing an order grants its owner the plan, so an admin cannot complete their own.
+	if !requireManageableUser(c, order.UserId) {
+		return
+	}
+
+	LockOrder(req.TradeNo)
+	defer UnlockOrder(req.TradeNo)
+	payload := common.GetJsonString(map[string]any{"completed_by_admin_id": c.GetInt("id")})
+	err := model.CompleteSubscriptionOrder(req.TradeNo, payload, "", "")
+	if errors.Is(err, model.ErrSubscriptionOrderStatusInvalid) {
+		common.ApiErrorT(c, "Order is not pending payment and cannot be completed")
+		return
+	}
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, nil)
 }

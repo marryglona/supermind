@@ -77,9 +77,10 @@ var auditRouteActions = map[string]string{
 	"POST /api/models/sync_upstream": "model.sync_upstream",
 
 	// Subscriptions (administrator)
-	"POST /api/subscription/admin/plans":    "subscription.plan_create",
-	"PUT /api/subscription/admin/plans/:id": "subscription.plan_update",
-	"POST /api/subscription/admin/bind":     "subscription.bind",
+	"POST /api/subscription/admin/plans":           "subscription.plan_create",
+	"PUT /api/subscription/admin/plans/:id":        "subscription.plan_update",
+	"POST /api/subscription/admin/bind":            "subscription.bind",
+	"POST /api/subscription/admin/orders/complete": "subscription.order_complete",
 
 	// Logs
 	"POST /api/system-task/log-cleanup": "log.cleanup_start",
