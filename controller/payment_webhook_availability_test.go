@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"bytes"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
@@ -561,13 +562,22 @@ func TestStripeWebhookCreditsOnlySessionsCreatedForTheOrder(t *testing.T) {
 		require.NoError(t, db.Create(&order).Error)
 	}
 
+	var logs bytes.Buffer
+	previousWriter, previousErrorWriter := gin.DefaultWriter, gin.DefaultErrorWriter
+	gin.DefaultWriter, gin.DefaultErrorWriter = &logs, &logs
+	t.Cleanup(func() { gin.DefaultWriter, gin.DefaultErrorWriter = previousWriter, previousErrorWriter })
+
 	send := func(tradeNo string, metadata map[string]string) int {
 		payload, err := common.Marshal(map[string]any{
 			"id": "evt_test", "object": "event", "type": "checkout.session.completed",
 			"data": map[string]any{"object": map[string]any{
-				"object": "checkout.session", "status": "complete", "payment_status": "paid",
+				"id": "cs_test_session", "object": "checkout.session", "status": "complete", "payment_status": "paid",
 				"client_reference_id": tradeNo, "customer": "cus_test", "metadata": metadata,
 				"amount_total": 100, "currency": "usd",
+				"customer_details": map[string]any{
+					"email": "payer@example.com", "name": "Jane Payer",
+					"address": map[string]any{"line1": "1 Private Street", "postal_code": "SW1A 1AA"},
+				},
 			}},
 		})
 		require.NoError(t, err)
@@ -602,4 +612,12 @@ func TestStripeWebhookCreditsOnlySessionsCreatedForTheOrder(t *testing.T) {
 	// A paid order that cannot be settled is not acknowledged, so Stripe retries it.
 	assert.Equal(t, http.StatusInternalServerError, send("ref_full", map[string]string{"trade_no": "ref_full"}))
 	assert.Equal(t, common.TopUpStatusPending, model.GetTopUpByTradeNo("ref_full").Status)
+
+	// Webhook logs keep the event identifiers but never the customer details from the payload.
+	logged := logs.String()
+	assert.True(t, strings.Contains(logged, "event_id=evt_test "), "webhook log lacks the event id")
+	assert.True(t, strings.Contains(logged, "session_id=cs_test_session"), "webhook log lacks the session id")
+	for _, personal := range []string{"payer@example.com", "Jane Payer", "1 Private Street", "SW1A 1AA"} {
+		assert.False(t, strings.Contains(logged, personal), "webhook log contains %q", personal)
+	}
 }
