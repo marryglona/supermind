@@ -260,9 +260,13 @@ func Recharge(referenceId string, customerId string, callerIp string) (err error
 		if err != nil || quota <= 0 {
 			return ErrInvalidTopUpQuota
 		}
-		return creditTopUpQuota(tx, topUp.UserId, quota, map[string]any{
-			"stripe_customer": customerId,
-		})
+		// An empty customerId keeps the user's Stripe customer: the payer of a session the gateway
+		// did not create for this order is not linked to the order owner.
+		updates := map[string]any{}
+		if customerId != "" {
+			updates["stripe_customer"] = customerId
+		}
+		return creditTopUpQuota(tx, topUp.UserId, quota, updates)
 	})
 
 	if err != nil {
