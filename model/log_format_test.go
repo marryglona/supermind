@@ -242,3 +242,46 @@ func TestLogFormattingPreservesLargeIntegerLexemes(t *testing.T) {
 		assert.Equal(t, unprivileged, adminLogs[0].Other)
 	})
 }
+
+// Logs recorded before parameter override audit lines were masked hold header values and
+// credential fields verbatim. Every log view masks them; other lines read as recorded.
+func TestOldParamOverrideAuditLinesAreMaskedInEveryView(t *testing.T) {
+	recorded := []string{
+		"set_header Authorization = Bearer sk-old-header",
+		"set_header X-Api-Key = old-api-key",
+		"set api_key = sk-old-body",
+		`set metadata = {"client_secret":"old-client-secret","region":"eu"}`,
+		"append access_token with old-suffix",
+		"replace auth_token from old-from to old-to",
+		"set model = gpt-4o",
+		"append messages with hello",
+		"copy header:X-Api-Key -> json:messages.0.content",
+		"set_header X-Trace = [redacted]",
+	}
+	masked := []string{
+		"set_header Authorization = [redacted]",
+		"set_header X-Api-Key = [redacted]",
+		"set api_key = [redacted]",
+		`set metadata = {"client_secret":"[redacted]","region":"eu"}`,
+		"append access_token with [redacted]",
+		"replace auth_token from [redacted] to [redacted]",
+		"set model = gpt-4o",
+		"append messages with hello",
+		"copy header:X-Api-Key -> json:messages.0.content",
+		"set_header X-Trace = [redacted]",
+	}
+	for name, format := range map[string]func([]*Log){
+		"user":  func(logs []*Log) { formatUserLogs(logs, 0) },
+		"admin": FormatAdminLogs,
+		"root":  FormatRootLogs,
+	} {
+		logs := []*Log{{Other: common.MapToJsonStr(map[string]any{"po": recorded, "model_price": 1})}}
+		format(logs)
+		var other struct {
+			PO []string `json:"po"`
+		}
+		require.NoError(t, common.UnmarshalJsonStr(logs[0].Other, &other), name)
+		assert.Equal(t, masked, other.PO, name)
+		assert.NotContains(t, logs[0].Other, "old-", name)
+	}
+}

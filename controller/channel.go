@@ -1137,7 +1137,7 @@ func EditTagChannels(c *gin.Context) {
 			return
 		}
 		// A tag edit writes many channels, so no single stored value can stand behind a placeholder.
-		if strings.Contains(trimmed, channelSecretPlaceholder) {
+		if countChannelSecretPlaceholders(trimmed) != 0 {
 			common.ApiError(c, errRedactedChannelSecret)
 			return
 		}
@@ -1150,11 +1150,26 @@ func EditTagChannels(c *gin.Context) {
 			return
 		}
 		// A tag edit writes many channels, so no single stored value can stand behind a placeholder.
-		if strings.Contains(trimmed, channelSecretPlaceholder) {
+		if countChannelSecretPlaceholders(trimmed) != 0 {
 			common.ApiError(c, errRedactedChannelSecret)
 			return
 		}
 		channelTag.HeaderOverride = common.GetPointer[string](trimmed)
+	}
+	if channelTag.ParamOverride != nil || channelTag.HeaderOverride != nil {
+		tagged, err := model.GetChannelsByTag(channelTag.Tag, false, true)
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		edit := &model.Channel{ParamOverride: channelTag.ParamOverride, HeaderOverride: channelTag.HeaderOverride}
+		for _, stored := range tagged {
+			if err := checkChannelCredentialRoute(c, channelAfterEdit(edit, stored), stored, stored.Key != "",
+				channelTag.HeaderOverride, channelTag.ParamOverride); err != nil {
+				common.ApiError(c, err)
+				return
+			}
+		}
 	}
 	err = model.EditChannelByTag(channelTag.Tag, channelTag.NewTag, channelTag.ModelMapping, channelTag.Models, channelTag.Groups, channelTag.Priority, channelTag.Weight, channelTag.ParamOverride, channelTag.HeaderOverride)
 	if err != nil {
@@ -1268,6 +1283,9 @@ func UpdateChannel(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	// The overrides as the edit sent them, which restoring the placeholders replaces, tell the
+	// credentials it entered from those it kept.
+	submittedHeader, submittedParam := channel.HeaderOverride, channel.ParamOverride
 	// An edit form filled from a redacted read sends the placeholders back.
 	if err := restoreRedactedChannelSecrets(&channel.Channel, originChannel); err != nil {
 		common.ApiError(c, err)
@@ -1387,6 +1405,13 @@ func UpdateChannel(c *gin.Context) {
 	}
 	requestedKey, err := nextKey(originChannel.Key)
 	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	// The stored key is kept by an empty key and by an append, which adds to it.
+	keyCarried := originChannel.Key != "" && (channel.Key == "" || requestedKey != channel.Key)
+	if err := checkChannelCredentialRoute(c, channelAfterEdit(&channel.Channel, originChannel), originChannel,
+		keyCarried, submittedHeader, submittedParam); err != nil {
 		common.ApiError(c, err)
 		return
 	}
@@ -1642,7 +1667,7 @@ func buildAdvancedCustomModelPreviewChannel(req fetchModelsRequest) (*model.Chan
 
 	// A saved channel's form was filled from a redacted read.
 	if req.HeaderOverride != nil {
-		rawHeaderOverride, err := restoreRedactedHeaderOverride(strings.TrimSpace(*req.HeaderOverride), channel.HeaderOverride)
+		rawHeaderOverride, err := restoreOverrideSecrets(strings.TrimSpace(*req.HeaderOverride), channel.HeaderOverride, relaycommon.HeaderOverrideSecrets)
 		if err != nil {
 			return nil, err
 		}
@@ -1733,6 +1758,18 @@ func FetchModels(c *gin.Context) {
 		if err != nil {
 			common.ApiError(c, err)
 			return
+		}
+		// A saved channel's preview sends its stored key, which may go only where the channel sends it.
+		if req.ChannelID > 0 {
+			saved, err := model.GetChannelById(req.ChannelID, true)
+			if err != nil {
+				common.ApiError(c, err)
+				return
+			}
+			if err := checkChannelCredentialRoute(c, channel, saved, saved.Key != "", req.HeaderOverride, nil); err != nil {
+				common.ApiError(c, err)
+				return
+			}
 		}
 	} else {
 		baseURL := ""

@@ -5,6 +5,7 @@ const http = require('http');
 const fs = require('fs');
 
 let mainWindow;
+let mainWindowURL;
 let serverProcess;
 let tray = null;
 let serverErrorLogs = [];
@@ -218,6 +219,62 @@ function checkServerAvailability(port, maxRetries = 30, retryDelay = 1000) {
   });
 }
 
+// The window must use the host name of the server address setting: OAuth
+// providers return there, and the sign-in binding and session cookies are
+// host-only. Chromium resolves localhost itself and falls back from ::1 to the
+// 127.0.0.1 listener, so the two loopback names the backend answers on are
+// accepted when the setting names the backend's own port; anything else keeps
+// 127.0.0.1, and the backend then refuses OAuth with the address to open.
+function windowURL(serverAddress, backendPort, loadPort) {
+  const fallback = `http://127.0.0.1:${loadPort}`;
+  let address;
+  try {
+    address = new URL(serverAddress);
+  } catch {
+    return fallback;
+  }
+  const hostname = address.hostname.toLowerCase();
+  if (address.protocol !== 'http:' || (address.port || '80') !== String(backendPort)) {
+    return fallback;
+  }
+  if (hostname !== 'localhost' && hostname !== '127.0.0.1') {
+    return fallback;
+  }
+  return `http://${hostname}:${loadPort}`;
+}
+
+// Read the server address setting from the started backend. Any failure
+// resolves to an empty address, which keeps the 127.0.0.1 window.
+function readServerAddress(port) {
+  return new Promise((resolve) => {
+    const req = http.get({
+      hostname: '127.0.0.1', // Same IPv4 address as the startup check
+      port: port,
+      path: '/api/status',
+      timeout: 5000
+    }, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk) => {
+        body += chunk;
+      });
+      res.on('end', () => {
+        try {
+          const address = JSON.parse(body)?.data?.server_address;
+          resolve(typeof address === 'string' ? address : '');
+        } catch {
+          resolve('');
+        }
+      });
+    });
+    req.on('error', () => resolve(''));
+    req.on('timeout', () => {
+      req.destroy();
+      resolve('');
+    });
+  });
+}
+
 function startServer() {
   return new Promise((resolve, reject) => {
     const isDev = process.env.NODE_ENV === 'development';
@@ -386,7 +443,7 @@ function startServer() {
 
 function createWindow() {
   const isDev = process.env.NODE_ENV === 'development';
-  const loadPort = isDev ? DEV_FRONTEND_PORT : PORT;
+  const loadURL = mainWindowURL || `http://127.0.0.1:${isDev ? DEV_FRONTEND_PORT : PORT}`;
   
   mainWindow = new BrowserWindow({
     width: 1080,
@@ -400,9 +457,9 @@ function createWindow() {
     icon: path.join(__dirname, 'icon.png')
   });
 
-  mainWindow.loadURL(`http://127.0.0.1:${loadPort}`);
+  mainWindow.loadURL(loadURL);
   
-  console.log(`Loading from: http://127.0.0.1:${loadPort}`);
+  console.log(`Loading from: ${loadURL}`);
 
   if (isDev) {
     mainWindow.webContents.openDevTools();
@@ -476,6 +533,8 @@ function createTray() {
 app.whenReady().then(async () => {
   try {
     await startServer();
+    const loadPort = process.env.NODE_ENV === 'development' ? DEV_FRONTEND_PORT : PORT;
+    mainWindowURL = windowURL(await readServerAddress(PORT), PORT, loadPort);
     createTray();
     createWindow();
   } catch (err) {

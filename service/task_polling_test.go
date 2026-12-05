@@ -481,31 +481,62 @@ func TestUpdateBatchTasksRefundsFailedTaskWithoutUsageSettlement(t *testing.T) {
 
 // A task whose channel was deleted can never be polled again, so it fails
 // and its pre-consumed quota is refunded like any other failed task.
+// The tasks of a deleted channel fail and are refunded. A channel missing only
+// from the polling node's memory cache, because another node created it after
+// this node's last sync, still exists: its tasks stay pending and nothing is
+// refunded.
 func TestUpdateBatchTasksRefundsTasksOfDeletedChannel(t *testing.T) {
-	truncate(t)
+	for _, test := range []struct {
+		name          string
+		channelStored bool
+	}{
+		{name: "deleted channel"},
+		{name: "channel newer than the node cache", channelStored: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			truncate(t)
+			require.NoError(t, model.DB.AutoMigrate(&model.Ability{}))
+			previousMemoryCache := common.MemoryCacheEnabled
+			common.MemoryCacheEnabled = true
+			t.Cleanup(func() { common.MemoryCacheEnabled = previousMemoryCache; model.InitChannelCache() })
 
-	const userID, tokenID, channelID = 44, 44, 144
-	const initialQuota, preConsumedQuota, tokenRemain = 10_000, 3_000, 6_000
-	seedUser(t, userID, initialQuota)
-	seedToken(t, tokenID, userID, "sk-batch-deleted-channel", tokenRemain)
+			const userID, tokenID, channelID = 44, 44, 144
+			const initialQuota, preConsumedQuota, tokenRemain = 10_000, 3_000, 6_000
+			seedUser(t, userID, initialQuota)
+			seedToken(t, tokenID, userID, "sk-batch-deleted-channel", tokenRemain)
+			model.InitChannelCache()
+			if test.channelStored {
+				seedChannel(t, channelID)
+			}
 
-	task := makeTask(userID, channelID, preConsumedQuota, tokenID, BillingSourceWallet, 0)
-	task.TaskID = "task_deleted_channel"
-	task.Platform = "batch-plugin"
-	task.PrivateData.UpstreamTaskID = "upstream_deleted_channel"
-	require.NoError(t, model.DB.Create(task).Error)
+			task := makeTask(userID, channelID, preConsumedQuota, tokenID, BillingSourceWallet, 0)
+			task.TaskID = "task_deleted_channel"
+			task.Platform = "batch-plugin"
+			task.PrivateData.UpstreamTaskID = "upstream_deleted_channel"
+			require.NoError(t, model.DB.Create(task).Error)
 
-	upstreamID := task.GetUpstreamTaskID()
-	require.NoError(t, UpdateBatchTasks(context.Background(), &batchPollingAdaptor{}, map[int][]string{channelID: {upstreamID}}, map[string]*model.Task{upstreamID: task}))
+			upstreamID := task.GetUpstreamTaskID()
+			adaptor := &batchPollingAdaptor{}
+			require.NoError(t, UpdateBatchTasks(context.Background(), adaptor, map[int][]string{channelID: {upstreamID}}, map[string]*model.Task{upstreamID: task}))
 
-	var persisted model.Task
-	require.NoError(t, model.DB.First(&persisted, task.ID).Error)
-	assert.EqualValues(t, model.TaskStatusFailure, persisted.Status)
-	assert.Equal(t, initialQuota+preConsumedQuota, getUserQuota(t, userID))
-	assert.Equal(t, tokenRemain+preConsumedQuota, getTokenRemainQuota(t, tokenID))
-	log := getLastLog(t)
-	require.NotNil(t, log)
-	assert.Equal(t, model.LogTypeRefund, log.Type)
+			var persisted model.Task
+			require.NoError(t, model.DB.First(&persisted, task.ID).Error)
+			assert.Zero(t, adaptor.batchCalls)
+			if test.channelStored {
+				assert.Equal(t, task.Status, persisted.Status)
+				assert.Equal(t, initialQuota, getUserQuota(t, userID))
+				assert.Equal(t, tokenRemain, getTokenRemainQuota(t, tokenID))
+				assert.Nil(t, getLastLog(t))
+				return
+			}
+			assert.EqualValues(t, model.TaskStatusFailure, persisted.Status)
+			assert.Equal(t, initialQuota+preConsumedQuota, getUserQuota(t, userID))
+			assert.Equal(t, tokenRemain+preConsumedQuota, getTokenRemainQuota(t, tokenID))
+			log := getLastLog(t)
+			require.NotNil(t, log)
+			assert.Equal(t, model.LogTypeRefund, log.Type)
+		})
+	}
 }
 
 func TestUpdateVideoTasksCanSkipPollingSleepPerChannel(t *testing.T) {

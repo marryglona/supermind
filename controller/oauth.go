@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/SuperMind/supermind/model"
 	"github.com/SuperMind/supermind/oauth"
 	"github.com/SuperMind/supermind/service"
+	"github.com/SuperMind/supermind/setting/system_setting"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -68,6 +70,23 @@ func GenerateOAuthCode(c *gin.Context) {
 		(request.Intent != model.AuthFlowIntentVerify && (request.Scope != "" || len(request.Context) != 0)) {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
+	}
+	// The provider sends the browser back to ServerAddress, and both the sign-in
+	// binding and the session cookie are host-only (port-independent). A flow
+	// started on another host name can only end in a refused callback, so it is
+	// refused here with the address to use instead.
+	serverAddress := strings.TrimRight(strings.TrimSpace(system_setting.ServerAddress), "/")
+	if origin, ok := middleware.RequestBrowserOrigin(c.Request); ok {
+		requestURL, requestErr := url.Parse(origin)
+		callbackURL, callbackErr := url.Parse(serverAddress)
+		if requestErr == nil && callbackErr == nil && callbackURL.Hostname() != "" &&
+			!strings.EqualFold(requestURL.Hostname(), callbackURL.Hostname()) {
+			common.ApiErrorT(c, "{{provider}} sign-in returns to {{address}}. Open the site at that address and try again.", map[string]any{
+				"provider": oauth.GetProvider(request.Provider).GetName(),
+				"address":  serverAddress,
+			})
+			return
+		}
 	}
 	userID := 0
 	sessionID := ""

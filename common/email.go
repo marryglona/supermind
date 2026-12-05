@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"net/smtp"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -96,6 +97,31 @@ func EmailDeliveryConfigured() bool {
 	return false
 }
 
+// EmailLogReference stands for an email address in server logs, which must
+// not carry the address itself: a digest of the normalized address. The lines
+// about a known address can be found by computing its reference.
+func EmailLogReference(email string) string {
+	return "email_ref=" + ReferenceDigest([]byte(strings.ToLower(strings.TrimSpace(email))))
+}
+
+// EmailDeliveryLogText describes a failed delivery for the server log: the
+// recipient's reference and the error, in which the addresses a mail server
+// echoes back are replaced by their references.
+func EmailDeliveryLogText(receiver string, err error) string {
+	return EmailLogReference(receiver) + ": " + redactEmailAddresses(err.Error(), receiver)
+}
+
+// redactEmailAddresses replaces each of the ";"-separated receiver addresses
+// in text bound for the server log, in any letter case, by its reference.
+func redactEmailAddresses(text string, receiver string) string {
+	for address := range strings.SplitSeq(receiver, ";") {
+		if address = strings.TrimSpace(address); address != "" {
+			text = regexp.MustCompile("(?i)"+regexp.QuoteMeta(address)).ReplaceAllLiteralString(text, EmailLogReference(address))
+		}
+	}
+	return text
+}
+
 func SendEmail(subject string, receiver string, content string) error {
 	OptionMapRWMutex.RLock()
 	provider := OptionMap["EmailProvider"]
@@ -165,7 +191,7 @@ func SendEmail(subject string, receiver string, content string) error {
 	}
 	err = client.Quit()
 	if err != nil {
-		SysError(LogText("failed to send email to %s: %v", receiver, err))
+		SysError(LogText("failed to send email %s", EmailDeliveryLogText(receiver, err)))
 	}
 	return err
 }

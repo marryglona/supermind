@@ -1,0 +1,261 @@
+package common
+
+import (
+	"errors"
+	"strconv"
+	"strings"
+	"unicode"
+
+	"github.com/MoeForge/moego/ojson"
+)
+
+// OverrideSecret is a value of a channel header or parameter override that can carry an
+// upstream credential.
+type OverrideSecret struct {
+	// Path locates the value in the override JSON, in the path syntax of ojson.Doc.Set.
+	Path string
+	// Slot names what the value stands for. The same header, operation index and mode,
+	// body or condition path and mapping key give the same slot, so a stored value can be
+	// put back only where it was.
+	Slot  string
+	Value ojson.Result
+}
+
+var errOverrideNotObject = errors.New("override is not a JSON object")
+
+var errOverrideDuplicateKey = errors.New("override has a duplicate object key")
+
+// credentialNameWords are the words of a field, header or path name that mark the value
+// written to it as a credential.
+var credentialNameWords = map[string]struct{}{
+	"apikey":        {},
+	"auth":          {},
+	"authorization": {},
+	"cookie":        {},
+	"credential":    {},
+	"credentials":   {},
+	"key":           {},
+	"passwd":        {},
+	"password":      {},
+	"secret":        {},
+	"token":         {},
+}
+
+// credentialNameSuffixes catch the same words run together with others, as in accesstoken.
+var credentialNameSuffixes = []string{"apikey", "token", "secret", "password", "passwd", "credential", "credentials"}
+
+// looksLikeCredentialName reports whether a field, header or path name names a credential:
+// one of its words, split at punctuation and camel case and compared without case, is a
+// credential word such as key, token, secret, password or authorization. max_tokens does
+// not match; api_key, x-api-key, accessToken and client_secret do.
+func looksLikeCredentialName(name string) bool {
+	var word strings.Builder
+	matches := func() bool {
+		current := word.String()
+		word.Reset()
+		if current == "" {
+			return false
+		}
+		if _, ok := credentialNameWords[current]; ok {
+			return true
+		}
+		for _, suffix := range credentialNameSuffixes {
+			if strings.HasSuffix(current, suffix) {
+				return true
+			}
+		}
+		return false
+	}
+	previousLower := false
+	for _, r := range name {
+		if !unicode.IsLetter(r) && !unicode.IsDigit(r) {
+			if matches() {
+				return true
+			}
+			previousLower = false
+			continue
+		}
+		if unicode.IsUpper(r) && previousLower && matches() {
+			return true
+		}
+		previousLower = unicode.IsLower(r) || unicode.IsDigit(r)
+		word.WriteRune(unicode.ToLower(r))
+	}
+	return matches()
+}
+
+// parseOverrideObject parses an override that is a JSON object without duplicate keys at
+// any depth. A duplicate key is refused because a path finds its first member while the
+// relay decodes the last one.
+func parseOverrideObject(raw string) (ojson.Result, error) {
+	if !ojson.Valid(raw) {
+		return ojson.Result{}, errOverrideNotObject
+	}
+	root := ojson.Parse(raw)
+	if !root.IsObject() {
+		return ojson.Result{}, errOverrideNotObject
+	}
+	if hasDuplicateObjectKey(root) {
+		return ojson.Result{}, errOverrideDuplicateKey
+	}
+	return root, nil
+}
+
+func hasDuplicateObjectKey(value ojson.Result) bool {
+	duplicate := false
+	switch {
+	case value.IsObject():
+		seen := make(map[string]struct{})
+		value.ForEach(func(key, member ojson.Result) bool {
+			if _, ok := seen[key.Str]; ok {
+				duplicate = true
+				return false
+			}
+			seen[key.Str] = struct{}{}
+			duplicate = hasDuplicateObjectKey(member)
+			return !duplicate
+		})
+	case value.IsArray():
+		value.ForEach(func(_, item ojson.Result) bool {
+			duplicate = hasDuplicateObjectKey(item)
+			return !duplicate
+		})
+	}
+	return duplicate
+}
+
+func overrideSecretSlot(parts ...string) string {
+	quoted := make([]string, len(parts))
+	for i, part := range parts {
+		quoted[i] = strconv.Quote(part)
+	}
+	return strings.Join(quoted, ",")
+}
+
+// HeaderOverrideSecrets returns the header values of a header override: every text or
+// number value, which the relay sends as a header. Rule values such as "*": true carry no
+// credential. A header override that is not a JSON object without duplicate keys is an error.
+func HeaderOverrideSecrets(raw string) ([]OverrideSecret, error) {
+	root, err := parseOverrideObject(raw)
+	if err != nil {
+		return nil, err
+	}
+	var secrets []OverrideSecret
+	root.ForEach(func(name, value ojson.Result) bool {
+		if value.Type == ojson.String || value.Type == ojson.Number {
+			secrets = append(secrets, OverrideSecret{Path: ojson.Escape(name.Str), Slot: overrideSecretSlot(name.Str), Value: value})
+		}
+		return true
+	})
+	return secrets, nil
+}
+
+// ParamOverrideSecrets returns the values of a parameter override that can carry an upstream
+// credential:
+//   - every text or number leaf of a set_header value, including the replacement and
+//     $append values of a token mapping, since each becomes header text;
+//   - every text or number leaf that set, prepend, append, ensure_prefix or ensure_suffix
+//     writes, in either format, and the replacement of replace and regex_replace, where the
+//     body path or a key inside the value looks like a credential name (see
+//     looksLikeCredentialName);
+//   - every text or number leaf of a condition value whose path looks like a credential name,
+//     such as request_headers.authorization, since it holds the value that path is compared to.
+//
+// Header names, the header lists of pass_headers, copy_header, move_header and sync_fields,
+// return_error and prune_objects values hold no credential the override itself supplies. A
+// parameter override that is not a JSON object without duplicate keys is an error.
+func ParamOverrideSecrets(raw string) ([]OverrideSecret, error) {
+	root, err := parseOverrideObject(raw)
+	if err != nil {
+		return nil, err
+	}
+	var secrets []OverrideSecret
+	root.ForEach(func(key, value ojson.Result) bool {
+		if key.Str == "operations" && value.IsArray() {
+			for index, operation := range value.Array() {
+				if operation.IsObject() {
+					secrets = appendOperationSecrets(secrets, index, operation)
+				}
+			}
+			return true
+		}
+		// The legacy format sets each top-level key as a body field.
+		path := ojson.Escape(key.Str)
+		secrets = appendValueSecrets(secrets, path, []string{"field", key.Str}, value, looksLikeCredentialName(key.Str))
+		return true
+	})
+	return secrets, nil
+}
+
+func appendOperationSecrets(secrets []OverrideSecret, index int, operation ojson.Result) []OverrideSecret {
+	textOf := func(name string) string {
+		value := operation.Get(name)
+		if value.Type != ojson.String {
+			return ""
+		}
+		return value.Str
+	}
+	mode, path := textOf("mode"), textOf("path")
+	prefix := "operations." + strconv.Itoa(index)
+	slot := []string{"operation", strconv.Itoa(index), mode, path}
+	switch mode {
+	case "set_header":
+		secrets = appendValueSecrets(secrets, prefix+".value", append(slot, "value"), operation.Get("value"), true)
+	case "set", "prepend", "append", "ensure_prefix", "ensure_suffix":
+		secrets = appendValueSecrets(secrets, prefix+".value", append(slot, "value"), operation.Get("value"), looksLikeCredentialName(path))
+	case "replace", "regex_replace":
+		if to := operation.Get("to"); to.Type == ojson.String && looksLikeCredentialName(path) {
+			secrets = append(secrets, OverrideSecret{Path: prefix + ".to", Slot: overrideSecretSlot(append(slot, "to")...), Value: to})
+		}
+	}
+
+	conditions := operation.Get("conditions")
+	switch {
+	case conditions.IsArray():
+		for conditionIndex, condition := range conditions.Array() {
+			if !condition.IsObject() {
+				continue
+			}
+			conditionPath, conditionMode := condition.Get("path"), condition.Get("mode")
+			if conditionPath.Type != ojson.String || !looksLikeCredentialName(conditionPath.Str) {
+				continue
+			}
+			conditionSlot := append(slot[:len(slot):len(slot)], "condition", strconv.Itoa(conditionIndex), conditionPath.Str, conditionMode.String(), "value")
+			secrets = appendValueSecrets(secrets, prefix+".conditions."+strconv.Itoa(conditionIndex)+".value", conditionSlot, condition.Get("value"), true)
+		}
+	case conditions.IsObject():
+		// The object form compares each path key to its value.
+		conditions.ForEach(func(conditionPath, value ojson.Result) bool {
+			if looksLikeCredentialName(conditionPath.Str) {
+				conditionSlot := append(slot[:len(slot):len(slot)], "condition", conditionPath.Str)
+				secrets = appendValueSecrets(secrets, prefix+".conditions."+ojson.Escape(conditionPath.Str), conditionSlot, value, true)
+			}
+			return true
+		})
+	}
+	return secrets
+}
+
+// appendValueSecrets adds the text and number leaves of value that are credentials: all of
+// them when secret is set, and otherwise those below an object key that looks like a
+// credential name.
+func appendValueSecrets(secrets []OverrideSecret, path string, slot []string, value ojson.Result, secret bool) []OverrideSecret {
+	switch {
+	case value.IsObject():
+		value.ForEach(func(key, member ojson.Result) bool {
+			memberSlot := append(slot[:len(slot):len(slot)], key.Str)
+			secrets = appendValueSecrets(secrets, path+"."+ojson.Escape(key.Str), memberSlot, member, secret || looksLikeCredentialName(key.Str))
+			return true
+		})
+	case value.IsArray():
+		for index, item := range value.Array() {
+			itemSlot := append(slot[:len(slot):len(slot)], strconv.Itoa(index))
+			secrets = appendValueSecrets(secrets, path+"."+strconv.Itoa(index), itemSlot, item, secret)
+		}
+	case value.Type == ojson.String || value.Type == ojson.Number:
+		if secret {
+			secrets = append(secrets, OverrideSecret{Path: path, Slot: overrideSecretSlot(slot...), Value: value})
+		}
+	}
+	return secrets
+}

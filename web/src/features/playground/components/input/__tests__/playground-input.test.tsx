@@ -53,3 +53,29 @@ it('keeps attached images when submitted without text', async () => {
   expect(screen.getByAltText('cat.png')).toBeInTheDocument()
   expect(onSubmit).not.toHaveBeenCalled()
 })
+
+it('names the parameters button with the enabled count it shows', () => {
+  render(
+    <PlaygroundInput
+      config={DEFAULT_CONFIG}
+      groups={[]}
+      groupValue='default'
+      modelValue='gpt-4o'
+      models={[]}
+      onConfigChange={vi.fn()}
+      onGroupChange={vi.fn()}
+      onModelChange={vi.fn()}
+      onParameterEnabledChange={vi.fn()}
+      onSubmit={vi.fn()}
+      parameterEnabled={DEFAULT_PARAMETER_ENABLED}
+    />
+  )
+
+  const enabled = Object.values(DEFAULT_PARAMETER_ENABLED).filter(Boolean)
+  // Speech input users say what they see: the accessible name must contain the visible count.
+  expect(
+    screen.getByRole('button', {
+      name: `Parameters, ${enabled.length} enabled`,
+    })
+  ).toHaveTextContent(String(enabled.length))
+})

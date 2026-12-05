@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
+	"strings"
 
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/constant"
@@ -168,15 +170,20 @@ func SendEmailVerification(c *gin.Context) {
 	var content string
 	// A registered address gets a notice instead of a code, and the response
 	// and the work done stay the same, so the endpoint does not reveal which
-	// addresses have accounts.
+	// addresses have accounts. A code is stored for both, so a failing code
+	// store fails both alike; a registered address's code is never sent.
+	code := common.GenerateNumericVerificationCode(common.EmailVerificationCodeDigits)
+	if err := common.RegisterVerificationCodeWithKey(email, code, common.EmailVerificationPurpose); err != nil {
+		logger.LogError(c.Request.Context(), common.LogText("failed to store verification code %s: %s", common.EmailLogReference(email), err.Error()))
+		common.ApiErrorT(c, "Failed to send verification email")
+		return
+	}
 	if model.IsEmailAlreadyTaken(email) {
 		content = fmt.Sprintf("<p>%s</p>"+
 			"<p>%s</p>",
 			i18n.T(c, i18n.MsgEmailVerificationGreeting, systemName),
 			i18n.T(c, i18n.MsgEmailVerificationRegistered, systemName))
 	} else {
-		code := common.GenerateNumericVerificationCode(common.EmailVerificationCodeDigits)
-		common.RegisterVerificationCodeWithKey(email, code, common.EmailVerificationPurpose)
 		content = fmt.Sprintf("<p>%s</p>"+
 			"<p>%s</p>"+
 			"<p>%s</p>",
@@ -187,7 +194,7 @@ func SendEmailVerification(c *gin.Context) {
 	err = common.SendEmail(subject, email, content)
 	if err != nil {
 		// Delivery errors name the internal mail server; keep them in the server log.
-		logger.LogError(c.Request.Context(), common.LogText("failed to send verification email to %s: %s", email, err.Error()))
+		logger.LogError(c.Request.Context(), common.LogText("failed to send verification email %s", common.EmailDeliveryLogText(email, err)))
 		common.ApiErrorT(c, "Failed to send verification email")
 		return
 	}
@@ -198,15 +205,28 @@ func SendEmailVerification(c *gin.Context) {
 }
 
 func SendPasswordResetEmail(c *gin.Context) {
-	email := model.NormalizeEmail(c.Query("email"))
+	// Letter case is kept: of accounts whose addresses differ only in case,
+	// the one spelled as typed is the one reset.
+	email := strings.TrimSpace(c.Query("email"))
 	if err := common.Validate.Var(email, "required,email"); err != nil {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
-	if user, err := model.GetUniqueUserByEmail(email); err == nil {
+	user, err := model.GetUniqueUserByEmail(email)
+	if err == nil {
+		// The token and the link name the account's own address, which
+		// resolves to this account again when the link is used, and the
+		// mail goes to that address.
+		email = strings.TrimSpace(user.Email)
 		code := common.GenerateVerificationCode(0)
-		common.RegisterVerificationCodeWithKey(email, code, common.PasswordResetPurpose)
-		link := fmt.Sprintf("%s/user/reset?email=%s&token=%s", system_setting.ServerAddress, email, code)
+		if err := common.RegisterVerificationCodeWithKey(email, code, common.PasswordResetPurpose); err != nil {
+			// The response stays the same for every address; only the log
+			// records that no reset link was sent.
+			logger.LogError(c.Request.Context(), common.LogText("failed to store password reset token %s: %s", common.EmailLogReference(email), err.Error()))
+			c.JSON(http.StatusOK, gin.H{"success": true, "message": ""})
+			return
+		}
+		link := fmt.Sprintf("%s/user/reset?email=%s&token=%s", system_setting.ServerAddress, url.QueryEscape(email), url.QueryEscape(code))
 		lang := user.GetSetting().Language
 		if lang == "" {
 			lang = i18n.StatedLang(c)
@@ -227,11 +247,11 @@ func SendPasswordResetEmail(c *gin.Context) {
 		ctx := context.WithoutCancel(c.Request.Context())
 		gopool.Go(func() {
 			if err := common.SendEmail(subject, email, content); err != nil {
-				logger.LogError(ctx, common.LogText("failed to send password reset email to %s: %s", email, err.Error()))
+				logger.LogError(ctx, common.LogText("failed to send password reset email user_id=%d %s", user.Id, common.EmailDeliveryLogText(email, err)))
 			}
 		})
 	} else if err != nil && !errors.Is(err, model.ErrEmailNotFound) {
-		logger.LogWarn(c.Request.Context(), common.LogText("skip password reset email for %s: %s", email, err.Error()))
+		logger.LogWarn(c.Request.Context(), common.LogText("skip password reset email %s: %s", common.EmailLogReference(email), err.Error()))
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
@@ -250,7 +270,7 @@ func ResetPassword(c *gin.Context) {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
-	req.Email = model.NormalizeEmail(req.Email)
+	req.Email = strings.TrimSpace(req.Email)
 	if req.Email == "" || req.Token == "" {
 		common.ApiErrorT(c, "Invalid parameters")
 		return

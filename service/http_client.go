@@ -3,13 +3,17 @@ package service
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"math"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/SuperMind/supermind/common"
@@ -42,6 +46,16 @@ type proxyURLConfig struct {
 }
 
 func checkRedirect(req *http.Request, via []*http.Request) error {
+	if err := CheckRedirectTarget(req, via); err != nil {
+		return err
+	}
+	dropCredentialsLeavingOrigin(req, via)
+	return nil
+}
+
+// CheckRedirectTarget applies the relay client's redirect limits, the fetch setting's SSRF
+// rules and a 10-hop bound, without its credential rule, for a client that applies its own.
+func CheckRedirectTarget(req *http.Request, via []*http.Request) error {
 	urlStr := req.URL.String()
 	if err := validateURLWithCurrentFetchSetting(urlStr, true); err != nil {
 		return fmt.Errorf("redirect to %s blocked: %v", urlStr, err)
@@ -60,7 +74,113 @@ func checkProtectedFetchRedirect(req *http.Request, via []*http.Request) error {
 	if len(via) >= 10 {
 		return fmt.Errorf("stopped after 10 redirects")
 	}
+	dropCredentialsLeavingOrigin(req, via)
 	return nil
+}
+
+// redirectHeaders are the request headers a redirect to another origin keeps: they describe the
+// request and its body and cannot carry a credential. Go drops only Authorization, Cookie and
+// WWW-Authenticate on such a redirect, and only for another domain, while provider keys travel in
+// headers such as X-Api-Key, Api-Key or X-Goog-Api-Key, and header overrides may name any header.
+var redirectHeaders = map[string]struct{}{
+	"Accept":           {},
+	"Accept-Encoding":  {},
+	"Accept-Language":  {},
+	"Cache-Control":    {},
+	"Content-Encoding": {},
+	"Content-Language": {},
+	"Content-Type":     {},
+	"Pragma":           {},
+	"Referer":          {},
+	"User-Agent":       {},
+}
+
+// dropCredentialsLeavingOrigin removes every header that may carry a credential from a redirected
+// request whose scheme, host or port differs from the first request's, so a provider or a
+// redirect it is tricked into cannot send the channel's credentials to another server, or in
+// clear text over HTTP. The headers were copied from the first request before CheckRedirect runs.
+func dropCredentialsLeavingOrigin(req *http.Request, via []*http.Request) {
+	if len(via) == 0 {
+		return
+	}
+	origin := func(target *url.URL) string {
+		scheme, port := strings.ToLower(target.Scheme), target.Port()
+		if port == "" {
+			port = map[string]string{"http": "80", "https": "443"}[scheme]
+		}
+		return scheme + "://" + net.JoinHostPort(strings.ToLower(target.Hostname()), port)
+	}
+	if origin(req.URL) == origin(via[0].URL) {
+		return
+	}
+	for name := range req.Header {
+		if _, ok := redirectHeaders[http.CanonicalHeaderKey(name)]; !ok {
+			req.Header.Del(name)
+		}
+	}
+}
+
+// errMetadataAddress refuses a channel connection to a cloud metadata service.
+var errMetadataAddress = errors.New("connections to cloud metadata and link-local addresses are not allowed")
+
+// metadataAddresses are metadata service addresses outside the link-local ranges: Alibaba Cloud's,
+// in the shared address space that VPNs such as Tailscale also use, and AWS's IPv6 one.
+var metadataAddresses = []netip.Addr{netip.MustParseAddr("100.100.100.200"), netip.MustParseAddr("fd00:ec2::254")}
+
+// nat64Prefix embeds IPv4 addresses in IPv6 ones a NAT64 gateway translates back.
+var nat64Prefix = netip.MustParsePrefix("64:ff9b::/96")
+
+// refuseMetadataAddress is a dial Control function. It refuses a connection to a link-local
+// address, where cloud providers serve instance metadata and credentials, or to another metadata
+// address. It sees the address being connected after any name resolution, so no spelling of a
+// base URL and no DNS answer, including one that changes after an earlier check, reaches them.
+// Loopback and private addresses stay reachable for self-hosted providers.
+func refuseMetadataAddress(_ string, address string, _ syscall.RawConn) error {
+	host, _, err := net.SplitHostPort(address)
+	if err != nil {
+		return err
+	}
+	ip, err := netip.ParseAddr(host)
+	if err != nil {
+		return err
+	}
+	ip = ip.WithZone("").Unmap()
+	if ip.Is6() && nat64Prefix.Contains(ip) {
+		embedded := ip.As16()
+		ip = netip.AddrFrom4([4]byte(embedded[12:]))
+	}
+	if ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || slices.Contains(metadataAddresses, ip) {
+		return fmt.Errorf("%w: %s", errMetadataAddress, ip)
+	}
+	return nil
+}
+
+// newChannelDialer returns the dialer for connections to channel upstreams and proxies.
+func newChannelDialer() *net.Dialer {
+	return &net.Dialer{
+		Timeout:   30 * time.Second,
+		KeepAlive: 30 * time.Second,
+		Control:   refuseMetadataAddress,
+	}
+}
+
+// channelTransport is the transport of ChannelTransport, made once.
+var channelTransport = sync.OnceValue(func() *http.Transport {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.DialContext = newChannelDialer().DialContext
+	return transport
+})
+
+// ChannelTransport returns a transport like http.DefaultTransport that dials as channel
+// connections do, for channel management requests that do not use the relay client.
+func ChannelTransport() http.RoundTripper {
+	return channelTransport()
+}
+
+// ChannelDialContext dials a channel upstream or proxy as the relay HTTP client does, for clients
+// such as WebSocket dialers that make their own connections.
+func ChannelDialContext(ctx context.Context, network string, address string) (net.Conn, error) {
+	return newChannelDialer().DialContext(ctx, network, address)
 }
 
 func validateURLWithCurrentFetchSetting(urlStr string, applyDomainIPFilter bool) error {
@@ -93,6 +213,7 @@ func newRelayHTTPTransport() *http.Transport {
 			ExpectContinueTimeout: time.Second,
 		}
 	}
+	transport.DialContext = newChannelDialer().DialContext
 	transport.MaxIdleConns = common.RelayMaxIdleConns
 	transport.MaxIdleConnsPerHost = common.RelayMaxIdleConnsPerHost
 	transport.IdleConnTimeout = time.Duration(common.RelayIdleConnTimeout) * time.Second
@@ -293,11 +414,7 @@ func configureProxyTransport(transport *http.Transport, proxyURL *url.URL) error
 		return nil
 	case "socks5", "socks5h":
 		transport.Proxy = nil
-		forwardDialer := &net.Dialer{
-			Timeout:   30 * time.Second,
-			KeepAlive: 30 * time.Second,
-		}
-		dialer, err := proxy.FromURL(proxyURL, forwardDialer)
+		dialer, err := proxy.FromURL(proxyURL, newChannelDialer())
 		if err != nil {
 			return err
 		}

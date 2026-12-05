@@ -1,21 +1,26 @@
 package controller
 
 import (
+	"maps"
 	"net/url"
+	"reflect"
 	"strings"
 
+	"github.com/MoeForge/moego/ojson"
 	"github.com/SuperMind/supermind/common"
+	"github.com/SuperMind/supermind/constant"
 	"github.com/SuperMind/supermind/middleware"
 	"github.com/SuperMind/supermind/model"
+	relaycommon "github.com/SuperMind/supermind/relay/common"
 	"github.com/SuperMind/supermind/service"
 	"github.com/SuperMind/supermind/service/authz"
 	"github.com/gin-gonic/gin"
 )
 
-// channelSecretPlaceholder replaces header override values and proxy credentials in channel
-// responses for callers without channel.secret_view. Header overrides commonly carry upstream
-// Authorization headers and API keys, and proxy URLs carry user:password. An edit that sends
-// the placeholder back keeps the stored value.
+// channelSecretPlaceholder replaces header override values, credential values of parameter
+// overrides and proxy credentials in channel responses for callers without channel.secret_view.
+// Header overrides commonly carry upstream Authorization headers and API keys, and proxy URLs
+// carry user:password. An edit that sends the placeholder back keeps the stored value.
 const channelSecretPlaceholder = "__redacted__"
 
 // errRedactedChannelSecret rejects a placeholder that no stored value stands behind, for
@@ -34,101 +39,155 @@ func canViewChannelSecrets(c *gin.Context) bool {
 	return canUseChannelPermission(c, authz.ChannelSecretView)
 }
 
-// redactChannelSecrets masks the header override values, the header values that parameter
-// override operations set, and the proxy credentials of a channel response, keeping header
-// names and the proxy scheme, host and port.
+// redactChannelSecrets masks the header override values, the parameter override values that
+// can carry upstream credentials (see relaycommon.ParamOverrideSecrets), and the proxy
+// credentials of a channel response, keeping header names and the proxy scheme, host and port.
 func redactChannelSecrets(channel *model.Channel) {
 	if channel.HeaderOverride != nil {
-		redacted := redactHeaderOverride(*channel.HeaderOverride)
+		redacted := redactOverrideSecrets(*channel.HeaderOverride, relaycommon.HeaderOverrideSecrets)
 		channel.HeaderOverride = &redacted
 	}
 	if channel.ParamOverride != nil {
-		redacted := redactParamOverride(*channel.ParamOverride)
+		redacted := redactOverrideSecrets(*channel.ParamOverride, relaycommon.ParamOverrideSecrets)
 		channel.ParamOverride = &redacted
 	}
 	channel.Setting = redactChannelSetting(channel.Setting)
 }
 
-// paramOverrideSetHeaderValues returns the operations of a parameter override and, by
-// operation index, the text values its set_header operations give, which carry upstream
-// credentials just as header overrides do. ok is false when the override does not parse.
-func paramOverrideSetHeaderValues(raw string) (override map[string]any, operations []any, values map[int]string, ok bool) {
-	if err := common.UnmarshalJsonStr(raw, &override); err != nil || override == nil {
-		return nil, nil, nil, false
-	}
-	operations, _ = override["operations"].([]any)
-	values = make(map[int]string)
-	for index, item := range operations {
-		operation, isObject := item.(map[string]any)
-		if !isObject || operation["mode"] != "set_header" {
-			continue
-		}
-		if value, isText := operation["value"].(string); isText {
-			values[index] = value
-		}
-	}
-	return override, operations, values, true
-}
+// overrideSecretsFunc finds the credential values of a header or parameter override.
+type overrideSecretsFunc func(raw string) ([]relaycommon.OverrideSecret, error)
 
-// redactParamOverride masks the text values of set_header operations. An override that does
-// not parse is withheld.
-func redactParamOverride(raw string) string {
+// redactOverrideSecrets replaces each credential value of an override with the placeholder and
+// keeps every other byte, so numbers and member order read as stored. An override whose
+// credentials cannot be found, because it is not a JSON object without duplicate keys, is
+// withheld.
+func redactOverrideSecrets(raw string, secretsOf overrideSecretsFunc) string {
 	if strings.TrimSpace(raw) == "" {
 		return raw
 	}
-	override, operations, values, ok := paramOverrideSetHeaderValues(raw)
-	if !ok {
-		return channelSecretPlaceholder
-	}
-	if len(values) == 0 {
-		return raw
-	}
-	for index := range values {
-		operations[index].(map[string]any)["value"] = channelSecretPlaceholder
-	}
-	data, err := common.Marshal(override)
+	secrets, err := secretsOf(raw)
 	if err != nil {
 		return channelSecretPlaceholder
 	}
-	return string(data)
+	if len(secrets) == 0 {
+		return raw
+	}
+	doc := ojson.NewDocString(raw)
+	for _, secret := range secrets {
+		if err := doc.Set(secret.Path, channelSecretPlaceholder); err != nil {
+			return channelSecretPlaceholder
+		}
+	}
+	redacted := doc.String()
+	// Withhold the override unless every credential now reads as the placeholder.
+	check, err := secretsOf(redacted)
+	if err != nil || len(check) != len(secrets) {
+		return channelSecretPlaceholder
+	}
+	for _, secret := range check {
+		if secret.Value.Type != ojson.String || secret.Value.Str != channelSecretPlaceholder {
+			return channelSecretPlaceholder
+		}
+	}
+	return redacted
 }
 
-// restoreRedactedParamOverride puts back the stored value of each set_header operation an edit
-// returned as the placeholder. The stored operation at the same position must set the same
-// header; otherwise no stored value stands behind the placeholder and the edit is rejected.
-func restoreRedactedParamOverride(submitted string, stored *string) (string, error) {
-	if !strings.Contains(submitted, channelSecretPlaceholder) {
+// countChannelSecretPlaceholders counts the object keys and text values of a JSON text that
+// contain the placeholder, escaped or not. Text that is not JSON counts -1 when it contains
+// the placeholder.
+func countChannelSecretPlaceholders(raw string) int {
+	if !ojson.Valid(raw) {
+		if strings.Contains(raw, channelSecretPlaceholder) {
+			return -1
+		}
+		return 0
+	}
+	var count func(value ojson.Result) int
+	count = func(value ojson.Result) int {
+		total := 0
+		switch {
+		case value.Type == ojson.String:
+			if strings.Contains(value.Str, channelSecretPlaceholder) {
+				total++
+			}
+		case value.IsObject():
+			value.ForEach(func(key, member ojson.Result) bool {
+				if strings.Contains(key.Str, channelSecretPlaceholder) {
+					total++
+				}
+				total += count(member)
+				return true
+			})
+		case value.IsArray():
+			value.ForEach(func(_, item ojson.Result) bool {
+				total += count(item)
+				return true
+			})
+		}
+		return total
+	}
+	return count(ojson.Parse(raw))
+}
+
+// restoreOverrideSecrets puts back the stored value of each credential an edit returned as the
+// placeholder. A placeholder stands for a stored value only as the whole credential value in
+// the same slot: the same header, or the same operation index, mode, path and mapping key of a
+// parameter override. A placeholder anywhere else, or with text around it, would be saved and
+// sent upstream as written, so the edit is rejected. Only the restored values change; when the
+// edit leaves the override as stored, apart from whitespace, the stored text is kept.
+func restoreOverrideSecrets(submitted string, stored *string, secretsOf overrideSecretsFunc) (string, error) {
+	placeholders := countChannelSecretPlaceholders(submitted)
+	if placeholders == 0 {
 		return submitted, nil
 	}
 	storedRaw := ""
 	if stored != nil {
 		storedRaw = *stored
 	}
-	if strings.TrimSpace(submitted) == redactParamOverride(storedRaw) {
+	if strings.TrimSpace(submitted) == redactOverrideSecrets(storedRaw, secretsOf) {
 		return storedRaw, nil
 	}
-	override, operations, values, ok := paramOverrideSetHeaderValues(submitted)
-	if !ok {
+	if placeholders < 0 {
 		return "", errRedactedChannelSecret
 	}
-	_, storedOperations, storedValues, _ := paramOverrideSetHeaderValues(storedRaw)
-	for index, value := range values {
-		if !strings.Contains(value, channelSecretPlaceholder) {
-			continue
-		}
-		// Only the bare placeholder stands for the stored value; text around it would be saved
-		// and sent upstream as written.
-		storedValue, found := storedValues[index]
-		if value != channelSecretPlaceholder || !found || operations[index].(map[string]any)["path"] != storedOperations[index].(map[string]any)["path"] {
+	secrets, err := secretsOf(submitted)
+	if err != nil {
+		return "", errRedactedChannelSecret
+	}
+	storedBySlot := make(map[string]ojson.Result)
+	if strings.TrimSpace(storedRaw) != "" {
+		storedSecrets, err := secretsOf(storedRaw)
+		if err != nil {
 			return "", errRedactedChannelSecret
 		}
-		operations[index].(map[string]any)["value"] = storedValue
+		for _, secret := range storedSecrets {
+			storedBySlot[secret.Slot] = secret.Value
+		}
 	}
-	data, err := common.Marshal(override)
-	if err != nil {
-		return "", err
+	doc := ojson.NewDocString(submitted)
+	restored, restoredPlaceholders := 0, 0
+	for _, secret := range secrets {
+		if secret.Value.Type != ojson.String || secret.Value.Str != channelSecretPlaceholder {
+			continue
+		}
+		storedValue, ok := storedBySlot[secret.Slot]
+		if !ok {
+			return "", errRedactedChannelSecret
+		}
+		if err := doc.SetRaw(secret.Path, storedValue.Raw); err != nil {
+			return "", errRedactedChannelSecret
+		}
+		restored++
+		restoredPlaceholders += countChannelSecretPlaceholders(storedValue.Raw)
 	}
-	return string(data), nil
+	result := doc.String()
+	if restored != placeholders || countChannelSecretPlaceholders(result) != restoredPlaceholders {
+		return "", errRedactedChannelSecret
+	}
+	if ojson.Get(result, "@ugly").Raw == ojson.Get(storedRaw, "@ugly").Raw {
+		return storedRaw, nil
+	}
+	return result, nil
 }
 
 // redactChannelSetting masks the proxy credentials in a channel setting JSON. A setting that
@@ -152,26 +211,6 @@ func redactChannelSetting(raw *string) *string {
 	}
 	redacted := string(data)
 	return &redacted
-}
-
-func redactHeaderOverride(raw string) string {
-	if strings.TrimSpace(raw) == "" {
-		return raw
-	}
-	var headers map[string]any
-	if err := common.UnmarshalJsonStr(raw, &headers); err != nil || headers == nil {
-		return channelSecretPlaceholder
-	}
-	for name, value := range headers {
-		if _, ok := value.(string); ok {
-			headers[name] = channelSecretPlaceholder
-		}
-	}
-	data, err := common.Marshal(headers)
-	if err != nil {
-		return channelSecretPlaceholder
-	}
-	return string(data)
 }
 
 // redactProxyURL masks the user info of a proxy URL and drops the path, query and fragment,
@@ -199,48 +238,6 @@ func redactProxyURL(raw string) string {
 	return proxyURL.String()
 }
 
-// restoreRedactedHeaderOverride puts back the stored values of headers an edit returned as the
-// placeholder. A placeholder with no stored value behind it is an error.
-func restoreRedactedHeaderOverride(submitted string, stored *string) (string, error) {
-	if !strings.Contains(submitted, channelSecretPlaceholder) {
-		return submitted, nil
-	}
-	storedRaw := ""
-	if stored != nil {
-		storedRaw = *stored
-	}
-	if strings.TrimSpace(submitted) == redactHeaderOverride(storedRaw) {
-		return storedRaw, nil
-	}
-	var headers, storedHeaders map[string]any
-	if err := common.UnmarshalJsonStr(submitted, &headers); err != nil {
-		return "", errRedactedChannelSecret
-	}
-	if strings.TrimSpace(storedRaw) != "" {
-		if err := common.UnmarshalJsonStr(storedRaw, &storedHeaders); err != nil {
-			return "", errRedactedChannelSecret
-		}
-	}
-	for name, value := range headers {
-		text, isText := value.(string)
-		if !isText || !strings.Contains(text, channelSecretPlaceholder) {
-			continue
-		}
-		// Only the bare placeholder stands for the stored value; text around it would be saved
-		// and sent upstream as written.
-		storedValue, ok := storedHeaders[name].(string)
-		if text != channelSecretPlaceholder || !ok {
-			return "", errRedactedChannelSecret
-		}
-		headers[name] = storedValue
-	}
-	data, err := common.Marshal(headers)
-	if err != nil {
-		return "", err
-	}
-	return string(data), nil
-}
-
 // restoreRedactedProxyURL returns the stored proxy when an edit sent back its redacted form.
 func restoreRedactedProxyURL(submitted string, stored string) (string, error) {
 	if !strings.Contains(submitted, channelSecretPlaceholder) {
@@ -255,14 +252,14 @@ func restoreRedactedProxyURL(submitted string, stored string) (string, error) {
 // restoreRedactedChannelSecrets applies the restore rules to an edit of a stored channel.
 func restoreRedactedChannelSecrets(channel *model.Channel, origin *model.Channel) error {
 	if channel.HeaderOverride != nil {
-		restored, err := restoreRedactedHeaderOverride(*channel.HeaderOverride, origin.HeaderOverride)
+		restored, err := restoreOverrideSecrets(*channel.HeaderOverride, origin.HeaderOverride, relaycommon.HeaderOverrideSecrets)
 		if err != nil {
 			return err
 		}
 		channel.HeaderOverride = &restored
 	}
 	if channel.ParamOverride != nil {
-		restored, err := restoreRedactedParamOverride(*channel.ParamOverride, origin.ParamOverride)
+		restored, err := restoreOverrideSecrets(*channel.ParamOverride, origin.ParamOverride, relaycommon.ParamOverrideSecrets)
 		if err != nil {
 			return err
 		}
@@ -440,4 +437,237 @@ var channelNonSensitiveFields = map[string]struct{}{
 	"remark":              {},
 	"channel_info":        {},
 	"multi_key_mode":      {},
+}
+
+// errChannelCredentialRoute refuses an edit by a caller without channel.secret_view that would send
+// the credentials stored on a channel somewhere else, or let a parameter override read them. Such an
+// edit is accepted when it enters those credentials again, so nothing stored is carried over.
+var errChannelCredentialRoute = common.NewMessage("Changing where a channel sends its stored credentials requires permission to view channel secrets; enter the key and every redacted credential again")
+
+// channelBehaviourSettings lists the channel setting fields that shape a request but cannot change
+// where the channel's credentials are sent. Every other field, including the proxy, TLS
+// verification, plugin bindings and fields added later, is part of the credential route.
+var channelBehaviourSettings = map[string]struct{}{
+	"force_format":                {},
+	"thinking_to_content":         {},
+	"pass_through_body_enabled":   {},
+	"responses_websocket_enabled": {},
+	"system_prompt":               {},
+	"system_prompt_override":      {},
+	"http_protocol":               {},
+	"http2_connection_shards":     {},
+}
+
+// channelBehaviourOtherSettings lists the fields of the channel's other settings that shape a
+// request but cannot change where its credentials are sent, as channelBehaviourSettings does for
+// the setting. Advanced custom routes, plugin configuration, cloud key types and project IDs and
+// fields added later are part of the credential route.
+var channelBehaviourOtherSettings = map[string]struct{}{
+	"azure_responses_version":                    {},
+	"vertex_api_version":                         {},
+	"openrouter_enterprise":                      {},
+	"claude_beta_query":                          {},
+	"allow_service_tier":                         {},
+	"allow_inference_geo":                        {},
+	"allow_speed":                                {},
+	"allow_safety_identifier":                    {},
+	"disable_store":                              {},
+	"allow_include_obfuscation":                  {},
+	"disable_task_polling_sleep":                 {},
+	"upstream_model_update_check_enabled":        {},
+	"upstream_model_update_auto_sync_enabled":    {},
+	"upstream_model_update_last_check_time":      {},
+	"upstream_model_update_last_detected_models": {},
+	"upstream_model_update_last_removed_models":  {},
+	"upstream_model_update_ignored_models":       {},
+	"ollama_openai_chat":                         {},
+	"tool_loss_policy":                           {},
+}
+
+// credentialRouteSettings returns the fields of a setting JSON object that are part of the
+// credential route. A field set to its zero value reads as one left out, as the settings decode.
+// Text that is not a JSON object is returned whole.
+func credentialRouteSettings(raw string, behaviour map[string]struct{}) any {
+	if strings.TrimSpace(raw) == "" {
+		return map[string]any{}
+	}
+	var fields map[string]any
+	if err := common.UnmarshalJsonStr(raw, &fields); err != nil {
+		return raw
+	}
+	for name, value := range fields {
+		if _, ok := behaviour[name]; ok || value == nil || reflect.ValueOf(value).IsZero() {
+			delete(fields, name)
+			continue
+		}
+		if nested, ok := value.(map[string]any); ok && len(nested) == 0 {
+			delete(fields, name)
+		} else if list, ok := value.([]any); ok && len(list) == 0 {
+			delete(fields, name)
+		}
+	}
+	return fields
+}
+
+// overrideCanSetHost reports whether a header or parameter override may write the Host header,
+// which sends the request to another site served at the same address. Any key or value naming the
+// Host header counts, so the check errs on the side of treating an override as a route change.
+func overrideCanSetHost(raw *string) bool {
+	if raw == nil || !ojson.Valid(*raw) {
+		return raw != nil && strings.Contains(strings.ToLower(*raw), "host")
+	}
+	namesHost := func(text string) bool {
+		text = strings.ToLower(strings.TrimSpace(text))
+		return text == "host" || strings.TrimSpace(strings.TrimPrefix(text, "header:")) == "host"
+	}
+	var walk func(value ojson.Result) bool
+	walk = func(value ojson.Result) bool {
+		found := false
+		switch {
+		case value.Type == ojson.String:
+			found = namesHost(value.Str)
+		case value.IsObject() || value.IsArray():
+			value.ForEach(func(key, member ojson.Result) bool {
+				found = (key.Type == ojson.String && namesHost(key.Str)) || walk(member)
+				return !found
+			})
+		}
+		return found
+	}
+	return walk(ojson.Parse(*raw))
+}
+
+// channelCredentialRouteChanged reports whether next sends the channel's credentials anywhere
+// stored does not: another channel type, base URL, provider option, proxy or TLS verification,
+// plugin, advanced route or cloud project, or a Host header written by an override.
+func channelCredentialRouteChanged(next *model.Channel, stored *model.Channel) bool {
+	baseURL := func(channel *model.Channel) string {
+		if url := strings.TrimRight(strings.TrimSpace(channel.GetBaseURL()), "/"); url != "" {
+			return url
+		}
+		return strings.TrimRight(constant.GetChannelBaseURL(channel.Type), "/")
+	}
+	settingText := func(raw *string) string {
+		if raw == nil {
+			return ""
+		}
+		return *raw
+	}
+	switch {
+	case next.Type != stored.Type, baseURL(next) != baseURL(stored), next.Other != stored.Other:
+		return true
+	case !reflect.DeepEqual(credentialRouteSettings(settingText(next.Setting), channelBehaviourSettings),
+		credentialRouteSettings(settingText(stored.Setting), channelBehaviourSettings)):
+		return true
+	case !reflect.DeepEqual(credentialRouteSettings(next.OtherSettings, channelBehaviourOtherSettings),
+		credentialRouteSettings(stored.OtherSettings, channelBehaviourOtherSettings)):
+		return true
+	}
+	overridesChanged := !sameOverride(next.HeaderOverride, stored.HeaderOverride) ||
+		!sameOverride(next.ParamOverride, stored.ParamOverride)
+	return overridesChanged && (overrideCanSetHost(next.HeaderOverride) || overrideCanSetHost(next.ParamOverride))
+}
+
+// sameOverride reports whether two header or parameter overrides hold the same JSON, apart from
+// formatting. A missing override is the same as an empty one.
+func sameOverride(a *string, b *string) bool {
+	text := func(raw *string) string {
+		if raw == nil {
+			return ""
+		}
+		if trimmed := strings.TrimSpace(*raw); ojson.Valid(trimmed) {
+			return ojson.Get(trimmed, "@ugly").Raw
+		}
+		return strings.TrimSpace(*raw)
+	}
+	return text(a) == text(b)
+}
+
+// overrideSecretValues returns the raw JSON of each credential value in a header or parameter
+// override, without the redaction placeholder.
+func overrideSecretValues(raw *string, secretsOf overrideSecretsFunc) map[string]struct{} {
+	values := map[string]struct{}{}
+	if raw == nil || strings.TrimSpace(*raw) == "" {
+		return values
+	}
+	secrets, err := secretsOf(*raw)
+	if err != nil {
+		return values
+	}
+	for _, secret := range secrets {
+		if !strings.Contains(secret.Value.Raw, channelSecretPlaceholder) {
+			values[secret.Value.Raw] = struct{}{}
+		}
+	}
+	return values
+}
+
+// overrideSecretsCarried reports whether next keeps a credential value of the stored header or
+// parameter overrides that the edit did not enter itself: through a placeholder, or by leaving
+// the override out. submittedHeader and submittedParam are the overrides as the edit sent them.
+func overrideSecretsCarried(next *model.Channel, stored *model.Channel, submittedHeader *string, submittedParam *string) bool {
+	entered := overrideSecretValues(submittedHeader, relaycommon.HeaderOverrideSecrets)
+	maps.Copy(entered, overrideSecretValues(submittedParam, relaycommon.ParamOverrideSecrets))
+	storedValues := overrideSecretValues(stored.HeaderOverride, relaycommon.HeaderOverrideSecrets)
+	maps.Copy(storedValues, overrideSecretValues(stored.ParamOverride, relaycommon.ParamOverrideSecrets))
+	kept := overrideSecretValues(next.HeaderOverride, relaycommon.HeaderOverrideSecrets)
+	maps.Copy(kept, overrideSecretValues(next.ParamOverride, relaycommon.ParamOverrideSecrets))
+	for value := range kept {
+		_, wasStored := storedValues[value]
+		_, wasEntered := entered[value]
+		if wasStored && !wasEntered {
+			return true
+		}
+	}
+	return false
+}
+
+// checkChannelCredentialRoute applies the rule that keeps stored channel credentials from a caller
+// who may change a channel but not read its secrets: an edit that changes where the credentials
+// are sent must not carry over the stored key or a stored override credential, and an edit of the
+// parameter override, which can copy header and body values into the request or test them in
+// conditions, must not carry over a stored override credential. next is the channel as the edit
+// leaves it; keyCarried reports whether it keeps stored key material the edit did not enter.
+// Callers that may view channel secrets are not restricted.
+func checkChannelCredentialRoute(c *gin.Context, next *model.Channel, stored *model.Channel, keyCarried bool, submittedHeader *string, submittedParam *string) error {
+	if canViewChannelSecrets(c) {
+		return nil
+	}
+	secretsCarried := overrideSecretsCarried(next, stored, submittedHeader, submittedParam)
+	if channelCredentialRouteChanged(next, stored) && (keyCarried || secretsCarried) {
+		return errChannelCredentialRoute
+	}
+	if !sameOverride(next.ParamOverride, stored.ParamOverride) && secretsCarried {
+		return errChannelCredentialRoute
+	}
+	return nil
+}
+
+// channelAfterEdit returns stored with the fields of edit that decide where the channel's
+// credentials go laid over it, as Channel.Update writes them: a zero type, a nil pointer and empty
+// other text or other settings keep the stored value.
+func channelAfterEdit(edit *model.Channel, stored *model.Channel) *model.Channel {
+	next := *stored
+	if edit.Type != 0 {
+		next.Type = edit.Type
+	}
+	if edit.BaseURL != nil {
+		next.BaseURL = edit.BaseURL
+	}
+	if edit.Other != "" {
+		next.Other = edit.Other
+	}
+	if edit.Setting != nil {
+		next.Setting = edit.Setting
+	}
+	if edit.OtherSettings != "" {
+		next.OtherSettings = edit.OtherSettings
+	}
+	if edit.HeaderOverride != nil {
+		next.HeaderOverride = edit.HeaderOverride
+	}
+	if edit.ParamOverride != nil {
+		next.ParamOverride = edit.ParamOverride
+	}
+	return &next
 }

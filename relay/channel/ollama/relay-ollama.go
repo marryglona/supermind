@@ -342,7 +342,7 @@ func ollamaEmbeddingHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *h
 func FetchOllamaModels(baseURL, apiKey string) ([]OllamaModel, error) {
 	url := fmt.Sprintf("%s/api/tags", baseURL)
 
-	client := &http.Client{Timeout: 30 * time.Second}
+	client := &http.Client{Timeout: 30 * time.Second, Transport: service.ChannelTransport()}
 	request, err := http.NewRequest("GET", url, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request: %v", err)
@@ -393,7 +393,8 @@ func PullOllamaModel(baseURL, apiKey, modelName string) error {
 	}
 
 	client := &http.Client{
-		Timeout: 30 * 60 * 1000 * time.Millisecond, // Allow up to 30 minutes for large models.
+		Transport: service.ChannelTransport(),
+		Timeout:   30 * 60 * 1000 * time.Millisecond, // Allow up to 30 minutes for large models.
 	}
 	request, err := http.NewRequest("POST", url, strings.NewReader(string(requestBody)))
 	if err != nil {
@@ -434,7 +435,8 @@ func PullOllamaModelStream(baseURL, apiKey, modelName string, progressCallback f
 	}
 
 	client := &http.Client{
-		Timeout: 60 * 60 * 1000 * time.Millisecond, // Allow up to an hour for very large models.
+		Transport: service.ChannelTransport(),
+		Timeout:   60 * 60 * 1000 * time.Millisecond, // Allow up to an hour for very large models.
 	}
 	request, err := http.NewRequest("POST", url, strings.NewReader(string(requestBody)))
 	if err != nil {
@@ -509,7 +511,7 @@ func DeleteOllamaModel(baseURL, apiKey, modelName string) error {
 		return fmt.Errorf("failed to marshal request: %v", err)
 	}
 
-	client := &http.Client{Timeout: 30 * time.Second}
+	client := &http.Client{Timeout: 30 * time.Second, Transport: service.ChannelTransport()}
 	request, err := http.NewRequest("DELETE", url, strings.NewReader(string(requestBody)))
 	if err != nil {
 		return fmt.Errorf("failed to create request: %v", err)
@@ -542,7 +544,7 @@ func FetchOllamaVersion(baseURL, apiKey string) (string, error) {
 
 	url := fmt.Sprintf("%s/api/version", trimmedBase)
 
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := &http.Client{Timeout: 10 * time.Second, Transport: service.ChannelTransport()}
 	request, err := http.NewRequest("GET", url, nil)
 	if err != nil {
 		return "", fmt.Errorf("failed to create request: %v", err)

@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"errors"
 	"strconv"
 	"strings"
 
@@ -506,14 +507,18 @@ func AdminResetPlanSubscriptions(c *gin.Context) {
 		return
 	}
 	advanceResetTime := resolveAdvanceResetTime(req.AdvanceResetTime)
-	result, err := model.AdminResetPlanSubscriptions(planId, advanceResetTime)
+	// A plan-wide reset follows the per-user rules: an administrator other than
+	// root resets only subscriptions of users of a lower role, never their own,
+	// and the response reports the ones skipped.
+	operator := model.SubscriptionResetOperator{UserId: c.GetInt("id"), Role: c.GetInt("role")}
+	result, err := model.AdminResetPlanSubscriptions(planId, operator, advanceResetTime)
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
 	recordSubscriptionResetUserLogs(c, result, auditOperatorInfo(c))
-	common.SysLog(common.LogText("admin reset subscription plan %d quota: reset_count=%d user_count=%d advance_reset_time=%t",
-		result.PlanId, result.ResetCount, result.UserCount, result.AdvanceResetTime))
+	common.SysLog(common.LogText("admin reset subscription plan %d quota: reset_count=%d skipped_count=%d user_count=%d advance_reset_time=%t",
+		result.PlanId, result.ResetCount, result.SkippedCount, result.UserCount, result.AdvanceResetTime))
 	recordManageAudit(c, "subscription.plan_reset", map[string]any{
 		"plan_id":            result.PlanId,
 		"plan_title":         result.PlanTitle,
@@ -568,4 +573,42 @@ func AdminDeleteUserSubscription(c *gin.Context) {
 		return
 	}
 	subscriptionChangeSuccess(c, msg)
+}
+
+type AdminCompleteSubscriptionOrderRequest struct {
+	TradeNo string `json:"trade_no"`
+}
+
+// AdminCompleteSubscriptionOrder completes a pending subscription order whose payment an administrator
+// confirmed with the payment provider, as AdminCompleteTopUp does for top-ups. Completing an order that
+// is already complete grants nothing more.
+func AdminCompleteSubscriptionOrder(c *gin.Context) {
+	var req AdminCompleteSubscriptionOrderRequest
+	if err := c.ShouldBindJSON(&req); err != nil || req.TradeNo == "" {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	order := model.GetSubscriptionOrderByTradeNo(req.TradeNo)
+	if order == nil {
+		common.ApiErrorT(c, "Subscription order does not exist")
+		return
+	}
+	// Completing an order grants its owner the plan, so an admin cannot complete their own.
+	if !requireManageableUser(c, order.UserId) {
+		return
+	}
+
+	LockOrder(req.TradeNo)
+	defer UnlockOrder(req.TradeNo)
+	payload := common.GetJsonString(map[string]any{"completed_by_admin_id": c.GetInt("id")})
+	err := model.CompleteSubscriptionOrder(req.TradeNo, payload, "", "")
+	if errors.Is(err, model.ErrSubscriptionOrderStatusInvalid) {
+		common.ApiErrorT(c, "Order is not pending payment and cannot be completed")
+		return
+	}
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, nil)
 }

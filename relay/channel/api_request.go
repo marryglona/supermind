@@ -486,6 +486,7 @@ func DoWssRequest(a Adaptor, c *gin.Context, info *common.RelayInfo, requestBody
 		fullRequestURL = targetURL.String()
 	}
 	dialer := *websocket.DefaultDialer
+	dialer.NetDialContext = service.ChannelDialContext
 	if info.ChannelSetting.Proxy != "" {
 		proxyURL, _, proxyErr := common2.ParseProxyURLRuntime(info.ChannelSetting.Proxy)
 		if proxyErr != nil {

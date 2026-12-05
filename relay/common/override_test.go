@@ -2530,6 +2530,46 @@ func TestApplyParamOverrideWithRelayInfoRecordsOperationAuditInDebugMode(t *test
 	}
 }
 
+// The audit lines reach the usage log the request's user reads, so they show where a header or
+// credential field was set but not the value.
+func TestApplyParamOverrideAuditMasksCredentialValues(t *testing.T) {
+	originalDebugEnabled := common2.DebugEnabled
+	common2.DebugEnabled = true
+	t.Cleanup(func() {
+		common2.DebugEnabled = originalDebugEnabled
+	})
+
+	info := &RelayInfo{
+		ChannelMeta: &ChannelMeta{
+			ParamOverride: map[string]any{
+				"x_api_key": "sk-legacy-secret",
+				"operations": []any{
+					map[string]any{"mode": "set_header", "path": "Authorization", "value": "Bearer sk-header-secret"},
+					map[string]any{"mode": "set_header", "path": "X-Features", "value": map[string]any{"$append": "sk-mapping-secret"}},
+					map[string]any{"mode": "set", "path": "api_key", "value": "sk-body-secret"},
+					map[string]any{"mode": "set", "path": "metadata", "value": map[string]any{"accessToken": "sk-nested-secret", "team": "blue"}},
+					map[string]any{"mode": "append", "path": "client_secret", "value": "sk-append-secret"},
+					map[string]any{"mode": "replace", "path": "client_secret", "from": "sk-append-secret", "to": "sk-replace-secret"},
+					map[string]any{"mode": "set", "path": "max_tokens", "value": 64},
+				},
+			},
+		},
+	}
+
+	_, err := ApplyParamOverrideWithRelayInfo([]byte(`{"model":"gpt-4.1","client_secret":"a"}`), info)
+	require.NoError(t, err)
+	assert.Equal(t, []string{
+		"set x_api_key = [redacted]",
+		"set_header Authorization = [redacted]",
+		"set_header X-Features = [redacted]",
+		"set api_key = [redacted]",
+		`set metadata = {"accessToken":"[redacted]","team":"blue"}`,
+		"append client_secret with [redacted]",
+		"replace client_secret from [redacted] to [redacted]",
+		"set max_tokens = 64",
+	}, info.ParamOverrideAudit)
+}
+
 func TestApplyParamOverrideWithRelayInfoRecordsOnlyKeyOperationsWhenDebugDisabled(t *testing.T) {
 	originalDebugEnabled := common2.DebugEnabled
 	common2.DebugEnabled = false

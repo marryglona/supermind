@@ -85,6 +85,38 @@ test.each([true, false])(
   }
 )
 
+// The server refuses a flow started on a host name its OAuth callback cannot
+// reach (the desktop window on 127.0.0.1 with a localhost callback); the user
+// is told which address to open and stays signed in on this one.
+test('names the server address when OAuth cannot return to this host', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue({
+    data: {
+      success: false,
+      message:
+        'Telegram sign-in returns to http://localhost:3000. Open the site at that address and try again.',
+      message_key:
+        '{{provider}} sign-in returns to {{address}}. Open the site at that address and try again.',
+      message_params: {
+        provider: 'Telegram',
+        address: 'http://localhost:3000',
+      },
+    },
+  })
+  const open = vi.spyOn(window, 'open').mockReturnValue(null)
+  const error = vi.spyOn(toast, 'error')
+  const { result } = renderHook(() =>
+    useOAuthLogin({ telegram_oauth: true, telegram_oauth_configured: true })
+  )
+
+  await act(() => result.current.handleTelegramLogin())
+
+  expect(post.mock.calls.map(([url]) => url)).toEqual(['/api/oauth/state'])
+  expect(open).not.toHaveBeenCalled()
+  expect(error).toHaveBeenCalledWith(
+    'Telegram sign-in returns to http://localhost:3000. Open the site at that address and try again.'
+  )
+})
+
 const bundle: AuthBundle = {
   access_token: 'access-token',
   token_type: 'Bearer',

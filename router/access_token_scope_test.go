@@ -294,15 +294,20 @@ func TestSensitiveChannelEditsFollowAccessTokenScope(t *testing.T) {
 	require.NoError(t, model.DB.Create(&channel).Error)
 	writeScope := service.AccessTokenScopeOf(authz.ChannelWrite)
 	sensitiveScope := service.AccessTokenScopeOf(authz.ChannelSensitiveWrite)
+	secretScope := service.AccessTokenScopeOf(authz.ChannelSecretView)
 
 	for _, tc := range []struct {
 		name    string
 		scopes  []string
 		baseURL string
+		key     string
 		allowed bool
 	}{
-		{"write only", []string{writeScope}, "https://attacker.example", false},
-		{"write and sensitive write", []string{writeScope, sensitiveScope}, "https://moved.example", true},
+		{"write only", []string{writeScope}, "https://attacker.example", "", false},
+		// A token that cannot read the channel's key cannot send it to a new address either.
+		{"write and sensitive write keeping the key", []string{writeScope, sensitiveScope}, "https://attacker.example", "", false},
+		{"write and sensitive write with a new key", []string{writeScope, sensitiveScope}, "https://moved.example", "sk-new", true},
+		{"write, sensitive write and secret view", []string{writeScope, sensitiveScope, secretScope}, "https://moved-again.example", "", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			suffix, err := common.GenerateRandomCharsKey(43)
@@ -311,7 +316,7 @@ func TestSensitiveChannelEditsFollowAccessTokenScope(t *testing.T) {
 			token := model.UserAccessToken{Name: tc.name, TokenHash: model.AccessTokenFingerprint(raw), TokenHint: model.AccessTokenHint(raw)}
 			require.NoError(t, token.SetScopes(tc.scopes))
 			require.NoError(t, model.CreateUserAccessToken(root.Id, &token, service.AccessTokenMaxPerUser))
-			body := `{"id":` + strconv.Itoa(channel.Id) + `,"base_url":"` + tc.baseURL + `"}`
+			body := `{"id":` + strconv.Itoa(channel.Id) + `,"base_url":"` + tc.baseURL + `","key":"` + tc.key + `"}`
 			req := httptest.NewRequest(http.MethodPut, "/api/channel/", strings.NewReader(body))
 			req.Header.Set("Authorization", "Bearer "+raw)
 			req.Header.Set("Content-Type", "application/json")
@@ -324,8 +329,88 @@ func TestSensitiveChannelEditsFollowAccessTokenScope(t *testing.T) {
 				assert.Equal(t, tc.baseURL, *stored.BaseURL)
 			} else {
 				assert.Contains(t, recorder.Body.String(), `"success":false`)
-				assert.Equal(t, baseURL, *stored.BaseURL)
+				assert.NotEqual(t, tc.baseURL, *stored.BaseURL)
 			}
+		})
+	}
+}
+
+// The plan-wide subscription reset is an admin billing action: it needs an
+// administrator and billing:write in a token's grant, and an administrator
+// other than root resets only subscriptions of users of a lower role, never
+// their own, as the per-user subscription actions allow.
+func TestPlanSubscriptionResetFollowsRoleHierarchy(t *testing.T) {
+	setupRelayRouterTestDB(t)
+	require.NoError(t, model.DB.AutoMigrate(&model.UserAccessToken{}, &model.AuditLog{}, &model.Log{}, &model.SubscriptionPlan{}, &model.UserSubscription{}))
+	engine := gin.New()
+	SetApiRouter(engine)
+	users := map[string]*model.User{
+		"root":   {Role: common.RoleRootUser},
+		"admin":  {Role: common.RoleAdminUser},
+		"peer":   {Role: common.RoleAdminUser},
+		"member": {Role: common.RoleCommonUser},
+	}
+	for name, user := range users {
+		user.Username, user.AffCode, user.Group, user.Status = "reset-"+name, "reset-"+name, "default", common.UserStatusEnabled
+		require.NoError(t, model.DB.Create(user).Error)
+	}
+	plan := model.SubscriptionPlan{Title: "Team", Enabled: true, DurationUnit: "month", DurationValue: 1, TotalAmount: 1000}
+	require.NoError(t, model.DB.Create(&plan).Error)
+	subs := make(map[string]*model.UserSubscription, len(users))
+	for name, user := range users {
+		sub := &model.UserSubscription{UserId: user.Id, PlanId: plan.Id, AmountTotal: 1000, AmountUsed: 400, Status: "active", EndTime: common.GetTimestamp() + 3600}
+		require.NoError(t, model.DB.Create(sub).Error)
+		subs[name] = sub
+	}
+	used := func() map[string]int64 {
+		amounts := make(map[string]int64, len(subs))
+		for name, sub := range subs {
+			var stored model.UserSubscription
+			require.NoError(t, model.DB.First(&stored, sub.Id).Error)
+			amounts[name] = stored.AmountUsed
+		}
+		return amounts
+	}
+
+	for _, tc := range []struct {
+		name, user, scope string
+		status            int
+		resetCount        int
+		skippedCount      int
+		used              map[string]int64
+	}{
+		{name: "anonymous", status: http.StatusUnauthorized, used: map[string]int64{"root": 400, "admin": 400, "peer": 400, "member": 400}},
+		{name: "member", user: "member", scope: "billing:write", status: http.StatusForbidden, used: map[string]int64{"root": 400, "admin": 400, "peer": 400, "member": 400}},
+		{name: "admin read-only token", user: "admin", scope: "billing:read", status: http.StatusForbidden, used: map[string]int64{"root": 400, "admin": 400, "peer": 400, "member": 400}},
+		{name: "admin", user: "admin", scope: "billing:write", status: http.StatusOK, resetCount: 1, skippedCount: 3, used: map[string]int64{"root": 400, "admin": 400, "peer": 400, "member": 0}},
+		{name: "root", user: "root", scope: "billing:write", status: http.StatusOK, resetCount: 4, used: map[string]int64{"root": 0, "admin": 0, "peer": 0, "member": 0}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/api/subscription/admin/plans/"+strconv.Itoa(plan.Id)+"/subscriptions/reset", strings.NewReader(`{"advance_reset_time":false}`))
+			req.Header.Set("Content-Type", "application/json")
+			if tc.user != "" {
+				suffix, err := common.GenerateRandomCharsKey(43)
+				require.NoError(t, err)
+				raw := model.AccessTokenPrefix + suffix
+				token := model.UserAccessToken{Name: tc.name, TokenHash: model.AccessTokenFingerprint(raw), TokenHint: model.AccessTokenHint(raw)}
+				require.NoError(t, token.SetScopes([]string{tc.scope}))
+				require.NoError(t, model.CreateUserAccessToken(users[tc.user].Id, &token, service.AccessTokenMaxPerUser))
+				req.Header.Set("Authorization", "Bearer "+raw)
+			}
+			recorder := httptest.NewRecorder()
+			engine.ServeHTTP(recorder, req)
+			require.Equal(t, tc.status, recorder.Code, recorder.Body.String())
+			if tc.status == http.StatusOK {
+				var response struct {
+					Success bool
+					Data    model.SubscriptionResetResult
+				}
+				require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
+				require.True(t, response.Success, recorder.Body.String())
+				assert.Equal(t, tc.resetCount, response.Data.ResetCount)
+				assert.Equal(t, tc.skippedCount, response.Data.SkippedCount)
+			}
+			assert.Equal(t, tc.used, used())
 		})
 	}
 }

@@ -179,14 +179,18 @@ export function useModelsColumns(
             <Button
               variant='ghost'
               className='h-auto w-full max-w-full min-w-0 justify-start px-0 py-1 text-left font-normal hover:bg-transparent'
-              aria-label={t('View pricing for {{model}}', {
-                model: row.original.model_name,
-              })}
               onClick={() => {
                 setCurrentRow(row.original)
                 setOpen('price-model')
               }}
             >
+              {/* The accessible name keeps the visible price (WCAG 2.5.3). */}
+              <span className='sr-only'>
+                {t('View pricing for {{model}}', {
+                  model: row.original.model_name,
+                })}
+                ,{' '}
+              </span>
               <ModelPriceCell
                 model={modelPricingDisplay(
                   entry ?? {

@@ -204,7 +204,9 @@ export function PlaygroundParameterPanel(props: PlaygroundParameterPanelProps) {
 
   const trigger = (
     <PromptInputButton
-      aria-label={t('Parameters')}
+      aria-label={t('Parameters, {{enabled}} enabled', {
+        enabled: activeCount,
+      })}
       className='text-muted-foreground hover:text-foreground hover:bg-muted/70 relative font-medium'
       disabled={props.disabled}
       variant='ghost'

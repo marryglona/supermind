@@ -251,14 +251,25 @@ func (o *SubscriptionOrder) Update() error {
 }
 
 func GetSubscriptionOrderByTradeNo(tradeNo string) *SubscriptionOrder {
+	order, _ := FindSubscriptionOrderByTradeNo(tradeNo)
+	return order
+}
+
+// FindSubscriptionOrderByTradeNo returns the subscription order tradeNo, or nil with a nil error when
+// there is none. A database error is returned, so a payment callback can be retried instead of being
+// dropped as if the order did not exist.
+func FindSubscriptionOrderByTradeNo(tradeNo string) (*SubscriptionOrder, error) {
 	if tradeNo == "" {
-		return nil
+		return nil, nil
 	}
 	var order SubscriptionOrder
 	if err := DB.Where("trade_no = ?", tradeNo).First(&order).Error; err != nil {
-		return nil
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
 	}
-	return &order
+	return &order, nil
 }
 
 // User subscription instance
@@ -309,13 +320,16 @@ type SubscriptionSummary struct {
 }
 
 type SubscriptionResetResult struct {
-	PlanId           int    `json:"plan_id"`
-	MatchedCount     int    `json:"matched_count"`
-	ResetCount       int    `json:"reset_count"`
-	UserCount        int    `json:"user_count"`
-	AdvanceResetTime bool   `json:"advance_reset_time"`
-	PlanTitle        string `json:"-"`
-	AffectedUserIds  []int  `json:"-"`
+	PlanId           int  `json:"plan_id"`
+	MatchedCount     int  `json:"matched_count"`
+	ResetCount       int  `json:"reset_count"`
+	UserCount        int  `json:"user_count"`
+	AdvanceResetTime bool `json:"advance_reset_time"`
+	// SkippedCount counts the active subscriptions a plan-wide reset left alone
+	// because the operator may not manage their owners.
+	SkippedCount    int    `json:"skipped_count"`
+	PlanTitle       string `json:"-"`
+	AffectedUserIds []int  `json:"-"`
 }
 
 func calcPlanEndTime(start time.Time, plan *SubscriptionPlan) (int64, error) {
@@ -594,7 +608,12 @@ func CompleteSubscriptionOrder(tradeNo string, providerPayload string, expectedP
 	err := DB.Transaction(func(tx *gorm.DB) error {
 		var order SubscriptionOrder
 		if err := lockForUpdate(tx).Where(refCol+" = ?", tradeNo).First(&order).Error; err != nil {
-			return ErrSubscriptionOrderNotFound
+			// Only a missing order is "not found": callers then look for a top-up order, and a
+			// database error must reach them so the payment callback is retried, not dropped.
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrSubscriptionOrderNotFound
+			}
+			return err
 		}
 		if expectedPaymentProvider != "" && order.PaymentProvider != expectedPaymentProvider {
 			return ErrPaymentMethodMismatch
@@ -1078,15 +1097,35 @@ func adminResetUserSubscriptionsByPlanTx(tx *gorm.DB, userId int, plan *Subscrip
 	return buildSubscriptionResetResult(plan, subs, advanceResetTime), nil
 }
 
-func adminResetPlanSubscriptionsTx(tx *gorm.DB, plan *SubscriptionPlan, now int64, advanceResetTime bool) (*SubscriptionResetResult, error) {
+// SubscriptionResetOperator is the administrator a plan-wide reset acts for.
+// Root manages every account; any other administrator manages only accounts of
+// a lower role, never their own, as for other user management.
+type SubscriptionResetOperator struct {
+	UserId int
+	Role   int
+}
+
+func adminResetPlanSubscriptionsTx(tx *gorm.DB, plan *SubscriptionPlan, operator SubscriptionResetOperator, now int64, advanceResetTime bool) (*SubscriptionResetResult, error) {
 	if tx == nil || plan == nil {
 		return nil, errors.New("invalid reset args")
 	}
+	active := func(query *gorm.DB) *gorm.DB {
+		return query.Where("plan_id = ? AND status = ? AND end_time > ?", plan.Id, "active", now)
+	}
+	// The owner check is part of the locking query, so the rows it locks and
+	// resets are exactly the ones the operator may manage. A locking read does
+	// not lock the rows the users subquery reads.
+	query := active(lockForUpdate(tx))
+	if operator.Role != common.RoleRootUser {
+		manageable := tx.Unscoped().Model(&User{}).Select("id").Where("role < ? AND id <> ?", operator.Role, operator.UserId)
+		query = query.Where("user_id IN (?)", manageable)
+	}
 	var subs []UserSubscription
-	if err := lockForUpdate(tx).
-		Where("plan_id = ? AND status = ? AND end_time > ?", plan.Id, "active", now).
-		Order("user_id asc, end_time asc, id asc").
-		Find(&subs).Error; err != nil {
+	if err := query.Order("user_id asc, end_time asc, id asc").Find(&subs).Error; err != nil {
+		return nil, err
+	}
+	var matched int64
+	if err := active(tx.Model(&UserSubscription{})).Count(&matched).Error; err != nil {
 		return nil, err
 	}
 	for i := range subs {
@@ -1094,7 +1133,10 @@ func adminResetPlanSubscriptionsTx(tx *gorm.DB, plan *SubscriptionPlan, now int6
 			return nil, err
 		}
 	}
-	return buildSubscriptionResetResult(plan, subs, advanceResetTime), nil
+	result := buildSubscriptionResetResult(plan, subs, advanceResetTime)
+	result.MatchedCount = int(matched)
+	result.SkippedCount = max(int(matched)-len(subs), 0)
+	return result, nil
 }
 
 func AdminResetUserSubscriptionsByPlan(userId int, planId int, advanceResetTime bool) (*SubscriptionResetResult, error) {
@@ -1117,7 +1159,9 @@ func AdminResetUserSubscriptionsByPlan(userId int, planId int, advanceResetTime 
 	return result, nil
 }
 
-func AdminResetPlanSubscriptions(planId int, advanceResetTime bool) (*SubscriptionResetResult, error) {
+// AdminResetPlanSubscriptions resets the active subscriptions of a plan that
+// operator may manage and reports how many it skipped.
+func AdminResetPlanSubscriptions(planId int, operator SubscriptionResetOperator, advanceResetTime bool) (*SubscriptionResetResult, error) {
 	if planId <= 0 {
 		return nil, errors.New("invalid planId")
 	}
@@ -1128,7 +1172,7 @@ func AdminResetPlanSubscriptions(planId int, advanceResetTime bool) (*Subscripti
 		if err != nil {
 			return err
 		}
-		result, err = adminResetPlanSubscriptionsTx(tx, plan, now, advanceResetTime)
+		result, err = adminResetPlanSubscriptionsTx(tx, plan, operator, now, advanceResetTime)
 		return err
 	})
 	if err != nil {

@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -26,6 +27,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/stripe/stripe-go/v81"
 	"github.com/stripe/stripe-go/v81/webhook"
+	"gorm.io/gorm"
 )
 
 func TestStripeWebhookEnabledRequiresTopUpAndWebhookConfig(t *testing.T) {
@@ -535,93 +537,453 @@ func TestEpayCallbackRejectsPaidAmountThatDiffersFromOrder(t *testing.T) {
 	assert.Equal(t, common.TopUpStatusSuccess, model.GetSubscriptionOrderByTradeNo("EPAYSUBAMOUNT").Status)
 }
 
-func TestStripeWebhookCreditsOnlySessionsCreatedForTheOrder(t *testing.T) {
+// fakeStripeAPI stands in for the Stripe API: it serves Checkout Session retrievals from sessions, or
+// fails every request while down. Tests that use it never reach Stripe.
+type fakeStripeAPI struct {
+	mu       sync.Mutex
+	sessions map[string]map[string]any
+	down     bool
+	calls    int
+}
+
+func newFakeStripeAPI(t *testing.T, apiKey string) *fakeStripeAPI {
+	t.Helper()
+	api := &fakeStripeAPI{sessions: map[string]map[string]any{}}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		api.mu.Lock()
+		defer api.mu.Unlock()
+		api.calls++
+		w.Header().Set("Content-Type", "application/json")
+		id, isSessionPath := strings.CutPrefix(r.URL.Path, "/v1/checkout/sessions/")
+		object, known := api.sessions[id]
+		switch {
+		case api.down:
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = io.WriteString(w, `{"error":{"type":"api_error","message":"Stripe is unavailable"}}`)
+		case r.Method != http.MethodGet || !isSessionPath || r.Header.Get("Authorization") != "Bearer "+apiKey ||
+			r.URL.Query().Get("expand[0]") != "line_items":
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = io.WriteString(w, `{"error":{"type":"invalid_request_error","message":"unexpected request"}}`)
+		case !known:
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = io.WriteString(w, `{"error":{"type":"invalid_request_error","code":"resource_missing","message":"No such checkout.session"}}`)
+		default:
+			body, err := common.Marshal(object)
+			if err != nil {
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
+			_, _ = w.Write(body)
+		}
+	}))
+	t.Cleanup(server.Close)
+	originalBackend := stripe.GetBackend(stripe.APIBackend)
+	stripe.SetBackend(stripe.APIBackend, stripe.GetBackendWithConfig(stripe.APIBackend, &stripe.BackendConfig{
+		URL: stripe.String(server.URL), MaxNetworkRetries: stripe.Int64(0),
+	}))
+	t.Cleanup(func() { stripe.SetBackend(stripe.APIBackend, originalBackend) })
+	return api
+}
+
+func (api *fakeStripeAPI) put(session map[string]any) {
+	api.mu.Lock()
+	defer api.mu.Unlock()
+	api.sessions[session["id"].(string)] = session
+}
+
+func (api *fakeStripeAPI) setDown(down bool) {
+	api.mu.Lock()
+	defer api.mu.Unlock()
+	api.down = down
+}
+
+func (api *fakeStripeAPI) callCount() int {
+	api.mu.Lock()
+	defer api.mu.Unlock()
+	return api.calls
+}
+
+// stripeTestSession is a paid Checkout Session as the Stripe API returns it with line_items expanded:
+// quantity units of priceId at 1.00 USD each, without metadata.
+func stripeTestSession(id string, tradeNo string, mode stripe.CheckoutSessionMode, priceId string, quantity int64) map[string]any {
+	amount := 100 * quantity
+	return map[string]any{
+		"id": id, "object": "checkout.session", "client_reference_id": tradeNo, "mode": string(mode),
+		"status": "complete", "payment_status": "paid", "currency": "usd",
+		"amount_subtotal": amount, "amount_total": amount, "total_details": map[string]any{"amount_discount": 0},
+		"line_items": map[string]any{"object": "list", "has_more": false, "data": []any{map[string]any{
+			"id": "li_" + id, "object": "item", "quantity": quantity, "currency": "usd",
+			"amount_subtotal": amount, "amount_total": amount, "amount_discount": 0,
+			"price": map[string]any{"id": priceId, "object": "price"},
+		}}},
+	}
+}
+
+// postStripeEvent delivers a Checkout Session event signed with the configured webhook secret and
+// returns the response status.
+func postStripeEvent(t *testing.T, eventType stripe.EventType, object map[string]any) int {
+	t.Helper()
+	payload, err := common.Marshal(map[string]any{
+		"id": "evt_test", "object": "event", "type": string(eventType), "data": map[string]any{"object": object},
+	})
+	require.NoError(t, err)
+	signed := webhook.GenerateTestSignedPayload(&webhook.UnsignedPayload{Payload: payload, Secret: setting.StripeWebhookSecret})
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/stripe/webhook", bytes.NewReader(payload))
+	ctx.Request.Header.Set("Stripe-Signature", signed.Header)
+	StripeWebhook(ctx)
+	return recorder.Code
+}
+
+// stripeTestEventObject is the Checkout Session an event carries: no line items, and metadata only
+// when the gateway created the session.
+func stripeTestEventObject(sessionId string, tradeNo string, customer string, metadata map[string]string) map[string]any {
+	return map[string]any{
+		"id": sessionId, "object": "checkout.session", "status": "complete", "payment_status": "paid",
+		"client_reference_id": tradeNo, "customer": customer, "metadata": metadata,
+		"amount_total": 100, "currency": "usd",
+		"customer_details": map[string]any{
+			"email": "payer@example.com", "name": "Jane Payer",
+			"address": map[string]any{"line1": "1 Private Street", "postal_code": "SW1A 1AA"},
+		},
+	}
+}
+
+func setupStripeWebhookTest(t *testing.T) *gorm.DB {
+	t.Helper()
 	originalAPISecret := setting.StripeApiSecret
 	originalWebhookSecret := setting.StripeWebhookSecret
 	originalPriceID := setting.StripePriceId
+	originalPromotionCodes := setting.StripePromotionCodesEnabled
 	originalQuotaPerUnit := common.QuotaPerUnit
 	t.Cleanup(func() {
 		setting.StripeApiSecret = originalAPISecret
 		setting.StripeWebhookSecret = originalWebhookSecret
 		setting.StripePriceId = originalPriceID
+		setting.StripePromotionCodesEnabled = originalPromotionCodes
 		common.QuotaPerUnit = originalQuotaPerUnit
 	})
 	setting.StripeApiSecret = "sk_test_123"
 	setting.StripeWebhookSecret = "whsec_test"
-	setting.StripePriceId = "price_123"
+	setting.StripePriceId = "price_topup"
+	setting.StripePromotionCodesEnabled = false
 	common.QuotaPerUnit = 500000
 
 	db := setupManageUserTestDB(t)
 	require.NoError(t, db.AutoMigrate(&model.TopUp{}, &model.SubscriptionOrder{}, &model.SubscriptionPlan{}, &model.UserSubscription{}))
-	payer := model.User{Username: "stripe-payer", Status: common.UserStatusEnabled, AffCode: "stripe-payer-aff"}
+	return db
+}
+
+func TestStripeWebhookCreditsBoundSessionsAndUnboundSessionsStripeConfirms(t *testing.T) {
+	db := setupStripeWebhookTest(t)
+	api := newFakeStripeAPI(t, setting.StripeApiSecret)
+	payer := model.User{Username: "stripe-payer", Status: common.UserStatusEnabled, AffCode: "stripe-payer-aff", StripeCustomer: "cus_owner"}
 	require.NoError(t, db.Create(&payer).Error)
 	fullWallet := model.User{Username: "stripe-full", Status: common.UserStatusEnabled, AffCode: "stripe-full-aff", Quota: common.MaxWalletQuota}
 	require.NoError(t, db.Create(&fullWallet).Error)
+	plan := model.SubscriptionPlan{Title: "Stripe plan", PriceAmount: 20, Currency: "USD", DurationUnit: "month", DurationValue: 1, Enabled: true, StripePriceId: "price_plan", TotalAmount: 1000}
+	require.NoError(t, db.Create(&plan).Error)
+	model.InvalidateSubscriptionPlanCache(plan.Id)
+	now := time.Now().Unix()
 	for _, order := range []model.TopUp{
-		{UserId: payer.Id, Amount: 10, Money: 10, TradeNo: "ref_paid", PaymentProvider: model.PaymentProviderStripe, Status: common.TopUpStatusPending, CreateTime: time.Now().Unix()},
-		{UserId: fullWallet.Id, Amount: 10, Money: 10, TradeNo: "ref_full", PaymentProvider: model.PaymentProviderStripe, Status: common.TopUpStatusPending, CreateTime: time.Now().Unix()},
+		{UserId: payer.Id, Amount: 10, Money: 10, TradeNo: "ref_paid", PaymentProvider: model.PaymentProviderStripe, Status: common.TopUpStatusPending, CreateTime: now},
+		{UserId: fullWallet.Id, Amount: 10, Money: 10, TradeNo: "ref_full", PaymentProvider: model.PaymentProviderStripe, Status: common.TopUpStatusPending, CreateTime: now},
+		// Orders created before sessions carried the order binding.
+		{UserId: payer.Id, Amount: 10, Money: 10, TradeNo: "ref_old", PaymentProvider: model.PaymentProviderStripe, Status: common.TopUpStatusPending, CreateTime: now},
+		{UserId: payer.Id, Amount: 100, Money: 100, TradeNo: "ref_expensive", PaymentProvider: model.PaymentProviderStripe, Status: common.TopUpStatusPending, CreateTime: now},
 	} {
 		require.NoError(t, db.Create(&order).Error)
 	}
+	require.NoError(t, db.Create(&model.SubscriptionOrder{UserId: payer.Id, PlanId: plan.Id, Money: 20, TradeNo: "sub_ref_old", PaymentMethod: model.PaymentMethodStripe, PaymentProvider: model.PaymentProviderStripe, Status: common.TopUpStatusPending, CreateTime: now}).Error)
 
 	var logs bytes.Buffer
 	previousWriter, previousErrorWriter := gin.DefaultWriter, gin.DefaultErrorWriter
 	gin.DefaultWriter, gin.DefaultErrorWriter = &logs, &logs
 	t.Cleanup(func() { gin.DefaultWriter, gin.DefaultErrorWriter = previousWriter, previousErrorWriter })
 
-	send := func(tradeNo string, metadata map[string]string) int {
-		payload, err := common.Marshal(map[string]any{
-			"id": "evt_test", "object": "event", "type": "checkout.session.completed",
-			"data": map[string]any{"object": map[string]any{
-				"id": "cs_test_session", "object": "checkout.session", "status": "complete", "payment_status": "paid",
-				"client_reference_id": tradeNo, "customer": "cus_test", "metadata": metadata,
-				"amount_total": 100, "currency": "usd",
-				"customer_details": map[string]any{
-					"email": "payer@example.com", "name": "Jane Payer",
-					"address": map[string]any{"line1": "1 Private Street", "postal_code": "SW1A 1AA"},
-				},
-			}},
-		})
-		require.NoError(t, err)
-		signed := webhook.GenerateTestSignedPayload(&webhook.UnsignedPayload{Payload: payload, Secret: setting.StripeWebhookSecret})
+	completed := stripe.EventTypeCheckoutSessionCompleted
+	payerState := func() model.User {
+		var user model.User
+		require.NoError(t, db.First(&user, payer.Id).Error)
+		return user
+	}
+
+	// A session the gateway created carries metadata naming the order and is credited without asking Stripe.
+	bound := map[string]string{stripeOrderMetadataKey: "ref_paid"}
+	assert.Equal(t, http.StatusOK, postStripeEvent(t, completed, stripeTestEventObject("cs_bound", "ref_paid", "cus_test", bound)))
+	assert.Equal(t, common.TopUpStatusSuccess, model.GetTopUpByTradeNo("ref_paid").Status)
+	assert.Equal(t, 10*500000, payerState().Quota)
+	assert.Equal(t, "cus_test", payerState().StripeCustomer)
+	// A replayed event is acknowledged without crediting again.
+	assert.Equal(t, http.StatusOK, postStripeEvent(t, completed, stripeTestEventObject("cs_bound", "ref_paid", "cus_test", bound)))
+	assert.Equal(t, 10*500000, payerState().Quota)
+	// A paid order that cannot be settled is not acknowledged, so Stripe retries it.
+	assert.Equal(t, http.StatusInternalServerError, postStripeEvent(t, completed, stripeTestEventObject("cs_full", "ref_full", "cus_full", map[string]string{stripeOrderMetadataKey: "ref_full"})))
+	assert.Equal(t, common.TopUpStatusPending, model.GetTopUpByTradeNo("ref_full").Status)
+	assert.Zero(t, api.callCount(), "bound sessions are settled from the signed event alone")
+
+	// An unbound session is credited only after Stripe confirms it. While Stripe cannot be asked, the
+	// event is not acknowledged, so Stripe delivers it again instead of the payment being dropped.
+	api.put(stripeTestSession("cs_old", "ref_old", stripe.CheckoutSessionModePayment, "price_topup", 10))
+	api.setDown(true)
+	assert.Equal(t, http.StatusInternalServerError, postStripeEvent(t, completed, stripeTestEventObject("cs_old", "ref_old", "cus_payer", nil)))
+	assert.Equal(t, common.TopUpStatusPending, model.GetTopUpByTradeNo("ref_old").Status)
+	assert.Equal(t, 10*500000, payerState().Quota)
+	api.setDown(false)
+
+	// Sessions that do not buy exactly what the gateway sells for the order, such as a cheaper Payment
+	// Link naming an expensive order, are acknowledged and leave the order pending.
+	withDiscount := stripeTestSession("cs_discount", "ref_expensive", stripe.CheckoutSessionModePayment, "price_topup", 100)
+	withDiscount["total_details"] = map[string]any{"amount_discount": 5000}
+	withDiscount["amount_total"] = 5000
+	twoItems := stripeTestSession("cs_two_items", "ref_expensive", stripe.CheckoutSessionModePayment, "price_topup", 100)
+	lineItems := twoItems["line_items"].(map[string]any)
+	lineItems["data"] = append(lineItems["data"].([]any), lineItems["data"].([]any)[0])
+	unpaid := stripeTestSession("cs_unpaid", "ref_expensive", stripe.CheckoutSessionModePayment, "price_topup", 100)
+	unpaid["payment_status"] = "unpaid"
+	for _, tc := range []struct {
+		name     string
+		event    stripe.EventType
+		session  map[string]any
+		metadata map[string]string
+	}{
+		{"cheaper quantity", completed, stripeTestSession("cs_cheap", "ref_expensive", stripe.CheckoutSessionModePayment, "price_topup", 10), nil},
+		{"metadata naming another order", completed, stripeTestSession("cs_named", "ref_expensive", stripe.CheckoutSessionModePayment, "price_topup", 10), map[string]string{stripeOrderMetadataKey: "ref_other"}},
+		{"another price", completed, stripeTestSession("cs_other_price", "ref_expensive", stripe.CheckoutSessionModePayment, "price_other", 100), nil},
+		{"subscription mode", completed, stripeTestSession("cs_mode", "ref_expensive", stripe.CheckoutSessionModeSubscription, "price_topup", 100), nil},
+		{"promotion code while codes are disabled", completed, withDiscount, nil},
+		{"two line items", completed, twoItems, nil},
+		{"Stripe reports the session unpaid", stripe.EventTypeCheckoutSessionAsyncPaymentSucceeded, unpaid, nil},
+	} {
+		api.put(tc.session)
+		calls := api.callCount()
+		assert.Equal(t, http.StatusOK, postStripeEvent(t, tc.event, stripeTestEventObject(tc.session["id"].(string), "ref_expensive", "cus_payer", tc.metadata)), tc.name)
+		assert.Equal(t, calls+1, api.callCount(), tc.name)
+		assert.Equal(t, common.TopUpStatusPending, model.GetTopUpByTradeNo("ref_expensive").Status, tc.name)
+	}
+	assert.Equal(t, 10*500000, payerState().Quota)
+
+	// An order created before the binding existed is credited once Stripe confirms the session sold the
+	// configured price at the order's quantity. The payer's Stripe customer is not linked to the owner.
+	assert.Equal(t, http.StatusOK, postStripeEvent(t, completed, stripeTestEventObject("cs_old", "ref_old", "cus_payer", nil)))
+	assert.Equal(t, common.TopUpStatusSuccess, model.GetTopUpByTradeNo("ref_old").Status)
+	assert.Equal(t, 20*500000, payerState().Quota)
+	assert.Equal(t, "cus_test", payerState().StripeCustomer)
+	// A duplicate delivery credits nothing more and does not ask Stripe again.
+	calls := api.callCount()
+	assert.Equal(t, http.StatusOK, postStripeEvent(t, completed, stripeTestEventObject("cs_old", "ref_old", "cus_payer", nil)))
+	assert.Equal(t, http.StatusOK, postStripeEvent(t, stripe.EventTypeCheckoutSessionAsyncPaymentSucceeded, stripeTestEventObject("cs_old", "ref_old", "cus_payer", nil)))
+	assert.Equal(t, 20*500000, payerState().Quota)
+	assert.Equal(t, calls, api.callCount())
+
+	// A delayed payment for an old subscription order is credited when it succeeds.
+	api.put(stripeTestSession("cs_sub_old", "sub_ref_old", stripe.CheckoutSessionModeSubscription, "price_plan", 1))
+	for range 2 {
+		assert.Equal(t, http.StatusOK, postStripeEvent(t, stripe.EventTypeCheckoutSessionAsyncPaymentSucceeded, stripeTestEventObject("cs_sub_old", "sub_ref_old", "cus_payer", nil)))
+	}
+	assert.Equal(t, common.TopUpStatusSuccess, model.GetSubscriptionOrderByTradeNo("sub_ref_old").Status)
+	var subscriptions int64
+	require.NoError(t, db.Model(&model.UserSubscription{}).Where("user_id = ? AND plan_id = ?", payer.Id, plan.Id).Count(&subscriptions).Error)
+	assert.Equal(t, int64(1), subscriptions)
+
+	// Webhook logs keep the event identifiers but never the customer details from the payload.
+	logged := logs.String()
+	assert.Contains(t, logged, "event_id=evt_test ")
+	assert.Contains(t, logged, "session_id=cs_bound")
+	assert.Contains(t, logged, "failed_check=quantity")
+	for _, personal := range []string{"payer@example.com", "Jane Payer", "1 Private Street", "SW1A 1AA"} {
+		assert.NotContains(t, logged, personal)
+	}
+}
+
+func TestStripeWebhookRejectsInvalidSignatures(t *testing.T) {
+	db := setupStripeWebhookTest(t)
+	api := newFakeStripeAPI(t, setting.StripeApiSecret)
+	payer := model.User{Username: "stripe-forged", Status: common.UserStatusEnabled, AffCode: "stripe-forged-aff"}
+	require.NoError(t, db.Create(&payer).Error)
+	require.NoError(t, db.Create(&model.TopUp{UserId: payer.Id, Amount: 10, Money: 10, TradeNo: "ref_forged", PaymentProvider: model.PaymentProviderStripe, Status: common.TopUpStatusPending, CreateTime: time.Now().Unix()}).Error)
+	api.put(stripeTestSession("cs_forged", "ref_forged", stripe.CheckoutSessionModePayment, "price_topup", 10))
+
+	payload, err := common.Marshal(map[string]any{
+		"id": "evt_forged", "object": "event", "type": "checkout.session.completed",
+		"data": map[string]any{"object": stripeTestEventObject("cs_forged", "ref_forged", "cus_forged", map[string]string{stripeOrderMetadataKey: "ref_forged"})},
+	})
+	require.NoError(t, err)
+	for name, header := range map[string]string{
+		"missing":                      "",
+		"signed with another secret":   webhook.GenerateTestSignedPayload(&webhook.UnsignedPayload{Payload: payload, Secret: "whsec_other"}).Header,
+		"signature of another payload": webhook.GenerateTestSignedPayload(&webhook.UnsignedPayload{Payload: []byte(`{}`), Secret: setting.StripeWebhookSecret}).Header,
+	} {
 		recorder := httptest.NewRecorder()
 		ctx, _ := gin.CreateTestContext(recorder)
-		ctx.Request = httptest.NewRequest(http.MethodPost, "/api/stripe/webhook", strings.NewReader(string(payload)))
-		ctx.Request.Header.Set("Stripe-Signature", signed.Header)
+		ctx.Request = httptest.NewRequest(http.MethodPost, "/api/stripe/webhook", bytes.NewReader(payload))
+		ctx.Request.Header.Set("Stripe-Signature", header)
 		StripeWebhook(ctx)
-		return recorder.Code
+		assert.Equal(t, http.StatusBadRequest, recorder.Code, name)
 	}
-	payerQuota := func() int {
+	assert.Equal(t, common.TopUpStatusPending, model.GetTopUpByTradeNo("ref_forged").Status)
+	assert.Zero(t, api.callCount())
+}
+
+// Expiry and delayed-payment failure only change bookkeeping, so they are accepted only from the
+// session the gateway created for the order: another session naming the order must not end it while
+// the order's own delayed payment may still succeed.
+// A database error while the order is read must not be taken for a missing order: the webhook answers
+// 500 so Stripe retries the paid event, and the retry credits the order once the database is back.
+func TestStripeWebhookRetriesWhenTheOrderCannotBeRead(t *testing.T) {
+	db := setupStripeWebhookTest(t)
+	api := newFakeStripeAPI(t, setting.StripeApiSecret)
+	payer := model.User{Username: "stripe-db-payer", Status: common.UserStatusEnabled, AffCode: "stripe-db-payer"}
+	require.NoError(t, db.Create(&payer).Error)
+	now := time.Now().Unix()
+	for _, tradeNo := range []string{"ref_db_bound", "ref_db_old"} {
+		require.NoError(t, db.Create(&model.TopUp{UserId: payer.Id, Amount: 10, Money: 10, TradeNo: tradeNo, PaymentProvider: model.PaymentProviderStripe, Status: common.TopUpStatusPending, CreateTime: now}).Error)
+	}
+	api.put(stripeTestSession("cs_db_old", "ref_db_old", stripe.CheckoutSessionModePayment, "price_topup", 10))
+	bound := stripeTestEventObject("cs_db_bound", "ref_db_bound", "cus_db", map[string]string{stripeOrderMetadataKey: "ref_db_bound"})
+	unbound := stripeTestEventObject("cs_db_old", "ref_db_old", "cus_db", nil)
+	completed := stripe.EventTypeCheckoutSessionCompleted
+	quota := func() int {
 		var user model.User
 		require.NoError(t, db.First(&user, payer.Id).Error)
 		return user.Quota
 	}
 
-	// A Payment Link can carry a customer-chosen client_reference_id but not session metadata.
-	assert.Equal(t, http.StatusOK, send("ref_paid", nil))
-	assert.Equal(t, http.StatusOK, send("ref_paid", map[string]string{"trade_no": "ref_other"}))
-	assert.Equal(t, common.TopUpStatusPending, model.GetTopUpByTradeNo("ref_paid").Status)
-	assert.Zero(t, payerQuota())
+	// The order tables cannot be read: both the gateway's own session and an unbound one are retried.
+	require.NoError(t, db.Exec("ALTER TABLE top_ups RENAME TO top_ups_unavailable").Error)
+	require.NoError(t, db.Exec("ALTER TABLE subscription_orders RENAME TO subscription_orders_unavailable").Error)
+	assert.Equal(t, http.StatusInternalServerError, postStripeEvent(t, completed, bound))
+	assert.Equal(t, http.StatusInternalServerError, postStripeEvent(t, completed, unbound))
+	assert.Zero(t, api.callCount(), "no order was read, so Stripe was not asked")
+	require.NoError(t, db.Exec("ALTER TABLE top_ups_unavailable RENAME TO top_ups").Error)
+	require.NoError(t, db.Exec("ALTER TABLE subscription_orders_unavailable RENAME TO subscription_orders").Error)
+	assert.Zero(t, quota())
 
-	assert.Equal(t, http.StatusOK, send("ref_paid", map[string]string{"trade_no": "ref_paid"}))
-	assert.Equal(t, common.TopUpStatusSuccess, model.GetTopUpByTradeNo("ref_paid").Status)
-	assert.Equal(t, 10*500000, payerQuota())
-
-	// A replayed event is acknowledged without crediting again.
-	assert.Equal(t, http.StatusOK, send("ref_paid", map[string]string{"trade_no": "ref_paid"}))
-	assert.Equal(t, 10*500000, payerQuota())
-
-	// A paid order that cannot be settled is not acknowledged, so Stripe retries it.
-	assert.Equal(t, http.StatusInternalServerError, send("ref_full", map[string]string{"trade_no": "ref_full"}))
-	assert.Equal(t, common.TopUpStatusPending, model.GetTopUpByTradeNo("ref_full").Status)
-
-	// Webhook logs keep the event identifiers but never the customer details from the payload.
-	logged := logs.String()
-	assert.True(t, strings.Contains(logged, "event_id=evt_test "), "webhook log lacks the event id")
-	assert.True(t, strings.Contains(logged, "session_id=cs_test_session"), "webhook log lacks the session id")
-	for _, personal := range []string{"payer@example.com", "Jane Payer", "1 Private Street", "SW1A 1AA"} {
-		assert.False(t, strings.Contains(logged, personal), "webhook log contains %q", personal)
+	// Stripe's retries credit each order once.
+	for range 2 {
+		assert.Equal(t, http.StatusOK, postStripeEvent(t, completed, bound))
+		assert.Equal(t, http.StatusOK, postStripeEvent(t, completed, unbound))
 	}
+	assert.Equal(t, common.TopUpStatusSuccess, model.GetTopUpByTradeNo("ref_db_bound").Status)
+	assert.Equal(t, common.TopUpStatusSuccess, model.GetTopUpByTradeNo("ref_db_old").Status)
+	assert.Equal(t, 2*10*500000, quota())
+}
+
+func TestStripeExpiryAndFailureEventsOnlyEndOrdersFromTheirOwnSession(t *testing.T) {
+	db := setupStripeWebhookTest(t)
+	api := newFakeStripeAPI(t, setting.StripeApiSecret)
+	payer := model.User{Username: "stripe-waiting", Status: common.UserStatusEnabled, AffCode: "stripe-waiting-aff"}
+	require.NoError(t, db.Create(&payer).Error)
+	plan := model.SubscriptionPlan{Title: "Stripe plan", PriceAmount: 20, Currency: "USD", DurationUnit: "month", DurationValue: 1, Enabled: true, StripePriceId: "price_plan"}
+	require.NoError(t, db.Create(&plan).Error)
+	model.InvalidateSubscriptionPlanCache(plan.Id)
+	require.NoError(t, db.Create(&model.TopUp{UserId: payer.Id, Amount: 10, Money: 10, TradeNo: "ref_wait", PaymentProvider: model.PaymentProviderStripe, Status: common.TopUpStatusPending, CreateTime: time.Now().Unix()}).Error)
+	require.NoError(t, db.Create(&model.SubscriptionOrder{UserId: payer.Id, PlanId: plan.Id, Money: 20, TradeNo: "sub_ref_wait", PaymentMethod: model.PaymentMethodStripe, PaymentProvider: model.PaymentProviderStripe, Status: common.TopUpStatusPending, CreateTime: time.Now().Unix()}).Error)
+
+	event := func(tradeNo string, status string, metadata map[string]string) map[string]any {
+		object := stripeTestEventObject("cs_"+tradeNo, tradeNo, "cus_other", metadata)
+		object["status"], object["payment_status"] = status, "unpaid"
+		return object
+	}
+	for _, tradeNo := range []string{"ref_wait", "sub_ref_wait"} {
+		assert.Equal(t, http.StatusOK, postStripeEvent(t, stripe.EventTypeCheckoutSessionExpired, event(tradeNo, "expired", nil)))
+		assert.Equal(t, http.StatusOK, postStripeEvent(t, stripe.EventTypeCheckoutSessionAsyncPaymentFailed, event(tradeNo, "complete", map[string]string{stripeOrderMetadataKey: "ref_other"})))
+	}
+	assert.Equal(t, common.TopUpStatusPending, model.GetTopUpByTradeNo("ref_wait").Status)
+	assert.Equal(t, common.TopUpStatusPending, model.GetSubscriptionOrderByTradeNo("sub_ref_wait").Status)
+
+	assert.Equal(t, http.StatusOK, postStripeEvent(t, stripe.EventTypeCheckoutSessionAsyncPaymentFailed, event("ref_wait", "complete", map[string]string{stripeOrderMetadataKey: "ref_wait"})))
+	assert.Equal(t, common.TopUpStatusFailed, model.GetTopUpByTradeNo("ref_wait").Status)
+	assert.Equal(t, http.StatusOK, postStripeEvent(t, stripe.EventTypeCheckoutSessionExpired, event("sub_ref_wait", "expired", map[string]string{stripeOrderMetadataKey: "sub_ref_wait"})))
+	assert.Equal(t, common.TopUpStatusExpired, model.GetSubscriptionOrderByTradeNo("sub_ref_wait").Status)
+	assert.Zero(t, api.callCount())
+}
+
+// An administrator recovers a payment whose webhook was acknowledged without crediting the order by
+// naming the Checkout Session from the Stripe Dashboard. The session is read back from Stripe and
+// verified like an unbound webhook session before the order is settled.
+func TestAdminVerifyStripePaymentSettlesOnlySessionsStripeConfirms(t *testing.T) {
+	db := setupStripeWebhookTest(t)
+	api := newFakeStripeAPI(t, setting.StripeApiSecret)
+	admin := model.User{Username: "verify-admin", AffCode: "verify-admin", Role: common.RoleAdminUser, Status: common.UserStatusEnabled}
+	member := model.User{Username: "verify-member", AffCode: "verify-member", Role: common.RoleCommonUser, Status: common.UserStatusEnabled, StripeCustomer: "cus_member"}
+	for _, user := range []*model.User{&admin, &member} {
+		require.NoError(t, db.Create(user).Error)
+	}
+	plan := model.SubscriptionPlan{Title: "Stripe plan", PriceAmount: 20, Currency: "USD", DurationUnit: "month", DurationValue: 1, Enabled: true, StripePriceId: "price_plan_new", TotalAmount: 1000}
+	require.NoError(t, db.Create(&plan).Error)
+	model.InvalidateSubscriptionPlanCache(plan.Id)
+	now := time.Now().Unix()
+	require.NoError(t, db.Create(&model.TopUp{UserId: member.Id, Amount: 10, Money: 10, TradeNo: "ref_dropped", PaymentProvider: model.PaymentProviderStripe, Status: common.TopUpStatusPending, CreateTime: now}).Error)
+	require.NoError(t, db.Create(&model.TopUp{UserId: admin.Id, Amount: 10, Money: 10, TradeNo: "ref_admin_own", PaymentProvider: model.PaymentProviderStripe, Status: common.TopUpStatusPending, CreateTime: now}).Error)
+	require.NoError(t, db.Create(&model.SubscriptionOrder{UserId: member.Id, PlanId: plan.Id, Money: 20, TradeNo: "sub_ref_dropped", PaymentMethod: model.PaymentMethodStripe, PaymentProvider: model.PaymentProviderStripe, Status: common.TopUpStatusPending, CreateTime: now}).Error)
+	api.put(stripeTestSession("cs_dropped", "ref_dropped", stripe.CheckoutSessionModePayment, "price_topup", 10))
+	api.put(stripeTestSession("cs_admin_own", "ref_admin_own", stripe.CheckoutSessionModePayment, "price_topup", 10))
+	api.put(stripeTestSession("cs_other_order", "ref_other", stripe.CheckoutSessionModePayment, "price_topup", 10))
+	// The gateway created this session before the plan's price changed; its binding still proves it.
+	boundSubscription := stripeTestSession("cs_sub", "sub_ref_dropped", stripe.CheckoutSessionModeSubscription, "price_plan_old", 1)
+	boundSubscription["metadata"] = map[string]string{stripeOrderMetadataKey: "sub_ref_dropped"}
+	api.put(boundSubscription)
+
+	verify := func(tradeNo string, sessionId string) (bool, string) {
+		recorder := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(recorder)
+		ctx.Set("id", admin.Id)
+		ctx.Set("role", common.RoleAdminUser)
+		body, err := common.Marshal(AdminVerifyStripePaymentRequest{TradeNo: tradeNo, SessionId: sessionId})
+		require.NoError(t, err)
+		ctx.Request = httptest.NewRequest(http.MethodPost, "/api/user/topup/stripe/verify", bytes.NewReader(body))
+		ctx.Request.Header.Set("Content-Type", "application/json")
+		AdminVerifyStripePayment(ctx)
+		var result struct {
+			Success bool   `json:"success"`
+			Message string `json:"message"`
+		}
+		require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &result), recorder.Body.String())
+		return result.Success, result.Message
+	}
+	memberState := func() model.User {
+		var user model.User
+		require.NoError(t, db.First(&user, member.Id).Error)
+		return user
+	}
+	rejected := func(tradeNo string, sessionId string, wantMessage string) {
+		t.Helper()
+		success, message := verify(tradeNo, sessionId)
+		assert.False(t, success, sessionId)
+		assert.Equal(t, wantMessage, message, sessionId)
+	}
+
+	rejected("ref_dropped", "pi_not_a_session", "Invalid parameters")
+	rejected("ref_missing", "cs_dropped", "Order does not exist")
+	rejected("ref_admin_own", "cs_admin_own", "No permission to update users of same or higher permission level")
+	assert.Zero(t, api.callCount(), "rejected requests do not reach Stripe")
+
+	api.setDown(true)
+	rejected("ref_dropped", "cs_dropped", "Failed to verify the payment with Stripe")
+	api.setDown(false)
+	rejected("ref_dropped", "cs_unknown", "Failed to verify the payment with Stripe")
+	rejected("ref_dropped", "cs_other_order", "The Checkout Session does not pay for this order (client_reference_id)")
+	assert.Equal(t, common.TopUpStatusPending, model.GetTopUpByTradeNo("ref_dropped").Status)
+	assert.Zero(t, memberState().Quota)
+
+	success, message := verify("ref_dropped", "cs_dropped")
+	require.True(t, success, message)
+	assert.Equal(t, common.TopUpStatusSuccess, model.GetTopUpByTradeNo("ref_dropped").Status)
+	assert.Equal(t, 10*500000, memberState().Quota)
+	assert.Equal(t, "cus_member", memberState().StripeCustomer)
+	// Verifying the same payment again credits nothing more.
+	rejected("ref_dropped", "cs_dropped", "Order is not a pending Stripe order")
+	assert.Equal(t, 10*500000, memberState().Quota)
+
+	success, message = verify("sub_ref_dropped", "cs_sub")
+	require.True(t, success, message)
+	assert.Equal(t, common.TopUpStatusSuccess, model.GetSubscriptionOrderByTradeNo("sub_ref_dropped").Status)
+	var subscriptions int64
+	require.NoError(t, db.Model(&model.UserSubscription{}).Where("user_id = ?", member.Id).Count(&subscriptions).Error)
+	assert.Equal(t, int64(1), subscriptions)
+	rejected("sub_ref_dropped", "cs_sub", "Order is not a pending Stripe order")
 }
 
 // The webhook credits only sessions whose metadata names the order, so every
@@ -684,7 +1046,7 @@ func (r *creemCheckoutRecorder) RoundTrip(req *http.Request) (*http.Response, er
 	}, nil
 }
 
-func TestCreemWebhookCreditsOnlyCheckoutsCreatedForTheOrder(t *testing.T) {
+func TestCreemWebhookCreditsOnlyCheckoutsThatBuyTheOrder(t *testing.T) {
 	originalAPIKey := setting.CreemApiKey
 	originalProducts := setting.CreemProducts
 	originalWebhookSecret := setting.CreemWebhookSecret
@@ -698,7 +1060,7 @@ func TestCreemWebhookCreditsOnlyCheckoutsCreatedForTheOrder(t *testing.T) {
 		http.DefaultTransport = originalTransport
 	})
 	setting.CreemApiKey = "creem_api_key"
-	setting.CreemProducts = `[{"productId":"prod_large","quota":1000},{"productId":"prod_small","quota":1}]`
+	setting.CreemProducts = `[{"productId":"prod_large","price":100,"quota":1000},{"productId":"prod_small","price":0.1,"quota":1}]`
 	setting.CreemWebhookSecret = "creem_secret"
 	setting.CreemTestMode = false
 
@@ -706,7 +1068,20 @@ func TestCreemWebhookCreditsOnlyCheckoutsCreatedForTheOrder(t *testing.T) {
 	require.NoError(t, db.AutoMigrate(&model.TopUp{}, &model.SubscriptionOrder{}, &model.SubscriptionPlan{}, &model.UserSubscription{}))
 	payer := model.User{Username: "creem-payer", Status: common.UserStatusEnabled, AffCode: "creem-payer-aff"}
 	require.NoError(t, db.Create(&payer).Error)
-	require.NoError(t, db.Create(&model.TopUp{UserId: payer.Id, Amount: 1000, Money: 100, TradeNo: "ref_creem", PaymentMethod: model.PaymentMethodCreem, PaymentProvider: model.PaymentProviderCreem, Status: common.TopUpStatusPending, CreateTime: time.Now().Unix()}).Error)
+	plan := model.SubscriptionPlan{Title: "Creem plan", PriceAmount: 20, Currency: "USD", DurationUnit: "month", DurationValue: 1, Enabled: true, CreemProductId: "prod_plan", TotalAmount: 1000}
+	require.NoError(t, db.Create(&plan).Error)
+	model.InvalidateSubscriptionPlanCache(plan.Id)
+	now := time.Now().Unix()
+	for _, tradeNo := range []string{"ref_creem", "ref_old", "ref_rotated", "ref_repriced"} {
+		money := 100.0
+		if tradeNo == "ref_repriced" {
+			money = 80 // The product's configured price has changed since the order was created.
+		}
+		require.NoError(t, db.Create(&model.TopUp{UserId: payer.Id, Amount: 1000, Money: money, TradeNo: tradeNo, PaymentMethod: model.PaymentMethodCreem, PaymentProvider: model.PaymentProviderCreem, Status: common.TopUpStatusPending, CreateTime: now}).Error)
+	}
+	for _, tradeNo := range []string{"sub_ref_creem", "sub_ref_other_product"} {
+		require.NoError(t, db.Create(&model.SubscriptionOrder{UserId: payer.Id, PlanId: plan.Id, Money: 20, TradeNo: tradeNo, PaymentMethod: model.PaymentMethodCreem, PaymentProvider: model.PaymentProviderCreem, Status: common.TopUpStatusPending, CreateTime: now}).Error)
+	}
 
 	// The checkout the gateway creates for the order carries the binding the webhook expects.
 	recorder := &creemCheckoutRecorder{}
@@ -716,47 +1091,95 @@ func TestCreemWebhookCreditsOnlyCheckoutsCreatedForTheOrder(t *testing.T) {
 	assert.Equal(t, "ref_creem", recorder.request.RequestId)
 	createdBinding := recorder.request.Metadata[creemOrderMetadataKey]
 	require.NotEmpty(t, createdBinding)
+	// A checkout created for ref_rotated before the Creem API key was changed.
+	setting.CreemApiKey = "previous_creem_api_key"
+	rotatedBinding := creemOrderBinding("ref_rotated", "prod_large")
+	setting.CreemApiKey = "creem_api_key"
 
-	send := func(productId string, metadata map[string]string) int {
+	post := func(payload []byte, signature string) int {
+		response := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(response)
+		ctx.Request = httptest.NewRequest(http.MethodPost, "/api/creem/webhook", bytes.NewReader(payload))
+		if signature != "" {
+			ctx.Request.Header.Set(CreemSignatureHeader, signature)
+		}
+		CreemWebhook(ctx)
+		return response.Code
+	}
+	checkout := func(tradeNo string, productId string, orderType string, metadata map[string]string) []byte {
 		payload, err := common.Marshal(map[string]any{
 			"id": "evt_creem", "eventType": "checkout.completed",
 			"object": map[string]any{
-				"id": "ch_test", "object": "checkout", "request_id": "ref_creem", "status": "completed",
-				"order":    map[string]any{"id": "ord_test", "status": "paid", "type": "onetime", "amount_paid": 100, "currency": "USD"},
+				"id": "ch_test", "object": "checkout", "request_id": tradeNo, "status": "completed",
+				"order":    map[string]any{"id": "ord_test", "status": "paid", "type": orderType, "amount_paid": 100, "currency": "USD"},
 				"product":  map[string]any{"id": productId},
 				"customer": map[string]any{"email": "payer@example.com", "name": "Payer"},
 				"metadata": metadata,
 			},
 		})
 		require.NoError(t, err)
-		response := httptest.NewRecorder()
-		ctx, _ := gin.CreateTestContext(response)
-		ctx.Request = httptest.NewRequest(http.MethodPost, "/api/creem/webhook", strings.NewReader(string(payload)))
-		ctx.Request.Header.Set(CreemSignatureHeader, generateCreemSignature(string(payload), setting.CreemWebhookSecret))
-		CreemWebhook(ctx)
-		return response.Code
+		return payload
 	}
-	payerQuota := func() int {
+	send := func(tradeNo string, productId string, metadata map[string]string) int {
+		payload := checkout(tradeNo, productId, "onetime", metadata)
+		return post(payload, generateCreemSignature(string(payload), setting.CreemWebhookSecret))
+	}
+	payerState := func() model.User {
 		var user model.User
 		require.NoError(t, db.First(&user, payer.Id).Error)
-		return user.Quota
+		return user
 	}
+	topUpStatus := func(tradeNo string) string { return model.GetTopUpByTradeNo(tradeNo).Status }
 
-	// A payment link can carry a customer-chosen request_id and metadata but not a server-keyed binding.
-	assert.Equal(t, http.StatusOK, send("prod_large", nil))
-	assert.Equal(t, http.StatusOK, send("prod_large", map[string]string{"reference_id": "ref_creem", creemOrderMetadataKey: "forged"}))
-	// A binding copied from the order's checkout does not let a cheaper product settle it.
-	assert.Equal(t, http.StatusOK, send("prod_small", map[string]string{creemOrderMetadataKey: createdBinding}))
-	assert.Equal(t, common.TopUpStatusPending, model.GetTopUpByTradeNo("ref_creem").Status)
-	assert.Zero(t, payerQuota())
+	// Webhooks without Creem's signature are rejected before the order is looked at.
+	forged := checkout("ref_old", "prod_large", "onetime", nil)
+	assert.Equal(t, http.StatusUnauthorized, post(forged, ""))
+	assert.Equal(t, http.StatusUnauthorized, post(forged, generateCreemSignature(string(forged), "other_secret")))
+	assert.Equal(t, common.TopUpStatusPending, topUpStatus("ref_old"))
 
-	assert.Equal(t, http.StatusOK, send("prod_large", recorder.request.Metadata))
-	assert.Equal(t, common.TopUpStatusSuccess, model.GetTopUpByTradeNo("ref_creem").Status)
-	assert.Equal(t, 1000, payerQuota())
+	// A payment link can carry a customer-chosen request_id and metadata, but a cheaper product cannot
+	// settle the order, with or without a binding copied from the order's own checkout.
+	assert.Equal(t, http.StatusOK, send("ref_creem", "prod_small", nil))
+	assert.Equal(t, http.StatusOK, send("ref_creem", "prod_small", map[string]string{"reference_id": "ref_creem", creemOrderMetadataKey: "forged"}))
+	assert.Equal(t, http.StatusOK, send("ref_creem", "prod_small", map[string]string{creemOrderMetadataKey: createdBinding}))
+	assert.Equal(t, http.StatusOK, send("ref_creem", "prod_unknown", nil))
+	assert.Equal(t, common.TopUpStatusPending, topUpStatus("ref_creem"))
+	// When the product settings no longer match the order, it stays pending for an administrator.
+	assert.Equal(t, http.StatusOK, send("ref_repriced", "prod_large", nil))
+	assert.Equal(t, common.TopUpStatusPending, topUpStatus("ref_repriced"))
+	assert.Zero(t, payerState().Quota)
 
-	// A replayed event is acknowledged without crediting again.
-	assert.Equal(t, http.StatusOK, send("prod_large", recorder.request.Metadata))
-	assert.Equal(t, 1000, payerQuota())
+	// Orders created before checkouts carried the binding, and checkouts bound with a previous API key,
+	// are credited when the paid product is the one the order sells. The payer's email is not copied
+	// to the order owner for a checkout without a valid binding.
+	assert.Equal(t, http.StatusOK, send("ref_old", "prod_large", nil))
+	assert.Equal(t, http.StatusOK, send("ref_rotated", "prod_large", map[string]string{creemOrderMetadataKey: rotatedBinding}))
+	assert.Equal(t, http.StatusOK, send("ref_rotated", "prod_large", map[string]string{creemOrderMetadataKey: rotatedBinding}))
+	assert.Equal(t, common.TopUpStatusSuccess, topUpStatus("ref_old"))
+	assert.Equal(t, common.TopUpStatusSuccess, topUpStatus("ref_rotated"))
+	assert.Equal(t, 2000, payerState().Quota)
+	assert.Empty(t, payerState().Email)
+
+	// The order's own checkout is credited once; a replayed event credits nothing more.
+	assert.Equal(t, http.StatusOK, send("ref_creem", "prod_large", recorder.request.Metadata))
+	assert.Equal(t, common.TopUpStatusSuccess, topUpStatus("ref_creem"))
+	assert.Equal(t, 3000, payerState().Quota)
+	assert.Equal(t, http.StatusOK, send("ref_creem", "prod_large", recorder.request.Metadata))
+	assert.Equal(t, 3000, payerState().Quota)
+
+	// A subscription order is credited by a checkout of its plan's product only.
+	subscription := func(tradeNo string, productId string) int {
+		payload := checkout(tradeNo, productId, "recurring", nil)
+		return post(payload, generateCreemSignature(string(payload), setting.CreemWebhookSecret))
+	}
+	assert.Equal(t, http.StatusOK, subscription("sub_ref_other_product", "prod_small"))
+	assert.Equal(t, common.TopUpStatusPending, model.GetSubscriptionOrderByTradeNo("sub_ref_other_product").Status)
+	assert.Equal(t, http.StatusOK, subscription("sub_ref_creem", "prod_plan"))
+	assert.Equal(t, http.StatusOK, subscription("sub_ref_creem", "prod_plan"))
+	assert.Equal(t, common.TopUpStatusSuccess, model.GetSubscriptionOrderByTradeNo("sub_ref_creem").Status)
+	var subscriptions int64
+	require.NoError(t, db.Model(&model.UserSubscription{}).Where("user_id = ?", payer.Id).Count(&subscriptions).Error)
+	assert.Equal(t, int64(1), subscriptions)
 }
 
 func TestWaffoWebhooksDoNotLogPayloads(t *testing.T) {

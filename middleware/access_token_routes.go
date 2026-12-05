@@ -98,6 +98,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/user/":                              accessTokenScopeRule("user:read"),
 	"GET /api/user/topup":                         accessTokenScopeRule("billing:read"),
 	"POST /api/user/topup/complete":               accessTokenScopeRule("billing:write"),
+	"POST /api/user/topup/stripe/verify":          accessTokenScopeRule("billing:write"),
 	"GET /api/user/search":                        accessTokenScopeRule("user:read"),
 	"DELETE /api/user/:id/bindings/:binding_type": accessTokenScopeRule("user:write"),
 	"GET /api/user/:id":                           accessTokenScopeRule("user:read"),
@@ -128,6 +129,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"POST /api/subscription/admin/users/:id/subscriptions/reset":     accessTokenScopeRule("billing:write"),
 	"POST /api/subscription/admin/user_subscriptions/:id/invalidate": accessTokenScopeRule("billing:write"),
 	"DELETE /api/subscription/admin/user_subscriptions/:id":          accessTokenScopeRule("billing:write"),
+	"POST /api/subscription/admin/orders/complete":                   accessTokenScopeRule("billing:write"),
 
 	// router/api-router.go: /api/option
 	"GET /api/option/":                                           accessTokenScopeRule("option:read"),

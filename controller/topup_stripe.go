@@ -256,6 +256,12 @@ func sessionAsyncPaymentFailed(ctx context.Context, event stripe.Event, callerIp
 		logger.LogWarn(ctx, common.LogText("Stripe async payment failed event missing order number client_ip=%s", callerIp))
 		return
 	}
+	// Only the session the gateway created for the order may fail it. Another session naming the order
+	// must not end it while the order's own payment may still arrive; an unpaid order stays pending.
+	if !stripeEventBindsOrder(event, referenceId) {
+		logger.LogWarn(ctx, common.LogText("Stripe async payment failed event ignored: session was not created for this order trade_no=%s client_ip=%s", referenceId, callerIp))
+		return
+	}
 
 	LockOrder(referenceId)
 	defer UnlockOrder(referenceId)
@@ -289,6 +295,120 @@ func sessionAsyncPaymentFailed(ctx context.Context, event stripe.Event, callerIp
 // Buttons, but only the server API can set session metadata.
 const stripeOrderMetadataKey = "trade_no"
 
+// stripeEventBindsOrder reports whether the event's Checkout Session carries the server-set
+// metadata naming tradeNo, which only the session the gateway created for that order has.
+func stripeEventBindsOrder(event stripe.Event, tradeNo string) bool {
+	if event.Data == nil || tradeNo == "" {
+		return false
+	}
+	// Read metadata directly: GetObjectValue panics when an intermediate key is null.
+	metadata, _ := event.Data.Object["metadata"].(map[string]any)
+	boundTradeNo, _ := metadata[stripeOrderMetadataKey].(string)
+	return boundTradeNo == tradeNo
+}
+
+// stripeOrderPurchase is what a Checkout Session must sell to pay for a local order: the line item
+// the gateway itself puts on the session it creates for that order.
+type stripeOrderPurchase struct {
+	mode          stripe.CheckoutSessionMode
+	priceId       string
+	quantity      int64
+	allowDiscount bool
+}
+
+// pendingStripeOrderPurchase returns what the pending Stripe order tradeNo sells. found is false when
+// no pending Stripe top-up or subscription order has that number.
+func pendingStripeOrderPurchase(tradeNo string) (purchase stripeOrderPurchase, found bool, err error) {
+	order, err := model.FindSubscriptionOrderByTradeNo(tradeNo)
+	if err != nil {
+		return stripeOrderPurchase{}, false, err
+	}
+	if order != nil {
+		if order.PaymentProvider != model.PaymentProviderStripe || order.Status != common.TopUpStatusPending {
+			return stripeOrderPurchase{}, false, nil
+		}
+		plan, err := model.GetSubscriptionPlanById(order.PlanId)
+		if err != nil {
+			return stripeOrderPurchase{}, false, err
+		}
+		// genStripeSubscriptionLink sells one unit of the plan price and offers no promotion codes.
+		return stripeOrderPurchase{mode: stripe.CheckoutSessionModeSubscription, priceId: plan.StripePriceId, quantity: 1}, true, nil
+	}
+	topUp, err := model.FindTopUpByTradeNo(tradeNo)
+	if err != nil {
+		return stripeOrderPurchase{}, false, err
+	}
+	if topUp == nil || topUp.PaymentProvider != model.PaymentProviderStripe || topUp.Status != common.TopUpStatusPending {
+		return stripeOrderPurchase{}, false, nil
+	}
+	// genStripeLink sells the top-up amount as the quantity of the configured price.
+	return stripeOrderPurchase{
+		mode:          stripe.CheckoutSessionModePayment,
+		priceId:       setting.StripePriceId,
+		quantity:      topUp.Amount,
+		allowDiscount: setting.StripePromotionCodesEnabled,
+	}, true, nil
+}
+
+// failedCheck returns the name of the first check by which the Checkout Session s, as Stripe returns
+// it with its line items, fails to pay for the order tradeNo, or "" when it pays for the order. A session
+// that carries the order binding was created by the gateway for the order, so its line items are not
+// compared with the current price settings.
+func (purchase stripeOrderPurchase) failedCheck(s *stripe.CheckoutSession, tradeNo string) string {
+	switch {
+	case s.ClientReferenceID != tradeNo:
+		return "client_reference_id"
+	case s.Status != stripe.CheckoutSessionStatusComplete:
+		return "status"
+	case s.PaymentStatus != stripe.CheckoutSessionPaymentStatusPaid:
+		return "payment_status"
+	case s.Mode != purchase.mode:
+		return "mode"
+	case s.Metadata[stripeOrderMetadataKey] == tradeNo:
+		return ""
+	case s.LineItems == nil || s.LineItems.HasMore || len(s.LineItems.Data) != 1:
+		return "line_items"
+	}
+	item := s.LineItems.Data[0]
+	switch {
+	case purchase.priceId == "" || item.Price == nil || item.Price.ID != purchase.priceId:
+		return "price"
+	case purchase.quantity <= 0 || item.Quantity != purchase.quantity:
+		return "quantity"
+	case item.Currency != s.Currency || item.AmountSubtotal != s.AmountSubtotal:
+		return "amount"
+	case !purchase.allowDiscount && (len(s.Discounts) > 0 || item.AmountDiscount != 0 ||
+		(s.TotalDetails != nil && s.TotalDetails.AmountDiscount != 0)):
+		return "discount"
+	}
+	return ""
+}
+
+// verifyStripeCheckoutSession reads the Checkout Session sessionId back from Stripe and checks that it
+// pays for the pending Stripe order tradeNo. It returns the name of the first failed check, or "" when
+// the session pays for the order. err is set only when the order or the session could not be read, so
+// the caller can retry instead of guessing.
+func verifyStripeCheckoutSession(tradeNo string, sessionId string) (failedCheck string, err error) {
+	purchase, found, err := pendingStripeOrderPurchase(tradeNo)
+	if err != nil {
+		return "", err
+	}
+	if !found {
+		return "pending_order", nil
+	}
+	if sessionId == "" {
+		return "session_id", nil
+	}
+	params := &stripe.CheckoutSessionParams{}
+	params.AddExpand("line_items")
+	client := session.Client{B: stripe.GetBackend(stripe.APIBackend), Key: setting.StripeApiSecret}
+	checkoutSession, err := client.Get(sessionId, params)
+	if err != nil {
+		return "", err
+	}
+	return purchase.failedCheck(checkoutSession, tradeNo), nil
+}
+
 // fulfillOrder is the shared logic for crediting quota after payment is confirmed.
 // It returns an error only when a paid order could not be settled and Stripe should retry the event.
 func fulfillOrder(ctx context.Context, event stripe.Event, referenceId string, customerId string, callerIp string) error {
@@ -296,54 +416,136 @@ func fulfillOrder(ctx context.Context, event stripe.Event, referenceId string, c
 		logger.LogWarn(ctx, common.LogText("Stripe order completion missing order number client_ip=%s", callerIp))
 		return nil
 	}
-	// Read metadata directly: GetObjectValue panics when an intermediate key is null.
-	metadata, _ := event.Data.Object["metadata"].(map[string]any)
-	if boundTradeNo, _ := metadata[stripeOrderMetadataKey].(string); boundTradeNo != referenceId {
-		logger.LogWarn(ctx, common.LogText("Stripe order completion rejected: session was not created for this order trade_no=%s event_type=%s client_ip=%s", referenceId, string(event.Type), callerIp))
-		return nil
-	}
 
 	LockOrder(referenceId)
 	defer UnlockOrder(referenceId)
-	payload := map[string]any{
+	if !stripeEventBindsOrder(event, referenceId) {
+		// Orders created before sessions carried the binding, and Payment Links or Pricing Tables
+		// that let the customer choose client_reference_id, reach here. Such a session pays for the
+		// order only if Stripe confirms it sold exactly what the gateway sells for the order.
+		sessionId := ""
+		if event.Data != nil {
+			sessionId, _ = event.Data.Object["id"].(string)
+		}
+		failedCheck, err := verifyStripeCheckoutSession(referenceId, sessionId)
+		if err != nil {
+			logger.LogError(ctx, common.LogText("Stripe order completion could not verify the session, Stripe will retry trade_no=%s session_id=%s event_type=%s client_ip=%s error=%q", referenceId, sessionId, string(event.Type), callerIp, err.Error()))
+			return err
+		}
+		if failedCheck != "" {
+			logger.LogWarn(ctx, common.LogText("Stripe order completion rejected: session does not pay for this order trade_no=%s session_id=%s failed_check=%s event_type=%s client_ip=%s", referenceId, sessionId, failedCheck, string(event.Type), callerIp))
+			return nil
+		}
+		logger.LogInfo(ctx, common.LogText("Stripe session without order binding verified with Stripe trade_no=%s session_id=%s event_type=%s client_ip=%s", referenceId, sessionId, string(event.Type), callerIp))
+		// Whoever paid this session need not own the order, so their Stripe customer is not linked to it.
+		customerId = ""
+	}
+	return settleStripeOrder(ctx, referenceId, customerId, map[string]string{
 		"customer":     customerId,
 		"amount_total": event.GetObjectValue("amount_total"),
 		"currency":     strings.ToUpper(event.GetObjectValue("currency")),
 		"event_type":   string(event.Type),
-	}
-	err := model.CompleteSubscriptionOrder(referenceId, common.GetJsonString(payload), model.PaymentProviderStripe, "")
+	}, callerIp)
+}
+
+// settleStripeOrder credits the Stripe top-up or subscription order tradeNo once its payment is
+// verified. The caller holds the order lock. It returns an error only when a paid order could not be
+// settled and should be retried; an order that is no longer pending is left unchanged.
+func settleStripeOrder(ctx context.Context, tradeNo string, customerId string, payload map[string]string, callerIp string) error {
+	eventType := payload["event_type"]
+	err := model.CompleteSubscriptionOrder(tradeNo, common.GetJsonString(payload), model.PaymentProviderStripe, "")
 	if err == nil {
-		logger.LogInfo(ctx, common.LogText("Stripe subscription order processed trade_no=%s event_type=%s client_ip=%s", referenceId, string(event.Type), callerIp))
+		logger.LogInfo(ctx, common.LogText("Stripe subscription order processed trade_no=%s event_type=%s client_ip=%s", tradeNo, eventType, callerIp))
 		return nil
 	}
 	if errors.Is(err, model.ErrPaymentMethodMismatch) || errors.Is(err, model.ErrSubscriptionOrderStatusInvalid) {
-		logger.LogWarn(ctx, common.LogText("Stripe subscription order ignored trade_no=%s event_type=%s client_ip=%s error=%q", referenceId, string(event.Type), callerIp, err.Error()))
+		logger.LogWarn(ctx, common.LogText("Stripe subscription order ignored trade_no=%s event_type=%s client_ip=%s error=%q", tradeNo, eventType, callerIp, err.Error()))
 		return nil
 	}
 	if !errors.Is(err, model.ErrSubscriptionOrderNotFound) {
-		logger.LogError(ctx, common.LogText("Stripe subscription order processing failed trade_no=%s event_type=%s client_ip=%s error=%q", referenceId, string(event.Type), callerIp, err.Error()))
+		logger.LogError(ctx, common.LogText("Stripe subscription order processing failed trade_no=%s event_type=%s client_ip=%s error=%q", tradeNo, eventType, callerIp, err.Error()))
 		return err
 	}
 
-	topUp := model.GetTopUpByTradeNo(referenceId)
+	topUp, err := model.FindTopUpByTradeNo(tradeNo)
+	if err != nil {
+		logger.LogError(ctx, common.LogText("Stripe top-up order lookup failed, Stripe will retry trade_no=%s event_type=%s client_ip=%s error=%q", tradeNo, eventType, callerIp, err.Error()))
+		return err
+	}
 	if topUp == nil {
-		logger.LogWarn(ctx, common.LogText("Stripe top-up order not found trade_no=%s event_type=%s client_ip=%s", referenceId, string(event.Type), callerIp))
+		logger.LogWarn(ctx, common.LogText("Stripe top-up order not found trade_no=%s event_type=%s client_ip=%s", tradeNo, eventType, callerIp))
 		return nil
 	}
 	if topUp.PaymentProvider != model.PaymentProviderStripe || topUp.Status != common.TopUpStatusPending {
-		logger.LogInfo(ctx, common.LogText("Stripe top-up order not pending for Stripe, ignored trade_no=%s status=%s payment_provider=%s client_ip=%s", referenceId, topUp.Status, topUp.PaymentProvider, callerIp))
+		logger.LogInfo(ctx, common.LogText("Stripe top-up order not pending for Stripe, ignored trade_no=%s status=%s payment_provider=%s client_ip=%s", tradeNo, topUp.Status, topUp.PaymentProvider, callerIp))
 		return nil
 	}
 
-	if err := model.Recharge(referenceId, customerId, callerIp); err != nil {
-		logger.LogError(ctx, common.LogText("Stripe top-up processing failed trade_no=%s event_type=%s client_ip=%s error=%q", referenceId, string(event.Type), callerIp, err.Error()))
+	if err := model.Recharge(tradeNo, customerId, callerIp); err != nil {
+		logger.LogError(ctx, common.LogText("Stripe top-up processing failed trade_no=%s event_type=%s client_ip=%s error=%q", tradeNo, eventType, callerIp, err.Error()))
 		return err
 	}
 
-	total, _ := strconv.ParseFloat(event.GetObjectValue("amount_total"), 64)
-	currency := strings.ToUpper(event.GetObjectValue("currency"))
-	logger.LogInfo(ctx, common.LogText("Stripe top-up succeeded trade_no=%s amount_total=%.2f currency=%s event_type=%s client_ip=%s", referenceId, total/100, currency, string(event.Type), callerIp))
+	total, _ := strconv.ParseFloat(payload["amount_total"], 64)
+	logger.LogInfo(ctx, common.LogText("Stripe top-up succeeded trade_no=%s amount_total=%.2f currency=%s event_type=%s client_ip=%s", tradeNo, total/100, payload["currency"], eventType, callerIp))
 	return nil
+}
+
+type AdminVerifyStripePaymentRequest struct {
+	TradeNo   string `json:"trade_no"`
+	SessionId string `json:"session_id"`
+}
+
+// AdminVerifyStripePayment settles a pending Stripe order from a Checkout Session an administrator
+// names, read back from Stripe and verified like a webhook session without the order binding. It
+// recovers payments whose webhook was acknowledged without crediting the order. Stripe cannot list
+// sessions by client_reference_id, so the administrator copies the session id from the Stripe Dashboard.
+func AdminVerifyStripePayment(c *gin.Context) {
+	var req AdminVerifyStripePaymentRequest
+	if err := c.ShouldBindJSON(&req); err != nil || req.TradeNo == "" || !strings.HasPrefix(req.SessionId, "cs_") {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	ownerId := 0
+	if order := model.GetSubscriptionOrderByTradeNo(req.TradeNo); order != nil {
+		ownerId = order.UserId
+	} else if topUp := model.GetTopUpByTradeNo(req.TradeNo); topUp != nil {
+		ownerId = topUp.UserId
+	}
+	if ownerId == 0 {
+		common.ApiErrorT(c, "Order does not exist")
+		return
+	}
+	// Completing an order credits its owner, so the role hierarchy of AdminCompleteTopUp applies.
+	if !requireManageableUser(c, ownerId) {
+		return
+	}
+
+	ctx := c.Request.Context()
+	LockOrder(req.TradeNo)
+	defer UnlockOrder(req.TradeNo)
+	failedCheck, err := verifyStripeCheckoutSession(req.TradeNo, req.SessionId)
+	if err != nil {
+		logger.LogError(ctx, common.LogText("Stripe payment verification by administrator could not read the session trade_no=%s session_id=%s admin_id=%d error=%q", req.TradeNo, req.SessionId, c.GetInt("id"), err.Error()))
+		common.ApiErrorT(c, "Failed to verify the payment with Stripe")
+		return
+	}
+	if failedCheck == "pending_order" {
+		common.ApiErrorT(c, "Order is not a pending Stripe order")
+		return
+	}
+	if failedCheck != "" {
+		logger.LogWarn(ctx, common.LogText("Stripe payment verification by administrator rejected the session trade_no=%s session_id=%s failed_check=%s admin_id=%d", req.TradeNo, req.SessionId, failedCheck, c.GetInt("id")))
+		common.ApiErrorT(c, "The Checkout Session does not pay for this order ({{check}})", map[string]any{"check": failedCheck})
+		return
+	}
+	payload := map[string]string{"session_id": req.SessionId, "event_type": "admin_verification"}
+	if err := settleStripeOrder(ctx, req.TradeNo, "", payload, c.ClientIP()); err != nil {
+		common.ApiErrorT(c, "Failed to complete order")
+		return
+	}
+	logger.LogInfo(ctx, common.LogText("Stripe payment verified by administrator trade_no=%s session_id=%s admin_id=%d", req.TradeNo, req.SessionId, c.GetInt("id")))
+	common.ApiSuccess(c, nil)
 }
 
 func sessionExpired(ctx context.Context, event stripe.Event) {
@@ -356,6 +558,11 @@ func sessionExpired(ctx context.Context, event stripe.Event) {
 
 	if len(referenceId) == 0 {
 		logger.LogWarn(ctx, common.LogText("Stripe checkout.expired missing order number"))
+		return
+	}
+	// As in sessionAsyncPaymentFailed, only the order's own session may expire it.
+	if !stripeEventBindsOrder(event, referenceId) {
+		logger.LogWarn(ctx, common.LogText("Stripe checkout.expired ignored: session was not created for this order trade_no=%s", referenceId))
 		return
 	}
 

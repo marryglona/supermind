@@ -23,6 +23,7 @@ import (
 	"github.com/MoeForge/moego/ojson"
 	"github.com/bytedance/gopkg/util/gopool"
 	"github.com/samber/lo"
+	"gorm.io/gorm"
 )
 
 // TaskPollingAdaptor defines the interface polling needs without introducing a service-to-relay import cycle.
@@ -276,7 +277,7 @@ func updateBatchTasks(ctx context.Context, adaptor BatchTaskPollingAdaptor, chan
 	ch, err := model.CacheGetChannel(channelId)
 	if err != nil {
 		common.SysLog(common.LogText("CacheGetChannel: %v", err))
-		return failTasksOfMissingChannel(ctx, adaptor, taskIds, taskM, err)
+		return failTasksOfMissingChannel(ctx, adaptor, channelId, taskIds, taskM, err)
 	}
 	proxy := ch.GetSetting().Proxy
 	baseURL := ch.GetBaseURL()
@@ -479,7 +480,7 @@ func updateVideoTasks(ctx context.Context, platform constant.TaskPlatform, chann
 	cacheGetChannel, err := model.CacheGetChannel(channelId)
 	if err != nil {
 		common.SysLog(common.LogText("CacheGetChannel: %v", err))
-		return failTasksOfMissingChannel(ctx, nil, taskIds, taskM, err)
+		return failTasksOfMissingChannel(ctx, nil, channelId, taskIds, taskM, err)
 	}
 	adaptor := GetTaskAdaptorFunc(platform)
 	if adaptor == nil {
@@ -859,11 +860,18 @@ func failTaskFromPoll(ctx context.Context, adaptor TaskPollingAdaptor, task *mod
 }
 
 // failTasksOfMissingChannel ends the tasks of a channel that no longer exists,
-// refunding them like any other failed task. A lookup that failed for another
-// reason leaves the tasks pending for the next poll.
-func failTasksOfMissingChannel(ctx context.Context, adaptor TaskPollingAdaptor, taskIds []string, taskM map[string]*model.Task, lookupErr error) error {
+// refunding them like any other failed task. The memory cache of the polling
+// node can predate a channel that another node created, so only the database
+// decides that the channel is gone. A channel the database still has, or a
+// lookup that failed, leaves the tasks pending for the next poll.
+func failTasksOfMissingChannel(ctx context.Context, adaptor TaskPollingAdaptor, channelID int, taskIds []string, taskM map[string]*model.Task, lookupErr error) error {
 	if !errors.Is(lookupErr, model.ErrChannelNotFound) {
 		return fmt.Errorf("CacheGetChannel failed: %w", lookupErr)
+	}
+	if _, err := model.GetChannelById(channelID, false); err == nil {
+		return fmt.Errorf("channel #%d is not in this node's channel cache yet", channelID)
+	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return fmt.Errorf("channel #%d lookup failed: %w", channelID, err)
 	}
 	return failTasksFromPoll(ctx, adaptor, bulkFailedTasks(taskIds, taskM), "Failed to get the channel information. Please contact the administrator")
 }

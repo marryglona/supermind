@@ -301,11 +301,28 @@ func creemOrderBinding(tradeNo string, productId string) string {
 	return common.GenerateHMACWithKey([]byte(setting.CreemApiKey), "creem-order\n"+tradeNo+"\n"+productId)
 }
 
+// creemProductPaysForTopUp reports whether productId is, in the current product settings, a product
+// whose quota and price are the top-up's, so that a paid checkout for it buys exactly what the order
+// sells, whoever created the checkout.
+func creemProductPaysForTopUp(topUp *model.TopUp, productId string) (bool, error) {
+	var products []CreemProduct
+	if err := common.UnmarshalJsonStr(setting.CreemProducts, &products); err != nil {
+		return false, err
+	}
+	for _, product := range products {
+		if productId != "" && product.ProductId == productId {
+			return product.Quota == topUp.Amount && decimal.NewFromFloat(product.Price).Equal(decimal.NewFromFloat(topUp.Money)), nil
+		}
+	}
+	return false, nil
+}
+
 // Handle a completed payment.
 func handleCheckoutCompleted(c *gin.Context, event *CreemWebhookEvent) {
+	ctx := c.Request.Context()
 	// Check the order status.
 	if event.Object.Order.Status != "paid" {
-		logger.LogInfo(c.Request.Context(), common.LogText("Creem order not paid, ignored request_id=%s order_id=%s order_status=%s", event.Object.RequestId, event.Object.Order.Id, event.Object.Order.Status))
+		logger.LogInfo(ctx, common.LogText("Creem order not paid, ignored request_id=%s order_id=%s order_status=%s", event.Object.RequestId, event.Object.Order.Id, event.Object.Order.Status))
 		c.Status(http.StatusOK)
 		return
 	}
@@ -313,56 +330,105 @@ func handleCheckoutCompleted(c *gin.Context, event *CreemWebhookEvent) {
 	// Retrieve the request_id sent when the order was created.
 	referenceId := event.Object.RequestId
 	if referenceId == "" {
-		logger.LogWarn(c.Request.Context(), common.LogText("Creem webhook missing request_id event_id=%s order_id=%s", event.Id, event.Object.Order.Id))
+		logger.LogWarn(ctx, common.LogText("Creem webhook missing request_id event_id=%s order_id=%s", event.Id, event.Object.Order.Id))
 		c.AbortWithStatus(http.StatusBadRequest)
 		return
 	}
 
+	// The binding proves the gateway created the checkout for this order and product. Checkouts of
+	// orders created before checkouts carried it, or bound with a Creem API key that has since been
+	// changed, are checked against the order below: the paid product must be the one the order sells.
+	productId := event.Object.Product.Id
 	binding := event.Object.Metadata[creemOrderMetadataKey]
-	if setting.CreemApiKey == "" || !hmac.Equal([]byte(binding), []byte(creemOrderBinding(referenceId, event.Object.Product.Id))) {
-		logger.LogWarn(c.Request.Context(), common.LogText("Creem order completion rejected: checkout was not created for this order trade_no=%s event_id=%s checkout_id=%s product_id=%s", referenceId, event.Id, event.Object.Id, event.Object.Product.Id))
-		c.Status(http.StatusOK)
-		return
-	}
+	bound := setting.CreemApiKey != "" && hmac.Equal([]byte(binding), []byte(creemOrderBinding(referenceId, productId)))
 
-	// Try complete subscription order first
 	LockOrder(referenceId)
 	defer UnlockOrder(referenceId)
-	if err := model.CompleteSubscriptionOrder(referenceId, common.GetJsonString(event), model.PaymentProviderCreem, ""); err == nil {
-		logger.LogInfo(c.Request.Context(), common.LogText("Creem subscription order processed trade_no=%s creem_order_id=%s", referenceId, event.Object.Order.Id))
-		c.Status(http.StatusOK)
-		return
-	} else if errors.Is(err, model.ErrPaymentMethodMismatch) || errors.Is(err, model.ErrSubscriptionOrderStatusInvalid) {
-		logger.LogWarn(c.Request.Context(), common.LogText("Creem subscription order ignored trade_no=%s creem_order_id=%s error=%q", referenceId, event.Object.Order.Id, err.Error()))
-		c.Status(http.StatusOK)
-		return
-	} else if !errors.Is(err, model.ErrSubscriptionOrderNotFound) {
-		logger.LogError(c.Request.Context(), common.LogText("Creem subscription order processing failed trade_no=%s creem_order_id=%s error=%q", referenceId, event.Object.Order.Id, err.Error()))
-		c.AbortWithStatus(http.StatusInternalServerError)
-		return
+	// Try to complete a subscription order first. Without a valid binding, only an existing Creem
+	// subscription order whose plan sells the paid product is settled.
+	trySubscription := bound
+	if !bound {
+		order, err := model.FindSubscriptionOrderByTradeNo(referenceId)
+		if err != nil {
+			logger.LogError(ctx, common.LogText("Creem subscription order lookup failed trade_no=%s creem_order_id=%s error=%q", referenceId, event.Object.Order.Id, err.Error()))
+			c.AbortWithStatus(http.StatusInternalServerError)
+			return
+		}
+		if order != nil {
+			trySubscription = true
+			if order.PaymentProvider == model.PaymentProviderCreem {
+				plan, err := model.GetSubscriptionPlanById(order.PlanId)
+				if err != nil {
+					logger.LogError(ctx, common.LogText("Creem subscription plan lookup failed trade_no=%s plan_id=%d creem_order_id=%s error=%q", referenceId, order.PlanId, event.Object.Order.Id, err.Error()))
+					c.AbortWithStatus(http.StatusInternalServerError)
+					return
+				}
+				if plan.CreemProductId == "" || plan.CreemProductId != productId {
+					logger.LogWarn(ctx, common.LogText("Creem order completion rejected: checkout does not buy the order's plan trade_no=%s event_id=%s checkout_id=%s product_id=%s plan_id=%d", referenceId, event.Id, event.Object.Id, productId, plan.Id))
+					c.Status(http.StatusOK)
+					return
+				}
+				logger.LogInfo(ctx, common.LogText("Creem checkout without a valid order binding matches the order's plan trade_no=%s checkout_id=%s product_id=%s", referenceId, event.Object.Id, productId))
+			}
+		}
+	}
+	if trySubscription {
+		if err := model.CompleteSubscriptionOrder(referenceId, common.GetJsonString(event), model.PaymentProviderCreem, ""); err == nil {
+			logger.LogInfo(ctx, common.LogText("Creem subscription order processed trade_no=%s creem_order_id=%s", referenceId, event.Object.Order.Id))
+			c.Status(http.StatusOK)
+			return
+		} else if errors.Is(err, model.ErrPaymentMethodMismatch) || errors.Is(err, model.ErrSubscriptionOrderStatusInvalid) {
+			logger.LogWarn(ctx, common.LogText("Creem subscription order ignored trade_no=%s creem_order_id=%s error=%q", referenceId, event.Object.Order.Id, err.Error()))
+			c.Status(http.StatusOK)
+			return
+		} else if !errors.Is(err, model.ErrSubscriptionOrderNotFound) {
+			logger.LogError(ctx, common.LogText("Creem subscription order processing failed trade_no=%s creem_order_id=%s error=%q", referenceId, event.Object.Order.Id, err.Error()))
+			c.AbortWithStatus(http.StatusInternalServerError)
+			return
+		}
 	}
 
 	// Only one-time payments (top-ups) are supported here.
 	if event.Object.Order.Type != "onetime" {
-		logger.LogInfo(c.Request.Context(), common.LogText("Creem order type not supported, ignored request_id=%s creem_order_id=%s order_type=%s", referenceId, event.Object.Order.Id, event.Object.Order.Type))
+		logger.LogInfo(ctx, common.LogText("Creem order type not supported, ignored request_id=%s creem_order_id=%s order_type=%s", referenceId, event.Object.Order.Id, event.Object.Order.Type))
 		c.Status(http.StatusOK)
 		return
 	}
 
-	logger.LogInfo(c.Request.Context(), common.LogText("Creem payment completed callback trade_no=%s creem_order_id=%s amount_paid=%d currency=%s product_id=%s", referenceId, event.Object.Order.Id, event.Object.Order.AmountPaid, event.Object.Order.Currency, event.Object.Product.Id))
+	logger.LogInfo(ctx, common.LogText("Creem payment completed callback trade_no=%s creem_order_id=%s amount_paid=%d currency=%s product_id=%s", referenceId, event.Object.Order.Id, event.Object.Order.AmountPaid, event.Object.Order.Currency, productId))
 
 	// Check that the local order exists.
-	topUp := model.GetTopUpByTradeNo(referenceId)
+	topUp, err := model.FindTopUpByTradeNo(referenceId)
+	if err != nil {
+		logger.LogError(ctx, common.LogText("Creem top-up order lookup failed trade_no=%s creem_order_id=%s error=%q", referenceId, event.Object.Order.Id, err.Error()))
+		c.AbortWithStatus(http.StatusInternalServerError)
+		return
+	}
 	if topUp == nil {
-		logger.LogWarn(c.Request.Context(), common.LogText("Creem top-up order not found trade_no=%s creem_order_id=%s", referenceId, event.Object.Order.Id))
+		logger.LogWarn(ctx, common.LogText("Creem top-up order not found trade_no=%s creem_order_id=%s", referenceId, event.Object.Order.Id))
 		c.AbortWithStatus(http.StatusBadRequest)
 		return
 	}
 
 	if topUp.PaymentProvider != model.PaymentProviderCreem || topUp.Status != common.TopUpStatusPending {
-		logger.LogInfo(c.Request.Context(), common.LogText("Creem top-up order not pending for Creem, ignored trade_no=%s status=%s payment_provider=%s creem_order_id=%s", referenceId, topUp.Status, topUp.PaymentProvider, event.Object.Order.Id))
+		logger.LogInfo(ctx, common.LogText("Creem top-up order not pending for Creem, ignored trade_no=%s status=%s payment_provider=%s creem_order_id=%s", referenceId, topUp.Status, topUp.PaymentProvider, event.Object.Order.Id))
 		c.Status(http.StatusOK) // The order was already processed; acknowledge it to avoid duplicate processing.
 		return
+	}
+
+	if !bound {
+		paysForTopUp, err := creemProductPaysForTopUp(topUp, productId)
+		if err != nil {
+			logger.LogError(ctx, common.LogText("Creem product config could not be read trade_no=%s creem_order_id=%s error=%q", referenceId, event.Object.Order.Id, err.Error()))
+			c.AbortWithStatus(http.StatusInternalServerError)
+			return
+		}
+		if !paysForTopUp {
+			logger.LogWarn(ctx, common.LogText("Creem order completion rejected: checkout does not buy the order's product trade_no=%s event_id=%s checkout_id=%s product_id=%s order_quota=%d order_money=%.2f", referenceId, event.Id, event.Object.Id, productId, topUp.Amount, topUp.Money))
+			c.Status(http.StatusOK)
+			return
+		}
+		logger.LogInfo(ctx, common.LogText("Creem checkout without a valid order binding matches the order's product trade_no=%s checkout_id=%s product_id=%s", referenceId, event.Object.Id, productId))
 	}
 
 	// Apply the top-up with the customer's email and name.
@@ -371,20 +437,26 @@ func handleCheckoutCompleted(c *gin.Context, event *CreemWebhookEvent) {
 
 	// Check that the email and name are nonempty.
 	if customerEmail == "" {
-		logger.LogWarn(c.Request.Context(), common.LogText("Creem callback customer email is empty trade_no=%s creem_order_id=%s", referenceId, event.Object.Order.Id))
+		logger.LogWarn(ctx, common.LogText("Creem callback customer email is empty trade_no=%s creem_order_id=%s", referenceId, event.Object.Order.Id))
 	}
 	if customerName == "" {
-		logger.LogWarn(c.Request.Context(), common.LogText("Creem callback customer name is empty trade_no=%s creem_order_id=%s", referenceId, event.Object.Order.Id))
+		logger.LogWarn(ctx, common.LogText("Creem callback customer name is empty trade_no=%s creem_order_id=%s", referenceId, event.Object.Order.Id))
 	}
 
-	err := model.RechargeCreem(referenceId, customerEmail, customerName, c.ClientIP())
+	// Whoever paid a checkout without a valid binding need not own the order, so their email is not
+	// copied to the order owner's account.
+	ownerEmail := customerEmail
+	if !bound {
+		ownerEmail = ""
+	}
+	err = model.RechargeCreem(referenceId, ownerEmail, customerName, c.ClientIP())
 	if err != nil {
-		logger.LogError(c.Request.Context(), common.LogText("Creem top-up processing failed trade_no=%s creem_order_id=%s client_ip=%s error=%q", referenceId, event.Object.Order.Id, c.ClientIP(), err.Error()))
+		logger.LogError(ctx, common.LogText("Creem top-up processing failed trade_no=%s creem_order_id=%s client_ip=%s error=%q", referenceId, event.Object.Order.Id, c.ClientIP(), err.Error()))
 		c.AbortWithStatus(http.StatusInternalServerError)
 		return
 	}
 
-	logger.LogInfo(c.Request.Context(), common.LogText("Creem top-up succeeded trade_no=%s creem_order_id=%s quota=%d money=%.2f client_ip=%s", referenceId, event.Object.Order.Id, topUp.Amount, topUp.Money, c.ClientIP()))
+	logger.LogInfo(ctx, common.LogText("Creem top-up succeeded trade_no=%s creem_order_id=%s quota=%d money=%.2f client_ip=%s", referenceId, event.Object.Order.Id, topUp.Amount, topUp.Money, c.ClientIP()))
 	c.Status(http.StatusOK)
 }
 
@@ -449,7 +521,7 @@ func genCreemLink(ctx context.Context, referenceId string, product *CreemProduct
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("x-api-key", setting.CreemApiKey)
 
-	logger.LogInfo(ctx, common.LogText("Creem payment request sent api_url=%s product_id=%s email=%q trade_no=%s", apiUrl, product.ProductId, email, referenceId))
+	logger.LogInfo(ctx, common.LogText("Creem payment request sent api_url=%s product_id=%s %s trade_no=%s", apiUrl, product.ProductId, common.EmailLogReference(email), referenceId))
 
 	// Send the request.
 	client := &http.Client{

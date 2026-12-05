@@ -122,12 +122,22 @@ func (topUp *TopUp) Update() error {
 }
 
 func GetTopUpByTradeNo(tradeNo string) *TopUp {
-	var topUp *TopUp
-	var err = DB.Where("trade_no = ?", tradeNo).First(&topUp).Error
-	if err != nil {
-		return nil
-	}
+	topUp, _ := FindTopUpByTradeNo(tradeNo)
 	return topUp
+}
+
+// FindTopUpByTradeNo returns the top-up order tradeNo, or nil with a nil error when there is none.
+// A database error is returned, so a payment callback can be retried instead of being dropped as if
+// the order did not exist.
+func FindTopUpByTradeNo(tradeNo string) (*TopUp, error) {
+	var topUp TopUp
+	if err := DB.Where("trade_no = ?", tradeNo).First(&topUp).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &topUp, nil
 }
 
 func UpdatePendingTopUpStatus(tradeNo string, expectedPaymentProvider string, targetStatus string) error {
@@ -260,9 +270,13 @@ func Recharge(referenceId string, customerId string, callerIp string) (err error
 		if err != nil || quota <= 0 {
 			return ErrInvalidTopUpQuota
 		}
-		return creditTopUpQuota(tx, topUp.UserId, quota, map[string]any{
-			"stripe_customer": customerId,
-		})
+		// An empty customerId keeps the user's Stripe customer: the payer of a session the gateway
+		// did not create for this order is not linked to the order owner.
+		updates := map[string]any{}
+		if customerId != "" {
+			updates["stripe_customer"] = customerId
+		}
+		return creditTopUpQuota(tx, topUp.UserId, quota, updates)
 	})
 
 	if err != nil {
@@ -565,9 +579,21 @@ func RechargeCreem(referenceId string, customerEmail string, customerName string
 				return err
 			}
 
-			// Use the address provided at checkout.
-			if user.Email == "" {
-				updateFields["email"] = customerEmail
+			// Use the address provided at checkout, stored lowercase like every
+			// account address, unless another account already uses it in any
+			// letter case. The payment is credited either way.
+			email := NormalizeEmail(customerEmail)
+			if user.Email == "" && common.Validate.Var(email, "email") == nil {
+				if err := lockNormalizedEmail(tx, email); err != nil {
+					return err
+				}
+				err = ensureEmailAvailableWithTx(tx, email, user.Id)
+				if err != nil && !errors.Is(err, ErrEmailAlreadyTaken) {
+					return err
+				}
+				if err == nil {
+					updateFields["email"] = email
+				}
 			}
 		}
 

@@ -897,11 +897,15 @@ export function parseBatchResult() {return [];}
 		req, err := http.NewRequest(http.MethodGet, "https://api.example/query", nil)
 		require.NoError(t, err)
 		req.Header.Set("X-API-Key", "shared-client-value")
+		req.Header.Set("User-Agent", "shared-client")
 		resp, err := client.Do(req)
 		require.NoError(t, err)
 		require.NoError(t, resp.Body.Close())
 		require.Len(t, headers, 2)
-		assert.Equal(t, "shared-client-value", headers[1].Get("X-API-Key"))
+		// The shared client's own rule applies: it drops credentials leaving the origin but keeps
+		// the User-Agent the query policy removes on an unauthorized hop.
+		assert.Empty(t, headers[1].Get("X-API-Key"))
+		assert.Equal(t, "shared-client", headers[1].Get("User-Agent"))
 	})
 
 	t.Run("real HTTP receivers do not receive cross origin credentials", func(t *testing.T) {

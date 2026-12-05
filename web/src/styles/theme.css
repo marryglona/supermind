@@ -62,6 +62,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-warning-text: var(--warning-text);
+  --color-chart-2-text: var(--chart-2-text);
+  --color-chart-3-text: var(--chart-3-text);
+  --color-chart-4-text: var(--chart-4-text);
+  --color-chart-5-text: var(--chart-5-text);
   --color-overview-accent-1: var(--overview-accent-1);
   --color-overview-accent-2: var(--overview-accent-2);
   --color-overview-accent-3: var(--overview-accent-3);
@@ -145,6 +150,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   --chart-3: oklch(0.62 0.15 240);
   --chart-4: oklch(0.66 0.15 155);
   --chart-5: oklch(0.62 0.15 300);
+  /* Text versions of the lighter signal colors, readable at 4.5:1 on cards and the page. */
+  --warning-text: oklch(0.53 0.11 70);
+  --chart-2-text: oklch(0.53 0.11 72);
+  --chart-3-text: oklch(0.52 0.12 240);
+  --chart-4-text: oklch(0.51 0.12 155);
+  --chart-5-text: oklch(0.54 0.15 300);
   --overview-accent-1: var(--chart-1);
   --overview-accent-2: var(--chart-2);
   --overview-accent-3: var(--chart-3);
@@ -232,6 +243,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   --chart-3: oklch(0.72 0.15 240);
   --chart-4: oklch(0.74 0.15 158);
   --chart-5: oklch(0.74 0.14 300);
+  --warning-text: var(--warning);
+  --chart-2-text: var(--chart-2);
+  --chart-3-text: var(--chart-3);
+  --chart-4-text: var(--chart-4);
+  --chart-5-text: var(--chart-5);
   --sidebar: #0e0f12;
   --sidebar-foreground: oklch(0.95 0.002 265);
   --sidebar-primary: var(--primary);

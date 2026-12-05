@@ -14,6 +14,7 @@ import (
 	"github.com/SuperMind/supermind/model"
 	"github.com/SuperMind/supermind/oauth"
 	"github.com/SuperMind/supermind/service"
+	"github.com/SuperMind/supermind/setting/system_setting"
 	"github.com/alicebob/miniredis/v2"
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
@@ -321,6 +322,64 @@ func TestGenerateOAuthCodeCarriesAffiliateInLoginFlow(t *testing.T) {
 	assert.Equal(t, "invite-code", payload.AffiliateCode)
 	assert.Zero(t, flow.UserId)
 	assert.Empty(t, flow.SessionId)
+}
+
+// The provider returns to ServerAddress, where only host-only cookies of that
+// host name arrive. A start from another host name (the desktop window on
+// 127.0.0.1 with a localhost callback) is refused with the address to use, and
+// leaves neither a flow nor a binding cookie; other ports of the same host and
+// requests that name no origin still start.
+func TestGenerateOAuthCodeRefusesHostThatCannotReceiveCallback(t *testing.T) {
+	setupAuthFlowControllerTest(t)
+	previousAddress := system_setting.ServerAddress
+	t.Cleanup(func() { system_setting.ServerAddress = previousAddress })
+	system_setting.ServerAddress = "http://localhost:3000/"
+
+	for _, test := range []struct {
+		name    string
+		header  string
+		value   string
+		refused bool
+	}{
+		{name: "loopback address origin", header: "Origin", value: "http://127.0.0.1:3000", refused: true},
+		{name: "other host referer", header: "Referer", value: "https://gateway.example/sign-in", refused: true},
+		{name: "same host origin", header: "Origin", value: "http://localhost:3000"},
+		{name: "same host other port", header: "Origin", value: "http://LOCALHOST:5173"},
+		{name: "no origin"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			require.NoError(t, model.DB.Where("1 = 1").Delete(&model.AuthFlow{}).Error)
+			recorder := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(recorder)
+			c.Request = httptest.NewRequest(http.MethodPost, "/api/oauth/state", strings.NewReader(`{"provider":"auth-flow-test","intent":"login"}`))
+			c.Request.Header.Set("Content-Type", "application/json")
+			if test.header != "" {
+				c.Request.Header.Set(test.header, test.value)
+			}
+
+			GenerateOAuthCode(c)
+
+			var response struct {
+				Success       bool           `json:"success"`
+				MessageKey    string         `json:"message_key"`
+				MessageParams map[string]any `json:"message_params"`
+			}
+			require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
+			var flows int64
+			require.NoError(t, model.DB.Model(&model.AuthFlow{}).Count(&flows).Error)
+			if !test.refused {
+				assert.True(t, response.Success, recorder.Body.String())
+				assert.EqualValues(t, 1, flows)
+				assert.Len(t, recorder.Result().Cookies(), 1)
+				return
+			}
+			assert.False(t, response.Success)
+			assert.Equal(t, "{{provider}} sign-in returns to {{address}}. Open the site at that address and try again.", response.MessageKey)
+			assert.Equal(t, map[string]any{"provider": "Auth Flow Test", "address": "http://localhost:3000"}, response.MessageParams)
+			assert.Zero(t, flows)
+			assert.Empty(t, recorder.Result().Cookies())
+		})
+	}
 }
 
 func TestGenerateOAuthCodeBindsFlowToAuthenticatedSession(t *testing.T) {

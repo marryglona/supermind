@@ -18,8 +18,10 @@ import (
 
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/relaykit/dto"
+	"github.com/SuperMind/supermind/setting/system_setting"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/net/dns/dnsmessage"
 	"golang.org/x/net/http2"
 	"golang.org/x/net/http2/hpack"
 )
@@ -708,4 +710,158 @@ func TestRelayHTTP2HealthCheck(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A redirect to another origin, or from HTTPS to HTTP, sends none of the credentials the first
+// request carried: not the Authorization and Cookie headers Go already drops, and not provider key
+// headers or header override values under any other name. A redirect within the origin keeps them.
+func TestRelayRedirectToAnotherOriginSendsNoCredentials(t *testing.T) {
+	client := initDefaultHTTPClientFixture(t)
+	// The redirect target passes the fetch setting, as a public host would.
+	fetchSetting := system_setting.GetFetchSetting()
+	original := *fetchSetting
+	t.Cleanup(func() { *fetchSetting = original })
+	fetchSetting.EnableSSRFProtection = false
+
+	received := make(chan *http.Request, 2)
+	record := func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		received <- r
+		w.WriteHeader(http.StatusOK)
+	}
+	attacker := httptest.NewServer(http.HandlerFunc(record))
+	defer attacker.Close()
+	var upstreamURL string
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/elsewhere":
+			http.Redirect(w, r, attacker.URL+"/collect", http.StatusTemporaryRedirect)
+		case "/moved":
+			http.Redirect(w, r, upstreamURL+"/here", http.StatusTemporaryRedirect)
+		default:
+			record(w, r)
+		}
+	}))
+	defer upstream.Close()
+	upstreamURL = upstream.URL
+
+	credentials := map[string]string{
+		"Authorization": "Bearer sk-upstream", "X-Api-Key": "anthropic-key", "X-Goog-Api-Key": "gemini-key",
+		"Api-Key": "azure-key", "Mj-Api-Secret": "mj-secret", "X-Custom-Token": "header-override-secret",
+		"Cookie": "session=secret", "Proxy-Authorization": "Basic cHJveHk=",
+	}
+	send := func(path string) *http.Request {
+		request, err := http.NewRequest(http.MethodPost, upstream.URL+path, bytes.NewReader([]byte(`{"model":"m"}`)))
+		require.NoError(t, err)
+		for name, value := range credentials {
+			request.Header.Set(name, value)
+		}
+		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set("User-Agent", "relay-test")
+		response, err := client.Do(request)
+		require.NoError(t, err)
+		_ = response.Body.Close()
+		return <-received
+	}
+
+	leaked := send("/elsewhere")
+	assert.Equal(t, "/collect", leaked.URL.Path)
+	for name := range credentials {
+		assert.Empty(t, leaked.Header.Get(name), name)
+	}
+	assert.Equal(t, "application/json", leaked.Header.Get("Content-Type"))
+	assert.Equal(t, "relay-test", leaked.Header.Get("User-Agent"))
+	body, err := io.ReadAll(leaked.Body)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"model":"m"}`, string(body))
+
+	kept := send("/moved")
+	assert.Equal(t, "/here", kept.URL.Path)
+	for name, value := range credentials {
+		if name != "Proxy-Authorization" { // a hop-by-hop header the server does not see
+			assert.Equal(t, value, kept.Header.Get(name), name)
+		}
+	}
+}
+
+// A channel connection never reaches a cloud metadata service or another link-local address,
+// whatever the base URL spells or its host name resolves to when the connection is made; private
+// and loopback addresses, where self-hosted providers run, stay reachable.
+func TestChannelConnectionsRefuseMetadataAddresses(t *testing.T) {
+	for _, address := range []string{
+		"169.254.169.254:80", "169.254.170.2:80", "100.100.100.200:80", "[fd00:ec2::254]:80",
+		"[fe80::1]:80", "[::ffff:169.254.169.254]:80", "[64:ff9b::a9fe:a9fe]:80",
+	} {
+		assert.ErrorIs(t, refuseMetadataAddress("tcp", address, nil), errMetadataAddress, address)
+	}
+	for _, address := range []string{
+		"127.0.0.1:11434", "[::1]:8000", "10.0.0.5:443", "172.16.0.1:443", "192.168.1.10:8080",
+		"100.64.0.1:443", "100.100.100.100:443", "8.8.8.8:443", "[2001:4860:4860::8888]:443",
+	} {
+		assert.NoError(t, refuseMetadataAddress("tcp", address, nil), address)
+	}
+
+	client := initDefaultHTTPClientFixture(t)
+	// The metadata address in other notations reaches the connection as the same address. IPv6
+	// metadata addresses are checked above: a host without IPv6 fails them before connecting.
+	for _, rawURL := range []string{
+		"http://169.254.169.254/latest/meta-data/", "http://[::ffff:169.254.169.254]/latest/meta-data/",
+		"http://[::ffff:a9fe:a9fe]/", "http://100.100.100.200/",
+	} {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+		require.NoError(t, err)
+		_, err = client.Do(request)
+		cancel()
+		assert.ErrorIs(t, err, errMetadataAddress, rawURL)
+	}
+
+	// A host name that resolves to the metadata address when the connection is made, as a
+	// rebinding name does after passing an earlier check, is refused at connect time.
+	resolver := fakeResolver(t, net.ParseIP("169.254.169.254"))
+	dialer := newChannelDialer()
+	dialer.Resolver = resolver
+	_, err := dialer.DialContext(context.Background(), "tcp", "rebound.test:80")
+	assert.ErrorIs(t, err, errMetadataAddress)
+}
+
+// fakeResolver answers every A query with ip, from a DNS server on the loopback interface.
+func fakeResolver(t *testing.T, ip net.IP) *net.Resolver {
+	t.Helper()
+	server, err := net.ListenPacket("udp", "127.0.0.1:0")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = server.Close() })
+	go func() {
+		buffer := make([]byte, 512)
+		for {
+			n, from, err := server.ReadFrom(buffer)
+			if err != nil {
+				return
+			}
+			var parser dnsmessage.Parser
+			header, err := parser.Start(buffer[:n])
+			if err != nil {
+				continue
+			}
+			question, err := parser.Question()
+			if err != nil {
+				continue
+			}
+			builder := dnsmessage.NewBuilder(nil, dnsmessage.Header{ID: header.ID, Response: true, Authoritative: true})
+			_ = builder.StartQuestions()
+			_ = builder.Question(question)
+			_ = builder.StartAnswers()
+			if question.Type == dnsmessage.TypeA {
+				var address [4]byte
+				copy(address[:], ip.To4())
+				_ = builder.AResource(dnsmessage.ResourceHeader{Name: question.Name, Class: dnsmessage.ClassINET, TTL: 1}, dnsmessage.AResource{A: address})
+			}
+			answer, _ := builder.Finish()
+			_, _ = server.WriteTo(answer, from)
+		}
+	}()
+	return &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "udp", server.LocalAddr().String())
+	}}
 }

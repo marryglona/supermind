@@ -163,3 +163,31 @@ func TestDeleteRedemptionBatch(t *testing.T) {
 		})
 	}
 }
+
+// A failed redemption is logged for investigation, but never with the code: a
+// code that failed for a transient reason is still worth its quota to anyone
+// who can read the server log.
+func TestFailedRedemptionDoesNotLogTheCode(t *testing.T) {
+	db := setupManageUserTestDB(t)
+	require.NoError(t, db.AutoMigrate(&model.Redemption{}))
+	user := model.User{Username: "redeem-log-user", Password: "unused", Role: common.RoleCommonUser, Status: common.UserStatusEnabled, Group: "default"}
+	require.NoError(t, db.Create(&user).Error)
+	const code = "0123456789abcdef0123456789abcdef"
+	require.NoError(t, db.Create(&model.Redemption{Key: code, Name: "expired", Status: common.RedemptionCodeStatusEnabled, Quota: 100, ExpiredTime: 1}).Error)
+
+	var logs bytes.Buffer
+	previousWriter, previousErrorWriter := gin.DefaultWriter, gin.DefaultErrorWriter
+	gin.DefaultWriter, gin.DefaultErrorWriter = &logs, &logs
+	t.Cleanup(func() { gin.DefaultWriter, gin.DefaultErrorWriter = previousWriter, previousErrorWriter })
+
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/user/topup", strings.NewReader(`{"key":"`+code+`"}`))
+	ctx.Request.Header.Set("Content-Type", "application/json")
+	ctx.Set("id", user.Id)
+	TopUp(ctx)
+
+	assert.Contains(t, recorder.Body.String(), `"success":false`)
+	assert.Contains(t, logs.String(), "failed to redeem")
+	assert.NotContains(t, logs.String(), code)
+}
