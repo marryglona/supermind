@@ -555,6 +555,20 @@ func testLoginThrottlesFailedPasswordsPerAccount(t *testing.T, useRedis bool) {
 	// Other accounts are not affected.
 	assert.NotEqual(t, http.StatusTooManyRequests, login("enrollment-user", "enrollment-password").Code)
 
+	// Failures under another letter case of an identifier also count against
+	// the identifier itself, whether or not it names an account, so the
+	// throttle does not reveal which identifiers do: on a case-sensitive
+	// database only the exact spelling resolves the account.
+	for _, identifier := range []string{fmt.Sprintf("case-user-%t", useRedis), fmt.Sprintf("case-ghost-%t", useRedis)} {
+		if strings.Contains(identifier, "user") {
+			require.NoError(t, model.DB.Create(&model.User{Id: throttled.Id + 10, Username: identifier, Password: password, Role: common.RoleCommonUser, Status: common.UserStatusEnabled, Group: "default", AuthVersion: 1, AffCode: identifier}).Error)
+		}
+		for i := range service.LoginFailureLimit {
+			require.Contains(t, login(strings.ToUpper(identifier), "wrong").Body.String(), "Username or password is incorrect", "attempt %d", i+1)
+		}
+		assert.Equal(t, http.StatusTooManyRequests, login(identifier, "wrong").Code, identifier)
+	}
+
 	// Checks still in flight hold their slot, so concurrent guesses cannot
 	// all pass the limit before the first failure is recorded. Identifiers
 	// that name no account are limited too.
