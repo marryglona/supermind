@@ -1,7 +1,9 @@
 package router
 
 import (
+	"bufio"
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -113,6 +115,8 @@ type relayHarness struct {
 	userID   int
 	tokenID  int
 	active   atomic.Int64
+	// observe, when set, sees each client request before the gateway serves it.
+	observe atomic.Pointer[func(*http.Request)]
 }
 
 // waitIdle waits for the gateway's handlers and the background work they
@@ -164,6 +168,9 @@ func newRelayHarness(t *testing.T) *relayHarness {
 	harness.gateway = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		harness.active.Add(1)
 		defer harness.active.Add(-1)
+		if observe := harness.observe.Load(); observe != nil {
+			(*observe)(r)
+		}
 		engine.ServeHTTP(w, r)
 	}))
 	t.Cleanup(harness.gateway.Close)
@@ -2431,4 +2438,152 @@ func TestRelayPanicRefundsTheReservationOnce(t *testing.T) {
 	var consumeLogs int64
 	require.NoError(t, model.LOG_DB.Model(&model.Log{}).Where("id > ? AND type = ?", lastLog, model.LogTypeConsume).Count(&consumeLogs).Error)
 	assert.Zero(t, consumeLogs, "a failed request writes no consume log")
+}
+
+// A client that disconnects mid-stream ends the upstream request too: the
+// gateway closes the upstream connection instead of letting generation run
+// for nobody, settles the delivered part once and leaves no handler running.
+// A non-streaming request keeps its upstream request after the client left,
+// so the bill follows the usage the upstream reports instead of being
+// refunded or guessed; the reply is then discarded.
+func TestClientDisconnectEndsTheRelay(t *testing.T) {
+	const streamChunk = "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1730000000,\"model\":\"gpt-4o-mini\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"hi\"},\"finish_reason\":null}]}\n\n"
+	waitFor := func(t *testing.T, event <-chan struct{}, what string) {
+		t.Helper()
+		select {
+		case <-event:
+		case <-time.After(10 * time.Second):
+			require.FailNow(t, what)
+		}
+	}
+	// snapshot and settled measure the token charge and the consume logs of one request.
+	type balance struct {
+		remain  int
+		lastLog int
+	}
+	snapshot := func(t *testing.T, harness *relayHarness) balance {
+		var token model.Token
+		require.NoError(t, model.DB.First(&token, harness.tokenID).Error)
+		var lastLog int
+		require.NoError(t, model.LOG_DB.Model(&model.Log{}).Select("COALESCE(MAX(id), 0)").Scan(&lastLog).Error)
+		return balance{remain: token.RemainQuota, lastLog: lastLog}
+	}
+	settled := func(t *testing.T, harness *relayHarness, start balance) (int, []model.Log) {
+		var token model.Token
+		require.NoError(t, model.DB.First(&token, harness.tokenID).Error)
+		var logs []model.Log
+		require.NoError(t, model.LOG_DB.Where("id > ? AND type = ?", start.lastLog, model.LogTypeConsume).Find(&logs).Error)
+		return start.remain - token.RemainQuota, logs
+	}
+	clientRequest := func(t *testing.T, ctx context.Context, harness *relayHarness, body string) *http.Request {
+		request, err := http.NewRequestWithContext(ctx, http.MethodPost, harness.gateway.URL+"/v1/chat/completions", strings.NewReader(body))
+		require.NoError(t, err)
+		request.Header.Set("Authorization", "Bearer "+relayTestToken)
+		request.Header.Set("Content-Type", "application/json")
+		return request
+	}
+
+	t.Run("stream", func(t *testing.T) {
+		harness := newRelayHarness(t)
+		upstreamGone := make(chan struct{})
+		upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/event-stream")
+			// The handler holds a chunk back until the next one arrives.
+			_, _ = io.WriteString(w, streamChunk+strings.Replace(streamChunk, `"content":"hi"`, `"content":" there"`, 1))
+			w.(http.Flusher).Flush()
+			<-r.Context().Done()
+			close(upstreamGone)
+		}))
+		t.Cleanup(upstream.Close)
+		channel := harness.newChannel(constant.ChannelTypeOpenAI, "sk-stream")
+		channel.BaseURL = &upstream.URL
+		harness.install(t, channel)
+		clientGone := make(chan struct{})
+		observe := func(r *http.Request) {
+			go func() {
+				<-r.Context().Done()
+				close(clientGone)
+			}()
+		}
+		harness.observe.Store(&observe)
+		t.Cleanup(func() { harness.observe.Store(nil) })
+		start := snapshot(t, harness)
+
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		response, err := http.DefaultClient.Do(clientRequest(t, ctx, harness, strings.Replace(relayTestBody, `"max_tokens"`, `"stream":true,"max_tokens"`, 1)))
+		require.NoError(t, err)
+		reader := bufio.NewReader(response.Body)
+		for {
+			line, err := reader.ReadString('\n')
+			require.NoError(t, err)
+			if strings.Contains(line, `"content":"hi"`) {
+				break
+			}
+		}
+		cancel()
+		_ = response.Body.Close()
+
+		waitFor(t, clientGone, "the gateway did not see the client leave")
+		waitFor(t, upstreamGone, "the upstream request outlived the client")
+		harness.waitIdle(t)
+		charged, logs := settled(t, harness, start)
+		require.Len(t, logs, 1, "the delivered part settles once")
+		assert.Positive(t, logs[0].Quota)
+		assert.Equal(t, charged, logs[0].Quota)
+	})
+
+	t.Run("non-stream", func(t *testing.T) {
+		harness := newRelayHarness(t)
+		harness.install(t, harness.newChannel(constant.ChannelTypeOpenAI, "sk-reply"))
+		normal := harness.post(t, "/v1/chat/completions", relayTestBody)
+		require.Equal(t, http.StatusOK, normal.status, normal.body)
+
+		received, release, replied := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+		upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			close(received)
+			<-release
+			replied <- r.Context().Err()
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, chatReply)
+		}))
+		t.Cleanup(upstream.Close)
+		channel := harness.newChannel(constant.ChannelTypeOpenAI, "sk-reply")
+		channel.BaseURL = &upstream.URL
+		harness.install(t, channel)
+		clientGone := make(chan struct{})
+		observe := func(r *http.Request) {
+			go func() {
+				<-r.Context().Done()
+				close(clientGone)
+			}()
+		}
+		harness.observe.Store(&observe)
+		t.Cleanup(func() { harness.observe.Store(nil) })
+		start := snapshot(t, harness)
+
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		failed := make(chan error, 1)
+		request := clientRequest(t, ctx, harness, relayTestBody)
+		go func() {
+			response, err := http.DefaultClient.Do(request)
+			if err == nil {
+				_ = response.Body.Close()
+			}
+			failed <- err
+		}()
+		waitFor(t, received, "the request did not reach the upstream")
+		cancel()
+		require.Error(t, <-failed)
+		waitFor(t, clientGone, "the gateway did not see the client leave")
+		close(release)
+		assert.NoError(t, <-replied, "the upstream request continues after the client left")
+
+		harness.waitIdle(t)
+		charged, logs := settled(t, harness, start)
+		require.Len(t, logs, 1, "the reply settles once")
+		assert.Equal(t, normal.log.Quota, logs[0].Quota, "the bill follows the upstream usage")
+		assert.Equal(t, normal.quota, charged)
+	})
 }
