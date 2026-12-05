@@ -3,6 +3,7 @@ package middleware
 import (
 	"context"
 	"fmt"
+	"math"
 	"net/http"
 	"strconv"
 	"sync/atomic"
@@ -53,6 +54,24 @@ func TestModelRedisRateLimitUsesUTCRegardlessOfLocalTimezone(t *testing.T) {
 	reservation, err = reserveRedisSuccess(ctx, redisClient, expiredKey, 2, 60)
 	require.NoError(t, err)
 	assert.NotNil(t, reservation, "a timestamp outside the window frees its slot")
+}
+
+// A window too long for a Redis expiry still admits requests (Redis rejects an
+// EXPIRE beyond its millisecond range, failing the script).
+func TestModelRedisSuccessLimitEdgeInputs(t *testing.T) {
+	redisServer, redisClient := useRateLimitMiniRedis(t)
+	ctx := context.Background()
+	for _, durationMinutes := range []int{200_000_000_000_000, math.MaxInt} {
+		key := fmt.Sprintf("rateLimit:model-long-window-%d", durationMinutes)
+		reservation, err := reserveRedisSuccess(ctx, redisClient, key, 2, rateLimitDurationSeconds(durationMinutes))
+		require.NoError(t, err)
+		require.NotNil(t, reservation)
+		ttl := redisServer.TTL(key)
+		assert.Positive(t, ttl)
+		assert.LessOrEqual(t, ttl, time.Duration(math.MaxInt32)*time.Second, "the expiry must stay within the range Redis accepts")
+		require.NoError(t, reservation.complete(ctx, redisClient, true))
+		assert.LessOrEqual(t, redisServer.TTL(key), time.Duration(math.MaxInt32)*time.Second)
+	}
 }
 
 var modelRateLimitTestUsers atomic.Int64
