@@ -458,6 +458,14 @@ func TestRegistrationEmailCodeIsRandomSingleUseAndAttemptLimited(t *testing.T) {
 	// A used code cannot be replayed, even for a different username.
 	assert.Contains(t, register("replayed", "first@example.com", code), rejected)
 
+	// A sign-up refused for a taken username keeps its code for the retry,
+	// and without a valid code the username check is not reached.
+	code = sendCode("second@example.com")
+	assert.Contains(t, register("first", "second@example.com", "x0000000"), rejected)
+	assert.Contains(t, register("first", "second@example.com", code), "Username already exists")
+	assert.Contains(t, register("second", "second@example.com", code), `"success":true`)
+	assert.Contains(t, register("second-replay", "second@example.com", code), rejected)
+
 	// Wrong codes are counted per address; the limit invalidates the real code.
 	code = sendCode("guessed@example.com")
 	for i := range common.VerificationCodeMaxFailures {
@@ -473,4 +481,30 @@ func TestRegistrationEmailCodeIsRandomSingleUseAndAttemptLimited(t *testing.T) {
 	code = sendCode("late@example.com")
 	common.VerificationValidMinutes = 0
 	assert.Contains(t, register("late", "late@example.com", code), rejected)
+}
+
+// A reset token carries 256 random bits, so wrong guesses cannot find it and
+// must not void it either: anyone who knows the address could otherwise keep
+// its owner from resetting the password. It still works only once.
+func TestPasswordResetTokenSurvivesWrongGuessesAndWorksOnce(t *testing.T) {
+	setupManageUserTestDB(t)
+	require.NoError(t, model.DB.Create(&model.User{Username: "resetting", Email: "resetting@example.com", Status: common.UserStatusEnabled, AffCode: "resetting-aff"}).Error)
+	token := common.GenerateVerificationCode(0)
+	common.RegisterVerificationCodeWithKey("resetting@example.com", token, common.PasswordResetPurpose)
+	reset := func(token string) string {
+		body, err := common.Marshal(map[string]string{"email": "resetting@example.com", "token": token})
+		require.NoError(t, err)
+		response := httptest.NewRecorder()
+		context, _ := gin.CreateTestContext(response)
+		context.Request = httptest.NewRequest(http.MethodPost, "/api/user/reset", strings.NewReader(string(body)))
+		ResetPassword(context)
+		return response.Body.String()
+	}
+	const rejected = "Password reset link is invalid or has expired"
+
+	for i := range common.VerificationCodeMaxFailures + 1 {
+		assert.Contains(t, reset(fmt.Sprintf("wrong-%d", i)), rejected)
+	}
+	assert.Contains(t, reset(token), `"success":true`)
+	assert.Contains(t, reset(token), rejected)
 }

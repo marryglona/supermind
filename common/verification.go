@@ -21,7 +21,10 @@ const (
 	// EmailVerificationCodeDigits keeps the emailed code typable; together
 	// with VerificationCodeMaxFailures and the expiry it cannot be guessed.
 	EmailVerificationCodeDigits = 8
-	// VerificationCodeMaxFailures wrong codes invalidate a stored code.
+	// VerificationCodeMaxFailures wrong codes invalidate a stored email
+	// verification code. Password reset tokens carry 256 random bits and are
+	// not invalidated by wrong guesses, which would let anyone who knows the
+	// address void its owner's reset link.
 	VerificationCodeMaxFailures = 5
 )
 
@@ -74,9 +77,20 @@ func RegisterVerificationCodeWithKey(key string, code string, purpose string) {
 
 // ConsumeVerificationCode reports whether code matches the unexpired code
 // stored for key and purpose. A match removes the code, so it works once.
-// Every mismatch counts against the stored code, which is removed after
-// VerificationCodeMaxFailures mismatches.
+// Every mismatch counts against a stored email verification code, which is
+// removed after VerificationCodeMaxFailures mismatches.
 func ConsumeVerificationCode(key string, code string, purpose string) bool {
+	return matchVerificationCode(key, code, purpose, true)
+}
+
+// CheckVerificationCode is ConsumeVerificationCode without removing a
+// matching code, for a request that still has to pass other checks before it
+// consumes the code. Mismatches count the same way.
+func CheckVerificationCode(key string, code string, purpose string) bool {
+	return matchVerificationCode(key, code, purpose, false)
+}
+
+func matchVerificationCode(key string, code string, purpose string, consume bool) bool {
 	verificationMutex.Lock()
 	defer verificationMutex.Unlock()
 	value, okay := verificationMap[purpose+key]
@@ -88,8 +102,13 @@ func ConsumeVerificationCode(key string, code string, purpose string) bool {
 		return false
 	}
 	if subtle.ConstantTimeCompare([]byte(code), []byte(value.code)) == 1 {
-		delete(verificationMap, purpose+key)
+		if consume {
+			delete(verificationMap, purpose+key)
+		}
 		return true
+	}
+	if purpose == PasswordResetPurpose {
+		return false
 	}
 	value.failures++
 	if value.failures >= VerificationCodeMaxFailures {

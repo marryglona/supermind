@@ -5,7 +5,9 @@ import (
 	"strings"
 
 	"github.com/SuperMind/supermind/common"
+	"github.com/SuperMind/supermind/middleware"
 	"github.com/SuperMind/supermind/model"
+	"github.com/SuperMind/supermind/service"
 	"github.com/SuperMind/supermind/service/authz"
 	"github.com/gin-gonic/gin"
 )
@@ -20,18 +22,113 @@ const channelSecretPlaceholder = "__redacted__"
 // example under a renamed header or in a proxy whose host was changed.
 var errRedactedChannelSecret = common.NewMessage("Redacted channel secrets cannot be saved; enter the full value again")
 
-func canViewChannelSecrets(c *gin.Context) bool {
-	return authz.Can(c.GetInt("id"), c.GetInt("role"), authz.ChannelSecretView)
+// canUseChannelPermission reports whether the caller may use a channel permission beyond the
+// one its route required: the user must hold it and a personal access token must also grant
+// it, as routes guarded by the permission itself require.
+func canUseChannelPermission(c *gin.Context, permission authz.Permission) bool {
+	return authz.Can(c.GetInt("id"), c.GetInt("role"), permission) &&
+		middleware.AccessTokenGrants(c, service.AccessTokenScopeOf(permission))
 }
 
-// redactChannelSecrets masks the header override values and the proxy credentials of a
-// channel response, keeping header names and the proxy scheme, host and port.
+func canViewChannelSecrets(c *gin.Context) bool {
+	return canUseChannelPermission(c, authz.ChannelSecretView)
+}
+
+// redactChannelSecrets masks the header override values, the header values that parameter
+// override operations set, and the proxy credentials of a channel response, keeping header
+// names and the proxy scheme, host and port.
 func redactChannelSecrets(channel *model.Channel) {
 	if channel.HeaderOverride != nil {
 		redacted := redactHeaderOverride(*channel.HeaderOverride)
 		channel.HeaderOverride = &redacted
 	}
+	if channel.ParamOverride != nil {
+		redacted := redactParamOverride(*channel.ParamOverride)
+		channel.ParamOverride = &redacted
+	}
 	channel.Setting = redactChannelSetting(channel.Setting)
+}
+
+// paramOverrideSetHeaderValues returns the operations of a parameter override and, by
+// operation index, the text values its set_header operations give, which carry upstream
+// credentials just as header overrides do. ok is false when the override does not parse.
+func paramOverrideSetHeaderValues(raw string) (override map[string]any, operations []any, values map[int]string, ok bool) {
+	if err := common.UnmarshalJsonStr(raw, &override); err != nil || override == nil {
+		return nil, nil, nil, false
+	}
+	operations, _ = override["operations"].([]any)
+	values = make(map[int]string)
+	for index, item := range operations {
+		operation, isObject := item.(map[string]any)
+		if !isObject || operation["mode"] != "set_header" {
+			continue
+		}
+		if value, isText := operation["value"].(string); isText {
+			values[index] = value
+		}
+	}
+	return override, operations, values, true
+}
+
+// redactParamOverride masks the text values of set_header operations. An override that does
+// not parse is withheld.
+func redactParamOverride(raw string) string {
+	if strings.TrimSpace(raw) == "" {
+		return raw
+	}
+	override, operations, values, ok := paramOverrideSetHeaderValues(raw)
+	if !ok {
+		return channelSecretPlaceholder
+	}
+	if len(values) == 0 {
+		return raw
+	}
+	for index := range values {
+		operations[index].(map[string]any)["value"] = channelSecretPlaceholder
+	}
+	data, err := common.Marshal(override)
+	if err != nil {
+		return channelSecretPlaceholder
+	}
+	return string(data)
+}
+
+// restoreRedactedParamOverride puts back the stored value of each set_header operation an edit
+// returned as the placeholder. The stored operation at the same position must set the same
+// header; otherwise no stored value stands behind the placeholder and the edit is rejected.
+func restoreRedactedParamOverride(submitted string, stored *string) (string, error) {
+	if !strings.Contains(submitted, channelSecretPlaceholder) {
+		return submitted, nil
+	}
+	storedRaw := ""
+	if stored != nil {
+		storedRaw = *stored
+	}
+	if strings.TrimSpace(submitted) == redactParamOverride(storedRaw) {
+		return storedRaw, nil
+	}
+	override, operations, values, ok := paramOverrideSetHeaderValues(submitted)
+	if !ok {
+		return "", errRedactedChannelSecret
+	}
+	_, storedOperations, storedValues, _ := paramOverrideSetHeaderValues(storedRaw)
+	for index, value := range values {
+		if !strings.Contains(value, channelSecretPlaceholder) {
+			continue
+		}
+		// Only the bare placeholder stands for the stored value; text around it would be saved
+		// and sent upstream as written.
+		storedValue, found := storedValues[index]
+		if value != channelSecretPlaceholder || !found || operations[index].(map[string]any)["path"] != storedOperations[index].(map[string]any)["path"] {
+			return "", errRedactedChannelSecret
+		}
+		operations[index].(map[string]any)["value"] = storedValue
+	}
+	data, err := common.Marshal(override)
+	if err != nil {
+		return "", err
+	}
+	return string(data), nil
 }
 
 // redactChannelSetting masks the proxy credentials in a channel setting JSON. A setting that
@@ -125,11 +222,14 @@ func restoreRedactedHeaderOverride(submitted string, stored *string) (string, er
 		}
 	}
 	for name, value := range headers {
-		if value != channelSecretPlaceholder {
+		text, isText := value.(string)
+		if !isText || !strings.Contains(text, channelSecretPlaceholder) {
 			continue
 		}
+		// Only the bare placeholder stands for the stored value; text around it would be saved
+		// and sent upstream as written.
 		storedValue, ok := storedHeaders[name].(string)
-		if !ok {
+		if text != channelSecretPlaceholder || !ok {
 			return "", errRedactedChannelSecret
 		}
 		headers[name] = storedValue
@@ -160,6 +260,13 @@ func restoreRedactedChannelSecrets(channel *model.Channel, origin *model.Channel
 			return err
 		}
 		channel.HeaderOverride = &restored
+	}
+	if channel.ParamOverride != nil {
+		restored, err := restoreRedactedParamOverride(*channel.ParamOverride, origin.ParamOverride)
+		if err != nil {
+			return err
+		}
+		channel.ParamOverride = &restored
 	}
 	if channel.Setting == nil || !strings.Contains(*channel.Setting, channelSecretPlaceholder) {
 		return nil

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/SuperMind/supermind/common"
+	"github.com/SuperMind/supermind/constant"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -80,4 +81,23 @@ func TestCriticalRateLimitScopesDoNotShareBudget(t *testing.T) {
 		require.NotEqual(t, http.StatusTooManyRequests, send("/api/user/login").Code)
 	}
 	assert.Equal(t, http.StatusTooManyRequests, send("/api/user/login").Code)
+}
+
+// Management routes cap request bodies at MAX_REQUEST_BODY_MB before any
+// handler decodes them.
+func TestApiRoutesRejectOversizedBodies(t *testing.T) {
+	previousMaxMB := constant.MaxRequestBodyMB
+	constant.MaxRequestBodyMB = 1
+	t.Cleanup(func() { constant.MaxRequestBodyMB = previousMaxMB })
+	gin.SetMode(gin.TestMode)
+	engine := gin.New()
+	SetApiRouter(engine)
+
+	recorder := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodPost, "/api/user/login", strings.NewReader(`{"username":"`+strings.Repeat("a", 2<<20)+`"}`))
+	request.RemoteAddr = "198.51.100.75:4321"
+	request.Header.Set("Content-Type", "application/json")
+	engine.ServeHTTP(recorder, request)
+
+	assert.Equal(t, http.StatusRequestEntityTooLarge, recorder.Code)
 }

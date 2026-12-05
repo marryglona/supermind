@@ -254,7 +254,9 @@ func Register(c *gin.Context) {
 			common.ApiErrorT(c, "Email verification is enabled, please enter email address and verification code")
 			return
 		}
-		if !common.ConsumeVerificationCode(user.Email, user.VerificationCode, common.EmailVerificationPurpose) {
+		// The code is consumed only once the other checks pass, so a sign-up
+		// refused for a taken username can be retried with the same code.
+		if !common.CheckVerificationCode(user.Email, user.VerificationCode, common.EmailVerificationPurpose) {
 			common.ApiErrorT(c, "Verification code is incorrect or has expired")
 			return
 		}
@@ -279,6 +281,10 @@ func Register(c *gin.Context) {
 	}
 	if exist {
 		common.ApiErrorT(c, "Username already exists or has been deleted")
+		return
+	}
+	if common.EmailVerificationEnabled && !common.ConsumeVerificationCode(user.Email, user.VerificationCode, common.EmailVerificationPurpose) {
+		common.ApiErrorT(c, "Verification code is incorrect or has expired")
 		return
 	}
 	affCode := user.AffCode // this code is the inviter's code, not the user's own code

@@ -321,6 +321,35 @@ func TestAutoDisableKeepsManualDisable(t *testing.T) {
 	}
 }
 
+// A channel sync whose database read fails keeps the cached channels: an empty
+// cache would route no request and would report every channel as deleted, which
+// task polling answers by failing and refunding the channel's pending tasks.
+func TestInitChannelCacheKeepsChannelsWhenDatabaseReadFails(t *testing.T) {
+	setupChannelStatusTest(t)
+	common.MemoryCacheEnabled = true
+	channel := Channel{Name: t.Name(), Key: "key-a", Status: common.ChannelStatusEnabled, Models: "sync-model", Group: "default"}
+	require.NoError(t, channel.Insert())
+	InitChannelCache()
+
+	broken, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "closed.db")), &gorm.Config{})
+	require.NoError(t, err)
+	brokenSQL, err := broken.DB()
+	require.NoError(t, err)
+	require.NoError(t, brokenSQL.Close())
+	healthy := DB
+	DB = broken
+	InitChannelCache()
+	DB = healthy
+
+	cached, err := CacheGetChannel(channel.Id)
+	require.NoError(t, err)
+	assert.Equal(t, channel.Id, cached.Id)
+	selected, err := GetRandomSatisfiedChannel("default", "sync-model", 0, nil)
+	require.NoError(t, err)
+	require.NotNil(t, selected)
+	assert.Equal(t, channel.Id, selected.Id)
+}
+
 // A status set by hand reaches every node at once through the channels topic.
 // An automatic change, made for the key a request or a channel test used, is
 // left to the periodic channel sync and bumps nothing.

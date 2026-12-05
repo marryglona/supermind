@@ -16,7 +16,11 @@ import (
 // so a username, its email and any spelling the database collation matches
 // share one counter. Identifiers that name no account get their own counter,
 // which bounds password spraying against them without revealing that the
-// account is missing: both kinds are refused the same way.
+// account is missing: both kinds are refused the same way. The identifier
+// counter, case-folded, also counts the attempts that resolve an account: on
+// a case-sensitive database another letter case of a username names no
+// account, and without it exhausting that spelling would leave the exact one
+// admitted only when it names an account.
 //
 // A check is reserved before the password is compared, so concurrent guesses
 // cannot all pass the limit before any of them is recorded as a failure.
@@ -27,42 +31,55 @@ var (
 	loginFailureMemoryLimiterOnce sync.Once
 )
 
-// loginReserveScript counts the attempt before it runs. The window starts at
-// the first counted attempt. A refused attempt is not counted and returns the
-// seconds until the window ends; an admitted one returns 0.
+// loginReserveScript counts the attempt against every key before it runs.
+// A key's window starts at its first counted attempt. A refused attempt is
+// counted against no key and returns the seconds until the window that
+// refused it ends; an admitted one returns 0.
 const loginReserveScript = `
-local count = redis.call('INCR', KEYS[1])
-if redis.call('TTL', KEYS[1]) < 0 then
-	redis.call('EXPIRE', KEYS[1], ARGV[2])
+local refused = 0
+for _, key in ipairs(KEYS) do
+	local count = redis.call('INCR', key)
+	if redis.call('TTL', key) < 0 then
+		redis.call('EXPIRE', key, ARGV[2])
+	end
+	if count > tonumber(ARGV[1]) then
+		refused = math.max(refused, redis.call('TTL', key), 1)
+	end
 end
-if count <= tonumber(ARGV[1]) then
-	return 0
+if refused > 0 then
+	for _, key in ipairs(KEYS) do
+		redis.call('DECR', key)
+	end
 end
-redis.call('DECR', KEYS[1])
-return math.max(redis.call('TTL', KEYS[1]), 1)
+return refused
 `
 
 // loginReleaseScript uncounts an admitted attempt whose password was right.
 const loginReleaseScript = `
-local count = tonumber(redis.call('GET', KEYS[1]) or '0')
-if count > 0 then
-	redis.call('DECR', KEYS[1])
+for _, key in ipairs(KEYS) do
+	local count = tonumber(redis.call('GET', key) or '0')
+	if count > 0 then
+		redis.call('DECR', key)
+	end
 end
 return 0
 `
 
 // LoginAttempt is one admitted password check for an account or identifier.
 type LoginAttempt struct {
-	key         string
-	reservation *common.RateLimitReservation
-	once        sync.Once
+	keys         []string
+	reservations []*common.RateLimitReservation
+	once         sync.Once
 }
 
-func loginFailureKey(userID int, identifier string) string {
+// loginFailureKeys are the counters an attempt counts against: the
+// case-folded identifier, and the account it resolves when it names one.
+func loginFailureKeys(userID int, identifier string) []string {
+	keys := []string{"loginFailure:name:" + strings.ToLower(strings.TrimSpace(identifier))}
 	if userID > 0 {
-		return "loginFailure:user:" + strconv.Itoa(userID)
+		keys = append(keys, "loginFailure:user:"+strconv.Itoa(userID))
 	}
-	return "loginFailure:name:" + strings.ToLower(strings.TrimSpace(identifier))
+	return keys
 }
 
 // BeginLoginAttempt reserves a password check for the account userID, or for
@@ -70,9 +87,9 @@ func loginFailureKey(userID int, identifier string) string {
 // limit is reached it returns nil and the number of seconds the client should
 // wait. Every admitted attempt must be finished.
 func BeginLoginAttempt(userID int, identifier string) (*LoginAttempt, int64) {
-	key := loginFailureKey(userID, identifier)
+	keys := loginFailureKeys(userID, identifier)
 	if common.RedisEnabled {
-		retryAfter, err := common.RDB.Eval(context.Background(), loginReserveScript, []string{key}, LoginFailureLimit, LoginFailureWindowSeconds).Int64()
+		retryAfter, err := common.RDB.Eval(context.Background(), loginReserveScript, keys, LoginFailureLimit, LoginFailureWindowSeconds).Int64()
 		if err != nil {
 			// The per-IP limit still applies; do not lock everyone out.
 			common.SysError(common.LogText("failed to reserve a sign-in attempt: %s", err.Error()))
@@ -81,29 +98,38 @@ func BeginLoginAttempt(userID int, identifier string) (*LoginAttempt, int64) {
 		if retryAfter > 0 {
 			return nil, retryAfter
 		}
-		return &LoginAttempt{key: key}, 0
+		return &LoginAttempt{keys: keys}, 0
 	}
 	loginFailureMemoryLimiterOnce.Do(func() {
 		loginFailureMemoryLimiter.Init(time.Duration(LoginFailureWindowSeconds) * time.Second)
 	})
-	reservation := loginFailureMemoryLimiter.Reserve(key, LoginFailureLimit, LoginFailureWindowSeconds)
-	if reservation == nil {
-		return nil, LoginFailureWindowSeconds
+	attempt := &LoginAttempt{keys: keys}
+	for _, key := range keys {
+		reservation := loginFailureMemoryLimiter.Reserve(key, LoginFailureLimit, LoginFailureWindowSeconds)
+		if reservation == nil {
+			for _, held := range attempt.reservations {
+				held.Complete(false)
+			}
+			return nil, LoginFailureWindowSeconds
+		}
+		attempt.reservations = append(attempt.reservations, reservation)
 	}
-	return &LoginAttempt{key: key, reservation: reservation}, 0
+	return attempt, 0
 }
 
 // Finish records the outcome of the password check; only failures count.
 func (a *LoginAttempt) Finish(failed bool) {
 	a.once.Do(func() {
-		if a.reservation != nil {
-			a.reservation.Complete(failed)
+		if a.reservations != nil {
+			for _, reservation := range a.reservations {
+				reservation.Complete(failed)
+			}
 			return
 		}
-		if failed || a.key == "" {
+		if failed || len(a.keys) == 0 {
 			return
 		}
-		if err := common.RDB.Eval(context.Background(), loginReleaseScript, []string{a.key}).Err(); err != nil {
+		if err := common.RDB.Eval(context.Background(), loginReleaseScript, a.keys).Err(); err != nil {
 			common.SysError(common.LogText("failed to release a sign-in attempt: %s", err.Error()))
 		}
 	})

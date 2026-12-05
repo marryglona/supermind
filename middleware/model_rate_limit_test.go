@@ -3,6 +3,7 @@ package middleware
 import (
 	"context"
 	"fmt"
+	"math"
 	"net/http"
 	"strconv"
 	"sync/atomic"
@@ -53,6 +54,36 @@ func TestModelRedisRateLimitUsesUTCRegardlessOfLocalTimezone(t *testing.T) {
 	reservation, err = reserveRedisSuccess(ctx, redisClient, expiredKey, 2, 60)
 	require.NoError(t, err)
 	assert.NotNil(t, reservation, "a timestamp outside the window frees its slot")
+}
+
+// The successful-request limit stays in force when its list outgrew a lowered
+// limit, and a window too long for a Redis expiry still admits requests
+// (Redis rejects an EXPIRE beyond its millisecond range, failing the script).
+func TestModelRedisSuccessLimitEdgeInputs(t *testing.T) {
+	redisServer, redisClient := useRateLimitMiniRedis(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	recent := now.Add(-10 * time.Second).Format(modelRateLimitTimeFormat)
+	outside := now.Add(-2 * time.Minute).Format(modelRateLimitTimeFormat)
+
+	loweredKey := "rateLimit:model-lowered-limit"
+	_, err := redisServer.Push(loweredKey, recent, recent, recent, outside)
+	require.NoError(t, err)
+	reservation, err := reserveRedisSuccess(ctx, redisClient, loweredKey, 2, 60)
+	require.NoError(t, err)
+	assert.Nil(t, reservation, "three successes inside the window exceed a limit lowered to two")
+
+	for _, durationMinutes := range []int{200_000_000_000_000, math.MaxInt} {
+		key := fmt.Sprintf("rateLimit:model-long-window-%d", durationMinutes)
+		reservation, err := reserveRedisSuccess(ctx, redisClient, key, 2, rateLimitDurationSeconds(durationMinutes))
+		require.NoError(t, err)
+		require.NotNil(t, reservation)
+		ttl := redisServer.TTL(key)
+		assert.Positive(t, ttl)
+		assert.LessOrEqual(t, ttl, time.Duration(math.MaxInt32)*time.Second, "the expiry must stay within the range Redis accepts")
+		require.NoError(t, reservation.complete(ctx, redisClient, true))
+		assert.LessOrEqual(t, redisServer.TTL(key), time.Duration(math.MaxInt32)*time.Second)
+	}
 }
 
 var modelRateLimitTestUsers atomic.Int64

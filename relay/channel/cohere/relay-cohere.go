@@ -101,15 +101,26 @@ func cohereStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http
 	})
 	dataChan := make(chan string)
 	stopChan := make(chan bool)
+	// c.Stream returns when the client leaves; done and the closed body then
+	// release the reader goroutine instead of leaving it blocked on a send.
+	done := make(chan struct{})
+	defer service.CloseResponseBodyGracefully(resp)
+	defer close(done)
 	go func() {
 		for scanner.Scan() {
-			data := scanner.Text()
-			dataChan <- data
+			select {
+			case dataChan <- scanner.Text():
+			case <-done:
+				return
+			}
 		}
 		if err := scanner.Err(); err != nil {
 			common.SysLog(common.LogText("error reading stream: %s", err.Error()))
 		}
-		stopChan <- true
+		select {
+		case stopChan <- true:
+		case <-done:
+		}
 	}()
 	helper.SetEventStreamHeaders(c)
 	isFirst := true

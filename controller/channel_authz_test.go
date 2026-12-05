@@ -212,11 +212,12 @@ func TestChannelSecretsAreRedactedWithoutSecretViewAndSurviveEdits(t *testing.T)
 	const (
 		storedHeaders = `{"Authorization":"Bearer sk-upstream-secret","X-Api-Key":"key-secret","*":true}`
 		storedSetting = `{"force_format":true,"proxy":"http://proxy-user:proxy-pass@proxy.example:8080"}`
+		storedParams  = `{"operations":[{"mode":"set_header","path":"Authorization","value":"Bearer sk-param-secret"},{"mode":"set","path":"temperature","value":0.2}]}`
 	)
-	headerOverride, setting := storedHeaders, storedSetting
+	headerOverride, setting, paramOverride := storedHeaders, storedSetting, storedParams
 	channel := model.Channel{
 		Type: 1, Status: common.ChannelStatusEnabled, Name: "secret-channel", Models: "gpt-4o", Group: "default",
-		Key: "sk-channel", HeaderOverride: &headerOverride, Setting: &setting,
+		Key: "sk-channel", HeaderOverride: &headerOverride, Setting: &setting, ParamOverride: &paramOverride,
 	}
 	require.NoError(t, channel.Insert())
 
@@ -247,23 +248,29 @@ func TestChannelSecretsAreRedactedWithoutSecretViewAndSurviveEdits(t *testing.T)
 	require.NotNil(t, redacted.Setting)
 	assert.JSONEq(t, `{"Authorization":"__redacted__","X-Api-Key":"__redacted__","*":true}`, *redacted.HeaderOverride)
 	assert.JSONEq(t, `{"force_format":true,"proxy":"http://__redacted__:__redacted__@proxy.example:8080"}`, *redacted.Setting)
+	require.NotNil(t, redacted.ParamOverride)
+	assert.JSONEq(t, `{"operations":[{"mode":"set_header","path":"Authorization","value":"__redacted__"},{"mode":"set","path":"temperature","value":0.2}]}`, *redacted.ParamOverride)
 
 	full := getChannel(common.RoleRootUser)
 	assert.Equal(t, storedHeaders, *full.HeaderOverride)
 	assert.Equal(t, storedSetting, *full.Setting)
+	assert.Equal(t, storedParams, *full.ParamOverride)
 
 	// Saving the redacted form unchanged is not a secret change and keeps the stored values.
 	body, err := common.Marshal(map[string]any{
 		"id": channel.Id, "models": "gpt-4o,gpt-4o-mini",
 		"header_override": *redacted.HeaderOverride, "setting": *redacted.Setting,
+		"param_override": *redacted.ParamOverride,
 	})
 	require.NoError(t, err)
 	response := putUpdateChannel(t, 2, common.RoleAdminUser, string(body))
 	assert.Contains(t, response.Body.String(), `"success":true`)
 	assert.NotContains(t, response.Body.String(), "sk-upstream-secret")
 	assert.NotContains(t, response.Body.String(), "proxy-pass")
+	assert.NotContains(t, response.Body.String(), "sk-param-secret")
 	assert.Equal(t, storedHeaders, *stored().HeaderOverride)
 	assert.Equal(t, storedSetting, *stored().Setting)
+	assert.Equal(t, storedParams, *stored().ParamOverride)
 	assert.Equal(t, "gpt-4o,gpt-4o-mini", stored().Models)
 
 	// Editing one header keeps the redacted ones.
@@ -276,11 +283,26 @@ func TestChannelSecretsAreRedactedWithoutSecretViewAndSurviveEdits(t *testing.T)
 	assert.Contains(t, response.Body.String(), `"success":true`)
 	assert.JSONEq(t, `{"Authorization":"Bearer sk-upstream-secret","X-Api-Key":"new-key","*":true}`, *stored().HeaderOverride)
 
-	// A placeholder with no stored value behind it, or proxy credentials moved to another
-	// host, are rejected instead of being saved or sent upstream.
+	// Editing another operation keeps the redacted set_header value.
+	body, err = common.Marshal(map[string]any{
+		"id":             channel.Id,
+		"param_override": `{"operations":[{"mode":"set_header","path":"Authorization","value":"__redacted__"},{"mode":"set","path":"temperature","value":0.5}]}`,
+	})
+	require.NoError(t, err)
+	response = putUpdateChannel(t, 1, common.RoleRootUser, string(body))
+	assert.Contains(t, response.Body.String(), `"success":true`)
+	storedParamsEdited := `{"operations":[{"mode":"set_header","path":"Authorization","value":"Bearer sk-param-secret"},{"mode":"set","path":"temperature","value":0.5}]}`
+	assert.JSONEq(t, storedParamsEdited, *stored().ParamOverride)
+
+	// A placeholder with no stored value behind it, a placeholder edited into a longer value, or
+	// proxy credentials moved to another host, are rejected instead of being saved or sent upstream.
 	for _, edit := range []map[string]any{
 		{"id": channel.Id, "header_override": `{"X-Renamed":"__redacted__"}`},
+		{"id": channel.Id, "header_override": `{"Authorization":"Bearer __redacted__","X-Api-Key":"new-key","*":true}`},
 		{"id": channel.Id, "setting": `{"force_format":true,"proxy":"http://__redacted__:__redacted__@attacker.example:8080"}`},
+		{"id": channel.Id, "param_override": `{"operations":[{"mode":"set_header","path":"X-Renamed","value":"__redacted__"}]}`},
+		{"id": channel.Id, "param_override": `{"operations":[{"mode":"set","path":"temperature","value":0.5},{"mode":"set_header","path":"Authorization","value":"__redacted__"}]}`},
+		{"id": channel.Id, "param_override": `{"operations":[{"mode":"set_header","path":"Authorization","value":"Bearer __redacted__"},{"mode":"set","path":"temperature","value":0.5}]}`},
 	} {
 		body, err = common.Marshal(edit)
 		require.NoError(t, err)
@@ -290,4 +312,21 @@ func TestChannelSecretsAreRedactedWithoutSecretViewAndSurviveEdits(t *testing.T)
 	}
 	assert.JSONEq(t, `{"Authorization":"Bearer sk-upstream-secret","X-Api-Key":"new-key","*":true}`, *stored().HeaderOverride)
 	assert.Equal(t, storedSetting, *stored().Setting)
+	assert.JSONEq(t, storedParamsEdited, *stored().ParamOverride)
+
+	// A new channel has no stored value behind a placeholder copied from a redacted read.
+	for _, created := range []map[string]any{
+		{"type": 1, "name": "copied-headers", "key": "sk", "models": "gpt-4o", "group": "default", "header_override": *redacted.HeaderOverride},
+		{"type": 1, "name": "copied-proxy", "key": "sk", "models": "gpt-4o", "group": "default", "setting": *redacted.Setting},
+		{"type": 1, "name": "copied-params", "key": "sk", "models": "gpt-4o", "group": "default", "param_override": *redacted.ParamOverride},
+	} {
+		body, err = common.Marshal(map[string]any{"mode": "single", "channel": created})
+		require.NoError(t, err)
+		response = postAddChannel(t, 1, common.RoleRootUser, string(body))
+		assert.Contains(t, response.Body.String(), `"success":false`)
+		assert.Contains(t, response.Body.String(), "Redacted channel secrets cannot be saved")
+		var count int64
+		require.NoError(t, model.DB.Model(&model.Channel{}).Where("name = ?", created["name"]).Count(&count).Error)
+		assert.Zero(t, count, created["name"])
+	}
 }
