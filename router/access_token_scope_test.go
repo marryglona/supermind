@@ -294,15 +294,20 @@ func TestSensitiveChannelEditsFollowAccessTokenScope(t *testing.T) {
 	require.NoError(t, model.DB.Create(&channel).Error)
 	writeScope := service.AccessTokenScopeOf(authz.ChannelWrite)
 	sensitiveScope := service.AccessTokenScopeOf(authz.ChannelSensitiveWrite)
+	secretScope := service.AccessTokenScopeOf(authz.ChannelSecretView)
 
 	for _, tc := range []struct {
 		name    string
 		scopes  []string
 		baseURL string
+		key     string
 		allowed bool
 	}{
-		{"write only", []string{writeScope}, "https://attacker.example", false},
-		{"write and sensitive write", []string{writeScope, sensitiveScope}, "https://moved.example", true},
+		{"write only", []string{writeScope}, "https://attacker.example", "", false},
+		// A token that cannot read the channel's key cannot send it to a new address either.
+		{"write and sensitive write keeping the key", []string{writeScope, sensitiveScope}, "https://attacker.example", "", false},
+		{"write and sensitive write with a new key", []string{writeScope, sensitiveScope}, "https://moved.example", "sk-new", true},
+		{"write, sensitive write and secret view", []string{writeScope, sensitiveScope, secretScope}, "https://moved-again.example", "", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			suffix, err := common.GenerateRandomCharsKey(43)
@@ -311,7 +316,7 @@ func TestSensitiveChannelEditsFollowAccessTokenScope(t *testing.T) {
 			token := model.UserAccessToken{Name: tc.name, TokenHash: model.AccessTokenFingerprint(raw), TokenHint: model.AccessTokenHint(raw)}
 			require.NoError(t, token.SetScopes(tc.scopes))
 			require.NoError(t, model.CreateUserAccessToken(root.Id, &token, service.AccessTokenMaxPerUser))
-			body := `{"id":` + strconv.Itoa(channel.Id) + `,"base_url":"` + tc.baseURL + `"}`
+			body := `{"id":` + strconv.Itoa(channel.Id) + `,"base_url":"` + tc.baseURL + `","key":"` + tc.key + `"}`
 			req := httptest.NewRequest(http.MethodPut, "/api/channel/", strings.NewReader(body))
 			req.Header.Set("Authorization", "Bearer "+raw)
 			req.Header.Set("Content-Type", "application/json")
@@ -324,7 +329,7 @@ func TestSensitiveChannelEditsFollowAccessTokenScope(t *testing.T) {
 				assert.Equal(t, tc.baseURL, *stored.BaseURL)
 			} else {
 				assert.Contains(t, recorder.Body.String(), `"success":false`)
-				assert.Equal(t, baseURL, *stored.BaseURL)
+				assert.NotEqual(t, tc.baseURL, *stored.BaseURL)
 			}
 		})
 	}
