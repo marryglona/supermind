@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"os"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -14,7 +15,10 @@ import (
 	"github.com/pquerna/otp/totp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/driver/mysql"
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
+	"gorm.io/gorm/schema"
 )
 
 func TestHardDeleteUserFailsClosedWhenAuthFenceCannotPublish(t *testing.T) {
@@ -161,10 +165,61 @@ func TestIncrementFailedAttemptsCountsConcurrentFailures(t *testing.T) {
 func TestConcurrentTOTPGuessesStopAtLockout(t *testing.T) {
 	truncateTables(t)
 
-	const secret = "JBSWY3DPEHPK3PXP"
 	user := User{Username: "twofa-guess-user", Password: "password"}
 	require.NoError(t, DB.Create(&user).Error)
-	twoFA := TwoFA{UserId: user.Id, Secret: secret, IsEnabled: true}
+	assertConcurrentTOTPGuessesStopAtLockout(t, user.Id)
+}
+
+// TestConcurrentTOTPGuessesStopAtLockoutDatabaseMatrix runs the lockout race on
+// MySQL and PostgreSQL, where the reservation takes a real row lock and
+// concurrent guesses use separate connections.
+func TestConcurrentTOTPGuessesStopAtLockoutDatabaseMatrix(t *testing.T) {
+	for _, dialect := range []string{"mysql", "postgres"} {
+		t.Run(dialect, func(t *testing.T) {
+			var driver gorm.Dialector
+			switch dialect {
+			case "mysql":
+				dsn := os.Getenv("TEST_MYSQL_DSN")
+				if dsn == "" {
+					t.Skip("TEST_MYSQL_DSN is not configured")
+				}
+				driver = mysql.Open(dsn)
+			case "postgres":
+				dsn := os.Getenv("TEST_POSTGRES_DSN")
+				if dsn == "" {
+					t.Skip("TEST_POSTGRES_DSN is not configured")
+				}
+				driver = postgres.Open(dsn)
+			}
+			db, err := gorm.Open(driver, &gorm.Config{NamingStrategy: schema.NamingStrategy{TablePrefix: "twofa_lockout_test_"}})
+			require.NoError(t, err)
+			sqlDB, err := db.DB()
+			require.NoError(t, err)
+			sqlDB.SetMaxOpenConns(8)
+			previousDB, previousType := DB, common.MainDatabaseType()
+			DB = db
+			common.SetMainDatabaseType(common.DatabaseType(dialect))
+			t.Cleanup(func() {
+				DB = previousDB
+				common.SetMainDatabaseType(previousType)
+				assert.NoError(t, db.Migrator().DropTable(&TwoFA{}))
+				assert.NoError(t, sqlDB.Close())
+			})
+			require.NoError(t, db.Migrator().DropTable(&TwoFA{}))
+			require.NoError(t, db.AutoMigrate(&TwoFA{}))
+			var version string
+			require.NoError(t, db.Raw("SELECT version()").Scan(&version).Error)
+			t.Logf("database version: %s", version)
+
+			assertConcurrentTOTPGuessesStopAtLockout(t, 1)
+		})
+	}
+}
+
+func assertConcurrentTOTPGuessesStopAtLockout(t *testing.T, userID int) {
+	t.Helper()
+	const secret = "JBSWY3DPEHPK3PXP"
+	twoFA := TwoFA{UserId: userID, Secret: secret, IsEnabled: true}
 	require.NoError(t, DB.Create(&twoFA).Error)
 	correct, err := totp.GenerateCode(secret, time.Now())
 	require.NoError(t, err)
