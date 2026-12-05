@@ -1,12 +1,20 @@
 package model
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/SuperMind/supermind/common"
+	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/driver/mysql"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
+	"gorm.io/gorm/schema"
 )
 
 func seedSubscriptionResetPlan(t *testing.T, plan *SubscriptionPlan) {
@@ -159,7 +167,7 @@ func TestAdminResetPlanSubscriptionsResetsAllActiveUsers(t *testing.T) {
 	seedSubscriptionResetSub(t, &UserSubscription{Id: 9505, UserId: 403, PlanId: plan.Id, AmountTotal: 3000, AmountUsed: 1300, StartTime: now - 7200, EndTime: now - 1, Status: "active", LastResetTime: now - 3600, NextResetTime: now - 10})
 	seedSubscriptionResetSub(t, &UserSubscription{Id: 9506, UserId: 404, PlanId: plan.Id, AmountTotal: 3000, AmountUsed: 1400, StartTime: now - 3600, EndTime: activeEnd, Status: "cancelled", LastResetTime: now - 3600, NextResetTime: now + 10})
 
-	result, err := AdminResetPlanSubscriptions(plan.Id, true)
+	result, err := AdminResetPlanSubscriptions(plan.Id, SubscriptionResetOperator{Role: common.RoleRootUser}, true)
 
 	require.NoError(t, err)
 	require.NotNil(t, result)
@@ -190,7 +198,7 @@ func TestAdminResetPlanSubscriptionsNoMatchSucceeds(t *testing.T) {
 	}
 	seedSubscriptionResetPlan(t, plan)
 
-	result, err := AdminResetPlanSubscriptions(plan.Id, true)
+	result, err := AdminResetPlanSubscriptions(plan.Id, SubscriptionResetOperator{Role: common.RoleRootUser}, true)
 
 	require.NoError(t, err)
 	require.NotNil(t, result)
@@ -198,4 +206,108 @@ func TestAdminResetPlanSubscriptionsNoMatchSucceeds(t *testing.T) {
 	assert.Zero(t, result.ResetCount)
 	assert.Zero(t, result.UserCount)
 	assert.Empty(t, result.AffectedUserIds)
+}
+
+// useMatrixDatabase points DB at a fresh SQLite file or at the MySQL or PostgreSQL
+// database named by TEST_MYSQL_DSN or TEST_POSTGRES_DSN, with tables under
+// tablePrefix, and logs the server version. It skips when the DSN is not set.
+func useMatrixDatabase(t *testing.T, dialect string, tablePrefix string, models ...any) *gorm.DB {
+	t.Helper()
+	var driver gorm.Dialector
+	switch dialect {
+	case "sqlite":
+		driver = sqlite.Open(filepath.Join(t.TempDir(), tablePrefix+"matrix.db"))
+	case "mysql":
+		dsn := os.Getenv("TEST_MYSQL_DSN")
+		if dsn == "" {
+			t.Skip("TEST_MYSQL_DSN is not configured")
+		}
+		driver = mysql.Open(dsn)
+	case "postgres":
+		dsn := os.Getenv("TEST_POSTGRES_DSN")
+		if dsn == "" {
+			t.Skip("TEST_POSTGRES_DSN is not configured")
+		}
+		driver = postgres.Open(dsn)
+	}
+	db, err := gorm.Open(driver, &gorm.Config{NamingStrategy: schema.NamingStrategy{TablePrefix: tablePrefix}})
+	require.NoError(t, err)
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	previousDB, previousLogDB, previousType := DB, LOG_DB, common.MainDatabaseType()
+	DB, LOG_DB = db, db
+	common.SetMainDatabaseType(common.DatabaseType(dialect))
+	initCol()
+	t.Cleanup(func() {
+		DB, LOG_DB = previousDB, previousLogDB
+		common.SetMainDatabaseType(previousType)
+		initCol()
+		assert.NoError(t, db.Migrator().DropTable(models...))
+		assert.NoError(t, sqlDB.Close())
+	})
+	require.NoError(t, db.Migrator().DropTable(models...))
+	require.NoError(t, db.AutoMigrate(models...))
+	versionQuery := "SELECT version()"
+	if dialect == "sqlite" {
+		versionQuery = "SELECT sqlite_version()"
+	}
+	var version string
+	require.NoError(t, db.Raw(versionQuery).Scan(&version).Error)
+	t.Logf("%s version: %s", dialect, version)
+	return db
+}
+
+// A plan-wide reset by an administrator other than root leaves the subscriptions
+// of their own account and of every account of the same or a higher role as
+// they are, as the per-user subscription actions refuse them; root resets all.
+func TestAdminResetPlanSubscriptionsRespectsOperatorRoleDatabaseMatrix(t *testing.T) {
+	for _, dialect := range []string{"sqlite", "mysql", "postgres"} {
+		t.Run(dialect, func(t *testing.T) {
+			db := useMatrixDatabase(t, dialect, "subscription_reset_test_", &User{}, &SubscriptionPlan{}, &UserSubscription{})
+			users := map[string]*User{
+				"root":     {Username: "reset-root", Role: common.RoleRootUser},
+				"operator": {Username: "reset-operator", Role: common.RoleAdminUser},
+				"admin":    {Username: "reset-admin", Role: common.RoleAdminUser},
+				"member":   {Username: "reset-member", Role: common.RoleCommonUser},
+				"guest":    {Username: "reset-guest", Role: common.RoleGuestUser},
+			}
+			for name, user := range users {
+				user.AffCode, user.Password, user.Status = name, "hash", common.UserStatusEnabled
+				require.NoError(t, db.Create(user).Error)
+			}
+			plan := &SubscriptionPlan{Title: "Matrix", PriceAmount: 1, DurationUnit: SubscriptionDurationMonth, DurationValue: 1, TotalAmount: 1000, QuotaResetPeriod: SubscriptionResetNever}
+			require.NoError(t, db.Create(plan).Error)
+			now := GetDBTimestamp()
+			subs := make(map[string]*UserSubscription, len(users))
+			for name, user := range users {
+				sub := &UserSubscription{UserId: user.Id, PlanId: plan.Id, AmountTotal: 1000, AmountUsed: 400, StartTime: now - 60, EndTime: now + 3600, Status: "active"}
+				require.NoError(t, db.Create(sub).Error)
+				subs[name] = sub
+			}
+			used := func(name string) int64 {
+				var sub UserSubscription
+				require.NoError(t, db.First(&sub, subs[name].Id).Error)
+				return sub.AmountUsed
+			}
+
+			operator := SubscriptionResetOperator{UserId: users["operator"].Id, Role: common.RoleAdminUser}
+			result, err := AdminResetPlanSubscriptions(plan.Id, operator, false)
+			require.NoError(t, err)
+			assert.Equal(t, 5, result.MatchedCount)
+			assert.Equal(t, 2, result.ResetCount)
+			assert.Equal(t, 3, result.SkippedCount)
+			assert.ElementsMatch(t, []int{users["member"].Id, users["guest"].Id}, result.AffectedUserIds)
+			for name, want := range map[string]int64{"root": 400, "operator": 400, "admin": 400, "member": 0, "guest": 0} {
+				assert.Equal(t, want, used(name), name)
+			}
+
+			result, err = AdminResetPlanSubscriptions(plan.Id, SubscriptionResetOperator{UserId: users["root"].Id, Role: common.RoleRootUser}, false)
+			require.NoError(t, err)
+			assert.Equal(t, 5, result.ResetCount)
+			assert.Zero(t, result.SkippedCount)
+			for name := range users {
+				assert.Zero(t, used(name), name)
+			}
+		})
+	}
 }

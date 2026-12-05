@@ -507,14 +507,18 @@ func AdminResetPlanSubscriptions(c *gin.Context) {
 		return
 	}
 	advanceResetTime := resolveAdvanceResetTime(req.AdvanceResetTime)
-	result, err := model.AdminResetPlanSubscriptions(planId, advanceResetTime)
+	// A plan-wide reset follows the per-user rules: an administrator other than
+	// root resets only subscriptions of users of a lower role, never their own,
+	// and the response reports the ones skipped.
+	operator := model.SubscriptionResetOperator{UserId: c.GetInt("id"), Role: c.GetInt("role")}
+	result, err := model.AdminResetPlanSubscriptions(planId, operator, advanceResetTime)
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
 	recordSubscriptionResetUserLogs(c, result, auditOperatorInfo(c))
-	common.SysLog(common.LogText("admin reset subscription plan %d quota: reset_count=%d user_count=%d advance_reset_time=%t",
-		result.PlanId, result.ResetCount, result.UserCount, result.AdvanceResetTime))
+	common.SysLog(common.LogText("admin reset subscription plan %d quota: reset_count=%d skipped_count=%d user_count=%d advance_reset_time=%t",
+		result.PlanId, result.ResetCount, result.SkippedCount, result.UserCount, result.AdvanceResetTime))
 	recordManageAudit(c, "subscription.plan_reset", map[string]any{
 		"plan_id":            result.PlanId,
 		"plan_title":         result.PlanTitle,
