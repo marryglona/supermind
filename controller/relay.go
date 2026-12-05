@@ -311,10 +311,17 @@ func CountClaudeTokens(c *gin.Context) {
 	info := relaycommon.GenRelayInfoClaude(c, request)
 	inputTokens, err := service.CountRequestToken(c, request.GetTokenCountMeta(), info)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
+		// A client error raised while counting (such as too many remote
+		// media URLs) keeps its status; anything else is the gateway's.
+		status, errorType := http.StatusInternalServerError, "api_error"
+		var apiErr *types.SuperMindError
+		if errors.As(err, &apiErr) && apiErr.StatusCode >= http.StatusBadRequest && apiErr.StatusCode < http.StatusInternalServerError {
+			status, errorType = apiErr.StatusCode, "invalid_request_error"
+		}
+		c.JSON(status, gin.H{
 			"type": "error",
 			"error": gin.H{
-				"type":    "api_error",
+				"type":    errorType,
 				"message": common.MessageWithRequestId(err.Error(), c.GetString(common.RequestIdKey)),
 			},
 		})
