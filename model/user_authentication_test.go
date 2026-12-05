@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -152,6 +153,50 @@ func TestIncrementFailedAttemptsCountsConcurrentFailures(t *testing.T) {
 	var reloaded TwoFA
 	require.NoError(t, DB.First(&reloaded, twoFA.Id).Error)
 	assert.Equal(t, attempts, reloaded.FailedAttempts)
+}
+
+// Each verification attempt is counted before its code is checked, so
+// concurrent guesses cannot check more codes than the lockout allows, and a
+// correct code submitted during the lockout neither succeeds nor lifts it.
+func TestConcurrentTOTPGuessesStopAtLockout(t *testing.T) {
+	truncateTables(t)
+
+	const secret = "JBSWY3DPEHPK3PXP"
+	user := User{Username: "twofa-guess-user", Password: "password"}
+	require.NoError(t, DB.Create(&user).Error)
+	twoFA := TwoFA{UserId: user.Id, Secret: secret, IsEnabled: true}
+	require.NoError(t, DB.Create(&twoFA).Error)
+	correct, err := totp.GenerateCode(secret, time.Now())
+	require.NoError(t, err)
+	wrong := "000000"
+	if correct == wrong {
+		wrong = "111111"
+	}
+
+	const guesses = 20
+	var checked atomic.Int32
+	var wg sync.WaitGroup
+	for range guesses {
+		wg.Go(func() {
+			valid, guessErr := (&TwoFA{Id: twoFA.Id, Secret: secret}).ValidateTOTPAndUpdateUsage(wrong)
+			assert.False(t, valid)
+			if guessErr == nil {
+				checked.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	assert.LessOrEqual(t, int(checked.Load()), common.MaxFailAttempts)
+
+	stale := TwoFA{Id: twoFA.Id, Secret: secret}
+	valid, err := stale.ValidateTOTPAndUpdateUsage(correct)
+	assert.False(t, valid)
+	require.ErrorIs(t, err, ErrTwoFALocked)
+
+	var reloaded TwoFA
+	require.NoError(t, DB.First(&reloaded, twoFA.Id).Error)
+	assert.True(t, reloaded.IsLocked())
+	assert.Zero(t, reloaded.LastTOTPCounter, "a locked factor must not consume the code")
 }
 
 func TestIncrementFailedAttemptsRestartsWindowAfterLockoutExpires(t *testing.T) {
