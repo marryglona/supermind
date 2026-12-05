@@ -302,6 +302,7 @@ func TestChannelSecretsAreRedactedWithoutSecretViewAndSurviveEdits(t *testing.T)
 		{"id": channel.Id, "setting": `{"force_format":true,"proxy":"http://__redacted__:__redacted__@attacker.example:8080"}`},
 		{"id": channel.Id, "param_override": `{"operations":[{"mode":"set_header","path":"X-Renamed","value":"__redacted__"}]}`},
 		{"id": channel.Id, "param_override": `{"operations":[{"mode":"set","path":"temperature","value":0.5},{"mode":"set_header","path":"Authorization","value":"__redacted__"}]}`},
+		{"id": channel.Id, "param_override": `{"operations":[{"mode":"set_header","path":"Authorization","value":"Bearer __redacted__"},{"mode":"set","path":"temperature","value":0.5}]}`},
 	} {
 		body, err = common.Marshal(edit)
 		require.NoError(t, err)
@@ -317,6 +318,7 @@ func TestChannelSecretsAreRedactedWithoutSecretViewAndSurviveEdits(t *testing.T)
 	for _, created := range []map[string]any{
 		{"type": 1, "name": "copied-headers", "key": "sk", "models": "gpt-4o", "group": "default", "header_override": *redacted.HeaderOverride},
 		{"type": 1, "name": "copied-proxy", "key": "sk", "models": "gpt-4o", "group": "default", "setting": *redacted.Setting},
+		{"type": 1, "name": "copied-params", "key": "sk", "models": "gpt-4o", "group": "default", "param_override": *redacted.ParamOverride},
 	} {
 		body, err = common.Marshal(map[string]any{"mode": "single", "channel": created})
 		require.NoError(t, err)

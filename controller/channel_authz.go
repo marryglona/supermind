@@ -113,11 +113,13 @@ func restoreRedactedParamOverride(submitted string, stored *string) (string, err
 	}
 	_, storedOperations, storedValues, _ := paramOverrideSetHeaderValues(storedRaw)
 	for index, value := range values {
-		if value != channelSecretPlaceholder {
+		if !strings.Contains(value, channelSecretPlaceholder) {
 			continue
 		}
+		// Only the bare placeholder stands for the stored value; text around it would be saved
+		// and sent upstream as written.
 		storedValue, found := storedValues[index]
-		if !found || operations[index].(map[string]any)["path"] != storedOperations[index].(map[string]any)["path"] {
+		if value != channelSecretPlaceholder || !found || operations[index].(map[string]any)["path"] != storedOperations[index].(map[string]any)["path"] {
 			return "", errRedactedChannelSecret
 		}
 		operations[index].(map[string]any)["value"] = storedValue
