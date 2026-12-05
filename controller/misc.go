@@ -176,7 +176,11 @@ func SendEmailVerification(c *gin.Context) {
 			i18n.T(c, i18n.MsgEmailVerificationRegistered, systemName))
 	} else {
 		code := common.GenerateNumericVerificationCode(common.EmailVerificationCodeDigits)
-		common.RegisterVerificationCodeWithKey(email, code, common.EmailVerificationPurpose)
+		if err := common.RegisterVerificationCodeWithKey(email, code, common.EmailVerificationPurpose); err != nil {
+			logger.LogError(c.Request.Context(), common.LogText("failed to store verification code for %s: %s", email, err.Error()))
+			common.ApiErrorT(c, "Failed to send verification email")
+			return
+		}
 		content = fmt.Sprintf("<p>%s</p>"+
 			"<p>%s</p>"+
 			"<p>%s</p>",
@@ -203,9 +207,16 @@ func SendPasswordResetEmail(c *gin.Context) {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
-	if user, err := model.GetUniqueUserByEmail(email); err == nil {
+	user, err := model.GetUniqueUserByEmail(email)
+	if err == nil {
 		code := common.GenerateVerificationCode(0)
-		common.RegisterVerificationCodeWithKey(email, code, common.PasswordResetPurpose)
+		if err := common.RegisterVerificationCodeWithKey(email, code, common.PasswordResetPurpose); err != nil {
+			// The response stays the same for every address; only the log
+			// records that no reset link was sent.
+			logger.LogError(c.Request.Context(), common.LogText("failed to store password reset token for %s: %s", email, err.Error()))
+			c.JSON(http.StatusOK, gin.H{"success": true, "message": ""})
+			return
+		}
 		link := fmt.Sprintf("%s/user/reset?email=%s&token=%s", system_setting.ServerAddress, email, code)
 		lang := user.GetSetting().Language
 		if lang == "" {
@@ -230,7 +241,7 @@ func SendPasswordResetEmail(c *gin.Context) {
 				logger.LogError(ctx, common.LogText("failed to send password reset email to %s: %s", email, err.Error()))
 			}
 		})
-	} else if err != nil && !errors.Is(err, model.ErrEmailNotFound) {
+	} else if !errors.Is(err, model.ErrEmailNotFound) {
 		logger.LogWarn(c.Request.Context(), common.LogText("skip password reset email for %s: %s", email, err.Error()))
 	}
 	c.JSON(http.StatusOK, gin.H{

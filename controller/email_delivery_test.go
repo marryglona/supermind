@@ -10,14 +10,18 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/i18n"
 	"github.com/SuperMind/supermind/model"
+	"github.com/alicebob/miniredis/v2"
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
+	"github.com/go-redis/redis/v8"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -420,91 +424,151 @@ func TestPasswordResetEmailDoesNotRevealRegisteredAddresses(t *testing.T) {
 	assert.Contains(t, mail[1], "/user/reset?email=reset@example.com")
 }
 
-func TestRegistrationEmailCodeIsRandomSingleUseAndAttemptLimited(t *testing.T) {
-	setupManageUserTestDB(t)
-	delivered := captureResendEmails(t, nil)
-	previous := []bool{common.RegisterEnabled, common.PasswordRegisterEnabled, common.EmailVerificationEnabled}
-	previousMinutes := common.VerificationValidMinutes
-	common.RegisterEnabled, common.PasswordRegisterEnabled, common.EmailVerificationEnabled = true, true, true
+// useVerificationStore runs a verification test against the in-memory store
+// or the Redis store that several gateway instances share. It returns a
+// function that lets the codes stored so far expire.
+func useVerificationStore(t *testing.T, store string) (expire func()) {
+	t.Helper()
+	previousEnabled, previousClient, previousMinutes := common.RedisEnabled, common.RDB, common.VerificationValidMinutes
 	t.Cleanup(func() {
-		common.RegisterEnabled, common.PasswordRegisterEnabled, common.EmailVerificationEnabled = previous[0], previous[1], previous[2]
-		common.VerificationValidMinutes = previousMinutes
+		common.RedisEnabled, common.RDB, common.VerificationValidMinutes = previousEnabled, previousClient, previousMinutes
 	})
-	codePattern := regexp.MustCompile(`<strong>([^<]*)</strong>`)
-	sendCode := func(email string) string {
-		response := httptest.NewRecorder()
-		context, _ := gin.CreateTestContext(response)
-		context.Request = httptest.NewRequest(http.MethodGet, "/api/verification?email="+email, nil)
-		SendEmailVerification(context)
-		require.Contains(t, response.Body.String(), `"success":true`)
-		match := codePattern.FindStringSubmatch(nextEmail(t, delivered)[1])
-		require.Len(t, match, 2)
-		return match[1]
+	if store == "memory" {
+		common.RedisEnabled = false
+		return func() { common.VerificationValidMinutes = 0 }
 	}
-	register := func(username, email, code string) string {
-		body, err := common.Marshal(map[string]string{"username": username, "password": "register-password", "email": email, "verification_code": code})
-		require.NoError(t, err)
-		response := httptest.NewRecorder()
-		context, _ := gin.CreateTestContext(response)
-		context.Request = httptest.NewRequest(http.MethodPost, "/api/user/register", strings.NewReader(string(body)))
-		Register(context)
-		return response.Body.String()
+	server := miniredis.RunT(t)
+	client := redis.NewClient(&redis.Options{Addr: server.Addr()})
+	t.Cleanup(func() { assert.NoError(t, client.Close()) })
+	common.RedisEnabled, common.RDB = true, client
+	return func() { server.FastForward(time.Duration(common.VerificationValidMinutes) * time.Minute) }
+}
+
+func TestRegistrationEmailCodeIsRandomSingleUseAndAttemptLimited(t *testing.T) {
+	for _, store := range []string{"memory", "redis"} {
+		t.Run(store, func(t *testing.T) {
+			setupManageUserTestDB(t)
+			expire := useVerificationStore(t, store)
+			delivered := captureResendEmails(t, nil)
+			previous := []bool{common.RegisterEnabled, common.PasswordRegisterEnabled, common.EmailVerificationEnabled}
+			common.RegisterEnabled, common.PasswordRegisterEnabled, common.EmailVerificationEnabled = true, true, true
+			t.Cleanup(func() {
+				common.RegisterEnabled, common.PasswordRegisterEnabled, common.EmailVerificationEnabled = previous[0], previous[1], previous[2]
+			})
+			codePattern := regexp.MustCompile(`<strong>([^<]*)</strong>`)
+			sendCode := func(email string) string {
+				response := httptest.NewRecorder()
+				context, _ := gin.CreateTestContext(response)
+				context.Request = httptest.NewRequest(http.MethodGet, "/api/verification?email="+email, nil)
+				SendEmailVerification(context)
+				require.Contains(t, response.Body.String(), `"success":true`)
+				match := codePattern.FindStringSubmatch(nextEmail(t, delivered)[1])
+				require.Len(t, match, 2)
+				return match[1]
+			}
+			register := func(username, email, code string) string {
+				body, err := common.Marshal(map[string]string{"username": username, "password": "register-password", "email": email, "verification_code": code})
+				require.NoError(t, err)
+				response := httptest.NewRecorder()
+				context, _ := gin.CreateTestContext(response)
+				context.Request = httptest.NewRequest(http.MethodPost, "/api/user/register", strings.NewReader(string(body)))
+				Register(context)
+				return response.Body.String()
+			}
+			const rejected = "Verification code is incorrect or has expired"
+
+			code := sendCode("first@example.com")
+			assert.Regexp(t, `^[0-9]{8}$`, code)
+			if store == "redis" {
+				// Another instance sees the code only through Redis, which
+				// keeps its digest rather than the code.
+				keys := common.RDB.Keys(t.Context(), "verification:*").Val()
+				require.Len(t, keys, 1)
+				assert.NotContains(t, fmt.Sprint(common.RDB.HGetAll(t.Context(), keys[0]).Val()), code)
+				// Nothing outside Redis can accept the code either.
+				require.NoError(t, common.RDB.FlushAll(t.Context()).Err())
+				assert.Contains(t, register("first", "first@example.com", code), rejected)
+				code = sendCode("first@example.com")
+			}
+			assert.Contains(t, register("first", "first@example.com", code), `"success":true`)
+			// A used code cannot be replayed, even for a different username.
+			assert.Contains(t, register("replayed", "first@example.com", code), rejected)
+
+			// A sign-up refused for a taken username keeps its code for the retry,
+			// and without a valid code the username check is not reached.
+			code = sendCode("second@example.com")
+			assert.Contains(t, register("first", "second@example.com", "x0000000"), rejected)
+			assert.Contains(t, register("first", "second@example.com", code), "Username already exists")
+			assert.Contains(t, register("second", "second@example.com", code), `"success":true`)
+			assert.Contains(t, register("second-replay", "second@example.com", code), rejected)
+
+			// Wrong codes are counted per address; the limit invalidates the real code.
+			code = sendCode("guessed@example.com")
+			for i := range common.VerificationCodeMaxFailures {
+				assert.Contains(t, register("guessed", "guessed@example.com", fmt.Sprintf("x%07d", i)), rejected)
+			}
+			assert.Contains(t, register("guessed", "guessed@example.com", code), rejected)
+			// A new code starts a new count.
+			code = sendCode("guessed@example.com")
+			assert.Contains(t, register("guessed", "guessed@example.com", "x0000000"), rejected)
+			assert.Contains(t, register("guessed", "guessed@example.com", code), `"success":true`)
+
+			// Expired codes are refused.
+			code = sendCode("late@example.com")
+			expire()
+			assert.Contains(t, register("late", "late@example.com", code), rejected)
+		})
 	}
-	const rejected = "Verification code is incorrect or has expired"
-
-	code := sendCode("first@example.com")
-	assert.Regexp(t, `^[0-9]{8}$`, code)
-	assert.Contains(t, register("first", "first@example.com", code), `"success":true`)
-	// A used code cannot be replayed, even for a different username.
-	assert.Contains(t, register("replayed", "first@example.com", code), rejected)
-
-	// A sign-up refused for a taken username keeps its code for the retry,
-	// and without a valid code the username check is not reached.
-	code = sendCode("second@example.com")
-	assert.Contains(t, register("first", "second@example.com", "x0000000"), rejected)
-	assert.Contains(t, register("first", "second@example.com", code), "Username already exists")
-	assert.Contains(t, register("second", "second@example.com", code), `"success":true`)
-	assert.Contains(t, register("second-replay", "second@example.com", code), rejected)
-
-	// Wrong codes are counted per address; the limit invalidates the real code.
-	code = sendCode("guessed@example.com")
-	for i := range common.VerificationCodeMaxFailures {
-		assert.Contains(t, register("guessed", "guessed@example.com", fmt.Sprintf("x%07d", i)), rejected)
-	}
-	assert.Contains(t, register("guessed", "guessed@example.com", code), rejected)
-	// A new code starts a new count.
-	code = sendCode("guessed@example.com")
-	assert.Contains(t, register("guessed", "guessed@example.com", "x0000000"), rejected)
-	assert.Contains(t, register("guessed", "guessed@example.com", code), `"success":true`)
-
-	// Expired codes are refused.
-	code = sendCode("late@example.com")
-	common.VerificationValidMinutes = 0
-	assert.Contains(t, register("late", "late@example.com", code), rejected)
 }
 
 // A reset token carries 256 random bits, so wrong guesses cannot find it and
 // must not void it either: anyone who knows the address could otherwise keep
-// its owner from resetting the password. It still works only once.
+// its owner from resetting the password. It works only once, also when the
+// same link is submitted concurrently, and only until it expires.
 func TestPasswordResetTokenSurvivesWrongGuessesAndWorksOnce(t *testing.T) {
-	setupManageUserTestDB(t)
-	require.NoError(t, model.DB.Create(&model.User{Username: "resetting", Email: "resetting@example.com", Status: common.UserStatusEnabled, AffCode: "resetting-aff"}).Error)
-	token := common.GenerateVerificationCode(0)
-	common.RegisterVerificationCodeWithKey("resetting@example.com", token, common.PasswordResetPurpose)
-	reset := func(token string) string {
-		body, err := common.Marshal(map[string]string{"email": "resetting@example.com", "token": token})
-		require.NoError(t, err)
-		response := httptest.NewRecorder()
-		context, _ := gin.CreateTestContext(response)
-		context.Request = httptest.NewRequest(http.MethodPost, "/api/user/reset", strings.NewReader(string(body)))
-		ResetPassword(context)
-		return response.Body.String()
-	}
-	const rejected = "Password reset link is invalid or has expired"
+	for _, store := range []string{"memory", "redis"} {
+		t.Run(store, func(t *testing.T) {
+			setupManageUserTestDB(t)
+			expire := useVerificationStore(t, store)
+			require.NoError(t, model.DB.Create(&model.User{Username: "resetting", Email: "resetting@example.com", Status: common.UserStatusEnabled, AffCode: "resetting-aff"}).Error)
+			reset := func(token string) string {
+				body, err := common.Marshal(map[string]string{"email": "resetting@example.com", "token": token})
+				require.NoError(t, err)
+				response := httptest.NewRecorder()
+				context, _ := gin.CreateTestContext(response)
+				context.Request = httptest.NewRequest(http.MethodPost, "/api/user/reset", strings.NewReader(string(body)))
+				ResetPassword(context)
+				return response.Body.String()
+			}
+			const rejected = "Password reset link is invalid or has expired"
 
-	for i := range common.VerificationCodeMaxFailures + 1 {
-		assert.Contains(t, reset(fmt.Sprintf("wrong-%d", i)), rejected)
+			token := common.GenerateVerificationCode(0)
+			require.NoError(t, common.RegisterVerificationCodeWithKey("resetting@example.com", token, common.PasswordResetPurpose))
+			for i := range common.VerificationCodeMaxFailures + 1 {
+				assert.Contains(t, reset(fmt.Sprintf("wrong-%d", i)), rejected)
+			}
+			assert.Contains(t, reset(token), `"success":true`)
+			assert.Contains(t, reset(token), rejected)
+
+			token = common.GenerateVerificationCode(0)
+			require.NoError(t, common.RegisterVerificationCodeWithKey("resetting@example.com", token, common.PasswordResetPurpose))
+			const submissions = 4
+			var consumed atomic.Int32
+			var wg sync.WaitGroup
+			for range submissions {
+				wg.Go(func() {
+					if common.ConsumeVerificationCode("resetting@example.com", token, common.PasswordResetPurpose) {
+						consumed.Add(1)
+					}
+				})
+			}
+			wg.Wait()
+			assert.EqualValues(t, 1, consumed.Load())
+
+			token = common.GenerateVerificationCode(0)
+			require.NoError(t, common.RegisterVerificationCodeWithKey("resetting@example.com", token, common.PasswordResetPurpose))
+			expire()
+			assert.Contains(t, reset(token), rejected)
+		})
 	}
-	assert.Contains(t, reset(token), `"success":true`)
-	assert.Contains(t, reset(token), rejected)
 }
