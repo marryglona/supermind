@@ -22,11 +22,16 @@ const channelSecretPlaceholder = "__redacted__"
 // example under a renamed header or in a proxy whose host was changed.
 var errRedactedChannelSecret = common.NewMessage("Redacted channel secrets cannot be saved; enter the full value again")
 
-// canViewChannelSecrets requires channel.secret_view of the user and, for a personal access
-// token, of the token's grant too, as the channel key route does.
+// canUseChannelPermission reports whether the caller may use a channel permission beyond the
+// one its route required: the user must hold it and a personal access token must also grant
+// it, as routes guarded by the permission itself require.
+func canUseChannelPermission(c *gin.Context, permission authz.Permission) bool {
+	return authz.Can(c.GetInt("id"), c.GetInt("role"), permission) &&
+		middleware.AccessTokenGrants(c, service.AccessTokenScopeOf(permission))
+}
+
 func canViewChannelSecrets(c *gin.Context) bool {
-	return authz.Can(c.GetInt("id"), c.GetInt("role"), authz.ChannelSecretView) &&
-		middleware.AccessTokenGrants(c, service.AccessTokenScopeOf(authz.ChannelSecretView))
+	return canUseChannelPermission(c, authz.ChannelSecretView)
 }
 
 // redactChannelSecrets masks the header override values, the header values that parameter

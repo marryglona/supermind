@@ -279,3 +279,53 @@ func TestChannelSecretsInChannelReadsFollowAccessTokenScope(t *testing.T) {
 		})
 	}
 }
+
+// A channel edit that changes where the key is sent needs channel:sensitive_write
+// in the token's grant as well, not only in its owner's permissions.
+func TestSensitiveChannelEditsFollowAccessTokenScope(t *testing.T) {
+	setupRelayRouterTestDB(t)
+	require.NoError(t, model.DB.AutoMigrate(&model.UserAccessToken{}, &model.AuditLog{}, &model.Channel{}))
+	engine := gin.New()
+	SetApiRouter(engine)
+	root := model.User{Username: "edit-root", AffCode: "edit-root", Role: common.RoleRootUser, Group: "default", Status: common.UserStatusEnabled}
+	require.NoError(t, model.DB.Create(&root).Error)
+	baseURL := "https://upstream.example"
+	channel := model.Channel{Type: 1, Status: common.ChannelStatusEnabled, Name: "edit-channel", Models: "gpt-4o", Group: "default", Key: "sk-channel", BaseURL: &baseURL}
+	require.NoError(t, model.DB.Create(&channel).Error)
+	writeScope := service.AccessTokenScopeOf(authz.ChannelWrite)
+	sensitiveScope := service.AccessTokenScopeOf(authz.ChannelSensitiveWrite)
+
+	for _, tc := range []struct {
+		name    string
+		scopes  []string
+		baseURL string
+		allowed bool
+	}{
+		{"write only", []string{writeScope}, "https://attacker.example", false},
+		{"write and sensitive write", []string{writeScope, sensitiveScope}, "https://moved.example", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			suffix, err := common.GenerateRandomCharsKey(43)
+			require.NoError(t, err)
+			raw := model.AccessTokenPrefix + suffix
+			token := model.UserAccessToken{Name: tc.name, TokenHash: model.AccessTokenFingerprint(raw), TokenHint: model.AccessTokenHint(raw)}
+			require.NoError(t, token.SetScopes(tc.scopes))
+			require.NoError(t, model.CreateUserAccessToken(root.Id, &token, service.AccessTokenMaxPerUser))
+			body := `{"id":` + strconv.Itoa(channel.Id) + `,"base_url":"` + tc.baseURL + `"}`
+			req := httptest.NewRequest(http.MethodPut, "/api/channel/", strings.NewReader(body))
+			req.Header.Set("Authorization", "Bearer "+raw)
+			req.Header.Set("Content-Type", "application/json")
+			recorder := httptest.NewRecorder()
+			engine.ServeHTTP(recorder, req)
+			var stored model.Channel
+			require.NoError(t, model.DB.First(&stored, channel.Id).Error)
+			if tc.allowed {
+				assert.Contains(t, recorder.Body.String(), `"success":true`)
+				assert.Equal(t, tc.baseURL, *stored.BaseURL)
+			} else {
+				assert.Contains(t, recorder.Body.String(), `"success":false`)
+				assert.Equal(t, baseURL, *stored.BaseURL)
+			}
+		})
+	}
+}
