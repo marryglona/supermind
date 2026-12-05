@@ -447,6 +447,34 @@ func formatParamOverrideAuditValue(value any) string {
 	}
 }
 
+// paramOverrideAuditMask stands for a credential in the audit lines, which usage logs show to
+// the request's user.
+const paramOverrideAuditMask = "[redacted]"
+
+// maskParamOverrideAuditValue masks a value written to a body path that looks like a credential
+// name, and the members of an object value whose keys do, as ParamOverrideSecrets redacts them.
+func maskParamOverrideAuditValue(path string, value any) any {
+	if looksLikeCredentialName(path) {
+		return paramOverrideAuditMask
+	}
+	switch typed := value.(type) {
+	case map[string]any:
+		masked := make(map[string]any, len(typed))
+		for key, item := range typed {
+			masked[key] = maskParamOverrideAuditValue(key, item)
+		}
+		return masked
+	case []any:
+		masked := make([]any, len(typed))
+		for index, item := range typed {
+			masked[index] = maskParamOverrideAuditValue("", item)
+		}
+		return masked
+	default:
+		return value
+	}
+}
+
 func buildParamOverrideAuditLine(mode, path, from, to string, value any) string {
 	mode = strings.TrimSpace(mode)
 	path = strings.TrimSpace(path)
@@ -455,6 +483,17 @@ func buildParamOverrideAuditLine(mode, path, from, to string, value any) string 
 
 	if !shouldAuditOperation(mode, path, from, to) {
 		return ""
+	}
+	// Header values carry upstream credentials, and so may body fields named like one.
+	switch mode {
+	case "set_header":
+		value = paramOverrideAuditMask
+	case "set", "prepend", "append", "trim_prefix", "trim_suffix", "ensure_prefix", "ensure_suffix":
+		value = maskParamOverrideAuditValue(path, value)
+	case "replace", "regex_replace":
+		if looksLikeCredentialName(path) {
+			from, to = paramOverrideAuditMask, paramOverrideAuditMask
+		}
 	}
 
 	switch mode {
