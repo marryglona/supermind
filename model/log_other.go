@@ -227,9 +227,6 @@ func normalizeLegacyRejectReason(values map[string]json.RawMessage) bool {
 	return true
 }
 
-// formatLogOtherJSON applies the role projection while keeping untouched JSON
-// values as RawMessage. This preserves integers larger than JavaScript's safe
-// range instead of round-tripping them through float64.
 // logOtherParamOverrideAuditKey holds the parameter override operations applied to a request.
 const logOtherParamOverrideAuditKey = "po"
 
@@ -263,6 +260,9 @@ func maskParamOverrideAudit(values map[string]json.RawMessage) bool {
 	return true
 }
 
+// formatLogOtherJSON applies the role projection while keeping untouched JSON
+// values as RawMessage. This preserves integers larger than JavaScript's safe
+// range instead of round-tripping them through float64.
 func formatLogOtherJSON(value string, visibility logOtherVisibility) string {
 	if value == "" {
 		return ""
