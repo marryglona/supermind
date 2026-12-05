@@ -170,19 +170,20 @@ func SendEmailVerification(c *gin.Context) {
 	var content string
 	// A registered address gets a notice instead of a code, and the response
 	// and the work done stay the same, so the endpoint does not reveal which
-	// addresses have accounts.
+	// addresses have accounts. A code is stored for both, so a failing code
+	// store fails both alike; a registered address's code is never sent.
+	code := common.GenerateNumericVerificationCode(common.EmailVerificationCodeDigits)
+	if err := common.RegisterVerificationCodeWithKey(email, code, common.EmailVerificationPurpose); err != nil {
+		logger.LogError(c.Request.Context(), common.LogText("failed to store verification code %s: %s", common.EmailLogReference(email), err.Error()))
+		common.ApiErrorT(c, "Failed to send verification email")
+		return
+	}
 	if model.IsEmailAlreadyTaken(email) {
 		content = fmt.Sprintf("<p>%s</p>"+
 			"<p>%s</p>",
 			i18n.T(c, i18n.MsgEmailVerificationGreeting, systemName),
 			i18n.T(c, i18n.MsgEmailVerificationRegistered, systemName))
 	} else {
-		code := common.GenerateNumericVerificationCode(common.EmailVerificationCodeDigits)
-		if err := common.RegisterVerificationCodeWithKey(email, code, common.EmailVerificationPurpose); err != nil {
-			logger.LogError(c.Request.Context(), common.LogText("failed to store verification code %s: %s", common.EmailLogReference(email), err.Error()))
-			common.ApiErrorT(c, "Failed to send verification email")
-			return
-		}
 		content = fmt.Sprintf("<p>%s</p>"+
 			"<p>%s</p>"+
 			"<p>%s</p>",

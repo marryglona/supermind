@@ -455,6 +455,22 @@ func TestEmailVerificationDoesNotRevealRegisteredAddresses(t *testing.T) {
 	assert.Equal(t, "taken@example.com", registered[0])
 	assert.Contains(t, registered[1], "already has a")
 	assert.NotContains(t, registered[1], "verification code is")
+
+	// While the shared code store is down, both addresses fail alike and neither gets mail.
+	useVerificationStore(t, "redis")
+	server := miniredis.RunT(t)
+	outage := redis.NewClient(&redis.Options{Addr: server.Addr(), MaxRetries: -1})
+	t.Cleanup(func() { _ = outage.Close() })
+	server.Close()
+	common.RDB = outage
+	unknownResponse, takenResponse := send("new-user@example.com"), send("taken@example.com")
+	assert.Contains(t, unknownResponse, `"success":false`)
+	assert.Equal(t, unknownResponse, takenResponse)
+	select {
+	case mail := <-delivered:
+		assert.Fail(t, "an email was sent while no code could be stored", mail[0])
+	default:
+	}
 }
 
 func TestPasswordResetEmailDoesNotRevealRegisteredAddresses(t *testing.T) {
