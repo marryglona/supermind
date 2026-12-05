@@ -6,13 +6,17 @@ import (
 	"net/http/httptest"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/SuperMind/supermind/common"
+	"github.com/SuperMind/supermind/constant"
 	"github.com/SuperMind/supermind/i18n"
 	"github.com/SuperMind/supermind/model"
 	"github.com/SuperMind/supermind/pkg/jsplugin"
 	"github.com/SuperMind/supermind/plugins"
+	"github.com/SuperMind/supermind/service"
+	"github.com/SuperMind/supermind/setting"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -145,6 +149,80 @@ func TestGeminiRelayHandsLongRunningPredictionToPluginRoute(t *testing.T) {
 		})
 	}
 }
+
+// The playground and Midjourney submissions count against the model request
+// rate limit like the /v1 relay routes; Midjourney task polling does not.
+func TestPlaygroundAndMidjourneyApplyModelRequestRateLimit(t *testing.T) {
+	setupRelayRouterTestDB(t)
+	require.NoError(t, i18n.Init())
+	require.NoError(t, model.DB.AutoMigrate(&model.Channel{}, &model.UserSession{}))
+	previousSecret := common.SessionSecret
+	previousEnabled, previousMinutes := setting.ModelRequestRateLimitEnabled, setting.ModelRequestRateLimitDurationMinutes
+	previousTotal, previousSuccess := setting.ModelRequestRateLimitCount, setting.ModelRequestRateLimitSuccessCount
+	t.Cleanup(func() {
+		common.SessionSecret = previousSecret
+		setting.ModelRequestRateLimitEnabled, setting.ModelRequestRateLimitDurationMinutes = previousEnabled, previousMinutes
+		setting.ModelRequestRateLimitCount, setting.ModelRequestRateLimitSuccessCount = previousTotal, previousSuccess
+	})
+	common.SessionSecret = "relay-router-rate-limit-secret"
+	setting.ModelRequestRateLimitEnabled, setting.ModelRequestRateLimitDurationMinutes = true, 1
+	setting.ModelRequestRateLimitCount, setting.ModelRequestRateLimitSuccessCount = 1, 0
+
+	// The in-memory limiter outlives the test database, so each run takes new user ids.
+	newUser := func(name string) *model.User {
+		user := &model.User{
+			Id:       7300000 + int(relayRouterRateLimitUsers.Add(1)),
+			Username: name, Role: common.RoleCommonUser, Status: common.UserStatusEnabled,
+			Group: "default", Quota: 100, AuthVersion: 1, AffCode: name,
+		}
+		require.NoError(t, model.DB.Create(user).Error)
+		return user
+	}
+	mjUser := newUser("mj-rate-limit")
+	require.NoError(t, model.DB.Create(&model.Token{
+		UserId: mjUser.Id, Key: "mjratelimitkey", Status: common.TokenStatusEnabled, ExpiredTime: -1, UnlimitedQuota: true,
+	}).Error)
+	pgUser := newUser("pg-rate-limit")
+	session, err := service.CreateLoginSession(pgUser.Id, "password", "127.0.0.1", "relay-router-test")
+	require.NoError(t, err)
+	channel := &model.Channel{
+		Type: constant.ChannelTypeOpenAI, Key: "unused", Status: common.ChannelStatusEnabled,
+		Name: "playground", Models: "pg-rate-limit-model", Group: "default", BaseURL: common.GetPointer("http://127.0.0.1:1"),
+	}
+	require.NoError(t, model.DB.Create(channel).Error)
+	require.NoError(t, channel.AddAbilities(nil))
+
+	engine := gin.New()
+	SetRelayRouter(engine)
+	send := func(method, path, authorization, body string) *httptest.ResponseRecorder {
+		request := httptest.NewRequest(method, path, strings.NewReader(body))
+		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set("Authorization", authorization)
+		recorder := httptest.NewRecorder()
+		engine.ServeHTTP(recorder, request)
+		return recorder
+	}
+
+	mjAuthorization := "Bearer sk-mjratelimitkey"
+	imagine := `{"prompt":"a lighthouse"}`
+	first := send(http.MethodPost, "/mj/submit/imagine", mjAuthorization, imagine)
+	require.NotEqual(t, http.StatusTooManyRequests, first.Code, first.Body.String())
+	limited := send(http.MethodPost, "/mj/submit/imagine", mjAuthorization, imagine)
+	assert.Equal(t, http.StatusTooManyRequests, limited.Code, limited.Body.String())
+	assert.Contains(t, limited.Body.String(), `"error"`)
+	polled := send(http.MethodGet, "/mj/task/missing/fetch", mjAuthorization, "")
+	assert.NotEqual(t, http.StatusTooManyRequests, polled.Code, polled.Body.String())
+
+	pgAuthorization := "Bearer " + session.AccessToken
+	chat := `{"model":"pg-rate-limit-model","messages":[{"role":"user","content":"hi"}]}`
+	first = send(http.MethodPost, "/pg/chat/completions", pgAuthorization, chat)
+	require.NotEqual(t, http.StatusTooManyRequests, first.Code, first.Body.String())
+	limited = send(http.MethodPost, "/pg/chat/completions", pgAuthorization, chat)
+	assert.Equal(t, http.StatusTooManyRequests, limited.Code, limited.Body.String())
+	assert.Contains(t, limited.Body.String(), `"error"`)
+}
+
+var relayRouterRateLimitUsers atomic.Int64
 
 func setupRelayRouterTestDB(t *testing.T) {
 	t.Helper()

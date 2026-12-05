@@ -64,7 +64,9 @@ func SetRelayRouter(router *gin.Engine) {
 	playgroundRouter := router.Group("/pg")
 	playgroundRouter.Use(middleware.RouteTag("relay"))
 	playgroundRouter.Use(middleware.SystemPerformanceCheck())
-	playgroundRouter.Use(middleware.UserAuth(), middleware.Distribute())
+	// The rate limit runs after Distribute, which validates the group the
+	// playground request names and counts it as the token group.
+	playgroundRouter.Use(middleware.UserAuth(), middleware.Distribute(), middleware.ModelRequestRateLimit())
 	{
 		playgroundRouter.POST("/chat/completions", controller.Playground)
 	}
@@ -223,23 +225,30 @@ func SetRelayRouter(router *gin.Engine) {
 
 func registerMjRouterGroup(relayMjRouter *gin.RouterGroup) {
 	relayMjRouter.GET("/image/:id", relay.RelayMidjourneyImage)
-	relayMjRouter.Use(middleware.TokenAuth(), middleware.Distribute())
+	relayMjRouter.Use(middleware.TokenAuth())
+	// Submissions count against the model request rate limit like the /v1
+	// relay routes; polling a submitted task does not, like the video task
+	// fetch routes.
+	submitRouter := relayMjRouter.Group("", middleware.ModelRequestRateLimit(), middleware.Distribute())
 	{
-		relayMjRouter.POST("/submit/action", controller.RelayMidjourney)
-		relayMjRouter.POST("/submit/shorten", controller.RelayMidjourney)
-		relayMjRouter.POST("/submit/modal", controller.RelayMidjourney)
-		relayMjRouter.POST("/submit/imagine", controller.RelayMidjourney)
-		relayMjRouter.POST("/submit/change", controller.RelayMidjourney)
-		relayMjRouter.POST("/submit/simple-change", controller.RelayMidjourney)
-		relayMjRouter.POST("/submit/describe", controller.RelayMidjourney)
-		relayMjRouter.POST("/submit/blend", controller.RelayMidjourney)
-		relayMjRouter.POST("/submit/edits", controller.RelayMidjourney)
-		relayMjRouter.POST("/submit/video", controller.RelayMidjourney)
-		//relayMjRouter.POST("/notify", controller.RelayMidjourney)
-		relayMjRouter.GET("/task/:id/fetch", controller.RelayMidjourney)
-		relayMjRouter.GET("/task/:id/image-seed", controller.RelayMidjourney)
-		relayMjRouter.POST("/task/list-by-condition", controller.RelayMidjourney)
-		relayMjRouter.POST("/insight-face/swap", controller.RelayMidjourney)
-		relayMjRouter.POST("/submit/upload-discord-images", controller.RelayMidjourney)
+		submitRouter.POST("/submit/action", controller.RelayMidjourney)
+		submitRouter.POST("/submit/shorten", controller.RelayMidjourney)
+		submitRouter.POST("/submit/modal", controller.RelayMidjourney)
+		submitRouter.POST("/submit/imagine", controller.RelayMidjourney)
+		submitRouter.POST("/submit/change", controller.RelayMidjourney)
+		submitRouter.POST("/submit/simple-change", controller.RelayMidjourney)
+		submitRouter.POST("/submit/describe", controller.RelayMidjourney)
+		submitRouter.POST("/submit/blend", controller.RelayMidjourney)
+		submitRouter.POST("/submit/edits", controller.RelayMidjourney)
+		submitRouter.POST("/submit/video", controller.RelayMidjourney)
+		//submitRouter.POST("/notify", controller.RelayMidjourney)
+		submitRouter.POST("/insight-face/swap", controller.RelayMidjourney)
+		submitRouter.POST("/submit/upload-discord-images", controller.RelayMidjourney)
+	}
+	taskRouter := relayMjRouter.Group("", middleware.Distribute())
+	{
+		taskRouter.GET("/task/:id/fetch", controller.RelayMidjourney)
+		taskRouter.GET("/task/:id/image-seed", controller.RelayMidjourney)
+		taskRouter.POST("/task/list-by-condition", controller.RelayMidjourney)
 	}
 }
