@@ -27,6 +27,7 @@ const (
 	authIdentityContextKey        = "auth_identity"
 	accessTokenLookupContextKey   = "access_token_lookup"
 	accessTokenIdentityContextKey = "access_token_identity"
+	accessTokenScopesContextKey   = "access_token_scopes"
 	accessTokenSessionRequiredMsg = "a dashboard login session is required"
 )
 
@@ -307,6 +308,7 @@ func setAccessTokenContext(c *gin.Context, lookup *accessTokenLookup) {
 	_, alreadySet := c.Get(accessTokenIdentityContextKey)
 	// Security audit params identify the token the same way the access audit does.
 	c.Set("access_token_ref", lookup.ref)
+	c.Set(accessTokenScopesContextKey, lookup.token.GetScopes())
 	c.Set(accessTokenIdentityContextKey, service.AuthIdentity{
 		UserID:          lookup.user.Id,
 		SessionID:       model.AccessTokenSessionID(lookup.token.Id),
@@ -319,6 +321,17 @@ func setAccessTokenContext(c *gin.Context, lookup *accessTokenLookup) {
 	if err := model.TouchUserAccessToken(lookup.token.Id, c.ClientIP(), common.GetTimestamp()); err != nil {
 		logger.LogError(c.Request.Context(), common.LogText("access token last-use update failed (token_id=%d): %v", lookup.token.Id, err))
 	}
+}
+
+// AccessTokenGrants reports whether the request's credential covers scope
+// beyond what its route required. A browser session is bounded only by its
+// user's permissions; a personal access token also by its own grant.
+func AccessTokenGrants(c *gin.Context, scope string) bool {
+	if !c.GetBool("use_access_token") {
+		return true
+	}
+	scopes, _ := c.Value(accessTokenScopesContextKey).([]string)
+	return service.AccessTokenScopeGranted(scopes, scope)
 }
 
 func authorizationToken(header string) (string, bool) {

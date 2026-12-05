@@ -5,7 +5,9 @@ import (
 	"strings"
 
 	"github.com/SuperMind/supermind/common"
+	"github.com/SuperMind/supermind/middleware"
 	"github.com/SuperMind/supermind/model"
+	"github.com/SuperMind/supermind/service"
 	"github.com/SuperMind/supermind/service/authz"
 	"github.com/gin-gonic/gin"
 )
@@ -20,8 +22,11 @@ const channelSecretPlaceholder = "__redacted__"
 // example under a renamed header or in a proxy whose host was changed.
 var errRedactedChannelSecret = common.NewMessage("Redacted channel secrets cannot be saved; enter the full value again")
 
+// canViewChannelSecrets requires channel.secret_view of the user and, for a personal access
+// token, of the token's grant too, as the channel key route does.
 func canViewChannelSecrets(c *gin.Context) bool {
-	return authz.Can(c.GetInt("id"), c.GetInt("role"), authz.ChannelSecretView)
+	return authz.Can(c.GetInt("id"), c.GetInt("role"), authz.ChannelSecretView) &&
+		middleware.AccessTokenGrants(c, service.AccessTokenScopeOf(authz.ChannelSecretView))
 }
 
 // redactChannelSecrets masks the header override values, the header values that parameter

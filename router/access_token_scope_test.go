@@ -232,3 +232,50 @@ func TestAccessTokenVerificationScopesAreAllListed(t *testing.T) {
 		assert.True(t, listed, "verification scope %s has no access token rule", scope)
 	}
 }
+
+// Channel secrets shown in channel reads follow the token's grant, not only
+// its owner's permissions: a channel:read token of an account that may view
+// secrets still gets placeholders unless the token holds channel:secret_view.
+func TestChannelSecretsInChannelReadsFollowAccessTokenScope(t *testing.T) {
+	setupRelayRouterTestDB(t)
+	require.NoError(t, model.DB.AutoMigrate(&model.UserAccessToken{}, &model.AuditLog{}, &model.Channel{}))
+	engine := gin.New()
+	SetApiRouter(engine)
+	root := model.User{Username: "secret-root", AffCode: "secret-root", Role: common.RoleRootUser, Group: "default", Status: common.UserStatusEnabled}
+	require.NoError(t, model.DB.Create(&root).Error)
+	headerOverride := `{"Authorization":"Bearer sk-upstream-secret"}`
+	channel := model.Channel{Type: 1, Status: common.ChannelStatusEnabled, Name: "secret-channel", Models: "gpt-4o", Group: "default", Key: "sk-channel", HeaderOverride: &headerOverride}
+	require.NoError(t, model.DB.Create(&channel).Error)
+	readScope := service.AccessTokenScopeOf(authz.ChannelRead)
+	secretScope := service.AccessTokenScopeOf(authz.ChannelSecretView)
+
+	for _, tc := range []struct {
+		name       string
+		scopes     []string
+		wantSecret bool
+	}{
+		{"read only", []string{readScope}, false},
+		{"read and secret view", []string{readScope, secretScope}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			suffix, err := common.GenerateRandomCharsKey(43)
+			require.NoError(t, err)
+			raw := model.AccessTokenPrefix + suffix
+			token := model.UserAccessToken{Name: tc.name, TokenHash: model.AccessTokenFingerprint(raw), TokenHint: model.AccessTokenHint(raw)}
+			require.NoError(t, token.SetScopes(tc.scopes))
+			require.NoError(t, model.CreateUserAccessToken(root.Id, &token, service.AccessTokenMaxPerUser))
+			req := httptest.NewRequest(http.MethodGet, "/api/channel/"+strconv.Itoa(channel.Id), nil)
+			req.Header.Set("Authorization", "Bearer "+raw)
+			recorder := httptest.NewRecorder()
+			engine.ServeHTTP(recorder, req)
+			require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+			require.Contains(t, recorder.Body.String(), `"success":true`)
+			if tc.wantSecret {
+				assert.Contains(t, recorder.Body.String(), "sk-upstream-secret")
+			} else {
+				assert.NotContains(t, recorder.Body.String(), "sk-upstream-secret")
+				assert.Contains(t, recorder.Body.String(), "__redacted__")
+			}
+		})
+	}
+}
