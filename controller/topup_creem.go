@@ -348,7 +348,13 @@ func handleCheckoutCompleted(c *gin.Context, event *CreemWebhookEvent) {
 	// subscription order whose plan sells the paid product is settled.
 	trySubscription := bound
 	if !bound {
-		if order := model.GetSubscriptionOrderByTradeNo(referenceId); order != nil {
+		order, err := model.FindSubscriptionOrderByTradeNo(referenceId)
+		if err != nil {
+			logger.LogError(ctx, common.LogText("Creem subscription order lookup failed trade_no=%s creem_order_id=%s error=%q", referenceId, event.Object.Order.Id, err.Error()))
+			c.AbortWithStatus(http.StatusInternalServerError)
+			return
+		}
+		if order != nil {
 			trySubscription = true
 			if order.PaymentProvider == model.PaymentProviderCreem {
 				plan, err := model.GetSubscriptionPlanById(order.PlanId)
@@ -392,7 +398,12 @@ func handleCheckoutCompleted(c *gin.Context, event *CreemWebhookEvent) {
 	logger.LogInfo(ctx, common.LogText("Creem payment completed callback trade_no=%s creem_order_id=%s amount_paid=%d currency=%s product_id=%s", referenceId, event.Object.Order.Id, event.Object.Order.AmountPaid, event.Object.Order.Currency, productId))
 
 	// Check that the local order exists.
-	topUp := model.GetTopUpByTradeNo(referenceId)
+	topUp, err := model.FindTopUpByTradeNo(referenceId)
+	if err != nil {
+		logger.LogError(ctx, common.LogText("Creem top-up order lookup failed trade_no=%s creem_order_id=%s error=%q", referenceId, event.Object.Order.Id, err.Error()))
+		c.AbortWithStatus(http.StatusInternalServerError)
+		return
+	}
 	if topUp == nil {
 		logger.LogWarn(ctx, common.LogText("Creem top-up order not found trade_no=%s creem_order_id=%s", referenceId, event.Object.Order.Id))
 		c.AbortWithStatus(http.StatusBadRequest)
@@ -438,7 +449,7 @@ func handleCheckoutCompleted(c *gin.Context, event *CreemWebhookEvent) {
 	if !bound {
 		ownerEmail = ""
 	}
-	err := model.RechargeCreem(referenceId, ownerEmail, customerName, c.ClientIP())
+	err = model.RechargeCreem(referenceId, ownerEmail, customerName, c.ClientIP())
 	if err != nil {
 		logger.LogError(ctx, common.LogText("Creem top-up processing failed trade_no=%s creem_order_id=%s client_ip=%s error=%q", referenceId, event.Object.Order.Id, c.ClientIP(), err.Error()))
 		c.AbortWithStatus(http.StatusInternalServerError)

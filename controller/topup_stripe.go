@@ -319,7 +319,11 @@ type stripeOrderPurchase struct {
 // pendingStripeOrderPurchase returns what the pending Stripe order tradeNo sells. found is false when
 // no pending Stripe top-up or subscription order has that number.
 func pendingStripeOrderPurchase(tradeNo string) (purchase stripeOrderPurchase, found bool, err error) {
-	if order := model.GetSubscriptionOrderByTradeNo(tradeNo); order != nil {
+	order, err := model.FindSubscriptionOrderByTradeNo(tradeNo)
+	if err != nil {
+		return stripeOrderPurchase{}, false, err
+	}
+	if order != nil {
 		if order.PaymentProvider != model.PaymentProviderStripe || order.Status != common.TopUpStatusPending {
 			return stripeOrderPurchase{}, false, nil
 		}
@@ -330,7 +334,10 @@ func pendingStripeOrderPurchase(tradeNo string) (purchase stripeOrderPurchase, f
 		// genStripeSubscriptionLink sells one unit of the plan price and offers no promotion codes.
 		return stripeOrderPurchase{mode: stripe.CheckoutSessionModeSubscription, priceId: plan.StripePriceId, quantity: 1}, true, nil
 	}
-	topUp := model.GetTopUpByTradeNo(tradeNo)
+	topUp, err := model.FindTopUpByTradeNo(tradeNo)
+	if err != nil {
+		return stripeOrderPurchase{}, false, err
+	}
 	if topUp == nil || topUp.PaymentProvider != model.PaymentProviderStripe || topUp.Status != common.TopUpStatusPending {
 		return stripeOrderPurchase{}, false, nil
 	}
@@ -460,7 +467,11 @@ func settleStripeOrder(ctx context.Context, tradeNo string, customerId string, p
 		return err
 	}
 
-	topUp := model.GetTopUpByTradeNo(tradeNo)
+	topUp, err := model.FindTopUpByTradeNo(tradeNo)
+	if err != nil {
+		logger.LogError(ctx, common.LogText("Stripe top-up order lookup failed, Stripe will retry trade_no=%s event_type=%s client_ip=%s error=%q", tradeNo, eventType, callerIp, err.Error()))
+		return err
+	}
 	if topUp == nil {
 		logger.LogWarn(ctx, common.LogText("Stripe top-up order not found trade_no=%s event_type=%s client_ip=%s", tradeNo, eventType, callerIp))
 		return nil

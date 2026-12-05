@@ -122,12 +122,22 @@ func (topUp *TopUp) Update() error {
 }
 
 func GetTopUpByTradeNo(tradeNo string) *TopUp {
-	var topUp *TopUp
-	var err = DB.Where("trade_no = ?", tradeNo).First(&topUp).Error
-	if err != nil {
-		return nil
-	}
+	topUp, _ := FindTopUpByTradeNo(tradeNo)
 	return topUp
+}
+
+// FindTopUpByTradeNo returns the top-up order tradeNo, or nil with a nil error when there is none.
+// A database error is returned, so a payment callback can be retried instead of being dropped as if
+// the order did not exist.
+func FindTopUpByTradeNo(tradeNo string) (*TopUp, error) {
+	var topUp TopUp
+	if err := DB.Where("trade_no = ?", tradeNo).First(&topUp).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &topUp, nil
 }
 
 func UpdatePendingTopUpStatus(tradeNo string, expectedPaymentProvider string, targetStatus string) error {

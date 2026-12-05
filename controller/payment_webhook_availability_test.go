@@ -829,6 +829,47 @@ func TestStripeWebhookRejectsInvalidSignatures(t *testing.T) {
 // Expiry and delayed-payment failure only change bookkeeping, so they are accepted only from the
 // session the gateway created for the order: another session naming the order must not end it while
 // the order's own delayed payment may still succeed.
+// A database error while the order is read must not be taken for a missing order: the webhook answers
+// 500 so Stripe retries the paid event, and the retry credits the order once the database is back.
+func TestStripeWebhookRetriesWhenTheOrderCannotBeRead(t *testing.T) {
+	db := setupStripeWebhookTest(t)
+	api := newFakeStripeAPI(t, setting.StripeApiSecret)
+	payer := model.User{Username: "stripe-db-payer", Status: common.UserStatusEnabled, AffCode: "stripe-db-payer"}
+	require.NoError(t, db.Create(&payer).Error)
+	now := time.Now().Unix()
+	for _, tradeNo := range []string{"ref_db_bound", "ref_db_old"} {
+		require.NoError(t, db.Create(&model.TopUp{UserId: payer.Id, Amount: 10, Money: 10, TradeNo: tradeNo, PaymentProvider: model.PaymentProviderStripe, Status: common.TopUpStatusPending, CreateTime: now}).Error)
+	}
+	api.put(stripeTestSession("cs_db_old", "ref_db_old", stripe.CheckoutSessionModePayment, "price_topup", 10))
+	bound := stripeTestEventObject("cs_db_bound", "ref_db_bound", "cus_db", map[string]string{stripeOrderMetadataKey: "ref_db_bound"})
+	unbound := stripeTestEventObject("cs_db_old", "ref_db_old", "cus_db", nil)
+	completed := stripe.EventTypeCheckoutSessionCompleted
+	quota := func() int {
+		var user model.User
+		require.NoError(t, db.First(&user, payer.Id).Error)
+		return user.Quota
+	}
+
+	// The order tables cannot be read: both the gateway's own session and an unbound one are retried.
+	require.NoError(t, db.Exec("ALTER TABLE top_ups RENAME TO top_ups_unavailable").Error)
+	require.NoError(t, db.Exec("ALTER TABLE subscription_orders RENAME TO subscription_orders_unavailable").Error)
+	assert.Equal(t, http.StatusInternalServerError, postStripeEvent(t, completed, bound))
+	assert.Equal(t, http.StatusInternalServerError, postStripeEvent(t, completed, unbound))
+	assert.Zero(t, api.callCount(), "no order was read, so Stripe was not asked")
+	require.NoError(t, db.Exec("ALTER TABLE top_ups_unavailable RENAME TO top_ups").Error)
+	require.NoError(t, db.Exec("ALTER TABLE subscription_orders_unavailable RENAME TO subscription_orders").Error)
+	assert.Zero(t, quota())
+
+	// Stripe's retries credit each order once.
+	for range 2 {
+		assert.Equal(t, http.StatusOK, postStripeEvent(t, completed, bound))
+		assert.Equal(t, http.StatusOK, postStripeEvent(t, completed, unbound))
+	}
+	assert.Equal(t, common.TopUpStatusSuccess, model.GetTopUpByTradeNo("ref_db_bound").Status)
+	assert.Equal(t, common.TopUpStatusSuccess, model.GetTopUpByTradeNo("ref_db_old").Status)
+	assert.Equal(t, 2*10*500000, quota())
+}
+
 func TestStripeExpiryAndFailureEventsOnlyEndOrdersFromTheirOwnSession(t *testing.T) {
 	db := setupStripeWebhookTest(t)
 	api := newFakeStripeAPI(t, setting.StripeApiSecret)
