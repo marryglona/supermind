@@ -409,6 +409,19 @@ it.each([
   }
 )
 
+it('names the icon-only copy button and copies the full key', async () => {
+  const { post } = await renderKeysPage()
+  const user = userEvent.setup()
+
+  await user.click(screen.getByRole('button', { name: 'Copy API key' }))
+
+  expect(post).toHaveBeenCalledTimes(1)
+  expect(
+    await screen.findByRole('button', { name: 'Copied!' })
+  ).toBeInTheDocument()
+  expect(await navigator.clipboard.readText()).toBe('sk-fake-key-for-test-only')
+})
+
 it('keeps expired status when the server refuses reactivation', async () => {
   const { put, post } = await renderKeysPage(3)
   put.mockResolvedValue({ data: { success: false, message: 'Token expired' } })

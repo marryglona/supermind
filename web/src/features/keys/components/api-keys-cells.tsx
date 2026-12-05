@@ -121,6 +121,7 @@ export function ApiKeyCell({ apiKey }: { apiKey: ApiKey }) {
               variant='ghost'
               size='icon'
               className='size-7 shrink-0'
+              aria-label={copyTooltip}
               onClick={handleCopy}
               disabled={isLoading}
             />
