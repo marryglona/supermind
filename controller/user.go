@@ -397,6 +397,22 @@ func canManageTargetRole(myRole int, targetRole int) bool {
 	return myRole == common.RoleRootUser || myRole > targetRole
 }
 
+// requireManageableUser replies with an error and returns false unless the
+// operator may manage the target user's account, which excludes the
+// operator's own account and every account of the same or a higher role.
+func requireManageableUser(c *gin.Context, userId int) bool {
+	target, err := model.GetUserById(userId, false)
+	if err != nil {
+		common.ApiError(c, err)
+		return false
+	}
+	if !canManageTargetRole(c.GetInt("role"), target.Role) {
+		common.ApiErrorT(c, "No permission to update users of same or higher permission level")
+		return false
+	}
+	return true
+}
+
 func GetUser(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil {

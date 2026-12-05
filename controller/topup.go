@@ -625,6 +625,16 @@ func AdminCompleteTopUp(c *gin.Context) {
 		return
 	}
 
+	order := model.GetTopUpByTradeNo(req.TradeNo)
+	if order == nil {
+		common.ApiErrorT(c, "Top-up order does not exist")
+		return
+	}
+	// Completing an order credits its owner, so an admin cannot complete their own.
+	if !requireManageableUser(c, order.UserId) {
+		return
+	}
+
 	// Lock the order to prevent concurrent manual completions.
 	LockOrder(req.TradeNo)
 	defer UnlockOrder(req.TradeNo)

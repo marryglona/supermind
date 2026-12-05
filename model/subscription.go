@@ -895,6 +895,15 @@ func UserActiveSubscriptionsAllowWalletOverflow(userId int) (bool, error) {
 }
 
 // GetAllUserSubscriptions returns all subscriptions (active and expired) for a user.
+// GetUserSubscriptionOwnerId returns the user that owns a user subscription.
+func GetUserSubscriptionOwnerId(userSubscriptionId int) (int, error) {
+	var sub UserSubscription
+	if err := DB.Select("id", "user_id").Where("id = ?", userSubscriptionId).First(&sub).Error; err != nil {
+		return 0, err
+	}
+	return sub.UserId, nil
+}
+
 func GetAllUserSubscriptions(userId int) ([]SubscriptionSummary, error) {
 	if userId <= 0 {
 		return nil, errors.New("invalid userId")

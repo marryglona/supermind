@@ -364,6 +364,9 @@ func AdminBindSubscription(c *gin.Context) {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
+	if !requireManageableUser(c, req.UserId) {
+		return
+	}
 	msg, err := model.AdminBindSubscription(req.UserId, req.PlanId, "")
 	if err != nil {
 		common.ApiError(c, err)
@@ -390,6 +393,9 @@ func AdminListUserSubscriptions(c *gin.Context) {
 	userId, _ := strconv.Atoi(c.Param("id"))
 	if userId <= 0 {
 		common.ApiErrorT(c, "Invalid user ID")
+		return
+	}
+	if !requireManageableUser(c, userId) {
 		return
 	}
 	subs, err := model.GetAllUserSubscriptions(userId)
@@ -441,6 +447,9 @@ func AdminCreateUserSubscription(c *gin.Context) {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
+	if !requireManageableUser(c, userId) {
+		return
+	}
 	msg, err := model.AdminBindSubscription(userId, req.PlanId, "")
 	if err != nil {
 		common.ApiError(c, err)
@@ -462,6 +471,9 @@ func AdminResetUserSubscriptionsByPlan(c *gin.Context) {
 	}
 	if req.PlanId <= 0 {
 		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	if !requireManageableUser(c, userId) {
 		return
 	}
 	advanceResetTime := resolveAdvanceResetTime(req.AdvanceResetTime)
@@ -519,6 +531,14 @@ func AdminInvalidateUserSubscription(c *gin.Context) {
 		common.ApiErrorT(c, "Invalid subscription ID")
 		return
 	}
+	ownerId, err := model.GetUserSubscriptionOwnerId(subId)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	if !requireManageableUser(c, ownerId) {
+		return
+	}
 	msg, err := model.AdminInvalidateUserSubscription(subId)
 	if err != nil {
 		common.ApiError(c, err)
@@ -532,6 +552,14 @@ func AdminDeleteUserSubscription(c *gin.Context) {
 	subId, _ := strconv.Atoi(c.Param("id"))
 	if subId <= 0 {
 		common.ApiErrorT(c, "Invalid subscription ID")
+		return
+	}
+	ownerId, err := model.GetUserSubscriptionOwnerId(subId)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	if !requireManageableUser(c, ownerId) {
 		return
 	}
 	msg, err := model.AdminDeleteUserSubscription(subId)
