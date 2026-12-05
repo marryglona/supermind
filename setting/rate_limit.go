@@ -36,12 +36,18 @@ func ModelRequestRateLimitGroup2JSONString() string {
 	return string(jsonBytes)
 }
 
+// UpdateModelRequestRateLimitGroupByJSONString replaces the group limits. The
+// new map is parsed first and published whole under the write lock, so
+// requests reading the limits during a reload never see it half filled.
 func UpdateModelRequestRateLimitGroupByJSONString(jsonStr string) error {
-	ModelRequestRateLimitMutex.RLock()
-	defer ModelRequestRateLimitMutex.RUnlock()
-
-	ModelRequestRateLimitGroup = make(map[string][2]int)
-	return common.Unmarshal([]byte(jsonStr), &ModelRequestRateLimitGroup)
+	groups := make(map[string][2]int)
+	if err := common.Unmarshal([]byte(jsonStr), &groups); err != nil {
+		return err
+	}
+	ModelRequestRateLimitMutex.Lock()
+	defer ModelRequestRateLimitMutex.Unlock()
+	ModelRequestRateLimitGroup = groups
+	return nil
 }
 
 func GetGroupRateLimit(group string) (totalCount, successCount int, found bool) {
