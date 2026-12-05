@@ -713,3 +713,61 @@ func TestCreemWebhookCreditsOnlyCheckoutsCreatedForTheOrder(t *testing.T) {
 	assert.Equal(t, http.StatusOK, send("prod_large", recorder.request.Metadata))
 	assert.Equal(t, 1000, payerQuota())
 }
+
+func TestWaffoWebhooksDoNotLogPayloads(t *testing.T) {
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	require.NoError(t, err)
+	privateDER, err := x509.MarshalPKCS8PrivateKey(key)
+	require.NoError(t, err)
+	publicDER, err := x509.MarshalPKIXPublicKey(&key.PublicKey)
+	require.NoError(t, err)
+
+	previous := []any{setting.WaffoEnabled, setting.WaffoSandbox, setting.WaffoApiKey, setting.WaffoPrivateKey, setting.WaffoPublicCert,
+		setting.WaffoPancakeMerchantID, setting.WaffoPancakePrivateKey, setting.WaffoPancakeProductID}
+	t.Cleanup(func() {
+		setting.WaffoEnabled, setting.WaffoSandbox = previous[0].(bool), previous[1].(bool)
+		setting.WaffoApiKey, setting.WaffoPrivateKey, setting.WaffoPublicCert = previous[2].(string), previous[3].(string), previous[4].(string)
+		setting.WaffoPancakeMerchantID, setting.WaffoPancakePrivateKey, setting.WaffoPancakeProductID = previous[5].(string), previous[6].(string), previous[7].(string)
+	})
+	setting.WaffoEnabled, setting.WaffoSandbox = true, false
+	setting.WaffoApiKey = "api"
+	setting.WaffoPrivateKey = base64.StdEncoding.EncodeToString(privateDER)
+	setting.WaffoPublicCert = base64.StdEncoding.EncodeToString(publicDER)
+	setting.WaffoPancakeMerchantID = "merchant"
+	setting.WaffoPancakePrivateKey = base64.StdEncoding.EncodeToString(privateDER)
+	setting.WaffoPancakeProductID = "product"
+
+	var logs bytes.Buffer
+	previousWriter, previousErrorWriter := gin.DefaultWriter, gin.DefaultErrorWriter
+	gin.DefaultWriter, gin.DefaultErrorWriter = &logs, &logs
+	t.Cleanup(func() { gin.DefaultWriter, gin.DefaultErrorWriter = previousWriter, previousErrorWriter })
+
+	const payload = `{"eventType":"PAYMENT_NOTIFICATION","result":{"merchantOrderId":"ref_1","userEmail":"payer@example.com","userName":"Payer Name"}}`
+	for _, tc := range []struct {
+		name    string
+		handler gin.HandlerFunc
+		path    string
+		header  string
+		params  gin.Params
+	}{
+		{name: "waffo", handler: WaffoWebhook, path: "/api/waffo/webhook", header: "X-SIGNATURE"},
+		{name: "waffo pancake", handler: WaffoPancakeWebhook, path: "/api/waffo-pancake/webhook/prod", header: "X-Waffo-Signature", params: gin.Params{{Key: "env", Value: "prod"}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			logs.Reset()
+			recorder := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(recorder)
+			c.Params = tc.params
+			c.Request = httptest.NewRequest(http.MethodPost, tc.path, strings.NewReader(payload))
+			c.Request.Header.Set(tc.header, "forged-signature-value")
+
+			tc.handler(c)
+
+			assert.GreaterOrEqual(t, recorder.Code, http.StatusBadRequest, "a forged signature must be rejected")
+			assert.Contains(t, logs.String(), "signature verification failed")
+			for _, secret := range []string{"payer@example.com", "Payer Name", "forged-signature-value"} {
+				assert.NotContains(t, logs.String(), secret)
+			}
+		})
+	}
+}

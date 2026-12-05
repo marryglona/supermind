@@ -160,7 +160,7 @@ func RequestCreemPay(c *gin.Context) {
 		return
 	}
 
-	logger.LogInfo(c.Request.Context(), common.LogText("Creem payment request received user_id=%d body=%q", c.GetInt("id"), string(bodyBytes)))
+	logger.LogInfo(c.Request.Context(), common.LogText("Creem payment request received user_id=%d body_bytes=%d", c.GetInt("id"), len(bodyBytes)))
 
 	// Restore the body for ShouldBindJSON.
 	c.Request.Body = io.NopCloser(bytes.NewReader(bodyBytes))
@@ -467,10 +467,12 @@ func genCreemLink(ctx context.Context, referenceId string, product *CreemProduct
 		return "", fmt.Errorf("failed to read response: %v", err)
 	}
 
-	logger.LogInfo(ctx, common.LogText("Creem API response received trade_no=%s status_code=%d body=%q", referenceId, resp.StatusCode, string(body)))
+	logger.LogInfo(ctx, common.LogText("Creem API response received trade_no=%s status_code=%d body_bytes=%d", referenceId, resp.StatusCode, len(body)))
 
 	// Check the response status.
 	if resp.StatusCode/100 != 2 {
+		// An error reply carries the provider's reason, not checkout details.
+		logger.LogError(ctx, common.LogText("Creem API error trade_no=%s status_code=%d body=%q", referenceId, resp.StatusCode, common.LocalLogPreview(string(body))))
 		return "", fmt.Errorf("creem API http status %d", resp.StatusCode)
 	}
 	// Parse the response.
