@@ -72,8 +72,8 @@ const (
 //
 // Trust boundary when PROTECTED_FETCH_PROXY is set: the URL and port (and, with IP filtering for
 // domains on, the addresses we resolve) are still checked before the request is handed to the
-// proxy, but the proxy resolves and connects on its own. Operators must point it at an egress proxy that enforces its own block of loopback,
-// private, link-local and metadata destinations.
+// proxy, but the proxy resolves and connects on its own. Operators must point it at an egress
+// proxy that enforces its own block of loopback, private, link-local and metadata destinations.
 const protectedFetchProxyEnv = "PROTECTED_FETCH_PROXY"
 
 func newProtectedFetchHTTPClient() *http.Client {
@@ -85,6 +85,12 @@ func newProtectedFetchHTTPClient() *http.Client {
 func configuredProtectedFetchProxy() func(*http.Request) (*url.URL, error) {
 	rawProxyURL := strings.TrimSpace(os.Getenv(protectedFetchProxyEnv))
 	if rawProxyURL == "" {
+		for _, name := range []string{"HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"} {
+			if strings.TrimSpace(os.Getenv(name)) != "" {
+				common.SysLog(common.LogText("%s is set but protected fetches (user media URLs, webhooks) dial targets directly; set %s to send them through an egress proxy", name, protectedFetchProxyEnv))
+				break
+			}
+		}
 		return nil
 	}
 	proxyURL, err := url.Parse(rawProxyURL)
