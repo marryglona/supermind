@@ -83,6 +83,20 @@ const channel: Model = {
 }
 const clients: QueryClient[] = []
 
+// The pricing button is named by the model, then the price it shows.
+const pricingButtonName = (model: string) => (name: string) =>
+  name.startsWith(`View pricing for ${model},`)
+
+// Text shown on screen, without the screen-reader-only part of the name.
+const visibleText = (element: HTMLElement) =>
+  [...element.childNodes]
+    .filter(
+      (node) =>
+        !(node instanceof HTMLElement && node.classList.contains('sr-only'))
+    )
+    .map((node) => node.textContent)
+    .join('')
+
 function Page() {
   return (
     <ModelsProvider>
@@ -365,8 +379,12 @@ it('keeps prices and channel explanations readable in the mobile card and detail
     ],
   })
   const price = screen.getByRole('button', {
-    name: 'View pricing for catalog-only',
+    name: pricingButtonName('catalog-only'),
   })
+  // The name starts with the model and keeps the visible price (WCAG 2.5.3).
+  expect(price).toHaveAccessibleName(
+    /^View pricing for catalog-only,.*1\.25.*USD \/ 1M tokens/
+  )
   expect(within(price).getByText('1.25')).toHaveClass('whitespace-normal')
   expect(within(price).getByText('USD / 1M tokens')).toHaveClass(
     'whitespace-normal'
@@ -601,7 +619,7 @@ it.each([
       pricing: [{ model_name: name, version: 'v1', configured: {}, effective }],
     })
     const button = screen.getByRole('button', {
-      name: `View pricing for ${name}`,
+      name: pricingButtonName(name),
     })
     expect(button.textContent?.replaceAll(/\s/g, '')).toContain(text)
     expect(button).not.toHaveTextContent('Unset price')
@@ -616,7 +634,7 @@ it.each([
         }}
       />
     )
-    expect(button.textContent).toBe(
+    expect(visibleText(button)).toBe(
       screen.getByRole('group', { name: 'Catalog price' }).textContent
     )
   }
@@ -652,7 +670,7 @@ it('shows task tier ranges in the schema unit and converts site currency only on
     ],
   })
   const button = screen.getByRole('button', {
-    name: 'View pricing for channel-only',
+    name: pricingButtonName('channel-only'),
   })
   expect(button).toHaveTextContent(/2.8.*5.6/)
   expect(button).toHaveTextContent('/s')
@@ -679,9 +697,11 @@ it('opens the effective expression breakdown from the price without creating met
   })
   const write = vi.spyOn(api, 'post')
   await userEvent.click(
-    screen.getByRole('button', { name: 'View pricing for channel-only' })
+    screen.getByRole('button', { name: pricingButtonName('channel-only') })
   )
-  const preview = await screen.findByRole('region', { name: 'Current Billing' })
+  const preview = await screen.findByRole('region', {
+    name: 'Current Billing',
+  })
   expect(preview).toHaveTextContent('standard')
   expect(preview).toHaveTextContent('long')
   expect(preview).toHaveTextContent('0.3')
@@ -706,13 +726,15 @@ it('shows an unrecognized expression as special and retains its full source in p
     ],
   })
   const button = screen.getByRole('button', {
-    name: 'View pricing for channel-only',
+    name: pricingButtonName('channel-only'),
   })
   expect(button).toHaveTextContent('Special billing expression')
   expect(button).not.toHaveTextContent('$2')
   expect(button).not.toHaveTextContent(expression)
   await userEvent.click(button)
-  const preview = await screen.findByRole('region', { name: 'Current Billing' })
+  const preview = await screen.findByRole('region', {
+    name: 'Current Billing',
+  })
   expect(preview).toHaveTextContent(expression)
 })
 
@@ -805,7 +827,9 @@ it('keeps an active visibility filter when its server result is empty', async ()
   expect(screen.getByText('No Models Found')).toBeVisible()
   expect(screen.getByText('Try adjusting your search')).toBeVisible()
   expect(
-    screen.getByRole('button', { name: /Model square visibility.*Unavailable/ })
+    screen.getByRole('button', {
+      name: /Model square visibility.*Unavailable/,
+    })
   ).toBeVisible()
   expect(get).toHaveBeenCalledWith('/api/models/search', {
     params: expect.objectContaining({ square_state: 'unavailable', p: 1 }),
@@ -840,7 +864,7 @@ it.each([
       ],
     })
     const button = screen.getByRole('button', {
-      name: 'View pricing for channel-only',
+      name: pricingButtonName('channel-only'),
     })
     expect(button.textContent?.replaceAll(/\s/g, '')).toContain(
       'Input0.5Output1'
