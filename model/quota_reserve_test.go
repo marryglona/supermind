@@ -2,11 +2,15 @@ package model
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -504,4 +508,137 @@ redis.call('HSET', KEYS[1], 'AccessedTime', ARGV[3])
 return 1`
 	result, err := common.RDB.Eval(context.Background(), script, []string{getTokenCacheKey(key)}, amount, id, common.GetTimestamp()).Int()
 	return quotaResultFromLua(result, err)
+}
+
+// TestConcurrentBillingWritesDatabaseMatrix races billing writes on MySQL and
+// PostgreSQL through a pool of several connections, where SQLite's single
+// test connection would serialize them: each contract holds only through its
+// row lock or conditional update.
+func TestConcurrentBillingWritesDatabaseMatrix(t *testing.T) {
+	for _, dialect := range []string{"mysql", "postgres"} {
+		t.Run(dialect, func(t *testing.T) {
+			var driver gorm.Dialector
+			switch dialect {
+			case "mysql":
+				dsn := os.Getenv("TEST_MYSQL_DSN")
+				if dsn == "" {
+					t.Skip("TEST_MYSQL_DSN is not configured")
+				}
+				driver = mysql.Open(dsn)
+			case "postgres":
+				dsn := os.Getenv("TEST_POSTGRES_DSN")
+				if dsn == "" {
+					t.Skip("TEST_POSTGRES_DSN is not configured")
+				}
+				driver = postgres.Open(dsn)
+			}
+			db, err := gorm.Open(driver, &gorm.Config{NamingStrategy: schema.NamingStrategy{TablePrefix: "concurrent_billing_test_"}})
+			require.NoError(t, err)
+			sqlDB, err := db.DB()
+			require.NoError(t, err)
+			sqlDB.SetMaxOpenConns(8)
+			previousDB, previousType := DB, common.MainDatabaseType()
+			DB = db
+			common.SetMainDatabaseType(common.DatabaseType(dialect))
+			tables := []any{&User{}, &Token{}, &Task{}, &TopUp{}, &SubscriptionPlan{}, &UserSubscription{}, &SubscriptionPreConsumeRecord{}}
+			t.Cleanup(func() {
+				DB = previousDB
+				common.SetMainDatabaseType(previousType)
+				assert.NoError(t, db.Migrator().DropTable(tables...))
+				assert.NoError(t, sqlDB.Close())
+			})
+			require.NoError(t, db.Migrator().DropTable(tables...))
+			require.NoError(t, db.AutoMigrate(tables...))
+			var version string
+			require.NoError(t, db.Raw("SELECT version()").Scan(&version).Error)
+			t.Logf("database version: %s", version)
+
+			t.Run("quota reservations stop at the balance", testConcurrentQuotaReservations)
+			t.Run("one task status update wins", testConcurrentTaskStatusUpdate)
+			t.Run("an order is credited once", testConcurrentRecharge)
+			t.Run("subscription reservations stop at the total", testConcurrentSubscriptionPreConsume)
+		})
+	}
+}
+
+// raceConcurrently runs attempt n times at once and returns how many succeeded.
+func raceConcurrently(t *testing.T, n int, attempt func(i int) (bool, error)) int {
+	t.Helper()
+	start := make(chan struct{})
+	var succeeded atomic.Int32
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Go(func() {
+			<-start
+			ok, err := attempt(i)
+			assert.NoError(t, err)
+			if ok {
+				succeeded.Add(1)
+			}
+		})
+	}
+	close(start)
+	wg.Wait()
+	return int(succeeded.Load())
+}
+
+func testConcurrentQuotaReservations(t *testing.T) {
+	const balance, charge, attempts = 100, 10, 24
+	user := createReserveTestUser(t, balance)
+	assert.Equal(t, balance/charge, raceConcurrently(t, attempts, func(int) (bool, error) {
+		return TryReserveUserQuota(user.Id, charge)
+	}))
+	assert.Zero(t, getUserQuotaFromDB(t, user.Id))
+
+	token := createReserveTestToken(t, balance)
+	assert.Equal(t, balance/charge, raceConcurrently(t, attempts, func(int) (bool, error) {
+		return TryReserveTokenQuota(token.Id, token.Key, charge, false)
+	}))
+	var stored Token
+	require.NoError(t, DB.First(&stored, token.Id).Error)
+	assert.Zero(t, stored.RemainQuota)
+	assert.Equal(t, balance, stored.UsedQuota)
+}
+
+func testConcurrentTaskStatusUpdate(t *testing.T) {
+	task := Task{TaskID: "task_concurrent_winner", Status: TaskStatusInProgress, Quota: 1000, Data: json.RawMessage(`{}`)}
+	task.CreatedAt, task.UpdatedAt = time.Now().Unix(), time.Now().Unix()
+	require.NoError(t, DB.Create(&task).Error)
+	assert.Equal(t, 1, raceConcurrently(t, 8, func(i int) (bool, error) {
+		update := task
+		update.Status, update.Progress, update.UpdatedAt = TaskStatusSuccess, "100%", time.Now().Unix()+int64(i)
+		return update.UpdateWithStatus(TaskStatusInProgress)
+	}))
+	var stored Task
+	require.NoError(t, DB.First(&stored, task.ID).Error)
+	assert.EqualValues(t, TaskStatusSuccess, stored.Status)
+}
+
+func testConcurrentRecharge(t *testing.T) {
+	user := createReserveTestUser(t, 0)
+	topUp := TopUp{UserId: user.Id, Amount: 2, Money: 2, TradeNo: "concurrent-recharge", PaymentMethod: PaymentMethodStripe, PaymentProvider: PaymentProviderStripe, CreateTime: common.GetTimestamp(), Status: common.TopUpStatusPending}
+	require.NoError(t, DB.Create(&topUp).Error)
+	assert.Equal(t, 1, raceConcurrently(t, 8, func(int) (bool, error) {
+		return Recharge(topUp.TradeNo, "customer", "127.0.0.1") == nil, nil
+	}))
+	assert.Equal(t, int(2*common.QuotaPerUnit), getUserQuotaFromDB(t, user.Id))
+	require.NoError(t, DB.First(&topUp, topUp.Id).Error)
+	assert.Equal(t, common.TopUpStatusSuccess, topUp.Status)
+}
+
+func testConcurrentSubscriptionPreConsume(t *testing.T) {
+	const total, charge, attempts = 100, 10, 24
+	plan := SubscriptionPlan{Title: "concurrent", TotalAmount: total, QuotaResetPeriod: SubscriptionResetNever}
+	require.NoError(t, DB.Create(&plan).Error)
+	sub := UserSubscription{UserId: 7, PlanId: plan.Id, AmountTotal: total, Status: "active", StartTime: time.Now().Unix(), EndTime: time.Now().Add(time.Hour).Unix()}
+	require.NoError(t, DB.Create(&sub).Error)
+	assert.Equal(t, total/charge, raceConcurrently(t, attempts, func(i int) (bool, error) {
+		_, err := PreConsumeUserSubscription(fmt.Sprintf("concurrent-subscription-%d", i), sub.UserId, "model", 0, charge)
+		return err == nil, nil
+	}))
+	require.NoError(t, DB.First(&sub, sub.Id).Error)
+	assert.EqualValues(t, total, sub.AmountUsed)
+	var records int64
+	require.NoError(t, DB.Model(&SubscriptionPreConsumeRecord{}).Where("user_subscription_id = ? AND status = ?", sub.Id, "consumed").Count(&records).Error)
+	assert.EqualValues(t, total/charge, records)
 }
