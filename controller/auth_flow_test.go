@@ -453,24 +453,61 @@ func testLoginThrottlesFailedPasswordsPerAccount(t *testing.T, useRedis bool) {
 	t.Cleanup(func() { common.PasswordLoginEnabled = previousPasswordLogin })
 	password, err := common.Password2Hash("throttle-password")
 	require.NoError(t, err)
-	require.NoError(t, model.DB.Create(&model.User{Username: "throttle-user", Password: password, Role: common.RoleCommonUser, Status: common.UserStatusEnabled, Group: "default", AuthVersion: 1, AffCode: "throttle-aff"}).Error)
+	// The in-memory counters outlive this test's database, so the account
+	// gets an ID no other test uses.
+	throttled := &model.User{Id: 910001, Username: "throttle-user", Email: "throttle@example.com", Password: password, Role: common.RoleCommonUser, Status: common.UserStatusEnabled, Group: "default", AuthVersion: 1, AffCode: "throttle-aff"}
+	if useRedis {
+		throttled.Id = 910002
+	}
+	require.NoError(t, model.DB.Create(throttled).Error)
 	login := func(username, password string) *httptest.ResponseRecorder {
 		body, err := common.Marshal(map[string]string{"username": username, "password": password})
 		require.NoError(t, err)
 		return securityEnrollmentRequest(http.MethodPost, "/api/user/login", string(body), "", service.AuthIdentity{}, Login)
 	}
 
+	// Guesses through the username and the email address count against the
+	// same account.
 	for i := range service.LoginFailureLimit {
-		response := login("throttle-user", fmt.Sprintf("wrong-%d", i))
+		identifier := "throttle-user"
+		if i%2 == 1 {
+			identifier = "throttle@example.com"
+		}
+		response := login(identifier, fmt.Sprintf("wrong-%d", i))
 		require.Contains(t, response.Body.String(), "Username or password is incorrect", "attempt %d", i+1)
 	}
 	// Further guesses are refused without checking the password, whatever the
-	// client address or letter case, and also for the right password.
-	for _, username := range []string{"throttle-user", "THROTTLE-USER"} {
-		response := login(username, "throttle-password")
-		assert.Equal(t, http.StatusTooManyRequests, response.Code, username)
-		assert.NotEmpty(t, response.Header().Get("Retry-After"), username)
+	// identifier or client address, and also for the right password.
+	for _, identifier := range []string{"throttle-user", "throttle@example.com"} {
+		response := login(identifier, "throttle-password")
+		assert.Equal(t, http.StatusTooManyRequests, response.Code, identifier)
+		assert.NotEmpty(t, response.Header().Get("Retry-After"), identifier)
 	}
 	// Other accounts are not affected.
 	assert.NotEqual(t, http.StatusTooManyRequests, login("enrollment-user", "enrollment-password").Code)
+
+	// Checks still in flight hold their slot, so concurrent guesses cannot
+	// all pass the limit before the first failure is recorded. Identifiers
+	// that name no account are limited too.
+	unknown := fmt.Sprintf("nobody-%t@example.com", useRedis)
+	attempts := make([]*service.LoginAttempt, 0, service.LoginFailureLimit)
+	for i := range service.LoginFailureLimit {
+		attempt, _ := service.BeginLoginAttempt(0, unknown)
+		require.NotNil(t, attempt, "attempt %d", i+1)
+		attempts = append(attempts, attempt)
+	}
+	attempt, retryAfter := service.BeginLoginAttempt(0, unknown)
+	assert.Nil(t, attempt)
+	assert.Positive(t, retryAfter)
+	// A correct password frees its slot; a failure keeps it.
+	attempts[0].Finish(false)
+	attempts[1].Finish(true)
+	attempt, _ = service.BeginLoginAttempt(0, unknown)
+	require.NotNil(t, attempt)
+	attempt.Finish(true)
+	attempt, _ = service.BeginLoginAttempt(0, unknown)
+	assert.Nil(t, attempt)
+	for _, pending := range attempts[2:] {
+		pending.Finish(false)
+	}
 }
