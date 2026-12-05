@@ -179,7 +179,7 @@ func SendEmailVerification(c *gin.Context) {
 	} else {
 		code := common.GenerateNumericVerificationCode(common.EmailVerificationCodeDigits)
 		if err := common.RegisterVerificationCodeWithKey(email, code, common.EmailVerificationPurpose); err != nil {
-			logger.LogError(c.Request.Context(), common.LogText("failed to store verification code for %s: %s", email, err.Error()))
+			logger.LogError(c.Request.Context(), common.LogText("failed to store verification code %s: %s", common.EmailLogReference(email), err.Error()))
 			common.ApiErrorT(c, "Failed to send verification email")
 			return
 		}
@@ -193,7 +193,7 @@ func SendEmailVerification(c *gin.Context) {
 	err = common.SendEmail(subject, email, content)
 	if err != nil {
 		// Delivery errors name the internal mail server; keep them in the server log.
-		logger.LogError(c.Request.Context(), common.LogText("failed to send verification email to %s: %s", email, err.Error()))
+		logger.LogError(c.Request.Context(), common.LogText("failed to send verification email %s", common.EmailDeliveryLogText(email, err)))
 		common.ApiErrorT(c, "Failed to send verification email")
 		return
 	}
@@ -221,7 +221,7 @@ func SendPasswordResetEmail(c *gin.Context) {
 		if err := common.RegisterVerificationCodeWithKey(email, code, common.PasswordResetPurpose); err != nil {
 			// The response stays the same for every address; only the log
 			// records that no reset link was sent.
-			logger.LogError(c.Request.Context(), common.LogText("failed to store password reset token for %s: %s", email, err.Error()))
+			logger.LogError(c.Request.Context(), common.LogText("failed to store password reset token %s: %s", common.EmailLogReference(email), err.Error()))
 			c.JSON(http.StatusOK, gin.H{"success": true, "message": ""})
 			return
 		}
@@ -246,11 +246,11 @@ func SendPasswordResetEmail(c *gin.Context) {
 		ctx := context.WithoutCancel(c.Request.Context())
 		gopool.Go(func() {
 			if err := common.SendEmail(subject, email, content); err != nil {
-				logger.LogError(ctx, common.LogText("failed to send password reset email to %s: %s", email, err.Error()))
+				logger.LogError(ctx, common.LogText("failed to send password reset email user_id=%d %s", user.Id, common.EmailDeliveryLogText(email, err)))
 			}
 		})
-	} else if !errors.Is(err, model.ErrEmailNotFound) {
-		logger.LogWarn(c.Request.Context(), common.LogText("skip password reset email for %s: %s", email, err.Error()))
+	} else if err != nil && !errors.Is(err, model.ErrEmailNotFound) {
+		logger.LogWarn(c.Request.Context(), common.LogText("skip password reset email %s: %s", common.EmailLogReference(email), err.Error()))
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,

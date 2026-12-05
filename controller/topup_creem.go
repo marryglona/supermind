@@ -521,7 +521,7 @@ func genCreemLink(ctx context.Context, referenceId string, product *CreemProduct
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("x-api-key", setting.CreemApiKey)
 
-	logger.LogInfo(ctx, common.LogText("Creem payment request sent api_url=%s product_id=%s email=%q trade_no=%s", apiUrl, product.ProductId, email, referenceId))
+	logger.LogInfo(ctx, common.LogText("Creem payment request sent api_url=%s product_id=%s %s trade_no=%s", apiUrl, product.ProductId, common.EmailLogReference(email), referenceId))
 
 	// Send the request.
 	client := &http.Client{

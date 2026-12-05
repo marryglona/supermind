@@ -80,7 +80,7 @@ func Login(c *gin.Context) {
 	}
 	user, err := model.FindLoginUser(username)
 	if err != nil {
-		common.SysLog(common.LogText("Login database error for user %s: %v", username, err))
+		common.SysLog(common.LogText("Login database error identifier_ref=%s: %v", common.ReferenceDigest([]byte(strings.ToLower(strings.TrimSpace(username)))), err))
 		common.ApiErrorT(c, "Database error, please contact the administrator")
 		return
 	}

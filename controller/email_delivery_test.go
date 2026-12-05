@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -335,6 +336,68 @@ func TestEmailVerificationHidesDeliveryFailureDetails(t *testing.T) {
 
 	assert.JSONEq(t, `{"success":false,"message":"Failed to send verification email","message_key":"Failed to send verification email"}`, response.Body.String())
 	assert.NotContains(t, response.Body.String(), "127.0.0.1")
+}
+
+// Server logs about verification and password reset mail name the address by
+// its reference, never the address itself, even where the mail provider echoes
+// it back in another letter case; the failure reason is kept.
+func TestEmailFlowsKeepAddressesOutOfServerLogs(t *testing.T) {
+	setupManageUserTestDB(t)
+	configureEmailDelivery(t, map[string]string{"EmailProvider": "resend", "ResendApiKey": "test-key", "ResendFrom": "sender@example.com"})
+	http.DefaultTransport = emailHTTPTransport(func(request *http.Request) (*http.Response, error) {
+		var body struct {
+			To []string `json:"to"`
+		}
+		if err := common.DecodeJson(request.Body, &body); err != nil {
+			return nil, err
+		}
+		reply := `{"name":"validation_error","message":"The recipient ` + strings.ToUpper(strings.Join(body.To, ",")) + ` is suppressed"}`
+		return &http.Response{StatusCode: http.StatusUnprocessableEntity, Body: io.NopCloser(strings.NewReader(reply)), Header: make(http.Header)}, nil
+	})
+	var logs bytes.Buffer
+	previousWriter, previousErrorWriter := gin.DefaultWriter, gin.DefaultErrorWriter
+	gin.DefaultWriter, gin.DefaultErrorWriter = &logs, &logs
+	t.Cleanup(func() { gin.DefaultWriter, gin.DefaultErrorWriter = previousWriter, previousErrorWriter })
+	// Log writers hold the read lock, so reading under the write lock does not
+	// overlap the background reset mail's writes.
+	logText := func() string {
+		common.LogWriterMu.Lock()
+		defer common.LogWriterMu.Unlock()
+		return logs.String()
+	}
+	for _, user := range []model.User{
+		{Username: "person", Email: "person@example.com"},
+		{Username: "twin-upper", Email: "Twin@example.com"},
+		{Username: "twin-lower", Email: "twin@example.com"},
+	} {
+		user.Status, user.AffCode = common.UserStatusEnabled, user.Username+"-aff"
+		require.NoError(t, model.DB.Create(&user).Error)
+	}
+	request := func(handler gin.HandlerFunc, path string) {
+		context, _ := gin.CreateTestContext(httptest.NewRecorder())
+		context.Request = httptest.NewRequest(http.MethodGet, path, nil)
+		handler(context)
+	}
+
+	// The reset mail is sent in the background; its log lines are written
+	// before the next request writes any.
+	request(SendPasswordResetEmail, "/api/reset_password?email=Person@Example.com")
+	require.Eventually(t, func() bool { return strings.Contains(logText(), "failed to send password reset email") }, 5*time.Second, 10*time.Millisecond)
+	request(SendEmailVerification, "/api/verification?email=Stranger@Example.com")
+	request(SendPasswordResetEmail, "/api/reset_password?email=TWIN@example.com")
+
+	logged := logText()
+	for _, line := range []string{
+		"failed to send verification email " + common.EmailLogReference("stranger@example.com") + ": Resend email delivery failed",
+		"failed to send password reset email user_id=",
+		"skip password reset email " + common.EmailLogReference("twin@example.com") + ": email matches multiple users",
+		"The recipient " + common.EmailLogReference("person@example.com") + " is suppressed",
+	} {
+		assert.Contains(t, logged, line)
+	}
+	for _, address := range []string{"stranger@example.com", "person@example.com", "twin@example.com"} {
+		assert.NotContains(t, strings.ToLower(logged), address)
+	}
 }
 
 // captureResendEmails sends mail through a Resend stub, which waits for hold

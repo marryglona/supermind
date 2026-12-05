@@ -85,7 +85,7 @@ func sendResendEmail(apiKey, from, subject, receiver, content string) error {
 			Message string `json:"message"`
 		}
 		_ = DecodeJson(io.LimitReader(resp.Body, 4096), &failure)
-		SysError(LogText("Resend rejected the email: status=%d name=%q message=%q", resp.StatusCode, failure.Name, failure.Message))
+		SysError(LogText("Resend rejected the email: status=%d name=%q message=%q", resp.StatusCode, failure.Name, redactEmailAddresses(failure.Message, receiver)))
 		return NewMessage("Resend email delivery failed (HTTP {{status}})", map[string]any{"status": resp.StatusCode})
 	}
 	var result struct {
