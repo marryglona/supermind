@@ -399,6 +399,27 @@ describe('legacy Suno audio clips', () => {
     assert.deepEqual(parseLegacyAudioClips(undefined), [])
   })
 
+  test('drops clips and cover images that are not http(s) links', () => {
+    const clips = [
+      { id: 'script', audio_url: 'javascript:alert(document.cookie)' },
+      { id: 'data', audio_url: 'data:text/html,<script>alert(1)</script>' },
+      { id: 'relative', audio_url: '/a.mp3' },
+      {
+        id: 'ok',
+        audio_url: 'https://media.example/ok.mp3',
+        image_url: 'javascript:alert(1)',
+        image_large_url: 'https://media.example/ok.png',
+      },
+    ]
+    assert.deepEqual(parseLegacyAudioClips(clips), [
+      {
+        id: 'ok',
+        audio_url: 'https://media.example/ok.mp3',
+        image_large_url: 'https://media.example/ok.png',
+      },
+    ])
+  })
+
   test('projects legacy_audio_clips from the artifacts response', () => {
     assert.deepEqual(
       parseTaskArtifactsResponse({
