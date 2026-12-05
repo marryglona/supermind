@@ -354,15 +354,12 @@ func TestOAuthLoginConsumesFlowOnlyAfterProviderIdentity(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			provider.exchangeErr = test.exchangeErr
 			provider.userInfoErr = test.userInfoErr
-			token, _, err := model.CreateAuthFlow(model.AuthFlowCreate{
-				Purpose: model.AuthFlowPurposeOAuth, Provider: "auth-flow-test", Intent: model.AuthFlowIntentLogin,
-				Payload: `{}`, ExpiresAt: time.Now().Add(time.Minute),
-			})
-			require.NoError(t, err)
+			token, browser := startOAuthLogin(t, "auth-flow-test")
 
 			router := gin.New()
 			router.GET("/api/oauth/:provider", HandleOAuth)
 			request := httptest.NewRequest(http.MethodGet, "/api/oauth/auth-flow-test?state="+token+"&code=test", nil)
+			request.AddCookie(browser)
 			response := httptest.NewRecorder()
 			router.ServeHTTP(response, request)
 
@@ -380,33 +377,105 @@ func TestOAuthLoginConsumesFlowAfterProviderIdentityAndOnProviderError(t *testin
 
 	provider.exchangeErr = nil
 	provider.userInfoErr = nil
-	successToken, _, err := model.CreateAuthFlow(model.AuthFlowCreate{
-		Purpose: model.AuthFlowPurposeOAuth, Provider: "auth-flow-test", Intent: model.AuthFlowIntentLogin,
-		Payload: `{invalid`, ExpiresAt: time.Now().Add(time.Minute),
-	})
-	require.NoError(t, err)
+	successToken, browser := startOAuthLogin(t, "auth-flow-test")
 	router := gin.New()
 	router.GET("/api/oauth/:provider", HandleOAuth)
 	request := httptest.NewRequest(http.MethodGet, "/api/oauth/auth-flow-test?state="+successToken+"&code=test", nil)
+	request.AddCookie(browser)
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, request)
-	_, err = model.GetAuthFlow(successToken, model.AuthFlowMatch{Purpose: model.AuthFlowPurposeOAuth})
+	_, err := model.GetAuthFlow(successToken, model.AuthFlowMatch{Purpose: model.AuthFlowPurposeOAuth})
 	assert.ErrorIs(t, err, model.ErrAuthFlowConsumed)
 	assert.Equal(t, 1, provider.exchangeCalls)
 	assert.Equal(t, 1, provider.userInfoCalls)
 
-	providerErrorToken, _, err := model.CreateAuthFlow(model.AuthFlowCreate{
-		Purpose: model.AuthFlowPurposeOAuth, Provider: "auth-flow-test", Intent: model.AuthFlowIntentLogin,
-		Payload: `{}`, ExpiresAt: time.Now().Add(time.Minute),
-	})
-	require.NoError(t, err)
+	providerErrorToken, browser := startOAuthLogin(t, "auth-flow-test")
 	request = httptest.NewRequest(http.MethodGet, "/api/oauth/auth-flow-test?state="+providerErrorToken+"&error=access_denied", nil)
+	request.AddCookie(browser)
 	response = httptest.NewRecorder()
 	router.ServeHTTP(response, request)
 	_, err = model.GetAuthFlow(providerErrorToken, model.AuthFlowMatch{Purpose: model.AuthFlowPurposeOAuth})
 	assert.ErrorIs(t, err, model.ErrAuthFlowConsumed)
 	assert.Equal(t, 1, provider.exchangeCalls)
 	assert.Equal(t, 1, provider.userInfoCalls)
+}
+
+// startOAuthLogin starts a sign-in flow the way the browser does and returns
+// its state and the cookie that binds it to that browser.
+func startOAuthLogin(t *testing.T, provider string) (string, *http.Cookie) {
+	t.Helper()
+	response := securityEnrollmentRequest(http.MethodPost, "/api/oauth/state", `{"provider":"`+provider+`","intent":"login"}`, "", service.AuthIdentity{}, GenerateOAuthCode)
+	var result struct {
+		Success bool `json:"success"`
+		Data    struct {
+			FlowToken string `json:"flow_token"`
+		} `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(response.Body.Bytes(), &result))
+	require.True(t, result.Success, response.Body.String())
+	cookies := response.Result().Cookies()
+	require.Len(t, cookies, 1)
+	return result.Data.FlowToken, cookies[0]
+}
+
+func TestOAuthLoginStateIsBoundToInitiatingBrowser(t *testing.T) {
+	provider := setupAuthFlowControllerTest(t)
+	previousSecure := common.SessionCookieSecure
+	t.Cleanup(func() { common.SessionCookieSecure = previousSecure })
+
+	common.SessionCookieSecure = false
+	state, browser := startOAuthLogin(t, "auth-flow-test")
+	assert.Equal(t, "oauth_login_binding", browser.Name)
+	assert.True(t, browser.HttpOnly)
+	assert.False(t, browser.Secure)
+	assert.Equal(t, http.SameSiteLaxMode, browser.SameSite)
+	assert.Equal(t, "/", browser.Path)
+	assert.Equal(t, int(oauthAuthFlowTTL/time.Second), browser.MaxAge)
+	var flow model.AuthFlow
+	require.NoError(t, model.DB.Order("id DESC").First(&flow).Error)
+	assert.NotContains(t, flow.Payload, browser.Value, "only a digest of the nonce is stored")
+	_, otherBrowser := startOAuthLogin(t, "auth-flow-test")
+
+	router := gin.New()
+	router.GET("/api/oauth/:provider", HandleOAuth)
+	callback := func(cookie *http.Cookie) *httptest.ResponseRecorder {
+		request := httptest.NewRequest(http.MethodGet, "/api/oauth/auth-flow-test?state="+state+"&code=attacker-code", nil)
+		if cookie != nil {
+			request.AddCookie(cookie)
+		}
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, request)
+		return response
+	}
+	// A victim who opens the attacker's callback link has no binding, or a
+	// binding for a different flow: the flow is refused and left untouched.
+	forged := *browser
+	forged.Value = "forged"
+	for name, cookie := range map[string]*http.Cookie{"no cookie": nil, "other flow": otherBrowser, "forged": &forged} {
+		response := callback(cookie)
+		assert.Equal(t, http.StatusForbidden, response.Code, name)
+		assert.Zero(t, provider.exchangeCalls, name)
+		_, err := model.GetAuthFlow(state, model.AuthFlowMatch{Purpose: model.AuthFlowPurposeOAuth})
+		assert.NoError(t, err, name)
+	}
+	// The browser that started the flow completes it once, and the binding is cleared.
+	response := callback(browser)
+	assert.Equal(t, 1, provider.exchangeCalls)
+	_, err := model.GetAuthFlow(state, model.AuthFlowMatch{Purpose: model.AuthFlowPurposeOAuth})
+	assert.ErrorIs(t, err, model.ErrAuthFlowConsumed)
+	cleared := response.Result().Cookies()
+	require.Len(t, cleared, 1)
+	assert.Equal(t, browser.Name, cleared[0].Name)
+	assert.Negative(t, cleared[0].MaxAge)
+	assert.Equal(t, http.StatusForbidden, callback(browser).Code, "replay")
+	assert.Equal(t, 1, provider.exchangeCalls)
+
+	// Over TLS the binding is Secure and host-only.
+	common.SessionCookieSecure = true
+	_, secureBrowser := startOAuthLogin(t, "auth-flow-test")
+	assert.Equal(t, "__Host-oauth_login_binding", secureBrowser.Name)
+	assert.True(t, secureBrowser.Secure)
+	assert.Equal(t, "/", secureBrowser.Path)
 }
 
 func TestOAuthBindProviderErrorConsumesSessionBoundFlow(t *testing.T) {

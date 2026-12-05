@@ -40,6 +40,10 @@ func (transport telegramTestTransport) RoundTrip(request *http.Request) (*http.R
 	return http.DefaultTransport.RoundTrip(clone)
 }
 
+// telegramLoginBrowsers holds the browser binding cookie of each sign-in
+// flow by state, so callbacks come from the browser that started the flow.
+var telegramLoginBrowsers sync.Map
+
 type telegramTestGrant struct {
 	challenge string
 	claims    jwt.MapClaims
@@ -167,6 +171,11 @@ func (fixture *telegramOAuthFixture) authorization(t *testing.T, intent string, 
 		URL   string `json:"authorization_url"`
 	}
 	require.NoError(t, common.Unmarshal(body.Data, &data))
+	if intent == "login" {
+		cookies := response.Result().Cookies()
+		require.Len(t, cookies, 1)
+		telegramLoginBrowsers.Store(data.State, cookies[0])
+	}
 	authorizationURL, err := url.Parse(data.URL)
 	require.NoError(t, err)
 	assert.Equal(t, "https://oauth.telegram.org/auth", authorizationURL.Scheme+"://"+authorizationURL.Host+authorizationURL.Path)
@@ -193,6 +202,9 @@ func telegramIdentityClaims(id any) jwt.MapClaims {
 func telegramOAuthCallback(state, code string, identity service.AuthIdentity) *httptest.ResponseRecorder {
 	path := "/api/oauth/telegram?" + url.Values{"state": {state}, "code": {code}}.Encode()
 	return securityEnrollmentRequest("GET", path, "", "", identity, func(c *gin.Context) {
+		if browser, ok := telegramLoginBrowsers.Load(state); ok {
+			c.Request.AddCookie(browser.(*http.Cookie))
+		}
 		c.Params = gin.Params{{Key: "provider", Value: "telegram"}}
 		HandleOAuth(c)
 	})

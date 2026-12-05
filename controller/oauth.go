@@ -1,6 +1,11 @@
 package controller
 
 import (
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -17,7 +22,12 @@ import (
 	"gorm.io/gorm"
 )
 
-const oauthAuthFlowTTL = 10 * time.Minute
+const (
+	oauthAuthFlowTTL = 10 * time.Minute
+	// oauthLoginCookie binds a sign-in flow to the browser that started it.
+	// Its value is a random nonce; the flow stores only the nonce's SHA-256.
+	oauthLoginCookie = "oauth_login_binding"
+)
 
 type oauthStateRequest struct {
 	Provider string          `json:"provider"`
@@ -33,6 +43,7 @@ type oauthFlowPayload struct {
 	Telegram        *oauth.TelegramOAuthFlow       `json:"telegram,omitempty"`
 	SessionIdentity *service.AuthIdentity          `json:"session_identity,omitempty"`
 	Authorization   *model.AuthFlowAuthorization   `json:"authorization,omitempty"`
+	BrowserBinding  string                         `json:"browser_binding,omitempty"`
 }
 
 // providerParams returns the params of messages that name the OAuth provider.
@@ -69,6 +80,21 @@ func GenerateOAuthCode(c *gin.Context) {
 			return
 		}
 		flowPayload.Telegram = telegramFlow
+	}
+	// A sign-in flow has no session to bind to, so it is bound to this browser
+	// instead. Otherwise an attacker could send the victim a callback link for
+	// a flow the attacker completed and sign the victim into the attacker's
+	// account (login CSRF).
+	browserNonce := ""
+	if request.Intent == model.AuthFlowIntentLogin {
+		random := make([]byte, 32)
+		if _, err := rand.Read(random); err != nil {
+			writeSecurityOperationError(c, err)
+			return
+		}
+		browserNonce = base64.RawURLEncoding.EncodeToString(random)
+		digest := sha256.Sum256([]byte(browserNonce))
+		flowPayload.BrowserBinding = hex.EncodeToString(digest[:])
 	}
 	if request.Intent == model.AuthFlowIntentBind || request.Intent == model.AuthFlowIntentVerify {
 		identity, ok := middleware.GetSessionAuthIdentity(c)
@@ -129,6 +155,9 @@ func GenerateOAuthCode(c *gin.Context) {
 		return
 	}
 	bindingStarted = request.Intent == model.AuthFlowIntentBind
+	if browserNonce != "" {
+		writeOAuthLoginCookie(c, browserNonce, int(oauthAuthFlowTTL/time.Second))
+	}
 	data := gin.H{"flow_token": state, "expires_at": expiresAt.Unix()}
 	if flowPayload.Telegram != nil {
 		data["authorization_url"] = flowPayload.Telegram.AuthorizationURL(state)
@@ -199,6 +228,9 @@ func HandleOAuth(c *gin.Context) {
 	} else if pendingFlow.Intent != model.AuthFlowIntentLogin {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
+	} else if !oauthLoginStartedInThisBrowser(c, pendingFlow) {
+		writeAccountStatusError(c, http.StatusForbidden, "State parameter is empty or mismatched")
+		return
 	}
 
 	// 3. Check if provider is enabled
@@ -236,6 +268,9 @@ func HandleOAuth(c *gin.Context) {
 		if _, err := model.ConsumeAuthFlow(state, consumeMatch); err != nil {
 			writeAccountStatusError(c, http.StatusForbidden, "State parameter is empty or mismatched")
 			return
+		}
+		if pendingFlow.Intent == model.AuthFlowIntentLogin {
+			writeOAuthLoginCookie(c, "", -1)
 		}
 		errorDescription := c.Query("error_description")
 		if errorDescription == "" {
@@ -281,10 +316,53 @@ func HandleOAuth(c *gin.Context) {
 
 	switch flow.Intent {
 	case model.AuthFlowIntentLogin:
+		writeOAuthLoginCookie(c, "", -1)
 		handleOAuthLogin(c, provider, oauthUser)
 	case model.AuthFlowIntentVerify:
 		handleOAuthVerification(c, providerName, oauthUser, flow)
 	}
+}
+
+// oauthLoginCookieName uses the __Host- prefix whenever the cookie is Secure,
+// so a sibling subdomain cannot plant a binding of its own.
+func oauthLoginCookieName(c *gin.Context) (string, bool) {
+	if common.SessionCookieSecure || c.Request.TLS != nil {
+		return "__Host-" + oauthLoginCookie, true
+	}
+	return oauthLoginCookie, false
+}
+
+// writeOAuthLoginCookie sets the sign-in flow's browser binding, or clears it
+// when maxAge is negative. SameSite=Lax keeps it on the provider's redirect
+// back to the site.
+func writeOAuthLoginCookie(c *gin.Context, nonce string, maxAge int) {
+	name, secure := oauthLoginCookieName(c)
+	// #nosec G124 -- Secure is set whenever the request or deployment uses TLS
+	http.SetCookie(c.Writer, &http.Cookie{
+		Name:     name,
+		Value:    nonce,
+		Path:     "/",
+		MaxAge:   maxAge,
+		HttpOnly: true,
+		Secure:   secure,
+		SameSite: http.SameSiteLaxMode,
+	})
+}
+
+// oauthLoginStartedInThisBrowser reports whether the request carries the
+// browser binding of the sign-in flow. Flows without a binding never match.
+func oauthLoginStartedInThisBrowser(c *gin.Context, flow *model.AuthFlow) bool {
+	var payload oauthFlowPayload
+	if err := common.UnmarshalJsonStr(flow.Payload, &payload); err != nil || payload.BrowserBinding == "" {
+		return false
+	}
+	name, _ := oauthLoginCookieName(c)
+	nonce, err := c.Cookie(name)
+	if err != nil || nonce == "" {
+		return false
+	}
+	digest := sha256.Sum256([]byte(nonce))
+	return subtle.ConstantTimeCompare([]byte(hex.EncodeToString(digest[:])), []byte(payload.BrowserBinding)) == 1
 }
 
 func handleOAuthVerification(c *gin.Context, provider string, oauthUser *oauth.OAuthUser, flow *model.AuthFlow) {
