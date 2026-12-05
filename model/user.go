@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/logger"
@@ -891,11 +892,23 @@ func FindLoginUser(identifier string) (*User, error) {
 	return &user, nil
 }
 
+// loginDummyPasswordHash is compared against when a sign-in names no account
+// or one without a password, so those attempts cost the same hashing work as
+// a wrong password and response times do not reveal which accounts exist.
+var loginDummyPasswordHash = sync.OnceValue(func() string {
+	hash, err := common.HashAccountPassword("unused-login-timing-password")
+	if err != nil {
+		common.SysError(common.LogText("failed to prepare the sign-in timing hash: %s", err.Error()))
+	}
+	return hash
+})
+
 // VerifyLoginPassword checks a sign-in password for the account FindLoginUser
 // resolved. Unknown, passwordless and disabled accounts all fail with
-// ErrInvalidCredentials.
+// ErrInvalidCredentials after the same password hashing work.
 func VerifyLoginPassword(user *User, password string) error {
 	if user == nil || user.Password == "" {
+		common.ValidatePasswordAndHash(password, loginDummyPasswordHash())
 		return ErrInvalidCredentials
 	}
 	if !common.ValidatePasswordAndHash(password, user.Password) || user.Status != common.UserStatusEnabled {

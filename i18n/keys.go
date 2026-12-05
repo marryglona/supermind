@@ -68,6 +68,9 @@ const (
 	MsgEmailVerificationGreeting = "email.verification.greeting"
 	MsgEmailVerificationCode     = "email.verification.code"
 	MsgEmailVerificationValidity = "email.verification.validity"
+	// MsgEmailVerificationRegistered replaces the code for an address that
+	// already has an account.
+	MsgEmailVerificationRegistered = "email.verification.registered"
 
 	MsgEmailPasswordResetSubject      = "email.password_reset.subject"
 	MsgEmailPasswordResetGreeting     = "email.password_reset.greeting"
