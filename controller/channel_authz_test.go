@@ -11,6 +11,7 @@ import (
 
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/model"
+	relaycommon "github.com/SuperMind/supermind/relay/common"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -329,4 +330,115 @@ func TestChannelSecretsAreRedactedWithoutSecretViewAndSurviveEdits(t *testing.T)
 		require.NoError(t, model.DB.Model(&model.Channel{}).Where("name = ?", created["name"]).Count(&count).Error)
 		assert.Zero(t, count, created["name"])
 	}
+}
+
+// Every parameter override value that can carry an upstream credential is redacted: header values
+// set as text, numbers or token mappings, body fields and condition values whose names look like
+// credentials, in the operations and the legacy format. Redaction and restore change only those
+// values, so member order and large numbers read and save as stored, and a placeholder stands for
+// a stored value only in the slot it was read from.
+func TestChannelParamOverrideSecretsAreRedactedInEveryRepresentation(t *testing.T) {
+	setupTaskPluginBindChannelTest(t)
+	const storedParams = `{"x_api_key":"legacy-secret","max_tokens":12345678901234567890,"operations":[` +
+		`{"mode":"set_header","path":"Authorization","value":"Bearer sk-text-secret"},` +
+		`{"mode":"set_header","path":"X-Features","value":{"beta":["sk-map-array-secret","plain"],"*":"sk-map-wildcard-secret","$append":"sk-map-append-secret","$keep_only_declared":true}},` +
+		`{"mode":"set_header","path":"X-Number","value":9007199254740993},` +
+		`{"mode":"set","path":"api_key","value":"sk-body-secret"},` +
+		`{"mode":"set","path":"metadata","value":{"accessToken":"sk-nested-secret","team":"blue","seed":9007199254740993}},` +
+		`{"mode":"replace","path":"client_secret","from":"old","to":"sk-replace-secret"},` +
+		`{"mode":"set","path":"temperature","value":0.20,"conditions":[{"path":"request_headers.authorization","mode":"full","value":"Bearer sk-condition-secret"},{"path":"model","mode":"prefix","value":"gpt"}]},` +
+		`{"mode":"pass_headers","value":["X-Trace-Id"]},` +
+		`{"mode":"copy_header","from":"X-Client","to":"X-Upstream"}]}`
+	const redactedParams = `{"x_api_key":"__redacted__","max_tokens":12345678901234567890,"operations":[` +
+		`{"mode":"set_header","path":"Authorization","value":"__redacted__"},` +
+		`{"mode":"set_header","path":"X-Features","value":{"beta":["__redacted__","__redacted__"],"*":"__redacted__","$append":"__redacted__","$keep_only_declared":true}},` +
+		`{"mode":"set_header","path":"X-Number","value":"__redacted__"},` +
+		`{"mode":"set","path":"api_key","value":"__redacted__"},` +
+		`{"mode":"set","path":"metadata","value":{"accessToken":"__redacted__","team":"blue","seed":9007199254740993}},` +
+		`{"mode":"replace","path":"client_secret","from":"old","to":"__redacted__"},` +
+		`{"mode":"set","path":"temperature","value":0.20,"conditions":[{"path":"request_headers.authorization","mode":"full","value":"__redacted__"},{"path":"model","mode":"prefix","value":"gpt"}]},` +
+		`{"mode":"pass_headers","value":["X-Trace-Id"]},` +
+		`{"mode":"copy_header","from":"X-Client","to":"X-Upstream"}]}`
+	paramOverride := storedParams
+	channel := model.Channel{
+		Type: 1, Status: common.ChannelStatusEnabled, Name: "param-override-channel", Models: "gpt-4o", Group: "default",
+		Key: "sk-channel", ParamOverride: &paramOverride,
+	}
+	require.NoError(t, channel.Insert())
+	stored := func() string {
+		current, err := model.GetChannelById(channel.Id, true)
+		require.NoError(t, err)
+		require.NotNil(t, current.ParamOverride)
+		return *current.ParamOverride
+	}
+	update := func(role int, params string) string {
+		body, err := common.Marshal(map[string]any{"id": channel.Id, "param_override": params})
+		require.NoError(t, err)
+		return putUpdateChannel(t, 2, role, string(body)).Body.String()
+	}
+
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Set("id", 2)
+	ctx.Set("role", common.RoleAdminUser)
+	ctx.Params = gin.Params{{Key: "id", Value: fmt.Sprint(channel.Id)}}
+	ctx.Request = httptest.NewRequest(http.MethodGet, "/api/channel/"+fmt.Sprint(channel.Id), nil)
+	GetChannel(ctx)
+	var response struct {
+		Success bool          `json:"success"`
+		Data    model.Channel `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
+	require.True(t, response.Success, recorder.Body.String())
+	require.NotNil(t, response.Data.ParamOverride)
+	assert.Equal(t, redactedParams, *response.Data.ParamOverride)
+	assert.NotContains(t, recorder.Body.String(), "-secret")
+
+	// The redacted form saved as read, or re-indented as the visual editor writes it, keeps the
+	// stored text and is no sensitive change, so an administrator without sensitive_write can save it.
+	for _, params := range []string{redactedParams, prettyJSON(t, redactedParams)} {
+		assert.Contains(t, update(common.RoleAdminUser, params), `"success":true`)
+		assert.Equal(t, storedParams, stored())
+	}
+
+	// Changing another value keeps every credential, member order and number as stored.
+	edited := strings.Replace(redactedParams, `"value":0.20`, `"value":0.5`, 1)
+	assert.Contains(t, update(common.RoleRootUser, edited), `"success":true`)
+	storedEdited := strings.Replace(storedParams, `"value":0.20`, `"value":0.5`, 1)
+	assert.Equal(t, storedEdited, stored())
+
+	// A placeholder moved to another mapping key, operation, header, body path, condition mode or
+	// legacy field, or edited around, has no stored value behind it.
+	for _, rejected := range []string{
+		strings.Replace(edited, `"$append":"__redacted__"`, `"$append":"__redacted__","other":"__redacted__"`, 1),
+		strings.Replace(edited, `"*":"__redacted__"`, `"gamma":"__redacted__"`, 1),
+		strings.Replace(edited, `"beta":["__redacted__","__redacted__"]`, `"beta":["__redacted__"],"beta2":["plain","__redacted__"]`, 1),
+		strings.Replace(edited, `"path":"X-Features"`, `"path":"X-Leak"`, 1),
+		strings.Replace(edited, `{"mode":"set_header","path":"Authorization","value":"__redacted__"},`, ``, 1),
+		strings.Replace(edited, `"path":"api_key"`, `"path":"metadata.note_api_key"`, 1),
+		strings.Replace(edited, `"team":"blue"`, `"team":"__redacted__"`, 1),
+		strings.Replace(edited, `"mode":"full","value":"__redacted__"`, `"mode":"gt","value":"__redacted__"`, 1),
+		strings.Replace(edited, `"x_api_key":"__redacted__"`, `"y_api_key":"__redacted__"`, 1),
+		strings.Replace(edited, `"to":"__redacted__"`, `"to":"Bearer __redacted__"`, 1),
+		strings.Replace(edited, `"path":"X-Number","value":"__redacted__"`, `"path":"X-Number","value":{"a":"__redacted__"}`, 1),
+		// A duplicate key would let the relay read another member than the one restored.
+		strings.Replace(edited, `{"mode":"set_header","path":"Authorization",`, `{"mode":"set_header","path":"Authorization","path":"X-Leak",`, 1),
+	} {
+		require.NotEqual(t, edited, rejected)
+		body := update(common.RoleRootUser, rejected)
+		assert.Contains(t, body, "Redacted channel secrets cannot be saved", rejected)
+		assert.NotContains(t, body, "-secret")
+	}
+	assert.Equal(t, storedEdited, stored())
+
+	// A stored override with a duplicate key is withheld from readers without secret_view.
+	duplicated := `{"operations":[{"mode":"set_header","path":"X-Decoy","value":"a","value":"sk-duplicate-secret"}]}`
+	assert.Equal(t, channelSecretPlaceholder, redactOverrideSecrets(duplicated, relaycommon.ParamOverrideSecrets))
+}
+
+func prettyJSON(t *testing.T, raw string) string {
+	t.Helper()
+	pretty, err := common.IndentJson([]byte(raw))
+	require.NoError(t, err)
+	return string(pretty)
 }

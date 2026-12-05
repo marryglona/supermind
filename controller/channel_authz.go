@@ -4,18 +4,20 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/MoeForge/moego/ojson"
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/middleware"
 	"github.com/SuperMind/supermind/model"
+	relaycommon "github.com/SuperMind/supermind/relay/common"
 	"github.com/SuperMind/supermind/service"
 	"github.com/SuperMind/supermind/service/authz"
 	"github.com/gin-gonic/gin"
 )
 
-// channelSecretPlaceholder replaces header override values and proxy credentials in channel
-// responses for callers without channel.secret_view. Header overrides commonly carry upstream
-// Authorization headers and API keys, and proxy URLs carry user:password. An edit that sends
-// the placeholder back keeps the stored value.
+// channelSecretPlaceholder replaces header override values, credential values of parameter
+// overrides and proxy credentials in channel responses for callers without channel.secret_view.
+// Header overrides commonly carry upstream Authorization headers and API keys, and proxy URLs
+// carry user:password. An edit that sends the placeholder back keeps the stored value.
 const channelSecretPlaceholder = "__redacted__"
 
 // errRedactedChannelSecret rejects a placeholder that no stored value stands behind, for
@@ -34,101 +36,155 @@ func canViewChannelSecrets(c *gin.Context) bool {
 	return canUseChannelPermission(c, authz.ChannelSecretView)
 }
 
-// redactChannelSecrets masks the header override values, the header values that parameter
-// override operations set, and the proxy credentials of a channel response, keeping header
-// names and the proxy scheme, host and port.
+// redactChannelSecrets masks the header override values, the parameter override values that
+// can carry upstream credentials (see relaycommon.ParamOverrideSecrets), and the proxy
+// credentials of a channel response, keeping header names and the proxy scheme, host and port.
 func redactChannelSecrets(channel *model.Channel) {
 	if channel.HeaderOverride != nil {
-		redacted := redactHeaderOverride(*channel.HeaderOverride)
+		redacted := redactOverrideSecrets(*channel.HeaderOverride, relaycommon.HeaderOverrideSecrets)
 		channel.HeaderOverride = &redacted
 	}
 	if channel.ParamOverride != nil {
-		redacted := redactParamOverride(*channel.ParamOverride)
+		redacted := redactOverrideSecrets(*channel.ParamOverride, relaycommon.ParamOverrideSecrets)
 		channel.ParamOverride = &redacted
 	}
 	channel.Setting = redactChannelSetting(channel.Setting)
 }
 
-// paramOverrideSetHeaderValues returns the operations of a parameter override and, by
-// operation index, the text values its set_header operations give, which carry upstream
-// credentials just as header overrides do. ok is false when the override does not parse.
-func paramOverrideSetHeaderValues(raw string) (override map[string]any, operations []any, values map[int]string, ok bool) {
-	if err := common.UnmarshalJsonStr(raw, &override); err != nil || override == nil {
-		return nil, nil, nil, false
-	}
-	operations, _ = override["operations"].([]any)
-	values = make(map[int]string)
-	for index, item := range operations {
-		operation, isObject := item.(map[string]any)
-		if !isObject || operation["mode"] != "set_header" {
-			continue
-		}
-		if value, isText := operation["value"].(string); isText {
-			values[index] = value
-		}
-	}
-	return override, operations, values, true
-}
+// overrideSecretsFunc finds the credential values of a header or parameter override.
+type overrideSecretsFunc func(raw string) ([]relaycommon.OverrideSecret, error)
 
-// redactParamOverride masks the text values of set_header operations. An override that does
-// not parse is withheld.
-func redactParamOverride(raw string) string {
+// redactOverrideSecrets replaces each credential value of an override with the placeholder and
+// keeps every other byte, so numbers and member order read as stored. An override whose
+// credentials cannot be found, because it is not a JSON object without duplicate keys, is
+// withheld.
+func redactOverrideSecrets(raw string, secretsOf overrideSecretsFunc) string {
 	if strings.TrimSpace(raw) == "" {
 		return raw
 	}
-	override, operations, values, ok := paramOverrideSetHeaderValues(raw)
-	if !ok {
-		return channelSecretPlaceholder
-	}
-	if len(values) == 0 {
-		return raw
-	}
-	for index := range values {
-		operations[index].(map[string]any)["value"] = channelSecretPlaceholder
-	}
-	data, err := common.Marshal(override)
+	secrets, err := secretsOf(raw)
 	if err != nil {
 		return channelSecretPlaceholder
 	}
-	return string(data)
+	if len(secrets) == 0 {
+		return raw
+	}
+	doc := ojson.NewDocString(raw)
+	for _, secret := range secrets {
+		if err := doc.Set(secret.Path, channelSecretPlaceholder); err != nil {
+			return channelSecretPlaceholder
+		}
+	}
+	redacted := doc.String()
+	// Withhold the override unless every credential now reads as the placeholder.
+	check, err := secretsOf(redacted)
+	if err != nil || len(check) != len(secrets) {
+		return channelSecretPlaceholder
+	}
+	for _, secret := range check {
+		if secret.Value.Type != ojson.String || secret.Value.Str != channelSecretPlaceholder {
+			return channelSecretPlaceholder
+		}
+	}
+	return redacted
 }
 
-// restoreRedactedParamOverride puts back the stored value of each set_header operation an edit
-// returned as the placeholder. The stored operation at the same position must set the same
-// header; otherwise no stored value stands behind the placeholder and the edit is rejected.
-func restoreRedactedParamOverride(submitted string, stored *string) (string, error) {
-	if !strings.Contains(submitted, channelSecretPlaceholder) {
+// countChannelSecretPlaceholders counts the object keys and text values of a JSON text that
+// contain the placeholder, escaped or not. Text that is not JSON counts -1 when it contains
+// the placeholder.
+func countChannelSecretPlaceholders(raw string) int {
+	if !ojson.Valid(raw) {
+		if strings.Contains(raw, channelSecretPlaceholder) {
+			return -1
+		}
+		return 0
+	}
+	var count func(value ojson.Result) int
+	count = func(value ojson.Result) int {
+		total := 0
+		switch {
+		case value.Type == ojson.String:
+			if strings.Contains(value.Str, channelSecretPlaceholder) {
+				total++
+			}
+		case value.IsObject():
+			value.ForEach(func(key, member ojson.Result) bool {
+				if strings.Contains(key.Str, channelSecretPlaceholder) {
+					total++
+				}
+				total += count(member)
+				return true
+			})
+		case value.IsArray():
+			value.ForEach(func(_, item ojson.Result) bool {
+				total += count(item)
+				return true
+			})
+		}
+		return total
+	}
+	return count(ojson.Parse(raw))
+}
+
+// restoreOverrideSecrets puts back the stored value of each credential an edit returned as the
+// placeholder. A placeholder stands for a stored value only as the whole credential value in
+// the same slot: the same header, or the same operation index, mode, path and mapping key of a
+// parameter override. A placeholder anywhere else, or with text around it, would be saved and
+// sent upstream as written, so the edit is rejected. Only the restored values change; when the
+// edit leaves the override as stored, apart from whitespace, the stored text is kept.
+func restoreOverrideSecrets(submitted string, stored *string, secretsOf overrideSecretsFunc) (string, error) {
+	placeholders := countChannelSecretPlaceholders(submitted)
+	if placeholders == 0 {
 		return submitted, nil
 	}
 	storedRaw := ""
 	if stored != nil {
 		storedRaw = *stored
 	}
-	if strings.TrimSpace(submitted) == redactParamOverride(storedRaw) {
+	if strings.TrimSpace(submitted) == redactOverrideSecrets(storedRaw, secretsOf) {
 		return storedRaw, nil
 	}
-	override, operations, values, ok := paramOverrideSetHeaderValues(submitted)
-	if !ok {
+	if placeholders < 0 {
 		return "", errRedactedChannelSecret
 	}
-	_, storedOperations, storedValues, _ := paramOverrideSetHeaderValues(storedRaw)
-	for index, value := range values {
-		if !strings.Contains(value, channelSecretPlaceholder) {
-			continue
-		}
-		// Only the bare placeholder stands for the stored value; text around it would be saved
-		// and sent upstream as written.
-		storedValue, found := storedValues[index]
-		if value != channelSecretPlaceholder || !found || operations[index].(map[string]any)["path"] != storedOperations[index].(map[string]any)["path"] {
+	secrets, err := secretsOf(submitted)
+	if err != nil {
+		return "", errRedactedChannelSecret
+	}
+	storedBySlot := make(map[string]ojson.Result)
+	if strings.TrimSpace(storedRaw) != "" {
+		storedSecrets, err := secretsOf(storedRaw)
+		if err != nil {
 			return "", errRedactedChannelSecret
 		}
-		operations[index].(map[string]any)["value"] = storedValue
+		for _, secret := range storedSecrets {
+			storedBySlot[secret.Slot] = secret.Value
+		}
 	}
-	data, err := common.Marshal(override)
-	if err != nil {
-		return "", err
+	doc := ojson.NewDocString(submitted)
+	restored, restoredPlaceholders := 0, 0
+	for _, secret := range secrets {
+		if secret.Value.Type != ojson.String || secret.Value.Str != channelSecretPlaceholder {
+			continue
+		}
+		storedValue, ok := storedBySlot[secret.Slot]
+		if !ok {
+			return "", errRedactedChannelSecret
+		}
+		if err := doc.SetRaw(secret.Path, storedValue.Raw); err != nil {
+			return "", errRedactedChannelSecret
+		}
+		restored++
+		restoredPlaceholders += countChannelSecretPlaceholders(storedValue.Raw)
 	}
-	return string(data), nil
+	result := doc.String()
+	if restored != placeholders || countChannelSecretPlaceholders(result) != restoredPlaceholders {
+		return "", errRedactedChannelSecret
+	}
+	if ojson.Get(result, "@ugly").Raw == ojson.Get(storedRaw, "@ugly").Raw {
+		return storedRaw, nil
+	}
+	return result, nil
 }
 
 // redactChannelSetting masks the proxy credentials in a channel setting JSON. A setting that
@@ -152,26 +208,6 @@ func redactChannelSetting(raw *string) *string {
 	}
 	redacted := string(data)
 	return &redacted
-}
-
-func redactHeaderOverride(raw string) string {
-	if strings.TrimSpace(raw) == "" {
-		return raw
-	}
-	var headers map[string]any
-	if err := common.UnmarshalJsonStr(raw, &headers); err != nil || headers == nil {
-		return channelSecretPlaceholder
-	}
-	for name, value := range headers {
-		if _, ok := value.(string); ok {
-			headers[name] = channelSecretPlaceholder
-		}
-	}
-	data, err := common.Marshal(headers)
-	if err != nil {
-		return channelSecretPlaceholder
-	}
-	return string(data)
 }
 
 // redactProxyURL masks the user info of a proxy URL and drops the path, query and fragment,
@@ -199,48 +235,6 @@ func redactProxyURL(raw string) string {
 	return proxyURL.String()
 }
 
-// restoreRedactedHeaderOverride puts back the stored values of headers an edit returned as the
-// placeholder. A placeholder with no stored value behind it is an error.
-func restoreRedactedHeaderOverride(submitted string, stored *string) (string, error) {
-	if !strings.Contains(submitted, channelSecretPlaceholder) {
-		return submitted, nil
-	}
-	storedRaw := ""
-	if stored != nil {
-		storedRaw = *stored
-	}
-	if strings.TrimSpace(submitted) == redactHeaderOverride(storedRaw) {
-		return storedRaw, nil
-	}
-	var headers, storedHeaders map[string]any
-	if err := common.UnmarshalJsonStr(submitted, &headers); err != nil {
-		return "", errRedactedChannelSecret
-	}
-	if strings.TrimSpace(storedRaw) != "" {
-		if err := common.UnmarshalJsonStr(storedRaw, &storedHeaders); err != nil {
-			return "", errRedactedChannelSecret
-		}
-	}
-	for name, value := range headers {
-		text, isText := value.(string)
-		if !isText || !strings.Contains(text, channelSecretPlaceholder) {
-			continue
-		}
-		// Only the bare placeholder stands for the stored value; text around it would be saved
-		// and sent upstream as written.
-		storedValue, ok := storedHeaders[name].(string)
-		if text != channelSecretPlaceholder || !ok {
-			return "", errRedactedChannelSecret
-		}
-		headers[name] = storedValue
-	}
-	data, err := common.Marshal(headers)
-	if err != nil {
-		return "", err
-	}
-	return string(data), nil
-}
-
 // restoreRedactedProxyURL returns the stored proxy when an edit sent back its redacted form.
 func restoreRedactedProxyURL(submitted string, stored string) (string, error) {
 	if !strings.Contains(submitted, channelSecretPlaceholder) {
@@ -255,14 +249,14 @@ func restoreRedactedProxyURL(submitted string, stored string) (string, error) {
 // restoreRedactedChannelSecrets applies the restore rules to an edit of a stored channel.
 func restoreRedactedChannelSecrets(channel *model.Channel, origin *model.Channel) error {
 	if channel.HeaderOverride != nil {
-		restored, err := restoreRedactedHeaderOverride(*channel.HeaderOverride, origin.HeaderOverride)
+		restored, err := restoreOverrideSecrets(*channel.HeaderOverride, origin.HeaderOverride, relaycommon.HeaderOverrideSecrets)
 		if err != nil {
 			return err
 		}
 		channel.HeaderOverride = &restored
 	}
 	if channel.ParamOverride != nil {
-		restored, err := restoreRedactedParamOverride(*channel.ParamOverride, origin.ParamOverride)
+		restored, err := restoreOverrideSecrets(*channel.ParamOverride, origin.ParamOverride, relaycommon.ParamOverrideSecrets)
 		if err != nil {
 			return err
 		}

@@ -1137,7 +1137,7 @@ func EditTagChannels(c *gin.Context) {
 			return
 		}
 		// A tag edit writes many channels, so no single stored value can stand behind a placeholder.
-		if strings.Contains(trimmed, channelSecretPlaceholder) {
+		if countChannelSecretPlaceholders(trimmed) != 0 {
 			common.ApiError(c, errRedactedChannelSecret)
 			return
 		}
@@ -1150,7 +1150,7 @@ func EditTagChannels(c *gin.Context) {
 			return
 		}
 		// A tag edit writes many channels, so no single stored value can stand behind a placeholder.
-		if strings.Contains(trimmed, channelSecretPlaceholder) {
+		if countChannelSecretPlaceholders(trimmed) != 0 {
 			common.ApiError(c, errRedactedChannelSecret)
 			return
 		}
@@ -1642,7 +1642,7 @@ func buildAdvancedCustomModelPreviewChannel(req fetchModelsRequest) (*model.Chan
 
 	// A saved channel's form was filled from a redacted read.
 	if req.HeaderOverride != nil {
-		rawHeaderOverride, err := restoreRedactedHeaderOverride(strings.TrimSpace(*req.HeaderOverride), channel.HeaderOverride)
+		rawHeaderOverride, err := restoreOverrideSecrets(strings.TrimSpace(*req.HeaderOverride), channel.HeaderOverride, relaycommon.HeaderOverrideSecrets)
 		if err != nil {
 			return nil, err
 		}
