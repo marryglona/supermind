@@ -77,6 +77,17 @@ func RegisterVerificationCodeWithKey(key string, code string, purpose string) {
 // Every mismatch counts against the stored code, which is removed after
 // VerificationCodeMaxFailures mismatches.
 func ConsumeVerificationCode(key string, code string, purpose string) bool {
+	return matchVerificationCode(key, code, purpose, true)
+}
+
+// CheckVerificationCode is ConsumeVerificationCode without removing a
+// matching code, for a request that still has to pass other checks before it
+// consumes the code. Mismatches count the same way.
+func CheckVerificationCode(key string, code string, purpose string) bool {
+	return matchVerificationCode(key, code, purpose, false)
+}
+
+func matchVerificationCode(key string, code string, purpose string, consume bool) bool {
 	verificationMutex.Lock()
 	defer verificationMutex.Unlock()
 	value, okay := verificationMap[purpose+key]
@@ -88,7 +99,9 @@ func ConsumeVerificationCode(key string, code string, purpose string) bool {
 		return false
 	}
 	if subtle.ConstantTimeCompare([]byte(code), []byte(value.code)) == 1 {
-		delete(verificationMap, purpose+key)
+		if consume {
+			delete(verificationMap, purpose+key)
+		}
 		return true
 	}
 	value.failures++
