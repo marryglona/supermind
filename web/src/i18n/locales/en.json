@@ -108,6 +108,7 @@
     "{{protocol}} authentication": "{{protocol}} authentication",
     "{{provider}} login and registration has not been enabled by administrator": "{{provider}} login and registration has not been enabled by administrator",
     "{{provider}} returned empty user info, please check settings": "{{provider}} returned empty user info, please check settings",
+    "{{provider}} sign-in returns to {{address}}. Open the site at that address and try again.": "{{provider}} sign-in returns to {{address}}. Open the site at that address and try again.",
     "{{provider}} top-up succeeded, amount added: {{quota}}, payment amount: {{amount}}": "{{provider}} top-up succeeded, amount added: {{quota}}, payment amount: {{amount}}",
     "{{selected}} of {{total}} changed fields selected": "{{selected}} of {{total}} changed fields selected",
     "{{start}}–{{end}}": "{{start}}–{{end}}",

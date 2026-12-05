@@ -108,6 +108,7 @@
     "{{protocol}} authentication": "Аутентификация {{protocol}}",
     "{{provider}} login and registration has not been enabled by administrator": "Администратор не включил вход и регистрацию через {{provider}}",
     "{{provider}} returned empty user info, please check settings": "{{provider}} вернул пустые данные пользователя, проверьте настройки",
+    "{{provider}} sign-in returns to {{address}}. Open the site at that address and try again.": "Вход через {{provider}} возвращается на {{address}}. Откройте сайт по этому адресу и повторите попытку.",
     "{{provider}} top-up succeeded, amount added: {{quota}}, payment amount: {{amount}}": "Пополнение через {{provider}} выполнено, зачислено: {{quota}}, сумма оплаты: {{amount}}",
     "{{selected}} of {{total}} changed fields selected": "Выбрано изменённых полей: {{selected}} из {{total}}",
     "{{start}}–{{end}}": "{{start}}–{{end}}",

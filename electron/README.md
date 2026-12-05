@@ -73,6 +73,9 @@ The packaged backend binds to `127.0.0.1:3000` even if the parent environment se
 const PORT = 3000; // Change to desired port
 ```
 
+### Server Address and OAuth Sign-in
+OAuth providers (Telegram, and plugin logins that redirect) return the browser to the **Server Address** system setting, and the sign-in binding and session cookies only reach the host name that set them. After the backend starts, the window opens on the host name of the Server Address when it is `http://localhost:<PORT>` (the default, `http://localhost:3000`) or `http://127.0.0.1:<PORT>`; any other value keeps the window on `http://127.0.0.1:<PORT>`. Register the provider callback with that same address (for example `http://localhost:3000/oauth/telegram`). If the Server Address names another host, the backend refuses to start an OAuth flow from the window and names the address to open instead. A changed Server Address applies to the window after the app restarts. Sessions and browser storage belong to the window's host name, so changing it signs the window out once.
+
 ### Database Location
 - **Development**: determined by the separately started backend (PostgreSQL with `make dev-api`).
 - **Production**: `data/supermind.db` under Electron's per-user `userData` directory. Backend logs are written to Electron's per-user `logs` directory, outside the installed application. Typical data directories:

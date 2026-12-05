@@ -31,6 +31,9 @@ beforeAll(async () => {
   await i18next.use(initReactI18next).init({
     lng: 'en',
     fallbackLng: 'en',
+    // Same as src/i18n/config.ts: React escapes rendered text, so server
+    // message params such as addresses reach toasts unescaped.
+    interpolation: { escapeValue: false },
     resources: {
       en: {
         translation: {},

@@ -21,7 +21,7 @@ func SessionCookieOriginGuard() gin.HandlerFunc {
 			c.Next()
 			return
 		}
-		origin, ok := requestBrowserOrigin(c.Request)
+		origin, ok := RequestBrowserOrigin(c.Request)
 		if !ok || !isAllowedSessionOrigin(c.Request, origin) {
 			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
 				"success": false,
@@ -34,7 +34,9 @@ func SessionCookieOriginGuard() gin.HandlerFunc {
 	}
 }
 
-func requestBrowserOrigin(request *http.Request) (string, bool) {
+// RequestBrowserOrigin returns the normalized origin a browser request names in
+// its single Origin header, or else in its Referer.
+func RequestBrowserOrigin(request *http.Request) (string, bool) {
 	originValues := request.Header.Values("Origin")
 	if len(originValues) > 1 {
 		return "", false
