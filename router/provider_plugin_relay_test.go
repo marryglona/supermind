@@ -2362,3 +2362,27 @@ func TestStreamWithoutUpstreamUsageSettlesOnce(t *testing.T) {
 	require.NotZero(t, outcome.log.Id, "the answer was not settled")
 	assert.Equal(t, outcome.quota, outcome.log.Quota)
 }
+
+// An upstream reply without usage was handled and delivered: it settles as a
+// completed request instead of failing after the client has the answer, which
+// would log it as a channel error and retry it onto the same response.
+func TestReplyWithoutUpstreamUsageSettlesAsCompleted(t *testing.T) {
+	previousRetry := common.RetryTimes
+	t.Cleanup(func() { common.RetryTimes = previousRetry })
+	common.RetryTimes = 1
+	harness := newRelayHarness(t)
+	harness.install(t, harness.newChannel(constant.ChannelTypeXai, "sk-xai"))
+	const reply = `{"id":"chatcmpl-1","object":"chat.completion","created":1,"model":"` + relayTestModel + `","choices":[{"index":0,"message":{"role":"assistant","content":"hi"},"finish_reason":"stop"}]}`
+	harness.upstream.respond = func(w http.ResponseWriter, _ int, _ capturedRequest) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, reply)
+	}
+
+	outcome := harness.post(t, "/v1/chat/completions", `{"model":"`+relayTestModel+`","messages":[{"role":"user","content":"hello there"}]}`)
+
+	require.Equal(t, http.StatusOK, outcome.status, outcome.body)
+	assert.Equal(t, 1, strings.Count(outcome.body, `"content":"hi"`), outcome.body)
+	assert.Len(t, harness.upstream.captured(), 1, "a delivered reply must not be retried")
+	assert.NotZero(t, outcome.log.Id, "the request must leave a consume log")
+	assert.Contains(t, outcome.log.Content, "Upstream returned no usage")
+}
