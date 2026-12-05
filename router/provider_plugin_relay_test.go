@@ -2386,3 +2386,49 @@ func TestReplyWithoutUpstreamUsageSettlesAsCompleted(t *testing.T) {
 	assert.NotZero(t, outcome.log.Id, "the request must leave a consume log")
 	assert.Contains(t, outcome.log.Content, "Upstream returned no usage")
 }
+
+// A panic after the reservation, here a converter hook whose engine is gone,
+// returns the reserved quota exactly once and writes no consume log before
+// the panic continues to the server's recovery.
+func TestRelayPanicRefundsTheReservationOnce(t *testing.T) {
+	harness := newRelayHarness(t)
+	quotaSetting := operation_setting.GetQuotaSetting()
+	previousTrust := quotaSetting.TrustQuotaUSD
+	quotaSetting.TrustQuotaUSD = 0
+	t.Cleanup(func() { quotaSetting.TrustQuotaUSD = previousTrust })
+	plugin := registerRelayPlugin(t, `export const meta = {apiVersion: 1, key: "relay-convert-panic", name: "Panic", version: "1.0.0", author: {name: "Test"}, relay: [{incoming_path: "/v1/chat/completions", upstream_path: "/generate", converter: "plugin"}]};
+	export function convertRequest(ctx, req) { return {body: req.body}; }
+	export function convertResponse(ctx, res) { return {body: res.body}; }
+	export function convertStreamEvent() { return {}; }`)
+	harness.install(t, harness.pluginChannel("relay-convert-panic", "sk-static"))
+	engine := plugin.Engine
+	plugin.Engine = nil
+	t.Cleanup(func() { plugin.Engine = engine })
+	var userBefore model.User
+	require.NoError(t, model.DB.First(&userBefore, harness.userID).Error)
+	var tokenBefore model.Token
+	require.NoError(t, model.DB.First(&tokenBefore, harness.tokenID).Error)
+	var lastLog int
+	require.NoError(t, model.LOG_DB.Model(&model.Log{}).Select("COALESCE(MAX(id), 0)").Scan(&lastLog).Error)
+
+	request, err := http.NewRequest(http.MethodPost, harness.gateway.URL+"/v1/chat/completions", strings.NewReader(relayTestBody))
+	require.NoError(t, err)
+	request.Header.Set("Authorization", "Bearer "+relayTestToken)
+	request.Header.Set("Content-Type", "application/json")
+	// The harness router has no recovery middleware, so the re-raised panic
+	// reaches net/http, which drops the connection.
+	_, err = http.DefaultClient.Do(request)
+	require.Error(t, err)
+	harness.waitIdle(t)
+
+	assert.Empty(t, harness.upstream.captured())
+	var userAfter model.User
+	require.NoError(t, model.DB.First(&userAfter, harness.userID).Error)
+	var tokenAfter model.Token
+	require.NoError(t, model.DB.First(&tokenAfter, harness.tokenID).Error)
+	assert.Equal(t, userBefore.Quota, userAfter.Quota, "the wallet reservation is returned once")
+	assert.Equal(t, tokenBefore.RemainQuota, tokenAfter.RemainQuota, "the token reservation is returned once")
+	var consumeLogs int64
+	require.NoError(t, model.LOG_DB.Model(&model.Log{}).Where("id > ? AND type = ?", lastLog, model.LogTypeConsume).Count(&consumeLogs).Error)
+	assert.Zero(t, consumeLogs, "a failed request writes no consume log")
+}
