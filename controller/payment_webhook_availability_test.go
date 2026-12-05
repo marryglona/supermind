@@ -1005,7 +1005,7 @@ func (r *creemCheckoutRecorder) RoundTrip(req *http.Request) (*http.Response, er
 	}, nil
 }
 
-func TestCreemWebhookCreditsOnlyCheckoutsCreatedForTheOrder(t *testing.T) {
+func TestCreemWebhookCreditsOnlyCheckoutsThatBuyTheOrder(t *testing.T) {
 	originalAPIKey := setting.CreemApiKey
 	originalProducts := setting.CreemProducts
 	originalWebhookSecret := setting.CreemWebhookSecret
@@ -1019,7 +1019,7 @@ func TestCreemWebhookCreditsOnlyCheckoutsCreatedForTheOrder(t *testing.T) {
 		http.DefaultTransport = originalTransport
 	})
 	setting.CreemApiKey = "creem_api_key"
-	setting.CreemProducts = `[{"productId":"prod_large","quota":1000},{"productId":"prod_small","quota":1}]`
+	setting.CreemProducts = `[{"productId":"prod_large","price":100,"quota":1000},{"productId":"prod_small","price":0.1,"quota":1}]`
 	setting.CreemWebhookSecret = "creem_secret"
 	setting.CreemTestMode = false
 
@@ -1027,7 +1027,20 @@ func TestCreemWebhookCreditsOnlyCheckoutsCreatedForTheOrder(t *testing.T) {
 	require.NoError(t, db.AutoMigrate(&model.TopUp{}, &model.SubscriptionOrder{}, &model.SubscriptionPlan{}, &model.UserSubscription{}))
 	payer := model.User{Username: "creem-payer", Status: common.UserStatusEnabled, AffCode: "creem-payer-aff"}
 	require.NoError(t, db.Create(&payer).Error)
-	require.NoError(t, db.Create(&model.TopUp{UserId: payer.Id, Amount: 1000, Money: 100, TradeNo: "ref_creem", PaymentMethod: model.PaymentMethodCreem, PaymentProvider: model.PaymentProviderCreem, Status: common.TopUpStatusPending, CreateTime: time.Now().Unix()}).Error)
+	plan := model.SubscriptionPlan{Title: "Creem plan", PriceAmount: 20, Currency: "USD", DurationUnit: "month", DurationValue: 1, Enabled: true, CreemProductId: "prod_plan", TotalAmount: 1000}
+	require.NoError(t, db.Create(&plan).Error)
+	model.InvalidateSubscriptionPlanCache(plan.Id)
+	now := time.Now().Unix()
+	for _, tradeNo := range []string{"ref_creem", "ref_old", "ref_rotated", "ref_repriced"} {
+		money := 100.0
+		if tradeNo == "ref_repriced" {
+			money = 80 // The product's configured price has changed since the order was created.
+		}
+		require.NoError(t, db.Create(&model.TopUp{UserId: payer.Id, Amount: 1000, Money: money, TradeNo: tradeNo, PaymentMethod: model.PaymentMethodCreem, PaymentProvider: model.PaymentProviderCreem, Status: common.TopUpStatusPending, CreateTime: now}).Error)
+	}
+	for _, tradeNo := range []string{"sub_ref_creem", "sub_ref_other_product"} {
+		require.NoError(t, db.Create(&model.SubscriptionOrder{UserId: payer.Id, PlanId: plan.Id, Money: 20, TradeNo: tradeNo, PaymentMethod: model.PaymentMethodCreem, PaymentProvider: model.PaymentProviderCreem, Status: common.TopUpStatusPending, CreateTime: now}).Error)
+	}
 
 	// The checkout the gateway creates for the order carries the binding the webhook expects.
 	recorder := &creemCheckoutRecorder{}
@@ -1037,47 +1050,95 @@ func TestCreemWebhookCreditsOnlyCheckoutsCreatedForTheOrder(t *testing.T) {
 	assert.Equal(t, "ref_creem", recorder.request.RequestId)
 	createdBinding := recorder.request.Metadata[creemOrderMetadataKey]
 	require.NotEmpty(t, createdBinding)
+	// A checkout created for ref_rotated before the Creem API key was changed.
+	setting.CreemApiKey = "previous_creem_api_key"
+	rotatedBinding := creemOrderBinding("ref_rotated", "prod_large")
+	setting.CreemApiKey = "creem_api_key"
 
-	send := func(productId string, metadata map[string]string) int {
+	post := func(payload []byte, signature string) int {
+		response := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(response)
+		ctx.Request = httptest.NewRequest(http.MethodPost, "/api/creem/webhook", bytes.NewReader(payload))
+		if signature != "" {
+			ctx.Request.Header.Set(CreemSignatureHeader, signature)
+		}
+		CreemWebhook(ctx)
+		return response.Code
+	}
+	checkout := func(tradeNo string, productId string, orderType string, metadata map[string]string) []byte {
 		payload, err := common.Marshal(map[string]any{
 			"id": "evt_creem", "eventType": "checkout.completed",
 			"object": map[string]any{
-				"id": "ch_test", "object": "checkout", "request_id": "ref_creem", "status": "completed",
-				"order":    map[string]any{"id": "ord_test", "status": "paid", "type": "onetime", "amount_paid": 100, "currency": "USD"},
+				"id": "ch_test", "object": "checkout", "request_id": tradeNo, "status": "completed",
+				"order":    map[string]any{"id": "ord_test", "status": "paid", "type": orderType, "amount_paid": 100, "currency": "USD"},
 				"product":  map[string]any{"id": productId},
 				"customer": map[string]any{"email": "payer@example.com", "name": "Payer"},
 				"metadata": metadata,
 			},
 		})
 		require.NoError(t, err)
-		response := httptest.NewRecorder()
-		ctx, _ := gin.CreateTestContext(response)
-		ctx.Request = httptest.NewRequest(http.MethodPost, "/api/creem/webhook", strings.NewReader(string(payload)))
-		ctx.Request.Header.Set(CreemSignatureHeader, generateCreemSignature(string(payload), setting.CreemWebhookSecret))
-		CreemWebhook(ctx)
-		return response.Code
+		return payload
 	}
-	payerQuota := func() int {
+	send := func(tradeNo string, productId string, metadata map[string]string) int {
+		payload := checkout(tradeNo, productId, "onetime", metadata)
+		return post(payload, generateCreemSignature(string(payload), setting.CreemWebhookSecret))
+	}
+	payerState := func() model.User {
 		var user model.User
 		require.NoError(t, db.First(&user, payer.Id).Error)
-		return user.Quota
+		return user
 	}
+	topUpStatus := func(tradeNo string) string { return model.GetTopUpByTradeNo(tradeNo).Status }
 
-	// A payment link can carry a customer-chosen request_id and metadata but not a server-keyed binding.
-	assert.Equal(t, http.StatusOK, send("prod_large", nil))
-	assert.Equal(t, http.StatusOK, send("prod_large", map[string]string{"reference_id": "ref_creem", creemOrderMetadataKey: "forged"}))
-	// A binding copied from the order's checkout does not let a cheaper product settle it.
-	assert.Equal(t, http.StatusOK, send("prod_small", map[string]string{creemOrderMetadataKey: createdBinding}))
-	assert.Equal(t, common.TopUpStatusPending, model.GetTopUpByTradeNo("ref_creem").Status)
-	assert.Zero(t, payerQuota())
+	// Webhooks without Creem's signature are rejected before the order is looked at.
+	forged := checkout("ref_old", "prod_large", "onetime", nil)
+	assert.Equal(t, http.StatusUnauthorized, post(forged, ""))
+	assert.Equal(t, http.StatusUnauthorized, post(forged, generateCreemSignature(string(forged), "other_secret")))
+	assert.Equal(t, common.TopUpStatusPending, topUpStatus("ref_old"))
 
-	assert.Equal(t, http.StatusOK, send("prod_large", recorder.request.Metadata))
-	assert.Equal(t, common.TopUpStatusSuccess, model.GetTopUpByTradeNo("ref_creem").Status)
-	assert.Equal(t, 1000, payerQuota())
+	// A payment link can carry a customer-chosen request_id and metadata, but a cheaper product cannot
+	// settle the order, with or without a binding copied from the order's own checkout.
+	assert.Equal(t, http.StatusOK, send("ref_creem", "prod_small", nil))
+	assert.Equal(t, http.StatusOK, send("ref_creem", "prod_small", map[string]string{"reference_id": "ref_creem", creemOrderMetadataKey: "forged"}))
+	assert.Equal(t, http.StatusOK, send("ref_creem", "prod_small", map[string]string{creemOrderMetadataKey: createdBinding}))
+	assert.Equal(t, http.StatusOK, send("ref_creem", "prod_unknown", nil))
+	assert.Equal(t, common.TopUpStatusPending, topUpStatus("ref_creem"))
+	// When the product settings no longer match the order, it stays pending for an administrator.
+	assert.Equal(t, http.StatusOK, send("ref_repriced", "prod_large", nil))
+	assert.Equal(t, common.TopUpStatusPending, topUpStatus("ref_repriced"))
+	assert.Zero(t, payerState().Quota)
 
-	// A replayed event is acknowledged without crediting again.
-	assert.Equal(t, http.StatusOK, send("prod_large", recorder.request.Metadata))
-	assert.Equal(t, 1000, payerQuota())
+	// Orders created before checkouts carried the binding, and checkouts bound with a previous API key,
+	// are credited when the paid product is the one the order sells. The payer's email is not copied
+	// to the order owner for a checkout without a valid binding.
+	assert.Equal(t, http.StatusOK, send("ref_old", "prod_large", nil))
+	assert.Equal(t, http.StatusOK, send("ref_rotated", "prod_large", map[string]string{creemOrderMetadataKey: rotatedBinding}))
+	assert.Equal(t, http.StatusOK, send("ref_rotated", "prod_large", map[string]string{creemOrderMetadataKey: rotatedBinding}))
+	assert.Equal(t, common.TopUpStatusSuccess, topUpStatus("ref_old"))
+	assert.Equal(t, common.TopUpStatusSuccess, topUpStatus("ref_rotated"))
+	assert.Equal(t, 2000, payerState().Quota)
+	assert.Empty(t, payerState().Email)
+
+	// The order's own checkout is credited once; a replayed event credits nothing more.
+	assert.Equal(t, http.StatusOK, send("ref_creem", "prod_large", recorder.request.Metadata))
+	assert.Equal(t, common.TopUpStatusSuccess, topUpStatus("ref_creem"))
+	assert.Equal(t, 3000, payerState().Quota)
+	assert.Equal(t, http.StatusOK, send("ref_creem", "prod_large", recorder.request.Metadata))
+	assert.Equal(t, 3000, payerState().Quota)
+
+	// A subscription order is credited by a checkout of its plan's product only.
+	subscription := func(tradeNo string, productId string) int {
+		payload := checkout(tradeNo, productId, "recurring", nil)
+		return post(payload, generateCreemSignature(string(payload), setting.CreemWebhookSecret))
+	}
+	assert.Equal(t, http.StatusOK, subscription("sub_ref_other_product", "prod_small"))
+	assert.Equal(t, common.TopUpStatusPending, model.GetSubscriptionOrderByTradeNo("sub_ref_other_product").Status)
+	assert.Equal(t, http.StatusOK, subscription("sub_ref_creem", "prod_plan"))
+	assert.Equal(t, http.StatusOK, subscription("sub_ref_creem", "prod_plan"))
+	assert.Equal(t, common.TopUpStatusSuccess, model.GetSubscriptionOrderByTradeNo("sub_ref_creem").Status)
+	var subscriptions int64
+	require.NoError(t, db.Model(&model.UserSubscription{}).Where("user_id = ?", payer.Id).Count(&subscriptions).Error)
+	assert.Equal(t, int64(1), subscriptions)
 }
 
 func TestWaffoWebhooksDoNotLogPayloads(t *testing.T) {
