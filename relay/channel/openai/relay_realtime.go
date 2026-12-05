@@ -266,12 +266,13 @@ func (m *realtimeUsageMeter) serverEvent(c *gin.Context, info *relaycommon.Relay
 			m.upstream.OutputTokenDetails.AudioTokens += realtimeUsage.OutputTokenDetails.AudioTokens
 			m.upstream.OutputTokenDetails.TextTokens += realtimeUsage.OutputTokenDetails.TextTokens
 			quota, err := preConsumeUsage(c, info, &m.upstream, &m.total)
+			// The period is in the total even when its reservation failed, and
+			// upstream reported it, which replaces the local count.
+			m.upstream = dto.RealtimeUsage{}
+			m.local = dto.RealtimeUsage{}
 			if err != nil {
 				return 0, fmt.Errorf("error consume usage: %v", err)
 			}
-			// Upstream reported this billing period, which replaces the local count.
-			m.upstream = dto.RealtimeUsage{}
-			m.local = dto.RealtimeUsage{}
 			logger.LogInfo(c, common.LogText("realtime streaming sumUsage: %v", m.total))
 			return quota, nil
 		}
@@ -286,10 +287,11 @@ func (m *realtimeUsageMeter) serverEvent(c *gin.Context, info *relaycommon.Relay
 		m.local.InputTokenDetails.TextTokens += textToken
 		m.local.InputTokenDetails.AudioTokens += audioToken
 		quota, err := preConsumeUsage(c, info, &m.local, &m.total)
+		// The period is in the total even when its reservation failed.
+		m.local = dto.RealtimeUsage{}
 		if err != nil {
 			return 0, fmt.Errorf("error consume usage: %v", err)
 		}
-		m.local = dto.RealtimeUsage{}
 		logger.LogInfo(c, common.LogText("realtime streaming sumUsage: %v", m.total))
 		return quota, nil
 	case dto.RealtimeEventTypeSessionUpdated, dto.RealtimeEventTypeSessionCreated:

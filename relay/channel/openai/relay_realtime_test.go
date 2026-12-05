@@ -1,12 +1,14 @@
 package openai
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/SuperMind/supermind/pkg/billingexpr"
 	relaycommon "github.com/SuperMind/supermind/relay/common"
 	"github.com/SuperMind/supermind/relaykit/dto"
 	"github.com/SuperMind/supermind/tokenkit"
@@ -113,4 +115,58 @@ func TestOpenaiRealtimeHandlerSettlesAfterReadersStop(t *testing.T) {
 	_, _, err = upstream.ReadMessage()
 	require.Error(t, err)
 	assert.Equal(t, want, *settled.usage)
+}
+
+// exhaustedBilling is a session whose wallet cannot cover any further reservation.
+type exhaustedBilling struct{ reserveCalls int }
+
+func (b *exhaustedBilling) Settle(int) error         { return nil }
+func (b *exhaustedBilling) Refund(*gin.Context)      {}
+func (b *exhaustedBilling) NeedsRefund() bool        { return false }
+func (b *exhaustedBilling) GetPreConsumedQuota() int { return 0 }
+func (b *exhaustedBilling) Reserve(int) error        { return nil }
+func (b *exhaustedBilling) ReserveBeforeSubmit(int) error {
+	b.reserveCalls++
+	return errors.New("insufficient quota")
+}
+
+// A response.done whose reservation fails ends the session; its usage enters
+// the settled total once, and finish does not add the same period again.
+func TestRealtimeUsageMeterCountsFailedReservationOnce(t *testing.T) {
+	const expr = `tier("default", p * 2 + c * 10)`
+	reported := dto.RealtimeUsage{TotalTokens: 1000, InputTokens: 400, OutputTokens: 600}
+	counted := dto.RealtimeUsage{TotalTokens: 500, OutputTokens: 500, OutputTokenDetails: dto.OutputTokenDetails{TextTokens: 500}}
+	tests := []struct {
+		name  string
+		usage *dto.RealtimeUsage
+		want  dto.RealtimeUsage
+	}{
+		// Upstream usage replaces the locally counted usage of the period.
+		{name: "upstream usage", usage: &reported, want: reported},
+		{name: "local usage", want: counted},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			billing := &exhaustedBilling{}
+			info := &relaycommon.RelayInfo{
+				ChannelMeta: &relaycommon.ChannelMeta{UpstreamModelName: "gpt-4o-realtime-preview"},
+				Billing:     billing,
+				TieredBillingSnapshot: &billingexpr.BillingSnapshot{
+					BillingMode:  "tiered_expr",
+					ExprString:   expr,
+					ExprHash:     billingexpr.ExprHashString(expr),
+					GroupRatio:   1,
+					QuotaPerUnit: 500_000,
+				},
+			}
+			meter := &realtimeUsageMeter{local: counted}
+			event := dto.RealtimeEvent{Type: dto.RealtimeEventTypeResponseDone, Response: &dto.RealtimeResponse{Usage: tc.usage}}
+			_, err := meter.serverEvent(c, info, &event)
+			require.Error(t, err)
+			require.Equal(t, 1, billing.reserveCalls)
+
+			assert.Equal(t, tc.want, *meter.finish(c, info))
+		})
+	}
 }
