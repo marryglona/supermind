@@ -19,6 +19,7 @@ import (
 	"github.com/SuperMind/supermind/relay/channel"
 	relaycommon "github.com/SuperMind/supermind/relay/common"
 	"github.com/SuperMind/supermind/relaykit/types"
+	"github.com/SuperMind/supermind/service"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
@@ -346,6 +347,7 @@ func (a *Adaptor) dialWebSocket(c *gin.Context, info *relaycommon.RelayInfo, req
 		header.Del(name)
 	}
 	dialer := *websocket.DefaultDialer
+	dialer.NetDialContext = service.ChannelDialContext
 	dialer.Subprotocols = request.Protocols
 	dialer.HandshakeTimeout = 30 * time.Second
 	if info.ChannelSetting.Proxy != "" {

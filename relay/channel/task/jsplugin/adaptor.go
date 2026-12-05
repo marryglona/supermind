@@ -946,22 +946,15 @@ func (a *TaskAdaptor) doFetchDescriptor(baseURL, key, proxy string, descriptor r
 				}
 			}
 		}
-		if client.CheckRedirect != nil {
-			if err := client.CheckRedirect(next, via); err != nil {
-				if err == http.ErrUseLastResponse {
-					return err
-				}
-				// The shared SSRF policy includes the target URL in errors.
-				// Keep its diagnostic reason without exposing signed URLs.
-				redirectPolicyErr = errors.New(strings.ReplaceAll(err.Error(), next.URL.String(), next.URL.Scheme+"://"+next.URL.Host))
-				return redirectPolicyErr
-			}
-			return nil
+		// The shared SSRF policy, without the relay client's credential rule: this policy
+		// keeps credentials along hops the plugin authorizes and strips them above otherwise.
+		if err := service.CheckRedirectTarget(next, via); err != nil {
+			// The shared SSRF policy includes the target URL in errors.
+			// Keep its diagnostic reason without exposing signed URLs.
+			redirectPolicyErr = errors.New(strings.ReplaceAll(err.Error(), next.URL.String(), next.URL.Scheme+"://"+next.URL.Host))
+			return redirectPolicyErr
 		}
-		if len(via) >= 10 {
-			return fmt.Errorf("stopped after 10 redirects")
-		}
-		return service.ValidateSSRFProtectedFetchURL(next.URL.String())
+		return nil
 	}
 	started := time.Now()
 	resp, err := queryClient.Do(req)

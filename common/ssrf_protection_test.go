@@ -82,3 +82,17 @@ func TestNewSSRFProtectionFromFetchSettingParsesPortRanges(t *testing.T) {
 	require.NoError(t, protection.ValidateNetworkTarget("example.com", 8001))
 	require.Error(t, protection.ValidateNetworkTarget("example.com", 9000))
 }
+
+// Other spellings of an internal address are rejected: IPv4-mapped IPv6 forms as the address they
+// map, and decimal, hexadecimal, octal, shortened and absolute forms, which are not IP literals, as
+// host names whose resolution is checked, so a resolver that maps them to the address is caught too.
+func TestSSRFProtectionRejectsAlternativeAddressNotations(t *testing.T) {
+	protection := &SSRFProtection{ApplyIPFilterForDomain: true, AllowedPorts: []int{80, 443}}
+	for _, rawURL := range []string{
+		"http://[::ffff:169.254.169.254]/", "http://[::ffff:a9fe:a9fe]/", "http://[0:0:0:0:0:ffff:7f00:1]/", "http://[::]/",
+		"http://2852039166/", "http://0xA9FEA9FE/", "http://0251.0376.0251.0376/", "http://169.254.43518/",
+		"http://127.1/", "http://0/", "http://169.254.169.254./", "http://localhost/", "http://%31%36%39.254.169.254/",
+	} {
+		require.Error(t, protection.ValidateURL(rawURL), rawURL)
+	}
+}
