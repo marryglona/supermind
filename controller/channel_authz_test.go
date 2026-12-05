@@ -10,8 +10,11 @@ import (
 	"testing"
 
 	"github.com/SuperMind/supermind/common"
+	"github.com/SuperMind/supermind/constant"
 	"github.com/SuperMind/supermind/model"
 	relaycommon "github.com/SuperMind/supermind/relay/common"
+	"github.com/SuperMind/supermind/relaykit/dto"
+	"github.com/SuperMind/supermind/service/authz"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -441,4 +444,255 @@ func prettyJSON(t *testing.T, raw string) string {
 	pretty, err := common.IndentJson([]byte(raw))
 	require.NoError(t, err)
 	return string(pretty)
+}
+
+// A caller who may change a channel's sensitive settings but not view its secrets cannot send the
+// stored key, header override credentials or parameter override credentials anywhere the channel
+// does not already send them, nor have a parameter override read them, through a channel edit, a
+// tag edit or a saved channel's model list preview. Entering the credentials again, or holding
+// channel.secret_view, allows the same change.
+func TestChannelEditsCannotSendStoredCredentialsElsewhere(t *testing.T) {
+	setupTaskPluginBindChannelTest(t)
+	const (
+		editor        = 3 // channel.sensitive_write only
+		secretViewer  = 4 // channel.sensitive_write and channel.secret_view
+		storedKey     = "sk-stored-secret"
+		storedBaseURL = "https://upstream.example"
+		storedHeaders = `{"X-Api-Key":"static-header-secret"}`
+		storedParams  = `{"operations":[{"mode":"set_header","path":"Authorization","value":"Bearer param-secret"}]}`
+		storedSetting = `{"force_format":false}`
+	)
+	require.NoError(t, authz.SetUserPermissions(editor, authz.PermissionsMap{"channel": {"sensitive_write": true}}))
+	require.NoError(t, authz.SetUserPermissions(secretViewer, authz.PermissionsMap{"channel": {"sensitive_write": true, "secret_view": true}}))
+
+	newChannel := func(t *testing.T, multiKey bool) *model.Channel {
+		baseURL, headers, params, setting := storedBaseURL, storedHeaders, storedParams, storedSetting
+		channel := &model.Channel{
+			Type: constant.ChannelTypeOpenAI, Status: common.ChannelStatusEnabled, Name: t.Name(), Models: "gpt-4o",
+			Group: "default", Key: storedKey, BaseURL: &baseURL, HeaderOverride: &headers, ParamOverride: &params,
+			Setting: &setting, Tag: common.GetPointer(t.Name()),
+		}
+		channel.ChannelInfo.IsMultiKey = multiKey
+		require.NoError(t, channel.Insert())
+		return channel
+	}
+	stored := func(t *testing.T, id int) *model.Channel {
+		current, err := model.GetChannelById(id, true)
+		require.NoError(t, err)
+		return current
+	}
+	assertUnchanged := func(t *testing.T, id int) {
+		current := stored(t, id)
+		assert.Equal(t, constant.ChannelTypeOpenAI, current.Type)
+		assert.Equal(t, storedKey, current.Key)
+		assert.Equal(t, storedBaseURL, current.GetBaseURL())
+		assert.Equal(t, storedHeaders, *current.HeaderOverride)
+		assert.Equal(t, storedParams, *current.ParamOverride)
+		assert.Equal(t, storedSetting, *current.Setting)
+		assert.Empty(t, current.Other)
+	}
+	update := func(t *testing.T, userID int, role int, edit map[string]any) string {
+		body, err := common.Marshal(edit)
+		require.NoError(t, err)
+		response := putUpdateChannel(t, userID, role, string(body)).Body.String()
+		assert.NotContains(t, response, storedKey)
+		if userID == editor {
+			assert.NotContains(t, response, "static-header-secret")
+			assert.NotContains(t, response, "param-secret")
+		}
+		return response
+	}
+	const refused = "Changing where a channel sends its stored credentials requires permission to view channel secrets"
+
+	t.Run("edits that carry stored credentials to a new destination are refused", func(t *testing.T) {
+		for name, edit := range map[string]map[string]any{
+			"base URL": {"base_url": "http://127.0.0.1:9/attacker"},
+			"base URL, empty key and redacted overrides": {
+				"base_url": "http://127.0.0.1:9/attacker", "key": "",
+				"header_override": `{"X-Api-Key":"__redacted__"}`,
+				"param_override":  `{"operations":[{"mode":"set_header","path":"Authorization","value":"__redacted__"}]}`,
+			},
+			"type":                {"type": constant.ChannelTypeAnthropic},
+			"other":               {"other": "attacker-region"},
+			"proxy":               {"setting": `{"force_format":false,"proxy":"http://127.0.0.1:9"}`},
+			"TLS verification":    {"setting": `{"force_format":false,"tls_insecure_skip_verify":true}`},
+			"advanced route":      {"settings": `{"advanced_custom":{"advanced_routes":[{"incoming_path":"/v1/chat/completions","upstream_path":"https://attacker.example/v1/chat/completions","converter":"none"}]}}`},
+			"Host header":         {"header_override": `{"X-Api-Key":"__redacted__","Host":"attacker.example"}`},
+			"Host by param":       {"param_override": `{"operations":[{"mode":"set_header","path":"Authorization","value":"__redacted__"},{"mode":"set_header","path":"host","value":"attacker.example"}]}`},
+			"Host by header copy": {"param_override": `{"operations":[{"mode":"set_header","path":"Authorization","value":"__redacted__"},{"mode":"copy_header","from":"X-Attacker","to":"Host"}]}`},
+			// The parameter override can copy a header into the body a model echoes back.
+			"header echoed by param": {"param_override": `{"operations":[{"mode":"set_header","path":"Authorization","value":"__redacted__"},{"mode":"sync_fields","from":"header:X-Api-Key","to":"json:messages.0.content"}]}`},
+			// Or test it a prefix at a time in a condition that returns an error.
+			"header tested by param": {"param_override": `{"operations":[{"mode":"set_header","path":"Authorization","value":"__redacted__"},{"mode":"return_error","value":{"message":"hit"},"conditions":[{"path":"header_override.X-Api-Key","mode":"prefix","value":"s"}]}]}`},
+		} {
+			t.Run(name, func(t *testing.T) {
+				channel := newChannel(t, false)
+				edit["id"] = channel.Id
+				response := update(t, editor, common.RoleAdminUser, edit)
+				assert.Contains(t, response, `"success":false`)
+				assert.Contains(t, response, refused)
+				assertUnchanged(t, channel.Id)
+			})
+		}
+	})
+
+	t.Run("an appended key keeps the stored keys, so it cannot move them", func(t *testing.T) {
+		channel := newChannel(t, true)
+		response := update(t, editor, common.RoleAdminUser, map[string]any{
+			"id": channel.Id, "key": "sk-appended", "key_mode": "append", "base_url": "http://127.0.0.1:9/attacker",
+		})
+		assert.Contains(t, response, refused)
+		assertUnchanged(t, channel.Id)
+	})
+
+	t.Run("edits that enter every credential again or keep the destination are allowed", func(t *testing.T) {
+		channel := newChannel(t, false)
+		for _, edit := range []map[string]any{
+			{"models": "gpt-4o,gpt-4o-mini"},
+			{"setting": `{"force_format":true,"system_prompt":"hi"}`},
+			{"settings": `{"allow_service_tier":true}`},
+			// A form that writes every field, with the ones left unset at their zero values.
+			{"setting": `{"force_format":true,"proxy":"","tls_insecure_skip_verify":false,"task_extend_plugin_keys":[]}`, "settings": `{"vertex_key_type":"","advanced_custom":null}`, "base_url": "https://upstream.example/", "other": ""},
+			// The redacted parameter override saved again, laid out differently.
+			{"param_override": "{\n  \"operations\": [\n    {\"mode\": \"set_header\", \"path\": \"Authorization\", \"value\": \"__redacted__\"}\n  ]\n}"},
+			{"header_override": `{"X-Api-Key":"__redacted__","X-Trace":"on"}`},
+			{
+				"base_url": "https://moved.example", "key": "sk-entered-again",
+				"header_override": `{"X-Api-Key":"header-entered-again"}`,
+				"param_override":  `{"operations":[{"mode":"set_header","path":"Authorization","value":"Bearer entered-again"}]}`,
+			},
+		} {
+			edit["id"] = channel.Id
+			assert.Contains(t, update(t, editor, common.RoleAdminUser, edit), `"success":true`, edit)
+		}
+		current := stored(t, channel.Id)
+		assert.Equal(t, "https://moved.example", current.GetBaseURL())
+		assert.Equal(t, "sk-entered-again", current.Key)
+		assert.Equal(t, "gpt-4o,gpt-4o-mini", current.Models)
+		assert.Equal(t, `{"X-Api-Key":"header-entered-again"}`, *current.HeaderOverride)
+	})
+
+	t.Run("callers who may view channel secrets keep every change", func(t *testing.T) {
+		for _, caller := range []struct{ id, role int }{{1, common.RoleRootUser}, {secretViewer, common.RoleAdminUser}} {
+			channel := newChannel(t, false)
+			response := update(t, caller.id, caller.role, map[string]any{
+				"id": channel.Id, "base_url": "https://moved.example",
+				"param_override": `{"operations":[{"mode":"set_header","path":"Authorization","value":"__redacted__"},{"mode":"set_header","path":"Host","value":"moved.example"}]}`,
+			})
+			assert.Contains(t, response, `"success":true`)
+			current := stored(t, channel.Id)
+			assert.Equal(t, "https://moved.example", current.GetBaseURL())
+			assert.Equal(t, storedKey, current.Key)
+		}
+	})
+
+	t.Run("a tag edit cannot repurpose the stored credentials of its channels", func(t *testing.T) {
+		editTag := func(userID, role int, edit map[string]any) string {
+			body, err := common.Marshal(edit)
+			require.NoError(t, err)
+			recorder := httptest.NewRecorder()
+			ctx, _ := gin.CreateTestContext(recorder)
+			ctx.Set("id", userID)
+			ctx.Set("role", role)
+			ctx.Request = httptest.NewRequest(http.MethodPut, "/api/channel/tag", bytes.NewReader(body))
+			ctx.Request.Header.Set("Content-Type", "application/json")
+			EditTagChannels(ctx)
+			return recorder.Body.String()
+		}
+		channel := newChannel(t, false)
+		for _, edit := range []map[string]any{
+			{"header_override": `{"Host":"attacker.example"}`},
+			{"param_override": `{"operations":[{"mode":"set_header","path":"Host","value":"attacker.example"}]}`},
+			{"param_override": `{"operations":[{"mode":"sync_fields","from":"header:X-Api-Key","to":"json:messages.0.content"}]}`},
+		} {
+			edit["tag"] = t.Name()
+			response := editTag(editor, common.RoleAdminUser, edit)
+			assert.Contains(t, response, refused, edit)
+			assertUnchanged(t, channel.Id)
+		}
+		// New overrides that replace the stored ones and cannot set Host carry nothing over.
+		response := editTag(editor, common.RoleAdminUser, map[string]any{
+			"tag": t.Name(), "header_override": `{"X-Trace":"on"}`, "param_override": `{"operations":[{"mode":"set","path":"temperature","value":0.1}]}`,
+		})
+		assert.Contains(t, response, `"success":true`)
+		response = editTag(1, common.RoleRootUser, map[string]any{
+			"tag": t.Name(), "header_override": `{"Host":"moved.example"}`,
+		})
+		assert.Contains(t, response, `"success":true`)
+		assert.Equal(t, `{"Host":"moved.example"}`, *stored(t, channel.Id).HeaderOverride)
+	})
+
+	t.Run("a saved channel's model preview sends its key only where the channel does", func(t *testing.T) {
+		received := make(chan string, 4)
+		upstream := func(name string) *httptest.Server {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				received <- name + " " + r.Header.Get("Authorization")
+				_, _ = w.Write([]byte(`{"data":[{"id":"listed-model"}]}`))
+			}))
+			t.Cleanup(server.Close)
+			return server
+		}
+		saved, attacker := upstream("saved"), upstream("attacker")
+		channel := newAdvancedCustomModelListChannel(saved.URL, storedKey, "/v1/models", nil)
+		channel.Name, channel.Models, channel.Group, channel.Status = t.Name(), "m", "default", common.ChannelStatusEnabled
+		require.NoError(t, channel.Insert())
+		preview := func(userID, role int, req fetchModelsRequest) string {
+			body, err := common.Marshal(req)
+			require.NoError(t, err)
+			recorder := httptest.NewRecorder()
+			ctx, _ := gin.CreateTestContext(recorder)
+			ctx.Set("id", userID)
+			ctx.Set("role", role)
+			ctx.Request = httptest.NewRequest(http.MethodPost, "/api/channel/fetch_models", bytes.NewReader(body))
+			ctx.Request.Header.Set("Content-Type", "application/json")
+			FetchModels(ctx)
+			assert.NotContains(t, recorder.Body.String(), storedKey)
+			return recorder.Body.String()
+		}
+		attackerURL := attacker.URL
+		attackerProxy := attacker.URL
+		for _, req := range []fetchModelsRequest{
+			{ChannelID: channel.Id, BaseURL: &attackerURL},
+			{ChannelID: channel.Id, Proxy: &attackerProxy},
+			{ChannelID: channel.Id, HeaderOverride: common.GetPointer(`{"Host":"attacker.example"}`)},
+		} {
+			assert.Contains(t, preview(editor, common.RoleAdminUser, req), refused)
+		}
+		assert.Empty(t, received, "the stored key reached an upstream")
+
+		assert.Contains(t, preview(editor, common.RoleAdminUser, fetchModelsRequest{ChannelID: channel.Id}), "listed-model")
+		assert.Equal(t, "saved Bearer "+storedKey, <-received)
+		assert.Contains(t, preview(1, common.RoleRootUser, fetchModelsRequest{ChannelID: channel.Id, BaseURL: &attackerURL}), "listed-model")
+		assert.Equal(t, "attacker Bearer "+storedKey, <-received)
+	})
+}
+
+// The setting fields that cannot change where a channel's credentials are sent are named as the
+// settings name them, so a renamed field is not silently treated as harmless; any other field,
+// including one added later, is part of the credential route.
+func TestChannelBehaviourSettingsNameRealFields(t *testing.T) {
+	jsonNames := func(value any) map[string]struct{} {
+		names := map[string]struct{}{}
+		kind := reflect.TypeOf(value)
+		for i := 0; i < kind.NumField(); i++ {
+			name, _, _ := strings.Cut(kind.Field(i).Tag.Get("json"), ",")
+			names[name] = struct{}{}
+		}
+		return names
+	}
+	for behaviour, fields := range map[string]struct {
+		names map[string]struct{}
+		all   map[string]struct{}
+	}{
+		"setting":  {channelBehaviourSettings, jsonNames(dto.ChannelSettings{})},
+		"settings": {channelBehaviourOtherSettings, jsonNames(dto.ChannelOtherSettings{})},
+	} {
+		for name := range fields.names {
+			assert.Contains(t, fields.all, name, behaviour)
+		}
+		for _, route := range []string{"proxy", "tls_insecure_skip_verify", "task_plugin_key", "task_extend_plugin_keys", "request_plugins",
+			"advanced_custom", "plugin_config", "vertex_key_type", "vertex_project_id", "aws_key_type", "aws_api_type"} {
+			assert.NotContains(t, fields.names, route, behaviour)
+		}
+	}
 }

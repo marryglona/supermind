@@ -1095,6 +1095,7 @@
     "Changes visibility in the model catalog. Channels remain configured separately.": "Изменяет видимость в каталоге. Каналы настраиваются отдельно.",
     "Changes visibility in the model square. Channel status and existing API access are unchanged.": "Меняет видимость в каталоге моделей, не затрагивая состояние каналов и существующий доступ к API.",
     "Changes which model names inherit this metadata. Prices are not inherited.": "Изменяет набор имён моделей, наследующих эти метаданные. Цены не наследуются.",
+    "Changing where a channel sends its stored credentials requires permission to view channel secrets; enter the key and every redacted credential again": "Чтобы изменить, куда канал отправляет сохранённые учётные данные, нужно право на просмотр секретов канала; введите ключ и все скрытые учётные данные заново",
     "Changing...": "Изменение...",
     "Channel": "Канал",
     "Channel {{name}}": "Канал {{name}}",

@@ -1095,6 +1095,7 @@
     "Changes visibility in the model catalog. Channels remain configured separately.": "Changes visibility in the model catalog. Channels remain configured separately.",
     "Changes visibility in the model square. Channel status and existing API access are unchanged.": "Changes visibility in the model square. Channel status and existing API access are unchanged.",
     "Changes which model names inherit this metadata. Prices are not inherited.": "Changes which model names inherit this metadata. Prices are not inherited.",
+    "Changing where a channel sends its stored credentials requires permission to view channel secrets; enter the key and every redacted credential again": "Changing where a channel sends its stored credentials requires permission to view channel secrets; enter the key and every redacted credential again",
     "Changing...": "Changing...",
     "Channel": "Channel",
     "Channel {{name}}": "Channel {{name}}",

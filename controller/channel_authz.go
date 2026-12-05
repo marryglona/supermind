@@ -1,11 +1,14 @@
 package controller
 
 import (
+	"maps"
 	"net/url"
+	"reflect"
 	"strings"
 
 	"github.com/MoeForge/moego/ojson"
 	"github.com/SuperMind/supermind/common"
+	"github.com/SuperMind/supermind/constant"
 	"github.com/SuperMind/supermind/middleware"
 	"github.com/SuperMind/supermind/model"
 	relaycommon "github.com/SuperMind/supermind/relay/common"
@@ -434,4 +437,237 @@ var channelNonSensitiveFields = map[string]struct{}{
 	"remark":              {},
 	"channel_info":        {},
 	"multi_key_mode":      {},
+}
+
+// errChannelCredentialRoute refuses an edit by a caller without channel.secret_view that would send
+// the credentials stored on a channel somewhere else, or let a parameter override read them. Such an
+// edit is accepted when it enters those credentials again, so nothing stored is carried over.
+var errChannelCredentialRoute = common.NewMessage("Changing where a channel sends its stored credentials requires permission to view channel secrets; enter the key and every redacted credential again")
+
+// channelBehaviourSettings lists the channel setting fields that shape a request but cannot change
+// where the channel's credentials are sent. Every other field, including the proxy, TLS
+// verification, plugin bindings and fields added later, is part of the credential route.
+var channelBehaviourSettings = map[string]struct{}{
+	"force_format":                {},
+	"thinking_to_content":         {},
+	"pass_through_body_enabled":   {},
+	"responses_websocket_enabled": {},
+	"system_prompt":               {},
+	"system_prompt_override":      {},
+	"http_protocol":               {},
+	"http2_connection_shards":     {},
+}
+
+// channelBehaviourOtherSettings lists the fields of the channel's other settings that shape a
+// request but cannot change where its credentials are sent, as channelBehaviourSettings does for
+// the setting. Advanced custom routes, plugin configuration, cloud key types and project IDs and
+// fields added later are part of the credential route.
+var channelBehaviourOtherSettings = map[string]struct{}{
+	"azure_responses_version":                    {},
+	"vertex_api_version":                         {},
+	"openrouter_enterprise":                      {},
+	"claude_beta_query":                          {},
+	"allow_service_tier":                         {},
+	"allow_inference_geo":                        {},
+	"allow_speed":                                {},
+	"allow_safety_identifier":                    {},
+	"disable_store":                              {},
+	"allow_include_obfuscation":                  {},
+	"disable_task_polling_sleep":                 {},
+	"upstream_model_update_check_enabled":        {},
+	"upstream_model_update_auto_sync_enabled":    {},
+	"upstream_model_update_last_check_time":      {},
+	"upstream_model_update_last_detected_models": {},
+	"upstream_model_update_last_removed_models":  {},
+	"upstream_model_update_ignored_models":       {},
+	"ollama_openai_chat":                         {},
+	"tool_loss_policy":                           {},
+}
+
+// credentialRouteSettings returns the fields of a setting JSON object that are part of the
+// credential route. A field set to its zero value reads as one left out, as the settings decode.
+// Text that is not a JSON object is returned whole.
+func credentialRouteSettings(raw string, behaviour map[string]struct{}) any {
+	if strings.TrimSpace(raw) == "" {
+		return map[string]any{}
+	}
+	var fields map[string]any
+	if err := common.UnmarshalJsonStr(raw, &fields); err != nil {
+		return raw
+	}
+	for name, value := range fields {
+		if _, ok := behaviour[name]; ok || value == nil || reflect.ValueOf(value).IsZero() {
+			delete(fields, name)
+			continue
+		}
+		if nested, ok := value.(map[string]any); ok && len(nested) == 0 {
+			delete(fields, name)
+		} else if list, ok := value.([]any); ok && len(list) == 0 {
+			delete(fields, name)
+		}
+	}
+	return fields
+}
+
+// overrideCanSetHost reports whether a header or parameter override may write the Host header,
+// which sends the request to another site served at the same address. Any key or value naming the
+// Host header counts, so the check errs on the side of treating an override as a route change.
+func overrideCanSetHost(raw *string) bool {
+	if raw == nil || !ojson.Valid(*raw) {
+		return raw != nil && strings.Contains(strings.ToLower(*raw), "host")
+	}
+	namesHost := func(text string) bool {
+		text = strings.ToLower(strings.TrimSpace(text))
+		return text == "host" || strings.TrimSpace(strings.TrimPrefix(text, "header:")) == "host"
+	}
+	var walk func(value ojson.Result) bool
+	walk = func(value ojson.Result) bool {
+		found := false
+		switch {
+		case value.Type == ojson.String:
+			found = namesHost(value.Str)
+		case value.IsObject() || value.IsArray():
+			value.ForEach(func(key, member ojson.Result) bool {
+				found = (key.Type == ojson.String && namesHost(key.Str)) || walk(member)
+				return !found
+			})
+		}
+		return found
+	}
+	return walk(ojson.Parse(*raw))
+}
+
+// channelCredentialRouteChanged reports whether next sends the channel's credentials anywhere
+// stored does not: another channel type, base URL, provider option, proxy or TLS verification,
+// plugin, advanced route or cloud project, or a Host header written by an override.
+func channelCredentialRouteChanged(next *model.Channel, stored *model.Channel) bool {
+	baseURL := func(channel *model.Channel) string {
+		if url := strings.TrimRight(strings.TrimSpace(channel.GetBaseURL()), "/"); url != "" {
+			return url
+		}
+		return strings.TrimRight(constant.GetChannelBaseURL(channel.Type), "/")
+	}
+	settingText := func(raw *string) string {
+		if raw == nil {
+			return ""
+		}
+		return *raw
+	}
+	switch {
+	case next.Type != stored.Type, baseURL(next) != baseURL(stored), next.Other != stored.Other:
+		return true
+	case !reflect.DeepEqual(credentialRouteSettings(settingText(next.Setting), channelBehaviourSettings),
+		credentialRouteSettings(settingText(stored.Setting), channelBehaviourSettings)):
+		return true
+	case !reflect.DeepEqual(credentialRouteSettings(next.OtherSettings, channelBehaviourOtherSettings),
+		credentialRouteSettings(stored.OtherSettings, channelBehaviourOtherSettings)):
+		return true
+	}
+	overridesChanged := !sameOverride(next.HeaderOverride, stored.HeaderOverride) ||
+		!sameOverride(next.ParamOverride, stored.ParamOverride)
+	return overridesChanged && (overrideCanSetHost(next.HeaderOverride) || overrideCanSetHost(next.ParamOverride))
+}
+
+// sameOverride reports whether two header or parameter overrides hold the same JSON, apart from
+// formatting. A missing override is the same as an empty one.
+func sameOverride(a *string, b *string) bool {
+	text := func(raw *string) string {
+		if raw == nil {
+			return ""
+		}
+		if trimmed := strings.TrimSpace(*raw); ojson.Valid(trimmed) {
+			return ojson.Get(trimmed, "@ugly").Raw
+		}
+		return strings.TrimSpace(*raw)
+	}
+	return text(a) == text(b)
+}
+
+// overrideSecretValues returns the raw JSON of each credential value in a header or parameter
+// override, without the redaction placeholder.
+func overrideSecretValues(raw *string, secretsOf overrideSecretsFunc) map[string]struct{} {
+	values := map[string]struct{}{}
+	if raw == nil || strings.TrimSpace(*raw) == "" {
+		return values
+	}
+	secrets, err := secretsOf(*raw)
+	if err != nil {
+		return values
+	}
+	for _, secret := range secrets {
+		if !strings.Contains(secret.Value.Raw, channelSecretPlaceholder) {
+			values[secret.Value.Raw] = struct{}{}
+		}
+	}
+	return values
+}
+
+// overrideSecretsCarried reports whether next keeps a credential value of the stored header or
+// parameter overrides that the edit did not enter itself: through a placeholder, or by leaving
+// the override out. submittedHeader and submittedParam are the overrides as the edit sent them.
+func overrideSecretsCarried(next *model.Channel, stored *model.Channel, submittedHeader *string, submittedParam *string) bool {
+	entered := overrideSecretValues(submittedHeader, relaycommon.HeaderOverrideSecrets)
+	maps.Copy(entered, overrideSecretValues(submittedParam, relaycommon.ParamOverrideSecrets))
+	storedValues := overrideSecretValues(stored.HeaderOverride, relaycommon.HeaderOverrideSecrets)
+	maps.Copy(storedValues, overrideSecretValues(stored.ParamOverride, relaycommon.ParamOverrideSecrets))
+	kept := overrideSecretValues(next.HeaderOverride, relaycommon.HeaderOverrideSecrets)
+	maps.Copy(kept, overrideSecretValues(next.ParamOverride, relaycommon.ParamOverrideSecrets))
+	for value := range kept {
+		_, wasStored := storedValues[value]
+		_, wasEntered := entered[value]
+		if wasStored && !wasEntered {
+			return true
+		}
+	}
+	return false
+}
+
+// checkChannelCredentialRoute applies the rule that keeps stored channel credentials from a caller
+// who may change a channel but not read its secrets: an edit that changes where the credentials
+// are sent must not carry over the stored key or a stored override credential, and an edit of the
+// parameter override, which can copy header and body values into the request or test them in
+// conditions, must not carry over a stored override credential. next is the channel as the edit
+// leaves it; keyCarried reports whether it keeps stored key material the edit did not enter.
+// Callers that may view channel secrets are not restricted.
+func checkChannelCredentialRoute(c *gin.Context, next *model.Channel, stored *model.Channel, keyCarried bool, submittedHeader *string, submittedParam *string) error {
+	if canViewChannelSecrets(c) {
+		return nil
+	}
+	secretsCarried := overrideSecretsCarried(next, stored, submittedHeader, submittedParam)
+	if channelCredentialRouteChanged(next, stored) && (keyCarried || secretsCarried) {
+		return errChannelCredentialRoute
+	}
+	if !sameOverride(next.ParamOverride, stored.ParamOverride) && secretsCarried {
+		return errChannelCredentialRoute
+	}
+	return nil
+}
+
+// channelAfterEdit returns stored with the fields of edit that decide where the channel's
+// credentials go laid over it, as Channel.Update writes them: a zero type, a nil pointer and empty
+// other text or other settings keep the stored value.
+func channelAfterEdit(edit *model.Channel, stored *model.Channel) *model.Channel {
+	next := *stored
+	if edit.Type != 0 {
+		next.Type = edit.Type
+	}
+	if edit.BaseURL != nil {
+		next.BaseURL = edit.BaseURL
+	}
+	if edit.Other != "" {
+		next.Other = edit.Other
+	}
+	if edit.Setting != nil {
+		next.Setting = edit.Setting
+	}
+	if edit.OtherSettings != "" {
+		next.OtherSettings = edit.OtherSettings
+	}
+	if edit.HeaderOverride != nil {
+		next.HeaderOverride = edit.HeaderOverride
+	}
+	if edit.ParamOverride != nil {
+		next.ParamOverride = edit.ParamOverride
+	}
+	return &next
 }
