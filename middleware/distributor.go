@@ -80,20 +80,26 @@ func Distribute() func(c *gin.Context) {
 				}
 				// check path is /pg/chat/completions
 				if strings.HasPrefix(c.Request.URL.Path, "/pg/chat/completions") {
-					usingGroup := common.GetContextKeyString(c, constant.ContextKeyUsingGroup)
+					// The playground authenticates a user session, not a token, so the
+					// requested group is checked against the user's own group the same
+					// way TokenAuth checks a token's group.
+					userGroup := common.GetContextKeyString(c, constant.ContextKeyUserGroup)
 					playgroundRequest := &dto.PlayGroundRequest{}
 					err = common.UnmarshalBodyReusable(c, playgroundRequest)
 					if err != nil {
 						abortWithOpenAiMessage(c, http.StatusBadRequest, i18n.T(c, i18n.MsgDistributorInvalidPlayground, map[string]any{"Error": err.Error()}))
 						return
 					}
-					if playgroundRequest.Group != "" {
-						if !service.GroupInUserUsableGroups(usingGroup, playgroundRequest.Group) && playgroundRequest.Group != usingGroup {
+					usingGroup := userGroup
+					if playgroundRequest.Group != "" && playgroundRequest.Group != userGroup {
+						if !service.GroupInUserUsableGroups(userGroup, playgroundRequest.Group) ||
+							(playgroundRequest.Group != "auto" && !ratio_setting.ContainsGroupRatio(playgroundRequest.Group)) {
 							abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgDistributorGroupAccessDenied))
 							return
 						}
-						common.SetContextKey(c, constant.ContextKeyUsingGroup, playgroundRequest.Group)
+						usingGroup = playgroundRequest.Group
 					}
+					common.SetContextKey(c, constant.ContextKeyUsingGroup, usingGroup)
 				}
 			}
 		}

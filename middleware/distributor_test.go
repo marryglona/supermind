@@ -16,7 +16,9 @@ import (
 	"github.com/SuperMind/supermind/model"
 	"github.com/SuperMind/supermind/pkg/jsplugin"
 	"github.com/SuperMind/supermind/relaykit/dto"
+	"github.com/SuperMind/supermind/setting"
 	"github.com/SuperMind/supermind/setting/model_setting"
+	"github.com/SuperMind/supermind/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -522,4 +524,62 @@ func TestSharedEndpointRebindsToBoundSuperMindExtension(t *testing.T) {
 	require.Nil(t, SetupContextForSelectedChannel(c, channel, "task-model"))
 	assert.Equal(t, "alpha", c.GetString("task_plugin_key"), "the first bound candidate executes regardless of the earlier pin")
 	assert.Equal(t, "alpha", c.MustGet(jsplugin.ContextKeyPinnedEndpoint).(jsplugin.PinnedEndpoint).Plugin.Meta.Key)
+}
+
+// The playground authenticates a session, so its group must be checked
+// against the user's own group, including the group's special usable-group rules.
+func TestPlaygroundGroupFollowsUserGroupRules(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	originalUsableGroups := setting.UserUsableGroups2JSONString()
+	originalSpecialGroups := ratio_setting.GetGroupRatioSetting().GroupSpecialUsableGroup.ReadAll()
+	originalRatios := ratio_setting.GroupRatio2JSONString()
+	previousCacheEnabled := common.MemoryCacheEnabled
+	t.Cleanup(func() {
+		require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(originalRatios))
+		require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(originalUsableGroups))
+		specialGroups := ratio_setting.GetGroupRatioSetting().GroupSpecialUsableGroup
+		specialGroups.Clear()
+		specialGroups.AddAll(originalSpecialGroups)
+		common.MemoryCacheEnabled = previousCacheEnabled
+	})
+	common.MemoryCacheEnabled = true
+	require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"default":1,"free":1,"premium":2}`))
+	require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"default":"Default","premium":"Premium"}`))
+	specialGroups := ratio_setting.GetGroupRatioSetting().GroupSpecialUsableGroup
+	specialGroups.Clear()
+	specialGroups.Set("free", map[string]string{"-:premium": ""})
+
+	for _, tc := range []struct {
+		name      string
+		group     string
+		forbidden bool
+		usingWant string
+	}{
+		{name: "group removed for the user's group", group: "premium", forbidden: true},
+		{name: "group without a ratio", group: "unknown", forbidden: true},
+		{name: "globally usable group", group: "default", usingWant: "default"},
+		{name: "the user's own group", group: "free", usingWant: "free"},
+		{name: "no group uses the user's group", group: "", usingWant: "free"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			router := gin.New()
+			router.POST("/pg/chat/completions", func(c *gin.Context) {
+				common.SetContextKey(c, constant.ContextKeyUserGroup, "free")
+			}, Distribute())
+			body := `{"model":"playground-model","group":"` + tc.group + `","messages":[{"role":"user","content":"hi"}]}`
+			request := httptest.NewRequest(http.MethodPost, "/pg/chat/completions", strings.NewReader(body))
+			request.Header.Set("Content-Type", "application/json")
+			request.Header.Set("Accept-Language", "en")
+			recorder := httptest.NewRecorder()
+			router.ServeHTTP(recorder, request)
+
+			if tc.forbidden {
+				assert.Equal(t, http.StatusForbidden, recorder.Code, recorder.Body.String())
+				return
+			}
+			// No channel serves the model; the error names the group selection used.
+			assert.Equal(t, http.StatusServiceUnavailable, recorder.Code, recorder.Body.String())
+			assert.Contains(t, recorder.Body.String(), "under group "+tc.usingWant)
+		})
+	}
 }
