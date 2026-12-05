@@ -109,6 +109,10 @@ func RerankHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 		service.ResetStatusCode(newAPIError, statusCodeMappingStr)
 		return newAPIError
 	}
-	service.PostTextConsumeQuota(c, info, usage.(*dto.Usage), nil)
+	relayUsage, usageErr := adaptorUsage(usage)
+	if usageErr != nil {
+		return usageErr
+	}
+	service.PostTextConsumeQuota(c, info, relayUsage, nil)
 	return nil
 }

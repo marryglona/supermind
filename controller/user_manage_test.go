@@ -732,6 +732,41 @@ func TestSelfUserDataOmitsLegacySidebar(t *testing.T) {
 	assert.JSONEq(t, `{"language":"ru","quota_warning_enabled":false,"billing_preference":"wallet_only","future_option":0}`, data["setting"].(string))
 }
 
+// The webhook secret signs the owner's notifications; administrators reading
+// another account must not receive it, while the owner still does.
+func TestAdminUserViewsOmitWebhookSecret(t *testing.T) {
+	db := setupManageUserTestDB(t)
+	require.NoError(t, db.AutoMigrate(&model.SubscriptionPlan{}, &model.UserSubscription{}))
+	member := model.User{Username: "webhook-member", Role: common.RoleCommonUser, Status: common.UserStatusEnabled, AffCode: "webhook-member-aff",
+		Setting: `{"notify_type":"webhook","webhook_url":"https://hooks.example.com/x","webhook_secret":"whsec-owner-only"}`}
+	require.NoError(t, db.Create(&member).Error)
+
+	for _, tc := range []struct {
+		name    string
+		handler gin.HandlerFunc
+		target  string
+		params  gin.Params
+	}{
+		{name: "user detail", handler: GetUser, target: "/api/user/" + strconv.Itoa(member.Id), params: gin.Params{{Key: "id", Value: strconv.Itoa(member.Id)}}},
+		{name: "user list", handler: GetAllUsers, target: "/api/user/?p=1&page_size=10"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			recorder := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(recorder)
+			c.Request = httptest.NewRequest(http.MethodGet, tc.target, nil)
+			c.Params = tc.params
+			c.Set("id", 999)
+			c.Set("role", common.RoleAdminUser)
+			tc.handler(c)
+			require.Contains(t, recorder.Body.String(), "hooks.example.com", recorder.Body.String())
+			assert.NotContains(t, recorder.Body.String(), "whsec-owner-only")
+		})
+	}
+
+	self := buildSelfUserData(&member, member.Role)
+	assert.Contains(t, self["setting"], "whsec-owner-only")
+}
+
 func TestUpdateSelfRejectsSidebarOnlyRequest(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(recorder)

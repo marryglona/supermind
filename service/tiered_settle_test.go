@@ -724,6 +724,40 @@ func TestBuildTieredTokenParams_GPT_WithCache(t *testing.T) {
 	}
 }
 
+// Usage counts come from the upstream; a negative count must not price as a
+// credit or inflate another category through the exclusion arithmetic.
+func TestBuildTieredTokenParamsBillsNegativeUpstreamCountsAsZero(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		usage  dto.Usage
+		claude bool
+		want   billingexpr.TokenParams
+	}{
+		{
+			name:   "Claude cache read",
+			usage:  dto.Usage{PromptTokens: 100, CompletionTokens: 10, UsageSemantic: "anthropic", PromptTokensDetails: dto.InputTokenDetails{CachedTokens: -100_000_000}},
+			claude: true,
+			want:   billingexpr.TokenParams{P: 100, C: 10, Len: 100},
+		},
+		{
+			name:  "OpenAI cache read, image and audio",
+			usage: dto.Usage{PromptTokens: 100, CompletionTokens: 10, PromptTokensDetails: dto.InputTokenDetails{CachedTokens: -50, ImageTokens: -20, AudioTokens: -5}, CompletionTokenDetails: dto.OutputTokenDetails{ImageTokens: -7, AudioTokens: -3}},
+			want:  billingexpr.TokenParams{P: 100, C: 10, Len: 100},
+		},
+		{
+			name:  "negative prompt and completion",
+			usage: dto.Usage{PromptTokens: -100, CompletionTokens: -10},
+			want:  billingexpr.TokenParams{},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			usedVars := billingexpr.UsedVars(`tier("base", p * 3 + c * 15 + cr * 0.3 + cc * 3.75 + cc1h * 6 + img * 2 + ai * 4 + img_o * 30 + ao * 8)`)
+			params := BuildTieredTokenParams(&tc.usage, tc.claude, usedVars)
+			assert.Equal(t, tc.want, params)
+		})
+	}
+}
+
 func TestBuildTieredTokenParams_GPT_NoCacheVar(t *testing.T) {
 	usage := &dto.Usage{
 		PromptTokens:     1000,

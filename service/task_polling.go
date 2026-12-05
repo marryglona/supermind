@@ -276,24 +276,7 @@ func updateBatchTasks(ctx context.Context, adaptor BatchTaskPollingAdaptor, chan
 	ch, err := model.CacheGetChannel(channelId)
 	if err != nil {
 		common.SysLog(common.LogText("CacheGetChannel: %v", err))
-		// Collect DB primary key IDs for bulk update (taskIds are upstream IDs, not task_id column values)
-		var failedIDs []int64
-		for _, upstreamID := range taskIds {
-			if t, ok := taskM[upstreamID]; ok {
-				failedIDs = append(failedIDs, t.ID)
-			}
-		}
-		err = model.TaskBulkUpdateByID(failedIDs, map[string]any{
-			"fail_reason": "Failed to get the channel information. Please contact the administrator",
-			"status":      "FAILURE",
-			"progress":    "100%",
-		})
-		if err != nil {
-			common.SysLog(common.LogText("UpdateSunoTask error: %v", err))
-		} else {
-			reportFailedTasks(bulkFailedTasks(taskIds, taskM), "Failed to get the channel information. Please contact the administrator")
-		}
-		return err
+		return failTasksOfMissingChannel(ctx, adaptor, taskIds, taskM, err)
 	}
 	proxy := ch.GetSetting().Proxy
 	baseURL := ch.GetBaseURL()
@@ -495,24 +478,8 @@ func updateVideoTasks(ctx context.Context, platform constant.TaskPlatform, chann
 	}
 	cacheGetChannel, err := model.CacheGetChannel(channelId)
 	if err != nil {
-		// Collect DB primary key IDs for bulk update (taskIds are upstream IDs, not task_id column values)
-		var failedIDs []int64
-		for _, upstreamID := range taskIds {
-			if t, ok := taskM[upstreamID]; ok {
-				failedIDs = append(failedIDs, t.ID)
-			}
-		}
-		errUpdate := model.TaskBulkUpdateByID(failedIDs, map[string]any{
-			"fail_reason": "Failed to get the channel information. Please contact the administrator",
-			"status":      "FAILURE",
-			"progress":    "100%",
-		})
-		if errUpdate != nil {
-			common.SysLog(common.LogText("UpdateVideoTask error: %v", errUpdate))
-		} else {
-			reportFailedTasks(bulkFailedTasks(taskIds, taskM), "Failed to get the channel information. Please contact the administrator")
-		}
-		return fmt.Errorf("CacheGetChannel failed: %w", err)
+		common.SysLog(common.LogText("CacheGetChannel: %v", err))
+		return failTasksOfMissingChannel(ctx, nil, taskIds, taskM, err)
 	}
 	adaptor := GetTaskAdaptorFunc(platform)
 	if adaptor == nil {
@@ -711,7 +678,7 @@ func finalizeTerminalTask(ctx context.Context, adaptor TaskPollingAdaptor, task 
 	reportFinalTask(task)
 }
 
-// bulkFailedTasks are the tasks of upstream ids a bulk update failed.
+// bulkFailedTasks returns the tasks of the given upstream ids; ids without a task give nil.
 func bulkFailedTasks(upstreamIDs []string, tasks map[string]*model.Task) []*model.Task {
 	failed := make([]*model.Task, 0, len(upstreamIDs))
 	for _, upstreamID := range upstreamIDs {
@@ -889,6 +856,16 @@ func failTaskFromPoll(ctx context.Context, adaptor TaskPollingAdaptor, task *mod
 	}
 	finalizeTerminalTask(ctx, adaptor, task, relaycommon.FailTaskInfo(reason))
 	return nil
+}
+
+// failTasksOfMissingChannel ends the tasks of a channel that no longer exists,
+// refunding them like any other failed task. A lookup that failed for another
+// reason leaves the tasks pending for the next poll.
+func failTasksOfMissingChannel(ctx context.Context, adaptor TaskPollingAdaptor, taskIds []string, taskM map[string]*model.Task, lookupErr error) error {
+	if !errors.Is(lookupErr, model.ErrChannelNotFound) {
+		return fmt.Errorf("CacheGetChannel failed: %w", lookupErr)
+	}
+	return failTasksFromPoll(ctx, adaptor, bulkFailedTasks(taskIds, taskM), "Failed to get the channel information. Please contact the administrator")
 }
 
 func failTasksFromPoll(ctx context.Context, adaptor TaskPollingAdaptor, tasks []*model.Task, reason string) error {

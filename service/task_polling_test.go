@@ -479,6 +479,35 @@ func TestUpdateBatchTasksRefundsFailedTaskWithoutUsageSettlement(t *testing.T) {
 	assert.Equal(t, model.LogTypeRefund, log.Type)
 }
 
+// A task whose channel was deleted can never be polled again, so it fails
+// and its pre-consumed quota is refunded like any other failed task.
+func TestUpdateBatchTasksRefundsTasksOfDeletedChannel(t *testing.T) {
+	truncate(t)
+
+	const userID, tokenID, channelID = 44, 44, 144
+	const initialQuota, preConsumedQuota, tokenRemain = 10_000, 3_000, 6_000
+	seedUser(t, userID, initialQuota)
+	seedToken(t, tokenID, userID, "sk-batch-deleted-channel", tokenRemain)
+
+	task := makeTask(userID, channelID, preConsumedQuota, tokenID, BillingSourceWallet, 0)
+	task.TaskID = "task_deleted_channel"
+	task.Platform = "batch-plugin"
+	task.PrivateData.UpstreamTaskID = "upstream_deleted_channel"
+	require.NoError(t, model.DB.Create(task).Error)
+
+	upstreamID := task.GetUpstreamTaskID()
+	require.NoError(t, UpdateBatchTasks(context.Background(), &batchPollingAdaptor{}, map[int][]string{channelID: {upstreamID}}, map[string]*model.Task{upstreamID: task}))
+
+	var persisted model.Task
+	require.NoError(t, model.DB.First(&persisted, task.ID).Error)
+	assert.EqualValues(t, model.TaskStatusFailure, persisted.Status)
+	assert.Equal(t, initialQuota+preConsumedQuota, getUserQuota(t, userID))
+	assert.Equal(t, tokenRemain+preConsumedQuota, getTokenRemainQuota(t, tokenID))
+	log := getLastLog(t)
+	require.NotNil(t, log)
+	assert.Equal(t, model.LogTypeRefund, log.Type)
+}
+
 func TestUpdateVideoTasksCanSkipPollingSleepPerChannel(t *testing.T) {
 	truncate(t)
 

@@ -167,3 +167,51 @@ func TestDecompressRequestZstdEarlyRejectionDoesNotReadBody(t *testing.T) {
 	assert.Equal(t, http.StatusUnauthorized, response.Code)
 	assert.Zero(t, body.reads.Load(), "an early rejection must not consume the request body")
 }
+
+// Management routes decode JSON bodies into memory, so their bodies are capped
+// at MAX_REQUEST_BODY_MB whether or not the client declares a length.
+func TestRequestBodyLimitCapsManagementBodies(t *testing.T) {
+	previous := constant.MaxRequestBodyMB
+	constant.MaxRequestBodyMB = 1
+	t.Cleanup(func() { constant.MaxRequestBodyMB = previous })
+
+	var readBytes int64
+	engine := gin.New()
+	engine.POST("/api/user/setting", RequestBodyLimit(), func(c *gin.Context) {
+		n, err := io.Copy(io.Discard, c.Request.Body)
+		readBytes = n
+		if err != nil {
+			c.AbortWithStatus(http.StatusRequestEntityTooLarge)
+			return
+		}
+		c.Status(http.StatusNoContent)
+	})
+
+	for _, tc := range []struct {
+		name          string
+		size          int
+		declareLength bool
+		wantStatus    int
+	}{
+		{name: "small body", size: 1024, declareLength: true, wantStatus: http.StatusNoContent},
+		{name: "declared oversized body", size: 2 << 20, declareLength: true, wantStatus: http.StatusRequestEntityTooLarge},
+		{name: "chunked oversized body", size: 2 << 20, declareLength: false, wantStatus: http.StatusRequestEntityTooLarge},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			readBytes = 0
+			var body io.Reader = bytes.NewReader(make([]byte, tc.size))
+			if !tc.declareLength {
+				body = io.MultiReader(body)
+			}
+			request := httptest.NewRequest(http.MethodPost, "/api/user/setting", body)
+			if !tc.declareLength {
+				request.ContentLength = -1
+			}
+			recorder := httptest.NewRecorder()
+			engine.ServeHTTP(recorder, request)
+
+			assert.Equal(t, tc.wantStatus, recorder.Code)
+			assert.LessOrEqual(t, readBytes, int64(1<<20))
+		})
+	}
+}

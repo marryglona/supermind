@@ -73,16 +73,20 @@ func (t *TwoFA) ResetFailedAttempts() error {
 	return t.updateUsageState()
 }
 
-// IncrementFailedAttempts records a failed attempt.
-func (t *TwoFA) IncrementFailedAttempts() error {
+// ErrTwoFALocked reports that failed attempts locked two-factor verification.
+var ErrTwoFALocked = errors.New("two-factor verification is locked after too many failed attempts")
+
+// reserveVerificationAttempt counts one verification attempt before the code is
+// checked, under a row lock, so concurrent guesses cannot check more codes than
+// MaxFailAttempts within a lockout window. It returns ErrTwoFALocked while the
+// lockout is active. A successful verification resets the count.
+func (t *TwoFA) reserveVerificationAttempt() error {
 	if t.Id == 0 {
 		return errors.New("2FA record ID is empty")
 	}
-
-	const maxUpdateRetries = 5
-	for range maxUpdateRetries {
+	return DB.Transaction(func(tx *gorm.DB) error {
 		var current TwoFA
-		if err := DB.Select("id", "failed_attempts", "locked_until").First(&current, t.Id).Error; err != nil {
+		if err := lockForUpdate(tx).Select("id", "failed_attempts", "locked_until").First(&current, t.Id).Error; err != nil {
 			return err
 		}
 
@@ -90,23 +94,23 @@ func (t *TwoFA) IncrementFailedAttempts() error {
 		if current.LockedUntil != nil && now.Before(*current.LockedUntil) {
 			t.FailedAttempts = current.FailedAttempts
 			t.LockedUntil = current.LockedUntil
-			return nil
+			return ErrTwoFALocked
 		}
 
 		nextFailedAttempts := current.FailedAttempts + 1
-		nextLockedUntil := current.LockedUntil
 		if current.LockedUntil != nil {
-			// The previous lockout has expired, so this failure starts a new window.
+			// The previous lockout has expired, so this attempt starts a new window.
 			nextFailedAttempts = 1
-			nextLockedUntil = nil
 		}
+		var nextLockedUntil *time.Time
 		if nextFailedAttempts >= common.MaxFailAttempts {
 			lockUntil := now.Add(time.Duration(common.LockoutDuration) * time.Second)
 			nextLockedUntil = &lockUntil
 		}
 
-		result := DB.Model(&TwoFA{}).
-			Where("id = ? AND failed_attempts = ? AND (locked_until IS NULL OR locked_until <= ?)", current.Id, current.FailedAttempts, now).
+		// The compare-and-set also guards SQLite, where lockForUpdate adds no lock.
+		result := tx.Model(&TwoFA{}).
+			Where("id = ? AND failed_attempts = ?", current.Id, current.FailedAttempts).
 			Updates(map[string]any{
 				"failed_attempts": nextFailedAttempts,
 				"locked_until":    nextLockedUntil,
@@ -115,15 +119,22 @@ func (t *TwoFA) IncrementFailedAttempts() error {
 			return result.Error
 		}
 		if result.RowsAffected == 0 {
-			continue
+			return errors.New("conflicting updates to the 2FA failure count, please retry")
 		}
 
 		t.FailedAttempts = nextFailedAttempts
 		t.LockedUntil = nextLockedUntil
 		return nil
-	}
+	})
+}
 
-	return errors.New("conflicting updates to the 2FA failure count, please retry")
+// IncrementFailedAttempts records a failed attempt. A failure during an active
+// lockout neither counts nor extends it.
+func (t *TwoFA) IncrementFailedAttempts() error {
+	if err := t.reserveVerificationAttempt(); err != nil && !errors.Is(err, ErrTwoFALocked) {
+		return err
+	}
+	return nil
 }
 
 // IsLocked reports whether the account is locked.
@@ -267,29 +278,22 @@ func disableTwoFAWithAuthVersion(userId int, identity *AuthSessionIdentity) erro
 }
 
 // ValidateTOTPAndUpdateUsage verifies a TOTP code and records the attempt.
+// The attempt is counted before the code is checked; it returns ErrTwoFALocked
+// while a lockout is active.
 func (t *TwoFA) ValidateTOTPAndUpdateUsage(code string) (bool, error) {
-	// Check whether the account is locked.
-	if t.IsLocked() {
-		return false, fmt.Errorf("the account is locked, retry after %v", t.LockedUntil.Format("2006-01-02 15:04:05"))
+	if err := t.reserveVerificationAttempt(); err != nil {
+		return false, err
 	}
 
-	if t.Id == 0 {
-		return false, errors.New("2FA record ID is empty")
-	}
-
-	// Verify the TOTP code.
 	now := time.Now()
 	counter, matched := common.MatchTOTPCode(t.Secret, code, now)
 	if !matched {
-		// Record the failed attempt.
-		if err := t.IncrementFailedAttempts(); err != nil {
-			return false, err
-		}
 		return false, nil
 	}
 
 	// Consume the code's time step atomically so a code is accepted only once,
-	// even when the same code is submitted concurrently.
+	// even when the same code is submitted concurrently. A replay stays counted
+	// as the failed attempt reserved above.
 	result := DB.Model(&TwoFA{}).
 		Where("id = ? AND last_totp_counter < ?", t.Id, counter).
 		Updates(map[string]any{
@@ -302,10 +306,6 @@ func (t *TwoFA) ValidateTOTPAndUpdateUsage(code string) (bool, error) {
 		return false, result.Error
 	}
 	if result.RowsAffected == 0 {
-		// The code was already used: treat the replay as a failed attempt.
-		if err := t.IncrementFailedAttempts(); err != nil {
-			return false, err
-		}
 		return false, nil
 	}
 
@@ -326,24 +326,16 @@ func (t *TwoFA) ReleaseTOTPCounter(previous int64) error {
 }
 
 // ValidateBackupCodeAndUpdateUsage verifies a backup code and records the attempt.
+// The attempt is counted before the code is checked; it returns ErrTwoFALocked
+// while a lockout is active.
 func (t *TwoFA) ValidateBackupCodeAndUpdateUsage(code string) (bool, error) {
-	// Check whether the account is locked.
-	if t.IsLocked() {
-		return false, fmt.Errorf("the account is locked, retry after %v", t.LockedUntil.Format("2006-01-02 15:04:05"))
-	}
-
-	// Verify the backup code.
-	valid, err := ValidateBackupCode(t.UserId, code)
-	if err != nil {
+	if err := t.reserveVerificationAttempt(); err != nil {
 		return false, err
 	}
 
-	if !valid {
-		// Record the failed attempt.
-		if err := t.IncrementFailedAttempts(); err != nil {
-			return false, err
-		}
-		return false, nil
+	valid, err := ValidateBackupCode(t.UserId, code)
+	if err != nil || !valid {
+		return false, err
 	}
 
 	// On success, clear failed attempts and update the last-used time.

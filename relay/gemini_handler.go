@@ -160,8 +160,12 @@ func GeminiHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 		service.ResetStatusCode(openaiErr, statusCodeMappingStr)
 		return openaiErr
 	}
+	relayUsage, usageErr := adaptorUsage(usage)
+	if usageErr != nil {
+		return usageErr
+	}
 
-	service.PostTextConsumeQuota(c, info, usage.(*dto.Usage), nil)
+	service.PostTextConsumeQuota(c, info, relayUsage, nil)
 	return nil
 }
 
@@ -255,7 +259,11 @@ func GeminiEmbeddingHandler(c *gin.Context, info *relaycommon.RelayInfo) (newAPI
 		service.ResetStatusCode(openaiErr, statusCodeMappingStr)
 		return openaiErr
 	}
+	relayUsage, usageErr := adaptorUsage(usage)
+	if usageErr != nil {
+		return usageErr
+	}
 
-	service.PostTextConsumeQuota(c, info, usage.(*dto.Usage), nil)
+	service.PostTextConsumeQuota(c, info, relayUsage, nil)
 	return nil
 }

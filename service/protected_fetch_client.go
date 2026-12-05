@@ -55,6 +55,11 @@ func currentFetchProtection() (*common.SSRFProtection, bool, error) {
 	return protection, true, nil
 }
 
+const (
+	protectedFetchTLSHandshakeTimeout   = 15 * time.Second
+	protectedFetchResponseHeaderTimeout = 60 * time.Second
+)
+
 func newProtectedFetchHTTPClient() *http.Client {
 	return newProtectedFetchHTTPClientWithDialer(nil, nil, nil)
 }
@@ -153,13 +158,18 @@ func (t *ssrfProtectedRoundTripper) newTransport(proxyURL *url.URL) *http.Transp
 		proxyFunc = nil
 	}
 
+	// Targets are user-supplied URLs. Bound the handshake and the wait for
+	// response headers so a server that accepts and never answers cannot pin
+	// the request goroutine and connection, whatever RELAY_TIMEOUT is.
 	transport := &http.Transport{
-		MaxIdleConns:        common.RelayMaxIdleConns,
-		MaxIdleConnsPerHost: common.RelayMaxIdleConnsPerHost,
-		IdleConnTimeout:     time.Duration(common.RelayIdleConnTimeout) * time.Second,
-		ForceAttemptHTTP2:   true,
-		Proxy:               proxyFunc,
-		DialContext:         dialContext,
+		MaxIdleConns:          common.RelayMaxIdleConns,
+		MaxIdleConnsPerHost:   common.RelayMaxIdleConnsPerHost,
+		IdleConnTimeout:       time.Duration(common.RelayIdleConnTimeout) * time.Second,
+		ForceAttemptHTTP2:     true,
+		Proxy:                 proxyFunc,
+		DialContext:           dialContext,
+		TLSHandshakeTimeout:   protectedFetchTLSHandshakeTimeout,
+		ResponseHeaderTimeout: protectedFetchResponseHeaderTimeout,
 	}
 	if common.TLSInsecureSkipVerify {
 		transport.TLSClientConfig = common.InsecureTLSConfig.Clone()

@@ -63,6 +63,12 @@ func PreConsumeBilling(c *gin.Context, preConsumedQuota int, relayInfo *relaycom
 // SettleBilling settles through the BillingSession on RelayInfo when present.
 // Otherwise it uses the legacy PostConsumeQuota path, including for per-request billing.
 func SettleBilling(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, actualQuota int) error {
+	// A charge is never a credit: settling a negative quota would pay the
+	// difference to the wallet beyond the reservation it releases.
+	if actualQuota < 0 {
+		common.SysError(common.LogText("negative settlement quota %d for request %s; settling 0", actualQuota, relayInfo.RequestId))
+		actualQuota = 0
+	}
 	if relayInfo.Billing != nil {
 		preConsumed := relayInfo.Billing.GetPreConsumedQuota()
 		delta := actualQuota - preConsumed

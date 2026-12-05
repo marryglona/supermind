@@ -30,10 +30,10 @@ type TieredResultWrapper = billingexpr.TieredResult
 // costs a fixed multiple of the short write price: it is billed in cc, or in
 // p when cc has no price either.
 func BuildTieredTokenParams(usage *dto.Usage, isClaudeUsageSemantic bool, usedVars map[string]bool) billingexpr.TokenParams {
-	p := float64(usage.PromptTokens)
-	c := float64(usage.CompletionTokens)
-	cr := float64(usage.PromptTokensDetails.CachedTokens)
-	cc := float64(usage.PromptTokensDetails.CacheCreationTokensTotal())
+	p := billableTokenCount("prompt_tokens", usage.PromptTokens)
+	c := billableTokenCount("completion_tokens", usage.CompletionTokens)
+	cr := billableTokenCount("cached_tokens", usage.PromptTokensDetails.CachedTokens)
+	cc := billableTokenCount("cache_creation_tokens", usage.PromptTokensDetails.CacheCreationTokensTotal())
 	cc1h := float64(0)
 	cc12h := float64(0)
 
@@ -45,11 +45,11 @@ func BuildTieredTokenParams(usage *dto.Usage, isClaudeUsageSemantic bool, usedVa
 			usage.ClaudeCacheCreation5mTokens,
 			usage.ClaudeCacheCreation1hTokens,
 		)
-		cc = float64(split5m)
-		cc1h = float64(split1h)
+		cc = billableTokenCount("cache_creation_5m_tokens", split5m)
+		cc1h = billableTokenCount("cache_creation_1h_tokens", split1h)
 	}
 
-	img := float64(usage.PromptTokensDetails.ImageTokens)
+	img := billableTokenCount("image_tokens", usage.PromptTokensDetails.ImageTokens)
 	imgCR := float64(0)
 	if usedVars["img_cr"] && !isClaudeUsageSemantic {
 		details := usage.PromptTokensDetails.CachedTokensDetails
@@ -81,9 +81,9 @@ func BuildTieredTokenParams(usage *dto.Usage, isClaudeUsageSemantic bool, usedVa
 			}
 		}
 	}
-	ai := float64(usage.PromptTokensDetails.AudioTokens)
-	imgO := float64(usage.CompletionTokenDetails.ImageTokens)
-	ao := float64(usage.CompletionTokenDetails.AudioTokens)
+	ai := billableTokenCount("audio_tokens", usage.PromptTokensDetails.AudioTokens)
+	imgO := billableTokenCount("image_output_tokens", usage.CompletionTokenDetails.ImageTokens)
+	ao := billableTokenCount("audio_output_tokens", usage.CompletionTokenDetails.AudioTokens)
 
 	// len = total input context length for tier condition evaluation.
 	// Non-Claude: prompt_tokens already includes everything.
@@ -114,7 +114,7 @@ func BuildTieredTokenParams(usage *dto.Usage, isClaudeUsageSemantic bool, usedVa
 		// prompt_tokens counts every cache write once. A 12h write without
 		// its own price joins cc at twice its count; ccTokens keeps the real
 		// count that cc takes out of p, and an unpriced cc leaves p the extra.
-		cc12h = float64(usage.PromptTokensDetails.CacheWrite12hTokens())
+		cc12h = billableTokenCount("cache_write_12h_tokens", usage.PromptTokensDetails.CacheWrite12hTokens())
 		cc -= cc12h
 		ccTokens := cc
 		if usedVars["cc12h"] {
@@ -173,6 +173,17 @@ func BuildTieredTokenParams(usage *dto.Usage, isClaudeUsageSemantic bool, usedVa
 		AI:    ai,
 		AO:    ao,
 	}
+}
+
+// billableTokenCount converts an upstream token count for billing. Counts come
+// from the upstream response, and a negative one would price as a credit, so it
+// is billed as zero.
+func billableTokenCount(field string, count int) float64 {
+	if count < 0 {
+		common.SysError(common.LogText("upstream usage %s is negative (%d); billing it as 0", field, count))
+		return 0
+	}
+	return float64(count)
 }
 
 func refreshTieredBillingGroup(relayInfo *relaycommon.RelayInfo) (*billingexpr.BillingSnapshot, error) {

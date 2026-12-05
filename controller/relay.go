@@ -187,6 +187,12 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		return
 	}
 	defer func() {
+		// A panic leaves newAPIError unset on the first attempt; refund the
+		// reservation before the panic continues to the recovery middleware.
+		if recovered := recover(); recovered != nil {
+			relay.RefundFailedRequestBilling(c, relayInfo, types.NewError(fmt.Errorf("relay panic: %v", recovered), types.ErrorCodeBadResponse))
+			panic(recovered)
+		}
 		newAPIError = relay.RefundFailedRequestBilling(c, relayInfo, newAPIError)
 	}()
 

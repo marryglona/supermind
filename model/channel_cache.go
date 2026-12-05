@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"gorm.io/gorm"
 	"math/rand"
 	"sort"
 	"strings"
@@ -224,16 +225,25 @@ func GetRandomSatisfiedChannel(
 	return nil, errors.New("channel not found")
 }
 
+// ErrChannelNotFound reports that a channel id names no stored channel.
+var ErrChannelNotFound = errors.New("channel not found")
+
+// CacheGetChannel returns the channel; an error wrapping ErrChannelNotFound
+// means the channel does not exist, any other error is a lookup failure.
 func CacheGetChannel(id int) (*Channel, error) {
 	if !common.MemoryCacheEnabled {
-		return GetChannelById(id, true)
+		channel, err := GetChannelById(id, true)
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, fmt.Errorf("channel #%d no longer exists: %w", id, ErrChannelNotFound)
+		}
+		return channel, err
 	}
 	channelSyncLock.RLock()
 	defer channelSyncLock.RUnlock()
 
 	c, ok := channelsIDM[id]
 	if !ok {
-		return nil, fmt.Errorf("channel #%d no longer exists", id)
+		return nil, fmt.Errorf("channel #%d no longer exists: %w", id, ErrChannelNotFound)
 	}
 	return c, nil
 }

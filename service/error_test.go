@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/relaykit/types"
@@ -119,6 +120,56 @@ func TestRelayErrorHandlerKeepsOpenAIErrorMessage(t *testing.T) {
 
 	require.NotNil(t, newAPIError)
 	require.Equal(t, message, newAPIError.Error())
+}
+
+type trackedErrorBody struct {
+	reader io.Reader
+	read   int64
+	closed bool
+}
+
+func (b *trackedErrorBody) Read(p []byte) (int, error) {
+	n, err := b.reader.Read(p)
+	b.read += int64(n)
+	return n, err
+}
+
+func (b *trackedErrorBody) Close() error {
+	b.closed = true
+	return nil
+}
+
+type endlessReader struct{}
+
+func (endlessReader) Read(p []byte) (int, error) {
+	for i := range p {
+		p[i] = 'x'
+	}
+	return len(p), nil
+}
+
+func TestRelayErrorHandlerBoundsAndClosesUpstreamBody(t *testing.T) {
+	t.Run("oversized body is read only up to the cap", func(t *testing.T) {
+		body := &trackedErrorBody{reader: endlessReader{}}
+		resp := &http.Response{StatusCode: http.StatusBadGateway, Body: body}
+
+		newAPIError := RelayErrorHandler(context.Background(), resp, false)
+
+		require.NotNil(t, newAPIError)
+		require.Equal(t, http.StatusBadGateway, newAPIError.StatusCode)
+		require.LessOrEqual(t, body.read, int64(maxRelayErrorBodyBytes))
+		require.True(t, body.closed)
+	})
+
+	t.Run("body is closed when reading fails", func(t *testing.T) {
+		body := &trackedErrorBody{reader: iotest.ErrReader(io.ErrUnexpectedEOF)}
+		resp := &http.Response{StatusCode: http.StatusInternalServerError, Body: body}
+
+		newAPIError := RelayErrorHandler(context.Background(), resp, false)
+
+		require.NotNil(t, newAPIError)
+		require.True(t, body.closed)
+	})
 }
 
 func TestRelayErrorHandlerKeepsInvalidJSONBodyInDebugLog(t *testing.T) {

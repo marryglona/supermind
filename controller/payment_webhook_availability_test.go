@@ -22,6 +22,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/stripe/stripe-go/v81/webhook"
 )
 
 func TestStripeWebhookEnabledRequiresTopUpAndWebhookConfig(t *testing.T) {
@@ -529,4 +530,76 @@ func TestEpayCallbackRejectsPaidAmountThatDiffersFromOrder(t *testing.T) {
 	assert.Equal(t, common.TopUpStatusSuccess, model.GetTopUpByTradeNo("EPAYAMOUNT").Status)
 	assert.Equal(t, "success", notify(SubscriptionEpayNotify, "/api/subscription/epay/notify", "EPAYSUBAMOUNT", "73"))
 	assert.Equal(t, common.TopUpStatusSuccess, model.GetSubscriptionOrderByTradeNo("EPAYSUBAMOUNT").Status)
+}
+
+func TestStripeWebhookCreditsOnlySessionsCreatedForTheOrder(t *testing.T) {
+	originalAPISecret := setting.StripeApiSecret
+	originalWebhookSecret := setting.StripeWebhookSecret
+	originalPriceID := setting.StripePriceId
+	originalQuotaPerUnit := common.QuotaPerUnit
+	t.Cleanup(func() {
+		setting.StripeApiSecret = originalAPISecret
+		setting.StripeWebhookSecret = originalWebhookSecret
+		setting.StripePriceId = originalPriceID
+		common.QuotaPerUnit = originalQuotaPerUnit
+	})
+	setting.StripeApiSecret = "sk_test_123"
+	setting.StripeWebhookSecret = "whsec_test"
+	setting.StripePriceId = "price_123"
+	common.QuotaPerUnit = 500000
+
+	db := setupManageUserTestDB(t)
+	require.NoError(t, db.AutoMigrate(&model.TopUp{}, &model.SubscriptionOrder{}, &model.SubscriptionPlan{}, &model.UserSubscription{}))
+	payer := model.User{Username: "stripe-payer", Status: common.UserStatusEnabled, AffCode: "stripe-payer-aff"}
+	require.NoError(t, db.Create(&payer).Error)
+	fullWallet := model.User{Username: "stripe-full", Status: common.UserStatusEnabled, AffCode: "stripe-full-aff", Quota: common.MaxWalletQuota}
+	require.NoError(t, db.Create(&fullWallet).Error)
+	for _, order := range []model.TopUp{
+		{UserId: payer.Id, Amount: 10, Money: 10, TradeNo: "ref_paid", PaymentProvider: model.PaymentProviderStripe, Status: common.TopUpStatusPending, CreateTime: time.Now().Unix()},
+		{UserId: fullWallet.Id, Amount: 10, Money: 10, TradeNo: "ref_full", PaymentProvider: model.PaymentProviderStripe, Status: common.TopUpStatusPending, CreateTime: time.Now().Unix()},
+	} {
+		require.NoError(t, db.Create(&order).Error)
+	}
+
+	send := func(tradeNo string, metadata map[string]string) int {
+		payload, err := common.Marshal(map[string]any{
+			"id": "evt_test", "object": "event", "type": "checkout.session.completed",
+			"data": map[string]any{"object": map[string]any{
+				"object": "checkout.session", "status": "complete", "payment_status": "paid",
+				"client_reference_id": tradeNo, "customer": "cus_test", "metadata": metadata,
+				"amount_total": 100, "currency": "usd",
+			}},
+		})
+		require.NoError(t, err)
+		signed := webhook.GenerateTestSignedPayload(&webhook.UnsignedPayload{Payload: payload, Secret: setting.StripeWebhookSecret})
+		recorder := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(recorder)
+		ctx.Request = httptest.NewRequest(http.MethodPost, "/api/stripe/webhook", strings.NewReader(string(payload)))
+		ctx.Request.Header.Set("Stripe-Signature", signed.Header)
+		StripeWebhook(ctx)
+		return recorder.Code
+	}
+	payerQuota := func() int {
+		var user model.User
+		require.NoError(t, db.First(&user, payer.Id).Error)
+		return user.Quota
+	}
+
+	// A Payment Link can carry a customer-chosen client_reference_id but not session metadata.
+	assert.Equal(t, http.StatusOK, send("ref_paid", nil))
+	assert.Equal(t, http.StatusOK, send("ref_paid", map[string]string{"trade_no": "ref_other"}))
+	assert.Equal(t, common.TopUpStatusPending, model.GetTopUpByTradeNo("ref_paid").Status)
+	assert.Zero(t, payerQuota())
+
+	assert.Equal(t, http.StatusOK, send("ref_paid", map[string]string{"trade_no": "ref_paid"}))
+	assert.Equal(t, common.TopUpStatusSuccess, model.GetTopUpByTradeNo("ref_paid").Status)
+	assert.Equal(t, 10*500000, payerQuota())
+
+	// A replayed event is acknowledged without crediting again.
+	assert.Equal(t, http.StatusOK, send("ref_paid", map[string]string{"trade_no": "ref_paid"}))
+	assert.Equal(t, 10*500000, payerQuota())
+
+	// A paid order that cannot be settled is not acknowledged, so Stripe retries it.
+	assert.Equal(t, http.StatusInternalServerError, send("ref_full", map[string]string{"trade_no": "ref_full"}))
+	assert.Equal(t, common.TopUpStatusPending, model.GetTopUpByTradeNo("ref_full").Status)
 }

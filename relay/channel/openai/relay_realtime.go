@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"github.com/SuperMind/supermind/common"
+	appconstant "github.com/SuperMind/supermind/constant"
 	"github.com/SuperMind/supermind/logger"
 	relaycommon "github.com/SuperMind/supermind/relay/common"
 	"github.com/SuperMind/supermind/relay/helper"
@@ -26,6 +27,17 @@ func OpenaiRealtimeHandler(c *gin.Context, info *relaycommon.RelayInfo) (*types.
 	info.IsStream = true
 	clientConn := info.ClientWs
 	targetConn := info.TargetWs
+	// Gorilla reads a whole message into memory and has no limit by default.
+	clientLimitMB := appconstant.MaxRequestBodyMB
+	if clientLimitMB <= 0 {
+		clientLimitMB = 128
+	}
+	clientConn.SetReadLimit(int64(clientLimitMB) << 20)
+	targetLimit := int64(helper.DefaultMaxScannerBufferSize)
+	if appconstant.StreamScannerMaxBufferMB > 0 {
+		targetLimit = int64(appconstant.StreamScannerMaxBufferMB) << 20
+	}
+	targetConn.SetReadLimit(targetLimit)
 
 	clientClosed := make(chan struct{})
 	targetClosed := make(chan struct{})

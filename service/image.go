@@ -2,6 +2,7 @@ package service
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"image"
@@ -67,7 +68,7 @@ func DecodeBase64FileData(base64String string) (string, string, error) {
 
 // GetImageFromUrl returns the image type and base64-encoded data.
 func GetImageFromUrl(url string) (mimeType string, data string, err error) {
-	resp, err := DoDownloadRequest(url)
+	resp, err := DoDownloadRequest(context.Background(), url)
 	if err != nil {
 		return "", "", fmt.Errorf("failed to download image: %w", err)
 	}

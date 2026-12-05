@@ -15,6 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { isHttpUrl } from '@/lib/content-format'
+
 import { TASK_STATUS } from '../constants'
 import type {
   AudioClip,
@@ -151,12 +153,29 @@ export function parseLegacyAudioClips(data: unknown): AudioClip[] {
       return []
     }
   }
+  // Legacy clips are upstream data stored verbatim: keep only http(s) links,
+  // since the preview plays, opens and copies them.
   return values
     .filter(
       (value): value is AudioClip =>
-        isRecord(value) && typeof value.audio_url === 'string'
+        isRecord(value) &&
+        typeof value.audio_url === 'string' &&
+        isHttpUrl(value.audio_url)
     )
     .slice(0, maxTaskArtifacts)
+    .map((clip) => {
+      const safeClip = { ...clip }
+      if (safeClip.image_url !== undefined && !isHttpUrl(safeClip.image_url)) {
+        delete safeClip.image_url
+      }
+      if (
+        safeClip.image_large_url !== undefined &&
+        !isHttpUrl(safeClip.image_large_url)
+      ) {
+        delete safeClip.image_large_url
+      }
+      return safeClip
+    })
 }
 
 export function parseTaskArtifactsResponse(

@@ -59,14 +59,19 @@ func MidjourneyErrorWithStatusCodeWrapper(code int, desc string, statusCode int)
 //	return openaiErr
 //}
 
+// maxRelayErrorBodyBytes bounds how much of a failed upstream response is read.
+const maxRelayErrorBodyBytes = 1 << 20
+
 func RelayErrorHandler(ctx context.Context, resp *http.Response, showBodyWhenFail bool) (newApiErr *types.SuperMindError) {
 	newApiErr = types.InitOpenAIError(types.ErrorCodeBadResponseStatusCode, resp.StatusCode)
+	defer CloseResponseBodyGracefully(resp)
 
-	responseBody, err := io.ReadAll(resp.Body)
+	// An error body is only parsed for its message; cap it so an upstream
+	// cannot make the gateway buffer an unbounded response.
+	responseBody, err := io.ReadAll(io.LimitReader(resp.Body, maxRelayErrorBodyBytes))
 	if err != nil {
 		return
 	}
-	CloseResponseBodyGracefully(resp)
 	var errResponse dto.GeneralErrorResponse
 	responseBodyText := string(responseBody)
 	responseBodyPreview := common.LocalLogPreview(responseBodyText)

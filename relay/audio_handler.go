@@ -67,10 +67,14 @@ func AudioHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *type
 		service.ResetStatusCode(newAPIError, statusCodeMappingStr)
 		return newAPIError
 	}
-	if usage.(*dto.Usage).CompletionTokenDetails.AudioTokens > 0 || usage.(*dto.Usage).PromptTokensDetails.AudioTokens > 0 {
-		service.PostAudioConsumeQuota(c, info, usage.(*dto.Usage), nil)
+	relayUsage, usageErr := adaptorUsage(usage)
+	if usageErr != nil {
+		return usageErr
+	}
+	if relayUsage.CompletionTokenDetails.AudioTokens > 0 || relayUsage.PromptTokensDetails.AudioTokens > 0 {
+		service.PostAudioConsumeQuota(c, info, relayUsage, nil)
 	} else {
-		service.PostTextConsumeQuota(c, info, usage.(*dto.Usage), nil)
+		service.PostTextConsumeQuota(c, info, relayUsage, nil)
 	}
 
 	return nil

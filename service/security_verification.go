@@ -591,6 +591,9 @@ func VerifyTwoFactorCode(twoFA *model.TwoFA, code string) error {
 	} else {
 		err = twoFA.IncrementFailedAttempts()
 	}
+	if errors.Is(err, model.ErrTwoFALocked) {
+		return ErrVerificationLocked
+	}
 	if err != nil {
 		return err
 	}

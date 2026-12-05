@@ -191,6 +191,26 @@ func TestLogExportRules(t *testing.T) {
 		logSetting.MaxRangeDays = previousSetting.MaxRangeDays
 	})
 
+	t.Run("self stat counts only the caller's logs", func(t *testing.T) {
+		// A username is user-chosen and may hold LIKE wildcards; it must not widen the scope.
+		for _, username := range []string{"%", "bob", "alice"} {
+			recorder := httptest.NewRecorder()
+			ctx, _ := gin.CreateTestContext(recorder)
+			ctx.Request = httptest.NewRequest(http.MethodGet, "/api/log/self/stat?"+recent, nil)
+			ctx.Set("id", 1)
+			ctx.Set("role", common.RoleCommonUser)
+			ctx.Set("username", username)
+			GetLogsSelfStat(ctx)
+			var result struct {
+				Success bool
+				Data    struct{ Quota int }
+			}
+			require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &result))
+			require.True(t, result.Success, recorder.Body.String())
+			assert.Equal(t, 10, result.Data.Quota, "username %q", username)
+		}
+	})
+
 	t.Run("user export switch", func(t *testing.T) {
 		logSetting.UserExportEnabled = false
 		t.Cleanup(func() { logSetting.UserExportEnabled = previousSetting.UserExportEnabled })

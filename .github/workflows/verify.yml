@@ -29,7 +29,7 @@ jobs:
       - run: make build-web
       - run: bun run typecheck && bun run lint && bun run format:check && bun run test
         working-directory: web
-      - run: node --test electron/test
+      - run: node --test electron/test/*.test.js
       - name: Check all Go modules independently
         run: |
           for module in . relaykit tokenkit; do
