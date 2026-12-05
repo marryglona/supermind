@@ -1131,6 +1131,11 @@ func EditTagChannels(c *gin.Context) {
 			common.ApiErrorT(c, "Parameter override must be valid JSON format")
 			return
 		}
+		// A tag edit writes many channels, so no single stored value can stand behind a placeholder.
+		if strings.Contains(trimmed, channelSecretPlaceholder) {
+			common.ApiError(c, errRedactedChannelSecret)
+			return
+		}
 		channelTag.ParamOverride = common.GetPointer[string](trimmed)
 	}
 	if channelTag.HeaderOverride != nil {
