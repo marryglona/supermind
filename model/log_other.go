@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/SuperMind/supermind/common"
+	relaycommon "github.com/SuperMind/supermind/relay/common"
 )
 
 const (
@@ -229,6 +230,39 @@ func normalizeLegacyRejectReason(values map[string]json.RawMessage) bool {
 // formatLogOtherJSON applies the role projection while keeping untouched JSON
 // values as RawMessage. This preserves integers larger than JavaScript's safe
 // range instead of round-tripping them through float64.
+// logOtherParamOverrideAuditKey holds the parameter override operations applied to a request.
+const logOtherParamOverrideAuditKey = "po"
+
+// maskParamOverrideAudit masks the credential values in the parameter override audit lines of a
+// log, which logs written before the lines were masked on recording still hold, and reports
+// whether it changed any. The request's user reads these lines.
+func maskParamOverrideAudit(values map[string]json.RawMessage) bool {
+	raw, ok := values[logOtherParamOverrideAuditKey]
+	if !ok {
+		return false
+	}
+	var lines []string
+	if err := common.Unmarshal(raw, &lines); err != nil {
+		return false
+	}
+	changed := false
+	for i, line := range lines {
+		if masked := relaycommon.MaskParamOverrideAuditLine(line); masked != line {
+			lines[i], changed = masked, true
+		}
+	}
+	if !changed {
+		return false
+	}
+	masked, err := common.Marshal(lines)
+	if err != nil {
+		delete(values, logOtherParamOverrideAuditKey)
+		return true
+	}
+	values[logOtherParamOverrideAuditKey] = masked
+	return true
+}
+
 func formatLogOtherJSON(value string, visibility logOtherVisibility) string {
 	if value == "" {
 		return ""
@@ -242,7 +276,7 @@ func formatLogOtherJSON(value string, visibility logOtherVisibility) string {
 		return "{}"
 	}
 
-	changed := false
+	changed := maskParamOverrideAudit(values)
 	if visibility == logOtherVisibilityUser {
 		for _, key := range []string{logOtherAdminInfoKey, logOtherRootInfoKey, logOtherAuditInfoKey} {
 			if _, exists := values[key]; exists {
@@ -257,7 +291,7 @@ func formatLogOtherJSON(value string, visibility logOtherVisibility) string {
 			}
 		}
 	} else {
-		changed = normalizeLegacyRejectReason(values)
+		changed = normalizeLegacyRejectReason(values) || changed
 		if visibility == logOtherVisibilityAdmin {
 			if _, exists := values[logOtherRootInfoKey]; exists {
 				delete(values, logOtherRootInfoKey)

@@ -475,6 +475,51 @@ func maskParamOverrideAuditValue(path string, value any) any {
 	}
 }
 
+// MaskParamOverrideAuditLine masks the credential values in an audit line as
+// buildParamOverrideAuditLine does when it writes one, for lines recorded before it did: header
+// values, values written to body paths named like a credential, and the members of object values
+// whose keys are. A line without such a value is returned as it is.
+func MaskParamOverrideAuditLine(line string) string {
+	mode, rest, ok := strings.Cut(line, " ")
+	if !ok {
+		return line
+	}
+	maskValue := func(path, value string) string {
+		if looksLikeCredentialName(path) {
+			return paramOverrideAuditMask
+		}
+		var decoded any
+		if err := common.UnmarshalJsonStr(value, &decoded); err != nil {
+			return value
+		}
+		if _, ok := decoded.(map[string]any); !ok {
+			if _, ok := decoded.([]any); !ok {
+				return value
+			}
+		}
+		return formatParamOverrideAuditValue(maskParamOverrideAuditValue(path, decoded))
+	}
+	switch mode {
+	case "set_header":
+		if name, _, ok := strings.Cut(rest, " = "); ok {
+			return fmt.Sprintf("set_header %s = %s", name, paramOverrideAuditMask)
+		}
+	case "set":
+		if path, value, ok := strings.Cut(rest, " = "); ok {
+			return fmt.Sprintf("set %s = %s", path, maskValue(path, value))
+		}
+	case "prepend", "append", "trim_prefix", "trim_suffix", "ensure_prefix", "ensure_suffix":
+		if path, value, ok := strings.Cut(rest, " with "); ok {
+			return fmt.Sprintf("%s %s with %s", mode, path, maskValue(path, value))
+		}
+	case "replace", "regex_replace":
+		if path, _, ok := strings.Cut(rest, " from "); ok && looksLikeCredentialName(path) {
+			return fmt.Sprintf("%s %s from %s to %s", mode, path, paramOverrideAuditMask, paramOverrideAuditMask)
+		}
+	}
+	return line
+}
+
 func buildParamOverrideAuditLine(mode, path, from, to string, value any) string {
 	mode = strings.TrimSpace(mode)
 	path = strings.TrimSpace(path)
