@@ -176,8 +176,10 @@ func StripeWebhook(c *gin.Context) {
 		return
 	}
 
+	// The payload carries customer emails, addresses and metadata: log only its size here and
+	// the event identifiers once the signature is verified.
 	signature := c.GetHeader("Stripe-Signature")
-	logger.LogInfo(ctx, common.LogText("Stripe webhook received request path=%q client_ip=%s signature=%q body=%q", c.Request.RequestURI, c.ClientIP(), signature, string(payload)))
+	logger.LogInfo(ctx, common.LogText("Stripe webhook received request path=%q client_ip=%s body_bytes=%d", c.Request.RequestURI, c.ClientIP(), len(payload)))
 	event, err := webhook.ConstructEventWithOptions(payload, signature, setting.StripeWebhookSecret, webhook.ConstructEventOptions{
 		IgnoreAPIVersionMismatch: true,
 	})
@@ -189,7 +191,11 @@ func StripeWebhook(c *gin.Context) {
 	}
 
 	callerIp := c.ClientIP()
-	logger.LogInfo(ctx, common.LogText("Stripe webhook signature verified event_type=%s client_ip=%s path=%q", string(event.Type), callerIp, c.Request.RequestURI))
+	sessionId := ""
+	if event.Data != nil {
+		sessionId, _ = event.Data.Object["id"].(string)
+	}
+	logger.LogInfo(ctx, common.LogText("Stripe webhook signature verified event_id=%s event_type=%s session_id=%s client_ip=%s path=%q", event.ID, string(event.Type), sessionId, callerIp, c.Request.RequestURI))
 	var processErr error
 	switch event.Type {
 	case stripe.EventTypeCheckoutSessionCompleted:

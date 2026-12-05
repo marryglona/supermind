@@ -71,9 +71,9 @@ func TestInMemoryRateLimiterEvictsOnlyExpiredLRUTail(t *testing.T) {
 	limiter.Init(0)
 	limiter.expirationDuration = 10 * time.Second
 
-	require.True(t, limiter.Request("active", 1, 100))
-	require.True(t, limiter.Request("idle", 1, 100))
-	assert.False(t, limiter.Request("active", 1, 100))
+	require.True(t, limiter.Request("active", 1, 10))
+	require.True(t, limiter.Request("idle", 1, 10))
+	assert.False(t, limiter.Request("active", 1, 10))
 
 	assert.Equal(t, "active", limiter.lru.Front().Value.(*rateLimitEntry).key)
 	assert.Equal(t, "idle", limiter.lru.Back().Value.(*rateLimitEntry).key)
@@ -93,11 +93,37 @@ func TestInMemoryRateLimiterEvictsOnlyExpiredLRUTail(t *testing.T) {
 	assert.Zero(t, idleEntry.requests.length)
 }
 
+// The limiter is shared by limits with different windows. A key idle longer
+// than the expiration duration stays until its own window passed, so its
+// requests keep counting, while the eviction walk goes on past it.
+func TestInMemoryRateLimiterKeepsKeysUntilTheirWindowPasses(t *testing.T) {
+	var limiter InMemoryRateLimiter
+	limiter.Init(0)
+	limiter.expirationDuration = 10 * time.Second
+
+	require.True(t, limiter.Request("long-window", 1, 100))
+	require.True(t, limiter.Request("short-window", 1, 10))
+
+	now := time.Now()
+	for _, entry := range limiter.store {
+		entry.lastActive = now.Add(-10 * time.Second)
+	}
+	limiter.deleteExpiredEntries(now)
+
+	assert.Contains(t, limiter.store, "long-window")
+	assert.NotContains(t, limiter.store, "short-window")
+	assert.False(t, limiter.Request("long-window", 1, 100), "the request in the 100-second window still counts")
+
+	limiter.store["long-window"].lastActive = now.Add(-100 * time.Second)
+	limiter.deleteExpiredEntries(now)
+	assert.NotContains(t, limiter.store, "long-window")
+}
+
 func TestInMemoryRateLimiterCleanupTicksEvictExpiredKeys(t *testing.T) {
 	var limiter InMemoryRateLimiter
 	limiter.Init(0)
 	limiter.expirationDuration = 10 * time.Second
-	require.True(t, limiter.Request("idle", 1, 100))
+	require.True(t, limiter.Request("idle", 1, 10))
 
 	now := time.Now()
 	limiter.store["idle"].lastActive = now.Add(-10 * time.Second)

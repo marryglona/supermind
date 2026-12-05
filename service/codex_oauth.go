@@ -15,11 +15,13 @@ import (
 
 const (
 	codexOAuthClientID = "app_EMoamEEZ73f0CkXaXp7hrann"
-	// #nosec G101 -- public OAuth endpoint, not a credential
-	codexOAuthTokenURL = "https://auth.openai.com/oauth/token"
 	codexJWTClaimPath  = "https://api.openai.com/auth"
 	defaultHTTPTimeout = 20 * time.Second
 )
+
+// codexOAuthTokenURL is a variable so tests can serve the token endpoint.
+// #nosec G101 -- public OAuth endpoint, not a credential
+var codexOAuthTokenURL = "https://auth.openai.com/oauth/token"
 
 type CodexOAuthTokenResult struct {
 	AccessToken  string

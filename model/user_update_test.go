@@ -2,6 +2,7 @@ package model
 
 import (
 	"errors"
+	"runtime"
 	"strconv"
 	"testing"
 	"time"
@@ -273,6 +274,28 @@ func TestValidateAndFillRejectsPasswordlessUser(t *testing.T) {
 	var stored User
 	require.NoError(t, DB.Where("username = ?", "passwordless-user").First(&stored).Error)
 	assert.Empty(t, stored.Password)
+}
+
+// Sign-ins that name no account, or one without a password, run the same
+// memory-hard password hashing as a wrong password, so response times do not
+// reveal which accounts exist. The work is observed through the memory the
+// Argon2id parameters require rather than through timing.
+func TestVerifyLoginPasswordHashesForUnknownAccounts(t *testing.T) {
+	t.Setenv("ACCOUNT_PASSWORD_HASH_ALGORITHM", "argon2id")
+	hash, err := common.HashAccountPassword("right-password")
+	require.NoError(t, err)
+	hashingBytes := func(user *User) uint64 {
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		assert.ErrorIs(t, VerifyLoginPassword(user, "wrong-password"), ErrInvalidCredentials)
+		runtime.ReadMemStats(&after)
+		return after.TotalAlloc - before.TotalAlloc
+	}
+	known := hashingBytes(&User{Password: hash, Status: common.UserStatusEnabled})
+	require.Greater(t, known, uint64(16<<20))
+	for name, user := range map[string]*User{"unknown": nil, "passwordless": {Status: common.UserStatusEnabled}} {
+		assert.GreaterOrEqual(t, hashingBytes(user), known*9/10, name)
+	}
 }
 
 func TestResetUserPasswordByEmailRequiresSingleActiveMatch(t *testing.T) {

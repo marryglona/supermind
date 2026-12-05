@@ -2,13 +2,16 @@ package controller
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/i18n"
@@ -327,4 +330,147 @@ func TestEmailVerificationHidesDeliveryFailureDetails(t *testing.T) {
 
 	assert.JSONEq(t, `{"success":false,"message":"Failed to send verification email","message_key":"Failed to send verification email"}`, response.Body.String())
 	assert.NotContains(t, response.Body.String(), "127.0.0.1")
+}
+
+// captureResendEmails sends mail through a Resend stub, which waits for hold
+// when it is set, and returns each delivered recipient and HTML body.
+func captureResendEmails(t *testing.T, hold <-chan struct{}) <-chan [2]string {
+	t.Helper()
+	configureEmailDelivery(t, map[string]string{"EmailProvider": "resend", "ResendApiKey": "test-key", "ResendFrom": "sender@example.com"})
+	delivered := make(chan [2]string, 4)
+	http.DefaultTransport = emailHTTPTransport(func(request *http.Request) (*http.Response, error) {
+		if hold != nil {
+			<-hold
+		}
+		var body struct {
+			To   []string `json:"to"`
+			HTML string   `json:"html"`
+		}
+		if err := common.DecodeJson(request.Body, &body); err != nil {
+			return nil, err
+		}
+		delivered <- [2]string{strings.Join(body.To, ","), body.HTML}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"id":"email-test-id"}`)), Header: make(http.Header)}, nil
+	})
+	return delivered
+}
+
+func nextEmail(t *testing.T, delivered <-chan [2]string) [2]string {
+	t.Helper()
+	select {
+	case mail := <-delivered:
+		return mail
+	case <-time.After(5 * time.Second):
+		require.FailNow(t, "no email was sent")
+		return [2]string{}
+	}
+}
+
+func TestEmailVerificationDoesNotRevealRegisteredAddresses(t *testing.T) {
+	setupManageUserTestDB(t)
+	delivered := captureResendEmails(t, nil)
+	require.NoError(t, model.DB.Create(&model.User{Username: "registered", Email: "taken@example.com", Status: common.UserStatusEnabled, AffCode: "registered-aff"}).Error)
+	send := func(email string) string {
+		response := httptest.NewRecorder()
+		context, _ := gin.CreateTestContext(response)
+		context.Request = httptest.NewRequest(http.MethodGet, "/api/verification?email="+email, nil)
+		SendEmailVerification(context)
+		return response.Body.String()
+	}
+
+	// Both addresses get the same response and one email each.
+	assert.Equal(t, send("new-user@example.com"), send("taken@example.com"))
+	fresh, registered := nextEmail(t, delivered), nextEmail(t, delivered)
+	assert.Equal(t, "new-user@example.com", fresh[0])
+	assert.Contains(t, fresh[1], "Your verification code is")
+	// The registered address is told about its account and gets no code.
+	assert.Equal(t, "taken@example.com", registered[0])
+	assert.Contains(t, registered[1], "already has a")
+	assert.NotContains(t, registered[1], "verification code is")
+}
+
+func TestPasswordResetEmailDoesNotRevealRegisteredAddresses(t *testing.T) {
+	setupManageUserTestDB(t)
+	hold := make(chan struct{})
+	delivered := captureResendEmails(t, hold)
+	require.NoError(t, model.DB.Create(&model.User{Username: "registered", Email: "reset@example.com", Status: common.UserStatusEnabled, AffCode: "registered-aff"}).Error)
+	send := func(email string) string {
+		response := httptest.NewRecorder()
+		context, _ := gin.CreateTestContext(response)
+		context.Request = httptest.NewRequest(http.MethodGet, "/api/reset_password?email="+email, nil)
+		SendPasswordResetEmail(context)
+		return response.Body.String()
+	}
+
+	unknown := send("nobody@example.com")
+	// The response for a registered address does not wait for the mail
+	// server, which is still holding the reset email.
+	responded := make(chan string, 1)
+	go func() { responded <- send("reset@example.com") }()
+	select {
+	case registered := <-responded:
+		assert.Equal(t, unknown, registered)
+	case <-time.After(5 * time.Second):
+		close(hold)
+		require.FailNow(t, "the response waited for email delivery")
+	}
+	close(hold)
+	mail := nextEmail(t, delivered)
+	assert.Equal(t, "reset@example.com", mail[0])
+	assert.Contains(t, mail[1], "/user/reset?email=reset@example.com")
+}
+
+func TestRegistrationEmailCodeIsRandomSingleUseAndAttemptLimited(t *testing.T) {
+	setupManageUserTestDB(t)
+	delivered := captureResendEmails(t, nil)
+	previous := []bool{common.RegisterEnabled, common.PasswordRegisterEnabled, common.EmailVerificationEnabled}
+	previousMinutes := common.VerificationValidMinutes
+	common.RegisterEnabled, common.PasswordRegisterEnabled, common.EmailVerificationEnabled = true, true, true
+	t.Cleanup(func() {
+		common.RegisterEnabled, common.PasswordRegisterEnabled, common.EmailVerificationEnabled = previous[0], previous[1], previous[2]
+		common.VerificationValidMinutes = previousMinutes
+	})
+	codePattern := regexp.MustCompile(`<strong>([^<]*)</strong>`)
+	sendCode := func(email string) string {
+		response := httptest.NewRecorder()
+		context, _ := gin.CreateTestContext(response)
+		context.Request = httptest.NewRequest(http.MethodGet, "/api/verification?email="+email, nil)
+		SendEmailVerification(context)
+		require.Contains(t, response.Body.String(), `"success":true`)
+		match := codePattern.FindStringSubmatch(nextEmail(t, delivered)[1])
+		require.Len(t, match, 2)
+		return match[1]
+	}
+	register := func(username, email, code string) string {
+		body, err := common.Marshal(map[string]string{"username": username, "password": "register-password", "email": email, "verification_code": code})
+		require.NoError(t, err)
+		response := httptest.NewRecorder()
+		context, _ := gin.CreateTestContext(response)
+		context.Request = httptest.NewRequest(http.MethodPost, "/api/user/register", strings.NewReader(string(body)))
+		Register(context)
+		return response.Body.String()
+	}
+	const rejected = "Verification code is incorrect or has expired"
+
+	code := sendCode("first@example.com")
+	assert.Regexp(t, `^[0-9]{8}$`, code)
+	assert.Contains(t, register("first", "first@example.com", code), `"success":true`)
+	// A used code cannot be replayed, even for a different username.
+	assert.Contains(t, register("replayed", "first@example.com", code), rejected)
+
+	// Wrong codes are counted per address; the limit invalidates the real code.
+	code = sendCode("guessed@example.com")
+	for i := range common.VerificationCodeMaxFailures {
+		assert.Contains(t, register("guessed", "guessed@example.com", fmt.Sprintf("x%07d", i)), rejected)
+	}
+	assert.Contains(t, register("guessed", "guessed@example.com", code), rejected)
+	// A new code starts a new count.
+	code = sendCode("guessed@example.com")
+	assert.Contains(t, register("guessed", "guessed@example.com", "x0000000"), rejected)
+	assert.Contains(t, register("guessed", "guessed@example.com", code), `"success":true`)
+
+	// Expired codes are refused.
+	code = sendCode("late@example.com")
+	common.VerificationValidMinutes = 0
+	assert.Contains(t, register("late", "late@example.com", code), rejected)
 }

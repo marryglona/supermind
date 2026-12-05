@@ -137,7 +137,14 @@ func Distribute() func(c *gin.Context) {
 			}
 		}
 		common.SetContextKey(c, constant.ContextKeyRequestStartTime, time.Now())
-		_ = SetupContextForSelectedChannel(c, channel, modelRequest.Model)
+		// Routes that select no channel (task fetches and the like) only need
+		// the model recorded, so the nil-channel error is expected there. A
+		// selected channel that cannot be set up must not reach the handler
+		// with a partial channel context.
+		if setupErr := SetupContextForSelectedChannel(c, channel, modelRequest.Model); setupErr != nil && channel != nil {
+			abortWithOpenAiMessage(c, setupErr.StatusCode, setupErr.Error(), setupErr.GetErrorCode())
+			return
+		}
 		c.Next()
 		if channel != nil && c.Writer != nil && c.Writer.Status() < http.StatusBadRequest {
 			service.RecordChannelAffinity(c, channel.Id)

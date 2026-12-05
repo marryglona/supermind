@@ -6,7 +6,9 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -60,12 +62,53 @@ const (
 	protectedFetchResponseHeaderTimeout = 60 * time.Second
 )
 
+// protectedFetchProxyEnv names the only proxy that protected fetches use.
+//
+// HTTP_PROXY / HTTPS_PROXY are deliberately ignored here. A forward proxy receives the target
+// hostname and resolves it again, so the IP checks made on our own resolution would not bind
+// the address the proxy connects to (DNS rebinding), and a proxy inside a private network can
+// reach hosts the gateway itself is not meant to reach. Without this setting, protected fetches
+// dial the resolved and validated IP directly.
+//
+// Trust boundary when PROTECTED_FETCH_PROXY is set: the URL and port (and, with IP filtering for
+// domains on, the addresses we resolve) are still checked before the request is handed to the
+// proxy, but the proxy resolves and connects on its own. Operators must point it at an egress
+// proxy that enforces its own block of loopback, private, link-local and metadata destinations.
+const protectedFetchProxyEnv = "PROTECTED_FETCH_PROXY"
+
 func newProtectedFetchHTTPClient() *http.Client {
-	return newProtectedFetchHTTPClientWithDialer(nil, nil, nil)
+	return newProtectedFetchHTTPClientWithProxy(nil, nil, nil, configuredProtectedFetchProxy())
+}
+
+// configuredProtectedFetchProxy returns the proxy selector for PROTECTED_FETCH_PROXY, or nil to
+// dial validated targets directly.
+func configuredProtectedFetchProxy() func(*http.Request) (*url.URL, error) {
+	rawProxyURL := strings.TrimSpace(os.Getenv(protectedFetchProxyEnv))
+	if rawProxyURL == "" {
+		for _, name := range []string{"HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"} {
+			if strings.TrimSpace(os.Getenv(name)) != "" {
+				common.SysLog(common.LogText("%s is set but protected fetches (user media URLs, webhooks) dial targets directly; set %s to send them through an egress proxy", name, protectedFetchProxyEnv))
+				break
+			}
+		}
+		return nil
+	}
+	proxyURL, err := url.Parse(rawProxyURL)
+	if err != nil || proxyURL.Host == "" {
+		common.SysError(common.LogText("ignoring invalid %s; protected fetches dial targets directly", protectedFetchProxyEnv))
+		return nil
+	}
+	switch proxyURL.Scheme {
+	case "http", "https", "socks5", "socks5h":
+		return http.ProxyURL(proxyURL)
+	default:
+		common.SysError(common.LogText("ignoring %s with unsupported scheme %q; protected fetches dial targets directly", protectedFetchProxyEnv, proxyURL.Scheme))
+		return nil
+	}
 }
 
 func newProtectedFetchHTTPClientWithDialer(resolver ssrfResolver, dialContext func(ctx context.Context, network, address string) (net.Conn, error), getProtection func() (*common.SSRFProtection, bool, error)) *http.Client {
-	return newProtectedFetchHTTPClientWithProxy(resolver, dialContext, getProtection, http.ProxyFromEnvironment)
+	return newProtectedFetchHTTPClientWithProxy(resolver, dialContext, getProtection, nil)
 }
 
 func newProtectedFetchHTTPClientWithProxy(resolver ssrfResolver, dialContext func(ctx context.Context, network, address string) (net.Conn, error), getProtection func() (*common.SSRFProtection, bool, error), proxy func(*http.Request) (*url.URL, error)) *http.Client {
@@ -81,9 +124,6 @@ func newProtectedFetchHTTPClientWithProxy(resolver ssrfResolver, dialContext fun
 	}
 	if getProtection == nil {
 		getProtection = currentFetchProtection
-	}
-	if proxy == nil {
-		proxy = http.ProxyFromEnvironment
 	}
 
 	client := &http.Client{
@@ -110,9 +150,13 @@ func (t *ssrfProtectedRoundTripper) RoundTrip(req *http.Request) (*http.Response
 		return nil, err
 	}
 
-	proxyURL, err := t.proxy(req)
-	if err != nil {
-		return nil, err
+	var proxyURL *url.URL
+	if t.proxy != nil {
+		var err error
+		proxyURL, err = t.proxy(req)
+		if err != nil {
+			return nil, err
+		}
 	}
 	return t.transportFor(proxyURL).RoundTrip(req)
 }
@@ -127,7 +171,7 @@ func (t *ssrfProtectedRoundTripper) CloseIdleConnections() {
 }
 
 func (t *ssrfProtectedRoundTripper) transportFor(proxyURL *url.URL) *http.Transport {
-	// Cache by proxy address only. Proxy values come from the environment, so the map stays bounded.
+	// Cache by proxy address only. The proxy comes from PROTECTED_FETCH_PROXY, so the map stays bounded.
 	// The target origin is user-controlled and must not be a cache key.
 	key := "direct"
 	if proxyURL != nil {

@@ -20,8 +20,10 @@ import (
 	"github.com/SuperMind/supermind/setting/model_setting"
 	"github.com/SuperMind/supermind/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
+	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 type streamedBodyStorage struct {
@@ -580,6 +582,73 @@ func TestPlaygroundGroupFollowsUserGroupRules(t *testing.T) {
 			// No channel serves the model; the error names the group selection used.
 			assert.Equal(t, http.StatusServiceUnavailable, recorder.Code, recorder.Body.String())
 			assert.Contains(t, recorder.Body.String(), "under group "+tc.usingWant)
+		})
+	}
+}
+
+// A channel Distribute selected but cannot set up stops the request with an
+// OpenAI error instead of reaching the handler with a partial channel
+// context. Routes that select no channel still reach their handler.
+func TestDistributeAbortsWhenSelectedChannelSetupFails(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	previousDB, previousCacheEnabled := model.DB, common.MemoryCacheEnabled
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(&model.Channel{}, &model.Ability{}))
+	model.DB, common.MemoryCacheEnabled = db, true
+	t.Cleanup(func() {
+		model.DB, common.MemoryCacheEnabled = previousDB, previousCacheEnabled
+		if previousCacheEnabled && previousDB != nil && previousDB.Migrator().HasTable(&model.Ability{}) {
+			model.InitChannelCache()
+		}
+	})
+
+	// Every key of the multi-key channel is disabled, so it is selected but
+	// has no key to set up.
+	channel := &model.Channel{
+		Type: constant.ChannelTypeOpenAI, Name: "no-enabled-keys", Key: "sk-a\nsk-b",
+		Status: common.ChannelStatusEnabled, Models: "setup-failure-model", Group: "default",
+		ChannelInfo: model.ChannelInfo{
+			IsMultiKey: true, MultiKeySize: 2,
+			MultiKeyStatusList: map[int]int{0: common.ChannelStatusManuallyDisabled, 1: common.ChannelStatusManuallyDisabled},
+		},
+	}
+	require.NoError(t, db.Create(channel).Error)
+	require.NoError(t, channel.AddAbilities(nil))
+	model.InitChannelCache()
+
+	for _, tc := range []struct {
+		name, method, path, body string
+		wantStatus               int
+		wantBody                 string
+	}{
+		{
+			name: "selected channel", method: http.MethodPost, path: "/v1/chat/completions",
+			body:       `{"model":"setup-failure-model","messages":[{"role":"user","content":"hi"}]}`,
+			wantStatus: http.StatusInternalServerError,
+			wantBody:   `{"error":{"message":"no enabled keys (request id: )","type":"supermind_error","code":"channel:no_available_key"}}`,
+		},
+		{
+			name: "no channel to select", method: http.MethodGet, path: "/mj/task/task-1/fetch",
+			wantStatus: http.StatusNoContent,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			router := gin.New()
+			router.Handle(tc.method, tc.path, func(c *gin.Context) {
+				common.SetContextKey(c, constant.ContextKeyUsingGroup, "default")
+			}, Distribute(), func(c *gin.Context) {
+				c.Status(http.StatusNoContent)
+			})
+			request := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
+			request.Header.Set("Content-Type", "application/json")
+			recorder := httptest.NewRecorder()
+			router.ServeHTTP(recorder, request)
+
+			require.Equal(t, tc.wantStatus, recorder.Code, recorder.Body.String())
+			if tc.wantBody != "" {
+				assert.JSONEq(t, tc.wantBody, recorder.Body.String())
+			}
 		})
 	}
 }

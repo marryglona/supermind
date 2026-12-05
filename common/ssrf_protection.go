@@ -72,18 +72,26 @@ var privateIPv4Nets = []net.IPNet{
 // privateIPv6Nets lists private, reserved, and special-purpose IPv6 networks.
 // See the IANA IPv6 Special-Purpose Address Registry.
 // https://www.iana.org/assignments/iana-ipv6-special-registry/
+//
+// Ranges that embed or translate to an IPv4 address (IPv4-compatible, IPv4-translated,
+// NAT64, 6to4, Teredo) are blocked outright: a relay or translator on the path can turn
+// them into any IPv4 destination, including loopback, private and metadata addresses,
+// and the IPv4 allow/block lists would not see that destination.
 var privateIPv6Nets = func() []net.IPNet {
 	cidrs := []string{
-		"::/128",        // Unspecified address
-		"::1/128",       // Loopback
-		"::ffff:0:0/96", // IPv4-mapped
-		"64:ff9b::/96",  // IPv4/IPv6 translation
-		"100::/64",      // Discard-Only
-		"2001::/23",     // IETF Protocol Assignments
-		"2001:db8::/32", // Documentation
-		"fc00::/7",      // Unique Local Address (ULA)
-		"fe80::/10",     // Link-local
-		"ff00::/8",      // Multicast
+		"::/96",           // Unspecified, loopback and deprecated IPv4-compatible (::a.b.c.d)
+		"::ffff:0:0/96",   // IPv4-mapped
+		"::ffff:0:0:0/96", // IPv4-translated (SIIT)
+		"64:ff9b::/96",    // NAT64 well-known prefix
+		"64:ff9b:1::/48",  // NAT64 local-use prefix
+		"100::/64",        // Discard-Only
+		"2001::/23",       // IETF Protocol Assignments, including Teredo 2001::/32
+		"2001:db8::/32",   // Documentation
+		"2002::/16",       // 6to4
+		"fc00::/7",        // Unique Local Address (ULA)
+		"fe80::/10",       // Link-local
+		"fec0::/10",       // Deprecated site-local
+		"ff00::/8",        // Multicast
 	}
 	nets := make([]net.IPNet, 0, len(cidrs))
 	for _, c := range cidrs {

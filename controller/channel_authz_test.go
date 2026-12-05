@@ -2,6 +2,7 @@ package controller
 
 import (
 	"bytes"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -201,4 +202,92 @@ func TestChannelFieldsAreClassified(t *testing.T) {
 		assert.Truef(t, classified(name),
 			"channel field %q is not classified; add it to channelSensitiveFields, channelNonSensitiveFields, channelOperationalFields, or channelReadOnlyFields in channel_authz.go", name)
 	}
+}
+
+// Header override values and proxy credentials are secrets: readers without
+// channel.secret_view get placeholders, and an edit that sends a placeholder back
+// keeps the stored value instead of saving the placeholder.
+func TestChannelSecretsAreRedactedWithoutSecretViewAndSurviveEdits(t *testing.T) {
+	setupTaskPluginBindChannelTest(t)
+	const (
+		storedHeaders = `{"Authorization":"Bearer sk-upstream-secret","X-Api-Key":"key-secret","*":true}`
+		storedSetting = `{"force_format":true,"proxy":"http://proxy-user:proxy-pass@proxy.example:8080"}`
+	)
+	headerOverride, setting := storedHeaders, storedSetting
+	channel := model.Channel{
+		Type: 1, Status: common.ChannelStatusEnabled, Name: "secret-channel", Models: "gpt-4o", Group: "default",
+		Key: "sk-channel", HeaderOverride: &headerOverride, Setting: &setting,
+	}
+	require.NoError(t, channel.Insert())
+
+	getChannel := func(role int) model.Channel {
+		recorder := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(recorder)
+		ctx.Set("id", 2)
+		ctx.Set("role", role)
+		ctx.Params = gin.Params{{Key: "id", Value: fmt.Sprint(channel.Id)}}
+		ctx.Request = httptest.NewRequest(http.MethodGet, "/api/channel/"+fmt.Sprint(channel.Id), nil)
+		GetChannel(ctx)
+		var response struct {
+			Success bool          `json:"success"`
+			Data    model.Channel `json:"data"`
+		}
+		require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
+		require.True(t, response.Success, recorder.Body.String())
+		return response.Data
+	}
+	stored := func() *model.Channel {
+		current, err := model.GetChannelById(channel.Id, true)
+		require.NoError(t, err)
+		return current
+	}
+
+	redacted := getChannel(common.RoleAdminUser)
+	require.NotNil(t, redacted.HeaderOverride)
+	require.NotNil(t, redacted.Setting)
+	assert.JSONEq(t, `{"Authorization":"__redacted__","X-Api-Key":"__redacted__","*":true}`, *redacted.HeaderOverride)
+	assert.JSONEq(t, `{"force_format":true,"proxy":"http://__redacted__:__redacted__@proxy.example:8080"}`, *redacted.Setting)
+
+	full := getChannel(common.RoleRootUser)
+	assert.Equal(t, storedHeaders, *full.HeaderOverride)
+	assert.Equal(t, storedSetting, *full.Setting)
+
+	// Saving the redacted form unchanged is not a secret change and keeps the stored values.
+	body, err := common.Marshal(map[string]any{
+		"id": channel.Id, "models": "gpt-4o,gpt-4o-mini",
+		"header_override": *redacted.HeaderOverride, "setting": *redacted.Setting,
+	})
+	require.NoError(t, err)
+	response := putUpdateChannel(t, 2, common.RoleAdminUser, string(body))
+	assert.Contains(t, response.Body.String(), `"success":true`)
+	assert.NotContains(t, response.Body.String(), "sk-upstream-secret")
+	assert.NotContains(t, response.Body.String(), "proxy-pass")
+	assert.Equal(t, storedHeaders, *stored().HeaderOverride)
+	assert.Equal(t, storedSetting, *stored().Setting)
+	assert.Equal(t, "gpt-4o,gpt-4o-mini", stored().Models)
+
+	// Editing one header keeps the redacted ones.
+	body, err = common.Marshal(map[string]any{
+		"id":              channel.Id,
+		"header_override": `{"Authorization":"__redacted__","X-Api-Key":"new-key","*":true}`,
+	})
+	require.NoError(t, err)
+	response = putUpdateChannel(t, 1, common.RoleRootUser, string(body))
+	assert.Contains(t, response.Body.String(), `"success":true`)
+	assert.JSONEq(t, `{"Authorization":"Bearer sk-upstream-secret","X-Api-Key":"new-key","*":true}`, *stored().HeaderOverride)
+
+	// A placeholder with no stored value behind it, or proxy credentials moved to another
+	// host, are rejected instead of being saved or sent upstream.
+	for _, edit := range []map[string]any{
+		{"id": channel.Id, "header_override": `{"X-Renamed":"__redacted__"}`},
+		{"id": channel.Id, "setting": `{"force_format":true,"proxy":"http://__redacted__:__redacted__@attacker.example:8080"}`},
+	} {
+		body, err = common.Marshal(edit)
+		require.NoError(t, err)
+		response = putUpdateChannel(t, 1, common.RoleRootUser, string(body))
+		assert.Contains(t, response.Body.String(), `"success":false`)
+		assert.Contains(t, response.Body.String(), "Redacted channel secrets cannot be saved")
+	}
+	assert.JSONEq(t, `{"Authorization":"Bearer sk-upstream-secret","X-Api-Key":"new-key","*":true}`, *stored().HeaderOverride)
+	assert.Equal(t, storedSetting, *stored().Setting)
 }

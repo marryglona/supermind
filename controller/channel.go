@@ -69,7 +69,10 @@ func parseStatusFilter(statusParam string) int {
 	}
 }
 
-func clearChannelInfo(channel *model.Channel) {
+func clearChannelInfo(channel *model.Channel, showSecrets bool) {
+	if !showSecrets {
+		redactChannelSecrets(channel)
+	}
 	channel.BalanceDetail = channel.GetBalanceDetail()
 	if channel.ChannelInfo.IsMultiKey {
 		channel.ChannelInfo.MultiKeyDisabledReason = nil
@@ -287,8 +290,9 @@ func GetAllChannels(c *gin.Context) {
 		}
 	}
 
+	showSecrets := canViewChannelSecrets(c)
 	for _, datum := range channelData {
-		clearChannelInfo(datum)
+		clearChannelInfo(datum, showSecrets)
 	}
 
 	countQuery := buildChannelListQuery(groupFilter, statusFilter, -1)
@@ -481,8 +485,9 @@ func SearchChannels(c *gin.Context) {
 
 	pagedData := channelData[startIdx:endIdx]
 
+	showSecrets := canViewChannelSecrets(c)
 	for _, datum := range pagedData {
-		clearChannelInfo(datum)
+		clearChannelInfo(datum, showSecrets)
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -508,7 +513,7 @@ func GetChannel(c *gin.Context) {
 		return
 	}
 	if channel != nil {
-		clearChannelInfo(channel)
+		clearChannelInfo(channel, canViewChannelSecrets(c))
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
@@ -1134,6 +1139,11 @@ func EditTagChannels(c *gin.Context) {
 			common.ApiErrorT(c, "Header override must be valid JSON format")
 			return
 		}
+		// A tag edit writes many channels, so no single stored value can stand behind a placeholder.
+		if strings.Contains(trimmed, channelSecretPlaceholder) {
+			common.ApiError(c, errRedactedChannelSecret)
+			return
+		}
 		channelTag.HeaderOverride = common.GetPointer[string](trimmed)
 	}
 	err = model.EditChannelByTag(channelTag.Tag, channelTag.NewTag, channelTag.ModelMapping, channelTag.Models, channelTag.Groups, channelTag.Priority, channelTag.Weight, channelTag.ParamOverride, channelTag.HeaderOverride)
@@ -1245,6 +1255,11 @@ func UpdateChannel(c *gin.Context) {
 	// Preserve existing ChannelInfo to ensure multi-key channels keep correct state even if the client does not send ChannelInfo in the request.
 	originChannel, err := model.GetChannelById(channel.Id, true)
 	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	// An edit form filled from a redacted read sends the placeholders back.
+	if err := restoreRedactedChannelSecrets(&channel.Channel, originChannel); err != nil {
 		common.ApiError(c, err)
 		return
 	}
@@ -1471,7 +1486,7 @@ func UpdateChannel(c *gin.Context) {
 	}
 	recordManageAudit(c, "channel.update", updateAudit)
 	channel.Key = ""
-	clearChannelInfo(&channel.Channel)
+	clearChannelInfo(&channel.Channel, canViewChannelSecrets(c))
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -1615,8 +1630,12 @@ func buildAdvancedCustomModelPreviewChannel(req fetchModelsRequest) (*model.Chan
 	}
 	channel.SetOtherSettings(settings)
 
+	// A saved channel's form was filled from a redacted read.
 	if req.HeaderOverride != nil {
-		rawHeaderOverride := strings.TrimSpace(*req.HeaderOverride)
+		rawHeaderOverride, err := restoreRedactedHeaderOverride(strings.TrimSpace(*req.HeaderOverride), channel.HeaderOverride)
+		if err != nil {
+			return nil, err
+		}
 		if rawHeaderOverride != "" {
 			var headerOverride map[string]any
 			if err := common.UnmarshalJsonStr(rawHeaderOverride, &headerOverride); err != nil {
@@ -1627,7 +1646,11 @@ func buildAdvancedCustomModelPreviewChannel(req fetchModelsRequest) (*model.Chan
 	}
 	if req.Proxy != nil {
 		channelSettings := channel.GetSetting()
-		channelSettings.Proxy = strings.TrimSpace(*req.Proxy)
+		proxy, err := restoreRedactedProxyURL(strings.TrimSpace(*req.Proxy), channelSettings.Proxy)
+		if err != nil {
+			return nil, err
+		}
+		channelSettings.Proxy = proxy
 		channel.SetSetting(channelSettings)
 	}
 

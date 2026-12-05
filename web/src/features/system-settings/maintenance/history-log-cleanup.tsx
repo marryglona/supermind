@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -87,6 +87,8 @@ export function HistoryLogCleanup() {
     null
   )
   const [showConfirmDialog, setShowConfirmDialog] = useState(false)
+  // Each task's outcome is announced once, even when its polling restarts.
+  const notifiedLogCleanupTaskIdRef = useRef<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -132,33 +134,45 @@ export function HistoryLogCleanup() {
   useEffect(() => {
     if (!logCleanupTaskId || !logCleanupActive) return
 
-    let cancelled = false
+    let stopped = false
+    let requestInFlight = false
     const interval = window.setInterval(async () => {
+      // A slow response must not overlap the next tick: two replies that both
+      // report the finished task would each announce it.
+      if (requestInFlight) return
+      requestInFlight = true
       try {
         const res = await getSystemTask(logCleanupTaskId)
-        if (cancelled || !res.success || !res.data) return
+        if (stopped || !res.success || !res.data) return
 
         setLogCleanupTask(res.data)
-        if (!isActiveLogCleanupTask(res.data)) {
-          if (res.data.status === 'succeeded') {
-            const count =
-              res.data.result?.deleted_count ?? res.data.state?.processed ?? 0
-            toast.success(
-              count > 0
-                ? t('{{count}} log entries removed.', { count })
-                : t('No log entries matched the selected time.')
-            )
-          } else if (res.data.status === 'failed') {
-            handleServerError(res.data, t('Failed to clean logs'))
-          }
+        if (isActiveLogCleanupTask(res.data)) return
+
+        stopped = true
+        window.clearInterval(interval)
+        if (notifiedLogCleanupTaskIdRef.current === logCleanupTaskId) return
+        notifiedLogCleanupTaskIdRef.current = logCleanupTaskId
+
+        if (res.data.status === 'succeeded') {
+          const count =
+            res.data.result?.deleted_count ?? res.data.state?.processed ?? 0
+          toast.success(
+            count > 0
+              ? t('{{count}} log entries removed.', { count })
+              : t('No log entries matched the selected time.')
+          )
+        } else if (res.data.status === 'failed') {
+          handleServerError(res.data, t('Failed to clean logs'))
         }
       } catch {
         /* keep polling */
+      } finally {
+        requestInFlight = false
       }
     }, 1000)
 
     return () => {
-      cancelled = true
+      stopped = true
       window.clearInterval(interval)
     }
   }, [logCleanupActive, logCleanupTaskId, t])

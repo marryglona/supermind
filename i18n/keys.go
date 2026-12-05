@@ -57,6 +57,7 @@ const (
 	MsgRelayRequestRejected              = "relay.request_rejected"
 	MsgRelayRequestPluginFailed          = "relay.request_plugin_failed"
 	MsgRelayResponseRejected             = "relay.response_rejected"
+	MsgRelayTooManyRemoteMediaURLs       = "relay.too_many_remote_media_urls"
 )
 
 // Emails and the name of the token created at registration, in the
@@ -68,6 +69,9 @@ const (
 	MsgEmailVerificationGreeting = "email.verification.greeting"
 	MsgEmailVerificationCode     = "email.verification.code"
 	MsgEmailVerificationValidity = "email.verification.validity"
+	// MsgEmailVerificationRegistered replaces the code for an address that
+	// already has an account.
+	MsgEmailVerificationRegistered = "email.verification.registered"
 
 	MsgEmailPasswordResetSubject      = "email.password_reset.subject"
 	MsgEmailPasswordResetGreeting     = "email.password_reset.greeting"

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"image"
 	_ "image/gif"
@@ -12,10 +13,12 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 
 	"github.com/MoeForge/moego/base64"
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/constant"
+	"github.com/SuperMind/supermind/i18n"
 	"github.com/SuperMind/supermind/logger"
 	"github.com/SuperMind/supermind/relaykit/types"
 
@@ -25,6 +28,30 @@ import (
 
 // FileService handles file loading, decoding, and caching.
 // Callers use the same entry point for all file sources.
+
+// maxRemoteMediaURLsPerRequest bounds how many distinct remote media URLs (image_url, file,
+// audio and similar parts) one relay request can make the gateway download, so a single
+// request cannot fan out into an unbounded number of outbound fetches. It matches the
+// Anthropic Messages per-request image limit; larger batches can inline media as base64.
+const maxRemoteMediaURLsPerRequest = 100
+
+// remoteMediaFetchMu serializes updates of the per-request remote fetch counter.
+var remoteMediaFetchMu sync.Mutex
+
+// reserveRemoteMediaFetch counts one remote download against the request's limit.
+func reserveRemoteMediaFetch(c *gin.Context) error {
+	remoteMediaFetchMu.Lock()
+	defer remoteMediaFetchMu.Unlock()
+	fetches := c.GetInt(string(constant.ContextKeyRemoteMediaFetches)) + 1
+	if fetches > maxRemoteMediaURLsPerRequest {
+		return types.NewErrorWithStatusCode(
+			errors.New(i18n.T(c, i18n.MsgRelayTooManyRemoteMediaURLs, map[string]any{"Max": maxRemoteMediaURLsPerRequest})),
+			types.ErrorCodeInvalidRequest, http.StatusBadRequest, types.ErrOptionWithSkipRetry(),
+		)
+	}
+	c.Set(string(constant.ContextKeyRemoteMediaFetches), fetches)
+	return nil
+}
 
 // getContextCacheKey returns the request-context cache key for a URL.
 func getContextCacheKey(url string) string {
@@ -81,6 +108,9 @@ func LoadFileSource(c *gin.Context, source types.FileSource, reason ...string) (
 				source.SetCache(data)
 				registerSourceForCleanup(c, source)
 				return data, nil
+			}
+			if err := reserveRemoteMediaFetch(c); err != nil {
+				return nil, err
 			}
 		}
 		cachedData, err = loadFromURL(c, s.URL, reason...)

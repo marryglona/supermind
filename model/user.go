@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/logger"
@@ -857,28 +858,60 @@ func deleteUserAuthenticationData(tx *gorm.DB, userId int) error {
 }
 
 // ValidateAndFill check password & user status
-func (user *User) ValidateAndFill() (err error) {
-	// When querying with struct, GORM will only query with non-zero fields,
-	// that means if your field's value is 0, '', false or other zero values,
-	// it won't be used to build query conditions
-	password := user.Password
-	username := strings.TrimSpace(user.Username)
-	if username == "" || password == "" {
+func (user *User) ValidateAndFill() error {
+	if strings.TrimSpace(user.Username) == "" || user.Password == "" {
 		return ErrUserEmptyCredentials
 	}
-	// find by username or email
-	err = DB.Where("username = ? OR email = ?", username, username).First(user).Error
+	found, err := FindLoginUser(user.Username)
 	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return ErrInvalidCredentials
-		}
-		return fmt.Errorf("%w: %v", ErrDatabase, err)
+		return err
 	}
-	if user.Password == "" {
+	if err := VerifyLoginPassword(found, user.Password); err != nil {
+		return err
+	}
+	*user = *found
+	return nil
+}
+
+// FindLoginUser resolves the account a sign-in identifier (username or email)
+// names, so throttling applies to the account rather than to the spelling the
+// client typed. It returns nil without an error when no account matches.
+func FindLoginUser(identifier string) (*User, error) {
+	identifier = strings.TrimSpace(identifier)
+	if identifier == "" {
+		return nil, nil
+	}
+	var user User
+	err := DB.Where("username = ? OR email = ?", identifier, identifier).First(&user).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrDatabase, err)
+	}
+	return &user, nil
+}
+
+// loginDummyPasswordHash is compared against when a sign-in names no account
+// or one without a password, so those attempts cost the same hashing work as
+// a wrong password and response times do not reveal which accounts exist.
+var loginDummyPasswordHash = sync.OnceValue(func() string {
+	hash, err := common.HashAccountPassword("unused-login-timing-password")
+	if err != nil {
+		common.SysError(common.LogText("failed to prepare the sign-in timing hash: %s", err.Error()))
+	}
+	return hash
+})
+
+// VerifyLoginPassword checks a sign-in password for the account FindLoginUser
+// resolved. Unknown, passwordless and disabled accounts all fail with
+// ErrInvalidCredentials after the same password hashing work.
+func VerifyLoginPassword(user *User, password string) error {
+	if user == nil || user.Password == "" {
+		common.ValidatePasswordAndHash(password, loginDummyPasswordHash())
 		return ErrInvalidCredentials
 	}
-	okay := common.ValidatePasswordAndHash(password, user.Password)
-	if !okay || user.Status != common.UserStatusEnabled {
+	if !common.ValidatePasswordAndHash(password, user.Password) || user.Status != common.UserStatusEnabled {
 		return ErrInvalidCredentials
 	}
 	return nil

@@ -25,57 +25,86 @@ const (
 	modelRateLimitTimeFormat              = "2006-01-02T15:04:05.000Z"
 )
 
-// Check the request limit in Redis.
-func checkRedisRateLimit(ctx context.Context, rdb *redis.Client, key string, maxCount int, duration int64) (bool, error) {
-	// maxCount 0 means unlimited.
-	if maxCount == 0 {
-		return true, nil
-	}
+// The successful-request limit keeps a list of UTC timestamps, newest first
+// and at most the limit long: the completion time of each successful request
+// and the admission time of each request still running. The fixed-width UTC
+// format orders timestamps as strings, so the scripts compare them directly.
+//
+// redisSuccessReserveScript admits a request when the list holds fewer than
+// ARGV[1] entries newer than ARGV[3], the start of the window, and holds the
+// slot with the admission time ARGV[2]. Checking and reserving in one script
+// keeps concurrent requests from all passing the same last free slot.
+const redisSuccessReserveScript = `
+local maxCount = tonumber(ARGV[1])
+if redis.call('LLEN', KEYS[1]) >= maxCount and redis.call('LINDEX', KEYS[1], -1) > ARGV[3] then
+  redis.call('EXPIRE', KEYS[1], ARGV[4])
+  return 0
+end
+redis.call('LPUSH', KEYS[1], ARGV[2])
+redis.call('LTRIM', KEYS[1], 0, maxCount - 1)
+redis.call('EXPIRE', KEYS[1], ARGV[4])
+return 1
+`
 
-	// Read the current count.
-	length, err := rdb.LLen(ctx, key).Result()
-	if err != nil {
-		return false, err
-	}
+// redisSuccessCompleteScript releases the slot held with the admission time
+// ARGV[1]. A successful request records its completion time ARGV[3] instead.
+const redisSuccessCompleteScript = `
+redis.call('LREM', KEYS[1], 1, ARGV[1])
+if ARGV[2] == '1' then
+  redis.call('LPUSH', KEYS[1], ARGV[3])
+  redis.call('LTRIM', KEYS[1], 0, tonumber(ARGV[4]) - 1)
+  redis.call('EXPIRE', KEYS[1], ARGV[5])
+end
+return 1
+`
 
-	// Allow the request if the limit has not been reached.
-	if length < int64(maxCount) {
-		return true, nil
-	}
-
-	// Check the time window.
-	oldTimeStr, _ := rdb.LIndex(ctx, key, -1).Result()
-	oldTime, err := time.Parse(modelRateLimitTimeFormat, oldTimeStr)
-	if err != nil {
-		return false, err
-	}
-
-	nowTimeStr := time.Now().UTC().Format(modelRateLimitTimeFormat)
-	nowTime, err := time.Parse(modelRateLimitTimeFormat, nowTimeStr)
-	if err != nil {
-		return false, err
-	}
-	// Reject the request if the time window still contains the maximum count.
-	subTime := nowTime.Sub(oldTime).Seconds()
-	if int64(subTime) < duration {
-		rdb.Expire(ctx, key, time.Duration(setting.ModelRequestRateLimitDurationMinutes)*time.Minute)
-		return false, nil
-	}
-
-	return true, nil
+// redisSuccessReservation holds a slot of the Redis successful-request limit
+// until the outcome of the request is known.
+type redisSuccessReservation struct {
+	key        string
+	reservedAt string
+	maxCount   int
+	duration   int64
 }
 
-// Record a request in Redis.
-func recordRedisRequest(ctx context.Context, rdb *redis.Client, key string, maxCount int) {
-	// Do not record requests when maxCount is 0.
-	if maxCount == 0 {
-		return
+// reserveRedisSuccess admits a request under the successful-request limit of
+// key. It returns nil when the limit is reached within the window.
+func reserveRedisSuccess(ctx context.Context, rdb *redis.Client, key string, maxCount int, duration int64) (*redisSuccessReservation, error) {
+	now := time.Now().UTC()
+	// Durations beyond time.Duration's range cover all of the past.
+	windowStart := time.Time{}
+	if duration < int64(math.MaxInt64/time.Second) {
+		windowStart = now.Add(-time.Duration(duration) * time.Second)
 	}
+	reservation := &redisSuccessReservation{
+		key:        key,
+		reservedAt: now.Format(modelRateLimitTimeFormat),
+		maxCount:   maxCount,
+		duration:   duration,
+	}
+	admitted, err := rdb.Eval(ctx, redisSuccessReserveScript, []string{key},
+		maxCount, reservation.reservedAt, windowStart.UTC().Format(modelRateLimitTimeFormat), duration).Int()
+	if err != nil {
+		return nil, err
+	}
+	if admitted != 1 {
+		return nil, nil
+	}
+	return reservation, nil
+}
 
-	now := time.Now().UTC().Format(modelRateLimitTimeFormat)
-	rdb.LPush(ctx, key, now)
-	rdb.LTrim(ctx, key, 0, int64(maxCount-1))
-	rdb.Expire(ctx, key, time.Duration(setting.ModelRequestRateLimitDurationMinutes)*time.Minute)
+// complete releases the reservation; a successful request is recorded at its
+// completion time.
+func (r *redisSuccessReservation) complete(ctx context.Context, rdb *redis.Client, success bool) error {
+	if r == nil {
+		return nil
+	}
+	succeeded := "0"
+	if success {
+		succeeded = "1"
+	}
+	return rdb.Eval(ctx, redisSuccessCompleteScript, []string{r.key},
+		r.reservedAt, succeeded, time.Now().UTC().Format(modelRateLimitTimeFormat), r.maxCount, r.duration).Err()
 }
 
 // Redis rate-limit handler.
@@ -84,25 +113,37 @@ func redisRateLimitHandler(subject string, duration int64, totalMaxCount, succes
 		ctx := context.Background()
 		rdb := common.RDB
 
-		// 1. Check the successful-request limit.
-		successKey := fmt.Sprintf("rateLimit:%s:%s", ModelRequestRateLimitSuccessCountMark, subject)
-		allowed, err := checkRedisRateLimit(ctx, rdb, successKey, successMaxCount, duration)
-		if err != nil {
-			fmt.Println(common.LogText("failed to check the successful request limit: %s", err.Error()))
-			abortWithOpenAiMessage(c, http.StatusInternalServerError, "rate_limit_check_failed")
-			return
+		// 1. Reserve a slot of the successful-request limit; successMaxCount 0 skips it.
+		var reservation *redisSuccessReservation
+		if successMaxCount > 0 {
+			successKey := fmt.Sprintf("rateLimit:%s:%s", ModelRequestRateLimitSuccessCountMark, subject)
+			var err error
+			reservation, err = reserveRedisSuccess(ctx, rdb, successKey, successMaxCount, duration)
+			if err != nil {
+				fmt.Println(common.LogText("failed to check the successful request limit: %s", err.Error()))
+				abortWithOpenAiMessage(c, http.StatusInternalServerError, "rate_limit_check_failed")
+				return
+			}
+			if reservation == nil {
+				abortWithOpenAiMessage(c, http.StatusTooManyRequests, i18n.T(c, i18n.MsgRateLimitReached, map[string]any{"Minutes": setting.ModelRequestRateLimitDurationMinutes, "Max": successMaxCount}))
+				return
+			}
 		}
-		if !allowed {
-			abortWithOpenAiMessage(c, http.StatusTooManyRequests, i18n.T(c, i18n.MsgRateLimitReached, map[string]any{"Minutes": setting.ModelRequestRateLimitDurationMinutes, "Max": successMaxCount}))
-			return
-		}
+		// The slot is released however the request ends; only a successful
+		// request stays recorded.
+		succeeded := false
+		defer func() {
+			if err := reservation.complete(ctx, rdb, succeeded); err != nil {
+				fmt.Println(common.LogText("failed to record the successful request limit: %s", err.Error()))
+			}
+		}()
 
 		// Enforce the total-request limit with a token bucket unless totalMaxCount is zero.
 		if totalMaxCount > 0 {
 			totalKey := fmt.Sprintf("rateLimit:%s", subject)
 			// Initialize the token bucket.
 			tb := limiter.New(ctx, rdb)
-			allowed, err = tb.Allow(
+			allowed, err := tb.Allow(
 				ctx,
 				totalKey,
 				limiter.WithCapacity(rateLimitCapacity(totalMaxCount, duration)),
@@ -122,13 +163,9 @@ func redisRateLimitHandler(subject string, duration int64, totalMaxCount, succes
 			}
 		}
 
-		// 4. Process the request.
+		// 2. Process the request.
 		c.Next()
-
-		// 5. Record successful requests.
-		if modelRequestSucceeded(c) {
-			recordRedisRequest(ctx, rdb, successKey, successMaxCount)
-		}
+		succeeded = modelRequestSucceeded(c)
 	}
 }
 

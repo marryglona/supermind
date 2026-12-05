@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/SuperMind/supermind/common"
@@ -14,7 +15,19 @@ import (
 
 type CodexCredentialRefreshOptions struct {
 	ResetCaches bool
+	// StaleRefreshToken is the refresh token of the credential the caller
+	// found expired or rejected. When the stored credential no longer holds
+	// it, another refresh already replaced it, and the stored credential is
+	// returned without refreshing again. Empty always refreshes.
+	StaleRefreshToken string
 }
+
+// codexCredentialRefreshLocks serializes the credential refreshes of each
+// channel, keyed by channel id. The OAuth server rotates the refresh token on
+// every use, so concurrent refreshes with the same token fail all but one and
+// can store a credential that no longer works. Codex refresh covers single-key
+// channels only, so the channel id identifies the credential.
+var codexCredentialRefreshLocks sync.Map
 
 type CodexOAuthKey struct {
 	IDToken      string `json:"id_token,omitempty"`
@@ -40,6 +53,13 @@ func parseCodexOAuthKey(raw string) (*CodexOAuthKey, error) {
 }
 
 func RefreshCodexChannelCredential(ctx context.Context, channelID int, opts CodexCredentialRefreshOptions) (*CodexOAuthKey, *model.Channel, error) {
+	lock, _ := codexCredentialRefreshLocks.LoadOrStore(channelID, &sync.Mutex{})
+	refreshMu := lock.(*sync.Mutex)
+	refreshMu.Lock()
+	defer refreshMu.Unlock()
+
+	// Read the credential only once the lock is held, so a refresh that
+	// finished meanwhile is seen.
 	ch, err := model.GetChannelById(channelID, true)
 	if err != nil {
 		return nil, nil, err
@@ -57,6 +77,9 @@ func RefreshCodexChannelCredential(ctx context.Context, channelID int, opts Code
 	}
 	if strings.TrimSpace(oauthKey.RefreshToken) == "" {
 		return nil, nil, fmt.Errorf("codex channel: refresh_token is required to refresh credential")
+	}
+	if stale := strings.TrimSpace(opts.StaleRefreshToken); stale != "" && stale != strings.TrimSpace(oauthKey.RefreshToken) {
+		return oauthKey, ch, nil
 	}
 
 	refreshCtx, cancel := context.WithTimeout(ctx, 10*time.Second)

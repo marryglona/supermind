@@ -78,32 +78,30 @@ func Login(c *gin.Context) {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
-	attempt, retryAfter := service.BeginLoginAttempt(username)
+	user, err := model.FindLoginUser(username)
+	if err != nil {
+		common.SysLog(common.LogText("Login database error for user %s: %v", username, err))
+		common.ApiErrorT(c, "Database error, please contact the administrator")
+		return
+	}
+	userID := 0
+	if user != nil {
+		userID = user.Id
+	}
+	attempt, retryAfter := service.BeginLoginAttempt(userID, username)
 	if attempt == nil {
 		c.Header("Retry-After", strconv.FormatInt(retryAfter, 10))
 		common.ApiErrorStatus(c, http.StatusTooManyRequests, common.NewMessage("Too many requests. Please try again later."))
 		return
 	}
-	user := model.User{
-		Username: username,
-		Password: password,
-	}
-	err = user.ValidateAndFill()
-	attempt.Finish(errors.Is(err, model.ErrInvalidCredentials))
+	err = model.VerifyLoginPassword(user, password)
+	attempt.Finish(err != nil)
 	if err != nil {
-		switch {
-		case errors.Is(err, model.ErrDatabase):
-			common.SysLog(common.LogText("Login database error for user %s: %v", username, err))
-			common.ApiErrorT(c, "Database error, please contact the administrator")
-		case errors.Is(err, model.ErrUserEmptyCredentials):
-			common.ApiErrorT(c, "Invalid parameters")
-		default:
-			common.ApiErrorT(c, "Username or password is incorrect, or user has been banned")
-		}
+		common.ApiErrorT(c, "Username or password is incorrect, or user has been banned")
 		return
 	}
 
-	setupLogin(&user, c)
+	setupLogin(user, c)
 }
 
 // loginMethodFromContext infers the login method from the request path for the audit log.
@@ -256,7 +254,7 @@ func Register(c *gin.Context) {
 			common.ApiErrorT(c, "Email verification is enabled, please enter email address and verification code")
 			return
 		}
-		if !common.VerifyCodeWithKey(user.Email, user.VerificationCode, common.EmailVerificationPurpose) {
+		if !common.ConsumeVerificationCode(user.Email, user.VerificationCode, common.EmailVerificationPurpose) {
 			common.ApiErrorT(c, "Verification code is incorrect or has expired")
 			return
 		}

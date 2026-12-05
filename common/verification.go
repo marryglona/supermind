@@ -1,21 +1,28 @@
 package common
 
 import (
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/hex"
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 type verificationValue struct {
-	code string
-	time time.Time
+	code     string
+	time     time.Time
+	failures int
 }
 
 const (
 	EmailVerificationPurpose = "v"
 	PasswordResetPurpose     = "r"
+	// EmailVerificationCodeDigits keeps the emailed code typable; together
+	// with VerificationCodeMaxFailures and the expiry it cannot be guessed.
+	EmailVerificationCodeDigits = 8
+	// VerificationCodeMaxFailures wrong codes invalidate a stored code.
+	VerificationCodeMaxFailures = 5
 )
 
 var verificationMutex sync.Mutex
@@ -23,15 +30,36 @@ var verificationMap map[string]verificationValue
 var verificationMapMaxSize = 10
 var VerificationValidMinutes = 10
 
+// GenerateVerificationCode returns length random hexadecimal characters from
+// a CSPRNG, or 64 (256 bits) when length is 0.
 func GenerateVerificationCode(length int) string {
-	code := uuid.New().String()
-	code = strings.ReplaceAll(code, "-", "")
 	if length == 0 {
-		return code
+		length = 64
 	}
-	return code[:length]
+	random := make([]byte, (length+1)/2)
+	_, _ = rand.Read(random) // crypto/rand.Read never returns an error
+	return hex.EncodeToString(random)[:length]
 }
 
+// GenerateNumericVerificationCode returns digits uniformly random decimal
+// digits from a CSPRNG.
+func GenerateNumericVerificationCode(digits int) string {
+	var code strings.Builder
+	random := make([]byte, digits)
+	for code.Len() < digits {
+		_, _ = rand.Read(random) // crypto/rand.Read never returns an error
+		for _, value := range random {
+			// Reject 250-255 so every digit is equally likely.
+			if value < 250 && code.Len() < digits {
+				code.WriteByte('0' + value%10)
+			}
+		}
+	}
+	return code.String()
+}
+
+// RegisterVerificationCodeWithKey stores a new code for key and purpose,
+// replacing any earlier code and its failure count.
 func RegisterVerificationCodeWithKey(key string, code string, purpose string) {
 	verificationMutex.Lock()
 	defer verificationMutex.Unlock()
@@ -44,21 +72,32 @@ func RegisterVerificationCodeWithKey(key string, code string, purpose string) {
 	}
 }
 
-func VerifyCodeWithKey(key string, code string, purpose string) bool {
+// ConsumeVerificationCode reports whether code matches the unexpired code
+// stored for key and purpose. A match removes the code, so it works once.
+// Every mismatch counts against the stored code, which is removed after
+// VerificationCodeMaxFailures mismatches.
+func ConsumeVerificationCode(key string, code string, purpose string) bool {
 	verificationMutex.Lock()
 	defer verificationMutex.Unlock()
 	value, okay := verificationMap[purpose+key]
-	now := time.Now()
-	if !okay || int(now.Sub(value.time).Seconds()) >= VerificationValidMinutes*60 {
+	if !okay {
 		return false
 	}
-	return code == value.code
-}
-
-func DeleteKey(key string, purpose string) {
-	verificationMutex.Lock()
-	defer verificationMutex.Unlock()
-	delete(verificationMap, purpose+key)
+	if int(time.Since(value.time).Seconds()) >= VerificationValidMinutes*60 {
+		delete(verificationMap, purpose+key)
+		return false
+	}
+	if subtle.ConstantTimeCompare([]byte(code), []byte(value.code)) == 1 {
+		delete(verificationMap, purpose+key)
+		return true
+	}
+	value.failures++
+	if value.failures >= VerificationCodeMaxFailures {
+		delete(verificationMap, purpose+key)
+		return false
+	}
+	verificationMap[purpose+key] = value
+	return false
 }
 
 // no lock inside, so the caller must lock the verificationMap before calling!

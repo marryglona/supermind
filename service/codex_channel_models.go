@@ -69,7 +69,7 @@ func fetchCodexChannelModels(
 		refreshedKey, _, refreshErr := RefreshCodexChannelCredential(
 			ctx,
 			channel.Id,
-			CodexCredentialRefreshOptions{ResetCaches: true},
+			CodexCredentialRefreshOptions{ResetCaches: true, StaleRefreshToken: oauthKey.RefreshToken},
 		)
 		if refreshErr != nil {
 			return nil, fmt.Errorf("failed to refresh Codex channel credential: %w", refreshErr)

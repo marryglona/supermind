@@ -1,10 +1,12 @@
 package controller
 
 import (
+	"bytes"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/base64"
+	"io"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -561,13 +563,22 @@ func TestStripeWebhookCreditsOnlySessionsCreatedForTheOrder(t *testing.T) {
 		require.NoError(t, db.Create(&order).Error)
 	}
 
+	var logs bytes.Buffer
+	previousWriter, previousErrorWriter := gin.DefaultWriter, gin.DefaultErrorWriter
+	gin.DefaultWriter, gin.DefaultErrorWriter = &logs, &logs
+	t.Cleanup(func() { gin.DefaultWriter, gin.DefaultErrorWriter = previousWriter, previousErrorWriter })
+
 	send := func(tradeNo string, metadata map[string]string) int {
 		payload, err := common.Marshal(map[string]any{
 			"id": "evt_test", "object": "event", "type": "checkout.session.completed",
 			"data": map[string]any{"object": map[string]any{
-				"object": "checkout.session", "status": "complete", "payment_status": "paid",
+				"id": "cs_test_session", "object": "checkout.session", "status": "complete", "payment_status": "paid",
 				"client_reference_id": tradeNo, "customer": "cus_test", "metadata": metadata,
 				"amount_total": 100, "currency": "usd",
+				"customer_details": map[string]any{
+					"email": "payer@example.com", "name": "Jane Payer",
+					"address": map[string]any{"line1": "1 Private Street", "postal_code": "SW1A 1AA"},
+				},
 			}},
 		})
 		require.NoError(t, err)
@@ -602,4 +613,161 @@ func TestStripeWebhookCreditsOnlySessionsCreatedForTheOrder(t *testing.T) {
 	// A paid order that cannot be settled is not acknowledged, so Stripe retries it.
 	assert.Equal(t, http.StatusInternalServerError, send("ref_full", map[string]string{"trade_no": "ref_full"}))
 	assert.Equal(t, common.TopUpStatusPending, model.GetTopUpByTradeNo("ref_full").Status)
+
+	// Webhook logs keep the event identifiers but never the customer details from the payload.
+	logged := logs.String()
+	assert.True(t, strings.Contains(logged, "event_id=evt_test "), "webhook log lacks the event id")
+	assert.True(t, strings.Contains(logged, "session_id=cs_test_session"), "webhook log lacks the session id")
+	for _, personal := range []string{"payer@example.com", "Jane Payer", "1 Private Street", "SW1A 1AA"} {
+		assert.False(t, strings.Contains(logged, personal), "webhook log contains %q", personal)
+	}
+}
+
+type creemCheckoutRecorder struct {
+	request CreemCheckoutRequest
+}
+
+func (r *creemCheckoutRecorder) RoundTrip(req *http.Request) (*http.Response, error) {
+	if err := common.DecodeJson(req.Body, &r.request); err != nil {
+		return nil, err
+	}
+	return &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     http.Header{"Content-Type": []string{"application/json"}},
+		Body:       io.NopCloser(strings.NewReader(`{"id":"ch_test","checkout_url":"https://creem.test/checkout/ch_test"}`)),
+		Request:    req,
+	}, nil
+}
+
+func TestCreemWebhookCreditsOnlyCheckoutsCreatedForTheOrder(t *testing.T) {
+	originalAPIKey := setting.CreemApiKey
+	originalProducts := setting.CreemProducts
+	originalWebhookSecret := setting.CreemWebhookSecret
+	originalTestMode := setting.CreemTestMode
+	originalTransport := http.DefaultTransport
+	t.Cleanup(func() {
+		setting.CreemApiKey = originalAPIKey
+		setting.CreemProducts = originalProducts
+		setting.CreemWebhookSecret = originalWebhookSecret
+		setting.CreemTestMode = originalTestMode
+		http.DefaultTransport = originalTransport
+	})
+	setting.CreemApiKey = "creem_api_key"
+	setting.CreemProducts = `[{"productId":"prod_large","quota":1000},{"productId":"prod_small","quota":1}]`
+	setting.CreemWebhookSecret = "creem_secret"
+	setting.CreemTestMode = false
+
+	db := setupManageUserTestDB(t)
+	require.NoError(t, db.AutoMigrate(&model.TopUp{}, &model.SubscriptionOrder{}, &model.SubscriptionPlan{}, &model.UserSubscription{}))
+	payer := model.User{Username: "creem-payer", Status: common.UserStatusEnabled, AffCode: "creem-payer-aff"}
+	require.NoError(t, db.Create(&payer).Error)
+	require.NoError(t, db.Create(&model.TopUp{UserId: payer.Id, Amount: 1000, Money: 100, TradeNo: "ref_creem", PaymentMethod: model.PaymentMethodCreem, PaymentProvider: model.PaymentProviderCreem, Status: common.TopUpStatusPending, CreateTime: time.Now().Unix()}).Error)
+
+	// The checkout the gateway creates for the order carries the binding the webhook expects.
+	recorder := &creemCheckoutRecorder{}
+	http.DefaultTransport = recorder
+	_, err := genCreemLink(t.Context(), "ref_creem", &CreemProduct{ProductId: "prod_large", Quota: 1000}, "", "creem-payer")
+	require.NoError(t, err)
+	assert.Equal(t, "ref_creem", recorder.request.RequestId)
+	createdBinding := recorder.request.Metadata[creemOrderMetadataKey]
+	require.NotEmpty(t, createdBinding)
+
+	send := func(productId string, metadata map[string]string) int {
+		payload, err := common.Marshal(map[string]any{
+			"id": "evt_creem", "eventType": "checkout.completed",
+			"object": map[string]any{
+				"id": "ch_test", "object": "checkout", "request_id": "ref_creem", "status": "completed",
+				"order":    map[string]any{"id": "ord_test", "status": "paid", "type": "onetime", "amount_paid": 100, "currency": "USD"},
+				"product":  map[string]any{"id": productId},
+				"customer": map[string]any{"email": "payer@example.com", "name": "Payer"},
+				"metadata": metadata,
+			},
+		})
+		require.NoError(t, err)
+		response := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(response)
+		ctx.Request = httptest.NewRequest(http.MethodPost, "/api/creem/webhook", strings.NewReader(string(payload)))
+		ctx.Request.Header.Set(CreemSignatureHeader, generateCreemSignature(string(payload), setting.CreemWebhookSecret))
+		CreemWebhook(ctx)
+		return response.Code
+	}
+	payerQuota := func() int {
+		var user model.User
+		require.NoError(t, db.First(&user, payer.Id).Error)
+		return user.Quota
+	}
+
+	// A payment link can carry a customer-chosen request_id and metadata but not a server-keyed binding.
+	assert.Equal(t, http.StatusOK, send("prod_large", nil))
+	assert.Equal(t, http.StatusOK, send("prod_large", map[string]string{"reference_id": "ref_creem", creemOrderMetadataKey: "forged"}))
+	// A binding copied from the order's checkout does not let a cheaper product settle it.
+	assert.Equal(t, http.StatusOK, send("prod_small", map[string]string{creemOrderMetadataKey: createdBinding}))
+	assert.Equal(t, common.TopUpStatusPending, model.GetTopUpByTradeNo("ref_creem").Status)
+	assert.Zero(t, payerQuota())
+
+	assert.Equal(t, http.StatusOK, send("prod_large", recorder.request.Metadata))
+	assert.Equal(t, common.TopUpStatusSuccess, model.GetTopUpByTradeNo("ref_creem").Status)
+	assert.Equal(t, 1000, payerQuota())
+
+	// A replayed event is acknowledged without crediting again.
+	assert.Equal(t, http.StatusOK, send("prod_large", recorder.request.Metadata))
+	assert.Equal(t, 1000, payerQuota())
+}
+
+func TestWaffoWebhooksDoNotLogPayloads(t *testing.T) {
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	require.NoError(t, err)
+	privateDER, err := x509.MarshalPKCS8PrivateKey(key)
+	require.NoError(t, err)
+	publicDER, err := x509.MarshalPKIXPublicKey(&key.PublicKey)
+	require.NoError(t, err)
+
+	previous := []any{setting.WaffoEnabled, setting.WaffoSandbox, setting.WaffoApiKey, setting.WaffoPrivateKey, setting.WaffoPublicCert,
+		setting.WaffoPancakeMerchantID, setting.WaffoPancakePrivateKey, setting.WaffoPancakeProductID}
+	t.Cleanup(func() {
+		setting.WaffoEnabled, setting.WaffoSandbox = previous[0].(bool), previous[1].(bool)
+		setting.WaffoApiKey, setting.WaffoPrivateKey, setting.WaffoPublicCert = previous[2].(string), previous[3].(string), previous[4].(string)
+		setting.WaffoPancakeMerchantID, setting.WaffoPancakePrivateKey, setting.WaffoPancakeProductID = previous[5].(string), previous[6].(string), previous[7].(string)
+	})
+	setting.WaffoEnabled, setting.WaffoSandbox = true, false
+	setting.WaffoApiKey = "api"
+	setting.WaffoPrivateKey = base64.StdEncoding.EncodeToString(privateDER)
+	setting.WaffoPublicCert = base64.StdEncoding.EncodeToString(publicDER)
+	setting.WaffoPancakeMerchantID = "merchant"
+	setting.WaffoPancakePrivateKey = base64.StdEncoding.EncodeToString(privateDER)
+	setting.WaffoPancakeProductID = "product"
+
+	var logs bytes.Buffer
+	previousWriter, previousErrorWriter := gin.DefaultWriter, gin.DefaultErrorWriter
+	gin.DefaultWriter, gin.DefaultErrorWriter = &logs, &logs
+	t.Cleanup(func() { gin.DefaultWriter, gin.DefaultErrorWriter = previousWriter, previousErrorWriter })
+
+	const payload = `{"eventType":"PAYMENT_NOTIFICATION","result":{"merchantOrderId":"ref_1","userEmail":"payer@example.com","userName":"Payer Name"}}`
+	for _, tc := range []struct {
+		name    string
+		handler gin.HandlerFunc
+		path    string
+		header  string
+		params  gin.Params
+	}{
+		{name: "waffo", handler: WaffoWebhook, path: "/api/waffo/webhook", header: "X-SIGNATURE"},
+		{name: "waffo pancake", handler: WaffoPancakeWebhook, path: "/api/waffo-pancake/webhook/prod", header: "X-Waffo-Signature", params: gin.Params{{Key: "env", Value: "prod"}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			logs.Reset()
+			recorder := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(recorder)
+			c.Params = tc.params
+			c.Request = httptest.NewRequest(http.MethodPost, tc.path, strings.NewReader(payload))
+			c.Request.Header.Set(tc.header, "forged-signature-value")
+
+			tc.handler(c)
+
+			assert.GreaterOrEqual(t, recorder.Code, http.StatusBadRequest, "a forged signature must be rejected")
+			assert.Contains(t, logs.String(), "signature verification failed")
+			for _, secret := range []string{"payer@example.com", "Payer Name", "forged-signature-value"} {
+				assert.NotContains(t, logs.String(), secret)
+			}
+		})
+	}
 }
