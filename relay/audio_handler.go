@@ -71,7 +71,7 @@ func AudioHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *type
 	if usageErr != nil {
 		return usageErr
 	}
-	if relayUsage.CompletionTokenDetails.AudioTokens > 0 || relayUsage.PromptTokensDetails.AudioTokens > 0 {
+	if relayUsage != nil && (relayUsage.CompletionTokenDetails.AudioTokens > 0 || relayUsage.PromptTokensDetails.AudioTokens > 0) {
 		service.PostAudioConsumeQuota(c, info, relayUsage, nil)
 	} else {
 		service.PostTextConsumeQuota(c, info, relayUsage, nil)

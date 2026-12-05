@@ -234,6 +234,9 @@ func ImageHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *type
 		imageN = *info.BillingImageCount
 	}
 
+	if relayUsage == nil {
+		relayUsage = &dto.Usage{}
+	}
 	if relayUsage.TotalTokens == 0 {
 		relayUsage.TotalTokens = 1
 	}

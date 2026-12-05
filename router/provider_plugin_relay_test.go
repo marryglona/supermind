@@ -2337,3 +2337,28 @@ func TestUnsupportedAdaptorModeFailsAndRefunds(t *testing.T) {
 		})
 	}
 }
+
+// A stream the client already received settles like any answer when upstream
+// reported no usage: it is not a failed attempt that is refunded, followed by
+// an error event and sent again on another attempt.
+func TestStreamWithoutUpstreamUsageSettlesOnce(t *testing.T) {
+	previousRetryTimes := common.RetryTimes
+	common.RetryTimes = 2
+	t.Cleanup(func() { common.RetryTimes = previousRetryTimes })
+	harness := newRelayHarness(t)
+	harness.install(t, harness.newChannel(constant.ChannelTypeZhipu, "zhipu-id.zhipu-secret"))
+	// The legacy Zhipu stream reports usage only in a meta: line, which this one lacks.
+	harness.upstream.respond = func(w http.ResponseWriter, _ int, _ capturedRequest) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w, "data:hi\n\n")
+	}
+
+	outcome := harness.post(t, "/v1/chat/completions", `{"model":"`+relayTestModel+`","stream":true,"max_tokens":32,"messages":[{"role":"user","content":"hello there"}]}`)
+
+	assert.Equal(t, http.StatusOK, outcome.status, outcome.body)
+	assert.Equal(t, 1, strings.Count(outcome.body, "[DONE]"), outcome.body)
+	assert.NotContains(t, outcome.body, `"error"`)
+	assert.Len(t, harness.upstream.captured(), 1)
+	require.NotZero(t, outcome.log.Id, "the answer was not settled")
+	assert.Equal(t, outcome.quota, outcome.log.Quota)
+}

@@ -187,9 +187,12 @@ func TextHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *types
 // adaptorUsage returns the usage an adaptor's DoResponse reported. An adaptor
 // that has no handler for the relay mode reports none; that must fail the
 // attempt so its reserved quota is refunded, not panic on a nil assertion.
+// A handler that answered the client without upstream usage reports a nil
+// *dto.Usage: settlement bills that answer on the estimate, so it is returned
+// as nil, not as a failed attempt that would be refunded and sent again.
 func adaptorUsage(usage any) (*dto.Usage, *types.SuperMindError) {
 	relayUsage, ok := usage.(*dto.Usage)
-	if !ok || relayUsage == nil {
+	if !ok {
 		return nil, types.NewError(fmt.Errorf("upstream response handler returned no usage (%T)", usage), types.ErrorCodeBadResponse)
 	}
 	return relayUsage, nil
