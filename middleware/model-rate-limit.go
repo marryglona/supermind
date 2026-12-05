@@ -33,10 +33,12 @@ const (
 // redisSuccessReserveScript admits a request when the list holds fewer than
 // ARGV[1] entries newer than ARGV[3], the start of the window, and holds the
 // slot with the admission time ARGV[2]. Checking and reserving in one script
-// keeps concurrent requests from all passing the same last free slot.
+// keeps concurrent requests from all passing the same last free slot. The
+// ARGV[1]-th newest entry decides, as the list can be longer than a lowered
+// limit until the next admission trims it.
 const redisSuccessReserveScript = `
 local maxCount = tonumber(ARGV[1])
-if redis.call('LLEN', KEYS[1]) >= maxCount and redis.call('LINDEX', KEYS[1], -1) > ARGV[3] then
+if redis.call('LLEN', KEYS[1]) >= maxCount and redis.call('LINDEX', KEYS[1], maxCount - 1) > ARGV[3] then
   redis.call('EXPIRE', KEYS[1], ARGV[4])
   return 0
 end
