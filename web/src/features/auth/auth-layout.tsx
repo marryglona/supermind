@@ -38,7 +38,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
       <header className='flex items-center justify-between gap-4 border-b px-4 py-3 sm:px-8'>
         <Link
           to='/'
-          aria-label={t('Go to home')}
+          aria-label={t('{{name}}, go to home', { name: systemName })}
           className='focus-visible:ring-ring inline-flex min-w-0 items-center gap-2.5 rounded-md transition-opacity hover:opacity-80 focus-visible:ring-2'
         >
           <div className='bg-card relative size-9 shrink-0 overflow-hidden rounded-lg border'>

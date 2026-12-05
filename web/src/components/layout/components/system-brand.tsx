@@ -56,7 +56,7 @@ export function SystemBrand(props: SystemBrandProps) {
     return (
       <Link
         to='/'
-        aria-label={t('Go to home')}
+        aria-label={t('{{name}}, go to home', { name })}
         className={cn(
           'text-foreground inline-flex h-7 min-w-0 items-center gap-1.5 rounded-md px-1.5 text-sm font-medium transition-colors outline-none select-none',
           'hover:bg-accent focus-visible:ring-ring/40 focus-visible:ring-2'
@@ -85,7 +85,7 @@ function SidebarBrand(props: { name: string; logo: string }) {
       <SidebarMenuItem>
         <SidebarMenuButton
           size='lg'
-          aria-label={t('Go to home')}
+          aria-label={t('{{name}}, go to home', { name: props.name })}
           render={<Link to='/' onClick={() => setOpenMobile(false)} />}
         >
           <div className='flex aspect-square size-8 items-center justify-center overflow-hidden rounded-lg'>

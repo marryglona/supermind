@@ -60,7 +60,7 @@ export function Channels() {
             <Badge
               variant='outline'
               className='shrink-0 cursor-pointer'
-              aria-label={t('Retry Settings')}
+              aria-label={t('{{label}}, retry settings', { label: retryLabel })}
               render={
                 <Link
                   to='/system-settings/request-policies/$section'

@@ -23,11 +23,20 @@ import {
   RouterProvider,
 } from '@tanstack/react-router'
 import { render, screen, within } from '@testing-library/react'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 
 import { ThemeProvider } from '@/context/theme-provider'
 
 import { AuthLayout } from '../auth-layout'
+
+vi.mock('@/hooks/use-system-config', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/hooks/use-system-config')>()),
+  useSystemConfig: () => ({
+    systemName: 'Acme Gateway',
+    logo: '/logo.png',
+    loading: false,
+  }),
+}))
 
 it('keeps credentials in the main landmark and gateway context in a separate desktop column', async () => {
   const router = createRouter({
@@ -54,4 +63,24 @@ it('keeps credentials in the main landmark and gateway context in a separate des
     'lg:block'
   )
   expect(screen.getByRole('button', { name: 'Change language' })).toBeVisible()
+})
+
+it('names the home link with the gateway name it shows', async () => {
+  const router = createRouter({
+    routeTree: createRootRoute({
+      component: () => <AuthLayout>{null}</AuthLayout>,
+    }),
+    history: createMemoryHistory({ initialEntries: ['/'] }),
+  })
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ThemeProvider>
+        <RouterProvider router={router} />
+      </ThemeProvider>
+    </QueryClientProvider>
+  )
+  const home = await screen.findByRole('link', { name: /go to home/i })
+  // Speech input users say what they see: the accessible name must contain the visible name.
+  expect(home).toHaveTextContent('Acme Gateway')
+  expect(home).toHaveAccessibleName('Acme Gateway, go to home')
 })
