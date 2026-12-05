@@ -387,7 +387,7 @@ func listUsers(c *gin.Context, filters model.UserListFilters) {
 
 	pageInfo.SetTotal(int(total))
 	for i := range users {
-		users[i].Setting = dashboardUserSetting(users[i].Setting)
+		users[i].Setting = managedUserSetting(users[i].Setting)
 	}
 	pageInfo.SetItems(users)
 	common.ApiSuccess(c, pageInfo)
@@ -430,7 +430,7 @@ func GetUser(c *gin.Context) {
 		return
 	}
 	user.AdminPermissions = authz.Capabilities(user.Id, user.Role)
-	user.Setting = dashboardUserSetting(user.Setting)
+	user.Setting = managedUserSetting(user.Setting)
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -533,6 +533,17 @@ func buildSelfUserData(user *model.User, authenticatedRole int) map[string]any {
 
 // Older accounts may still have sidebar_modules in their stored settings.
 func dashboardUserSetting(raw string) string {
+	return userSettingWithout(raw, "sidebar_modules")
+}
+
+// managedUserSetting is the stored setting an administrator sees for another
+// account: it omits the webhook signing secret, which only the owner needs and
+// which would let the reader forge the owner's notifications.
+func managedUserSetting(raw string) string {
+	return userSettingWithout(raw, "sidebar_modules", "webhook_secret")
+}
+
+func userSettingWithout(raw string, keys ...string) string {
 	if raw == "" {
 		return ""
 	}
@@ -540,10 +551,16 @@ func dashboardUserSetting(raw string) string {
 	if err := common.UnmarshalJsonStr(raw, &fields); err != nil {
 		return ""
 	}
-	if _, legacy := fields["sidebar_modules"]; !legacy {
+	removed := false
+	for _, key := range keys {
+		if _, ok := fields[key]; ok {
+			delete(fields, key)
+			removed = true
+		}
+	}
+	if !removed {
 		return raw
 	}
-	delete(fields, "sidebar_modules")
 	setting, err := common.Marshal(fields)
 	if err != nil {
 		return ""
