@@ -6,7 +6,6 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/SuperMind/supermind/common"
@@ -77,7 +76,7 @@ func (*CreemAdaptor) RequestPay(c *gin.Context, req *CreemPayRequest) {
 
 	// Parse the product list.
 	var products []CreemProduct
-	err := json.Unmarshal([]byte(setting.CreemProducts), &products)
+	err := common.UnmarshalJsonStr(setting.CreemProducts, &products)
 	if err != nil {
 		logger.LogError(c.Request.Context(), common.LogText("Creem failed to parse product config user_id=%d error=%q", c.GetInt("id"), err.Error()))
 		paymentError(c, common.NewMessage("Product configuration error"))
@@ -291,6 +290,17 @@ func CreemWebhook(c *gin.Context) {
 	}
 }
 
+// creemOrderMetadataKey names the checkout metadata entry that binds a Creem checkout to the local
+// order and product. Customers can append request parameters and metadata to Creem payment links,
+// so request_id alone does not prove the checkout was created for the order; the binding value is
+// an HMAC keyed by the Creem API key, which only the server can compute.
+const creemOrderMetadataKey = "order_binding"
+
+// creemOrderBinding is the metadata value a checkout created for tradeNo and productId carries.
+func creemOrderBinding(tradeNo string, productId string) string {
+	return common.GenerateHMACWithKey([]byte(setting.CreemApiKey), "creem-order\n"+tradeNo+"\n"+productId)
+}
+
 // Handle a completed payment.
 func handleCheckoutCompleted(c *gin.Context, event *CreemWebhookEvent) {
 	// Check the order status.
@@ -308,6 +318,13 @@ func handleCheckoutCompleted(c *gin.Context, event *CreemWebhookEvent) {
 		return
 	}
 
+	binding := event.Object.Metadata[creemOrderMetadataKey]
+	if setting.CreemApiKey == "" || !hmac.Equal([]byte(binding), []byte(creemOrderBinding(referenceId, event.Object.Product.Id))) {
+		logger.LogWarn(c.Request.Context(), common.LogText("Creem order completion rejected: checkout was not created for this order trade_no=%s event_id=%s checkout_id=%s product_id=%s", referenceId, event.Id, event.Object.Id, event.Object.Product.Id))
+		c.Status(http.StatusOK)
+		return
+	}
+
 	// Try complete subscription order first
 	LockOrder(referenceId)
 	defer UnlockOrder(referenceId)
@@ -315,7 +332,11 @@ func handleCheckoutCompleted(c *gin.Context, event *CreemWebhookEvent) {
 		logger.LogInfo(c.Request.Context(), common.LogText("Creem subscription order processed trade_no=%s creem_order_id=%s", referenceId, event.Object.Order.Id))
 		c.Status(http.StatusOK)
 		return
-	} else if err != nil && !errors.Is(err, model.ErrSubscriptionOrderNotFound) {
+	} else if errors.Is(err, model.ErrPaymentMethodMismatch) || errors.Is(err, model.ErrSubscriptionOrderStatusInvalid) {
+		logger.LogWarn(c.Request.Context(), common.LogText("Creem subscription order ignored trade_no=%s creem_order_id=%s error=%q", referenceId, event.Object.Order.Id, err.Error()))
+		c.Status(http.StatusOK)
+		return
+	} else if !errors.Is(err, model.ErrSubscriptionOrderNotFound) {
 		logger.LogError(c.Request.Context(), common.LogText("Creem subscription order processing failed trade_no=%s creem_order_id=%s error=%q", referenceId, event.Object.Order.Id, err.Error()))
 		c.AbortWithStatus(http.StatusInternalServerError)
 		return
@@ -328,7 +349,7 @@ func handleCheckoutCompleted(c *gin.Context, event *CreemWebhookEvent) {
 		return
 	}
 
-	logger.LogInfo(c.Request.Context(), common.LogText("Creem payment completed callback trade_no=%s creem_order_id=%s amount_paid=%d currency=%s product_name=%q customer_email=%q customer_name=%q", referenceId, event.Object.Order.Id, event.Object.Order.AmountPaid, event.Object.Order.Currency, event.Object.Product.Name, event.Object.Customer.Email, event.Object.Customer.Name))
+	logger.LogInfo(c.Request.Context(), common.LogText("Creem payment completed callback trade_no=%s creem_order_id=%s amount_paid=%d currency=%s product_id=%s", referenceId, event.Object.Order.Id, event.Object.Order.AmountPaid, event.Object.Order.Currency, event.Object.Product.Id))
 
 	// Check that the local order exists.
 	topUp := model.GetTopUpByTradeNo(referenceId)
@@ -338,8 +359,8 @@ func handleCheckoutCompleted(c *gin.Context, event *CreemWebhookEvent) {
 		return
 	}
 
-	if topUp.Status != common.TopUpStatusPending {
-		logger.LogInfo(c.Request.Context(), common.LogText("Creem top-up order not pending, ignored trade_no=%s status=%s creem_order_id=%s", referenceId, topUp.Status, event.Object.Order.Id))
+	if topUp.PaymentProvider != model.PaymentProviderCreem || topUp.Status != common.TopUpStatusPending {
+		logger.LogInfo(c.Request.Context(), common.LogText("Creem top-up order not pending for Creem, ignored trade_no=%s status=%s payment_provider=%s creem_order_id=%s", referenceId, topUp.Status, topUp.PaymentProvider, event.Object.Order.Id))
 		c.Status(http.StatusOK) // The order was already processed; acknowledge it to avoid duplicate processing.
 		return
 	}
@@ -407,11 +428,13 @@ func genCreemLink(ctx context.Context, referenceId string, product *CreemProduct
 			"reference_id": referenceId,
 			"product_name": product.Name,
 			"quota":        fmt.Sprintf("%d", product.Quota),
+			// The webhook credits the order only when this binding matches.
+			creemOrderMetadataKey: creemOrderBinding(referenceId, product.ProductId),
 		},
 	}
 
 	// Serialize the request data.
-	jsonData, err := json.Marshal(requestData)
+	jsonData, err := common.Marshal(requestData)
 	if err != nil {
 		return "", fmt.Errorf("failed to marshal request data: %v", err)
 	}
@@ -452,7 +475,7 @@ func genCreemLink(ctx context.Context, referenceId string, product *CreemProduct
 	}
 	// Parse the response.
 	var checkoutResp CreemCheckoutResponse
-	err = json.Unmarshal(body, &checkoutResp)
+	err = common.Unmarshal(body, &checkoutResp)
 	if err != nil {
 		return "", fmt.Errorf("failed to parse response: %v", err)
 	}
