@@ -1233,7 +1233,8 @@ func TopUp(c *gin.Context) {
 	if err != nil {
 		// Do not expose the reason for redemption failure: it could reveal the code's status.
 		common.ApiErrorT(c, "Redemption failed, please try again later")
-		logger.LogError(c, common.LogText("failed to redeem key %s for user %d: %s", req.Key, id, err.Error()))
+		// The code is a bearer credential worth its quota: log who tried, never the code.
+		logger.LogError(c, common.LogText("failed to redeem a code for user %d: %s", id, err.Error()))
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{
