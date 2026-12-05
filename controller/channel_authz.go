@@ -1,6 +1,202 @@
 package controller
 
-import "github.com/SuperMind/supermind/model"
+import (
+	"net/url"
+	"strings"
+
+	"github.com/SuperMind/supermind/common"
+	"github.com/SuperMind/supermind/model"
+	"github.com/SuperMind/supermind/service/authz"
+	"github.com/gin-gonic/gin"
+)
+
+// channelSecretPlaceholder replaces header override values and proxy credentials in channel
+// responses for callers without channel.secret_view. Header overrides commonly carry upstream
+// Authorization headers and API keys, and proxy URLs carry user:password. An edit that sends
+// the placeholder back keeps the stored value.
+const channelSecretPlaceholder = "__redacted__"
+
+// errRedactedChannelSecret rejects a placeholder that no stored value stands behind, for
+// example under a renamed header or in a proxy whose host was changed.
+var errRedactedChannelSecret = common.NewMessage("Redacted channel secrets cannot be saved; enter the full value again")
+
+func canViewChannelSecrets(c *gin.Context) bool {
+	return authz.Can(c.GetInt("id"), c.GetInt("role"), authz.ChannelSecretView)
+}
+
+// redactChannelSecrets masks the header override values and the proxy credentials of a
+// channel response, keeping header names and the proxy scheme, host and port.
+func redactChannelSecrets(channel *model.Channel) {
+	if channel.HeaderOverride != nil {
+		redacted := redactHeaderOverride(*channel.HeaderOverride)
+		channel.HeaderOverride = &redacted
+	}
+	channel.Setting = redactChannelSetting(channel.Setting)
+}
+
+// redactChannelSetting masks the proxy credentials in a channel setting JSON. A setting that
+// does not parse is withheld.
+func redactChannelSetting(raw *string) *string {
+	if raw == nil || strings.TrimSpace(*raw) == "" {
+		return raw
+	}
+	var setting map[string]any
+	if err := common.UnmarshalJsonStr(*raw, &setting); err != nil {
+		return nil
+	}
+	proxy, ok := setting["proxy"].(string)
+	if !ok || proxy == "" {
+		return raw
+	}
+	setting["proxy"] = redactProxyURL(proxy)
+	data, err := common.Marshal(setting)
+	if err != nil {
+		return nil
+	}
+	redacted := string(data)
+	return &redacted
+}
+
+func redactHeaderOverride(raw string) string {
+	if strings.TrimSpace(raw) == "" {
+		return raw
+	}
+	var headers map[string]any
+	if err := common.UnmarshalJsonStr(raw, &headers); err != nil || headers == nil {
+		return channelSecretPlaceholder
+	}
+	for name, value := range headers {
+		if _, ok := value.(string); ok {
+			headers[name] = channelSecretPlaceholder
+		}
+	}
+	data, err := common.Marshal(headers)
+	if err != nil {
+		return channelSecretPlaceholder
+	}
+	return string(data)
+}
+
+// redactProxyURL masks the user info of a proxy URL and drops the path, query and fragment,
+// which the proxy client ignores.
+func redactProxyURL(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return raw
+	}
+	proxyURL, err := url.Parse(trimmed)
+	if err != nil || proxyURL.Host == "" {
+		return channelSecretPlaceholder
+	}
+	if proxyURL.User == nil && proxyURL.RawQuery == "" && !proxyURL.ForceQuery && proxyURL.Fragment == "" && (proxyURL.Path == "" || proxyURL.Path == "/") {
+		return raw
+	}
+	if proxyURL.User != nil {
+		if _, hasPassword := proxyURL.User.Password(); hasPassword {
+			proxyURL.User = url.UserPassword(channelSecretPlaceholder, channelSecretPlaceholder)
+		} else {
+			proxyURL.User = url.User(channelSecretPlaceholder)
+		}
+	}
+	proxyURL.Path, proxyURL.RawPath, proxyURL.RawQuery, proxyURL.Fragment, proxyURL.ForceQuery = "", "", "", "", false
+	return proxyURL.String()
+}
+
+// restoreRedactedHeaderOverride puts back the stored values of headers an edit returned as the
+// placeholder. A placeholder with no stored value behind it is an error.
+func restoreRedactedHeaderOverride(submitted string, stored *string) (string, error) {
+	if !strings.Contains(submitted, channelSecretPlaceholder) {
+		return submitted, nil
+	}
+	storedRaw := ""
+	if stored != nil {
+		storedRaw = *stored
+	}
+	if strings.TrimSpace(submitted) == redactHeaderOverride(storedRaw) {
+		return storedRaw, nil
+	}
+	var headers, storedHeaders map[string]any
+	if err := common.UnmarshalJsonStr(submitted, &headers); err != nil {
+		return "", errRedactedChannelSecret
+	}
+	if strings.TrimSpace(storedRaw) != "" {
+		if err := common.UnmarshalJsonStr(storedRaw, &storedHeaders); err != nil {
+			return "", errRedactedChannelSecret
+		}
+	}
+	for name, value := range headers {
+		if value != channelSecretPlaceholder {
+			continue
+		}
+		storedValue, ok := storedHeaders[name].(string)
+		if !ok {
+			return "", errRedactedChannelSecret
+		}
+		headers[name] = storedValue
+	}
+	data, err := common.Marshal(headers)
+	if err != nil {
+		return "", err
+	}
+	return string(data), nil
+}
+
+// restoreRedactedProxyURL returns the stored proxy when an edit sent back its redacted form.
+func restoreRedactedProxyURL(submitted string, stored string) (string, error) {
+	if !strings.Contains(submitted, channelSecretPlaceholder) {
+		return submitted, nil
+	}
+	if strings.TrimSpace(stored) != "" && strings.TrimSpace(submitted) == redactProxyURL(stored) {
+		return stored, nil
+	}
+	return "", errRedactedChannelSecret
+}
+
+// restoreRedactedChannelSecrets applies the restore rules to an edit of a stored channel.
+func restoreRedactedChannelSecrets(channel *model.Channel, origin *model.Channel) error {
+	if channel.HeaderOverride != nil {
+		restored, err := restoreRedactedHeaderOverride(*channel.HeaderOverride, origin.HeaderOverride)
+		if err != nil {
+			return err
+		}
+		channel.HeaderOverride = &restored
+	}
+	if channel.Setting == nil || !strings.Contains(*channel.Setting, channelSecretPlaceholder) {
+		return nil
+	}
+	// An unchanged setting keeps the stored text, so the edit is not seen as a setting change.
+	if redactedOrigin := redactChannelSetting(origin.Setting); redactedOrigin != nil && strings.TrimSpace(*channel.Setting) == *redactedOrigin {
+		channel.Setting = origin.Setting
+		return nil
+	}
+	var setting map[string]any
+	if err := common.UnmarshalJsonStr(*channel.Setting, &setting); err != nil {
+		return err
+	}
+	proxy, _ := setting["proxy"].(string)
+	storedProxy := ""
+	if origin.Setting != nil && strings.TrimSpace(*origin.Setting) != "" {
+		var storedSetting map[string]any
+		if err := common.UnmarshalJsonStr(*origin.Setting, &storedSetting); err == nil {
+			storedProxy, _ = storedSetting["proxy"].(string)
+		}
+	}
+	restored, err := restoreRedactedProxyURL(proxy, storedProxy)
+	if err != nil {
+		return err
+	}
+	if restored == proxy {
+		return nil
+	}
+	setting["proxy"] = restored
+	data, err := common.Marshal(setting)
+	if err != nil {
+		return err
+	}
+	restoredSetting := string(data)
+	channel.Setting = &restoredSetting
+	return nil
+}
 
 func channelHasSensitiveChanges(channel *PatchChannel, origin *model.Channel, requestData map[string]any) bool {
 	if _, ok := requestData["type"]; ok && channel.Type != origin.Type {

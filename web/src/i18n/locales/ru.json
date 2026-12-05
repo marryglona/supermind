@@ -5026,6 +5026,7 @@
     "Recover auto-disabled channels only": "Только восстанавливать автоотключённые каналы",
     "Recursion Strategy": "Стратегия рекурсии",
     "Recursive": "Рекурсивно",
+    "Redacted channel secrets cannot be saved; enter the full value again": "Скрытые секреты канала нельзя сохранить; введите полное значение заново",
     "Redeem": "Обменять квоту",
     "Redeem codes": "Активировать коды",
     "Redeemed": "Использовано",
