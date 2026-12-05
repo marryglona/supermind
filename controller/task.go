@@ -282,7 +282,11 @@ func getTaskForArtifactRequest(c *gin.Context, taskID string) (*model.Task, bool
 		}
 		return task, true, nil
 	}
-	if c.GetInt("token_id") == 0 && c.GetInt("role") >= common.RoleAdminUser {
+	// Cross-user lookup is reserved for admin dashboard sessions. The route
+	// accepts personal access tokens with only usage:read, which must not
+	// widen to every user's tasks.
+	if c.GetInt("token_id") == 0 && !c.GetBool("use_access_token") &&
+		c.GetInt("role") >= common.RoleAdminUser {
 		return model.GetByOnlyTaskId(taskID)
 	}
 	return model.GetByTaskId(c.GetInt("id"), taskID)
