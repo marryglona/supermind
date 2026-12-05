@@ -107,6 +107,10 @@ func TestSecurityLoginRejectsChangedOrExpiredAuthorization(t *testing.T) {
 			var result securityEnrollmentResponse
 			require.NoError(t, common.Unmarshal(response.Body.Bytes(), &result))
 			assert.False(t, result.Success, change)
+			if change == "factor locked" {
+				// The person who already passed the password step learns why, so they wait instead of retrying.
+				assert.Equal(t, "SECURITY_VERIFICATION_LOCKED", result.Code)
+			}
 			assert.Empty(t, response.Header().Values("Set-Cookie"))
 			count, err := model.CountActiveUserSessions(user.Id, time.Now().Unix())
 			require.NoError(t, err)

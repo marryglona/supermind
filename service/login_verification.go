@@ -101,6 +101,9 @@ func requireLoginVerificationMethod(state *model.UserVerificationState, method s
 			continue
 		}
 		if !option.Available {
+			if method == VerificationMethodTwoFA && state.TwoFALocked {
+				return ErrVerificationLocked
+			}
 			return ErrVerificationUnavailable
 		}
 		return nil
