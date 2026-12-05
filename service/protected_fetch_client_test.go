@@ -303,6 +303,52 @@ func TestProtectedFetchRoundTripperNoProxyUsesProtectedDialer(t *testing.T) {
 	require.Empty(t, dialed)
 }
 
+// An environment proxy would resolve the hostname again, so protected fetches ignore it and
+// dial the validated address; only PROTECTED_FETCH_PROXY routes them through a proxy.
+func TestProtectedFetchClientIgnoresEnvironmentProxy(t *testing.T) {
+	configureSSRFTestFetchSetting(t)
+	// Skip the pre-flight lookup on the system resolver; the dialer resolves through the stub.
+	system_setting.GetFetchSetting().ApplyIPFilterForDomain = false
+	for _, name := range []string{"HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy"} {
+		t.Setenv(name, "http://127.0.0.1:3128")
+	}
+	t.Setenv("NO_PROXY", "")
+	t.Setenv("no_proxy", "")
+	t.Setenv(protectedFetchProxyEnv, "")
+
+	var dialed []string
+	client := newProtectedFetchHTTPClientWithDialer(
+		staticSSRFResolver{"media.example": {{IP: net.ParseIP("93.184.216.34")}}},
+		func(ctx context.Context, network, address string) (net.Conn, error) {
+			dialed = append(dialed, address)
+			return nil, errors.New("stop after dial")
+		},
+		staticProtection(&common.SSRFProtection{ApplyIPFilterForDomain: true}),
+	)
+	for _, target := range []string{"http://media.example/image.png", "https://media.example/image.png"} {
+		req, err := http.NewRequest(http.MethodGet, target, nil)
+		require.NoError(t, err)
+		resp, err := client.Do(req)
+		require.Error(t, err)
+		require.Nil(t, resp)
+	}
+	require.Equal(t, []string{"93.184.216.34:80", "93.184.216.34:443"}, dialed)
+
+	req, err := http.NewRequest(http.MethodGet, "https://media.example/image.png", nil)
+	require.NoError(t, err)
+	roundTripper, ok := newProtectedFetchHTTPClient().Transport.(*ssrfProtectedRoundTripper)
+	require.True(t, ok)
+	require.Nil(t, roundTripper.proxy)
+
+	t.Setenv(protectedFetchProxyEnv, "http://egress-proxy.example:3128")
+	roundTripper, ok = newProtectedFetchHTTPClient().Transport.(*ssrfProtectedRoundTripper)
+	require.True(t, ok)
+	require.NotNil(t, roundTripper.proxy)
+	proxyURL, err := roundTripper.proxy(req)
+	require.NoError(t, err)
+	require.Equal(t, "http://egress-proxy.example:3128", proxyURL.String())
+}
+
 func TestProtectedFetchRoundTripperReusesTransportPerProxy(t *testing.T) {
 	client := newProtectedFetchHTTPClientWithDialer(nil, nil, nil)
 	roundTripper, ok := client.Transport.(*ssrfProtectedRoundTripper)
