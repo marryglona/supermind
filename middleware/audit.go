@@ -43,7 +43,8 @@ func (w *auditResponseWriter) WriteString(s string) (int, error) {
 // Unmatched writes use action="generic", which the frontend displays as "METHOD route".
 var auditRouteActions = map[string]string{
 	// User management
-	"POST /api/user/topup/complete": "user.topup_complete",
+	"POST /api/user/topup/complete":      "user.topup_complete",
+	"POST /api/user/topup/stripe/verify": "user.topup_stripe_verify",
 
 	// System settings (root)
 	"DELETE /api/option/channel_affinity_cache": "option.clear_affinity_cache",

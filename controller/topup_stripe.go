@@ -480,6 +480,63 @@ func settleStripeOrder(ctx context.Context, tradeNo string, customerId string, p
 	return nil
 }
 
+type AdminVerifyStripePaymentRequest struct {
+	TradeNo   string `json:"trade_no"`
+	SessionId string `json:"session_id"`
+}
+
+// AdminVerifyStripePayment settles a pending Stripe order from a Checkout Session an administrator
+// names, read back from Stripe and verified like a webhook session without the order binding. It
+// recovers payments whose webhook was acknowledged without crediting the order. Stripe cannot list
+// sessions by client_reference_id, so the administrator copies the session id from the Stripe Dashboard.
+func AdminVerifyStripePayment(c *gin.Context) {
+	var req AdminVerifyStripePaymentRequest
+	if err := c.ShouldBindJSON(&req); err != nil || req.TradeNo == "" || !strings.HasPrefix(req.SessionId, "cs_") {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	ownerId := 0
+	if order := model.GetSubscriptionOrderByTradeNo(req.TradeNo); order != nil {
+		ownerId = order.UserId
+	} else if topUp := model.GetTopUpByTradeNo(req.TradeNo); topUp != nil {
+		ownerId = topUp.UserId
+	}
+	if ownerId == 0 {
+		common.ApiErrorT(c, "Order does not exist")
+		return
+	}
+	// Completing an order credits its owner, so the role hierarchy of AdminCompleteTopUp applies.
+	if !requireManageableUser(c, ownerId) {
+		return
+	}
+
+	ctx := c.Request.Context()
+	LockOrder(req.TradeNo)
+	defer UnlockOrder(req.TradeNo)
+	failedCheck, err := verifyStripeCheckoutSession(req.TradeNo, req.SessionId)
+	if err != nil {
+		logger.LogError(ctx, common.LogText("Stripe payment verification by administrator could not read the session trade_no=%s session_id=%s admin_id=%d error=%q", req.TradeNo, req.SessionId, c.GetInt("id"), err.Error()))
+		common.ApiErrorT(c, "Failed to verify the payment with Stripe")
+		return
+	}
+	if failedCheck == "pending_order" {
+		common.ApiErrorT(c, "Order is not a pending Stripe order")
+		return
+	}
+	if failedCheck != "" {
+		logger.LogWarn(ctx, common.LogText("Stripe payment verification by administrator rejected the session trade_no=%s session_id=%s failed_check=%s admin_id=%d", req.TradeNo, req.SessionId, failedCheck, c.GetInt("id")))
+		common.ApiErrorT(c, "The Checkout Session does not pay for this order ({{check}})", map[string]any{"check": failedCheck})
+		return
+	}
+	payload := map[string]string{"session_id": req.SessionId, "event_type": "admin_verification"}
+	if err := settleStripeOrder(ctx, req.TradeNo, "", payload, c.ClientIP()); err != nil {
+		common.ApiErrorT(c, "Failed to complete order")
+		return
+	}
+	logger.LogInfo(ctx, common.LogText("Stripe payment verified by administrator trade_no=%s session_id=%s admin_id=%d", req.TradeNo, req.SessionId, c.GetInt("id")))
+	common.ApiSuccess(c, nil)
+}
+
 func sessionExpired(ctx context.Context, event stripe.Event) {
 	referenceId := event.GetObjectValue("client_reference_id")
 	status := event.GetObjectValue("status")
