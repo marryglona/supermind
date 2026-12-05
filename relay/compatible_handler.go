@@ -175,7 +175,22 @@ func TextHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *types
 		service.ResetStatusCode(newApiErr, statusCodeMappingStr)
 		return newApiErr
 	}
+	relayUsage, usageErr := adaptorUsage(usage)
+	if usageErr != nil {
+		return usageErr
+	}
 
-	service.PostTextConsumeQuota(c, info, usage.(*dto.Usage), nil)
+	service.PostTextConsumeQuota(c, info, relayUsage, nil)
 	return nil
+}
+
+// adaptorUsage returns the usage an adaptor's DoResponse reported. An adaptor
+// that has no handler for the relay mode reports none; that must fail the
+// attempt so its reserved quota is refunded, not panic on a nil assertion.
+func adaptorUsage(usage any) (*dto.Usage, *types.SuperMindError) {
+	relayUsage, ok := usage.(*dto.Usage)
+	if !ok || relayUsage == nil {
+		return nil, types.NewError(fmt.Errorf("upstream response handler returned no usage (%T)", usage), types.ErrorCodeBadResponse)
+	}
+	return relayUsage, nil
 }

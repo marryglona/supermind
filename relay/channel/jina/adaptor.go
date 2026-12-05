@@ -13,6 +13,7 @@ import (
 	"github.com/SuperMind/supermind/relay/constant"
 	"github.com/SuperMind/supermind/relaykit/dto"
 	"github.com/SuperMind/supermind/relaykit/types"
+	"github.com/SuperMind/supermind/service"
 
 	"github.com/gin-gonic/gin"
 )
@@ -27,7 +28,7 @@ func (a *Adaptor) ConvertGeminiRequest(*gin.Context, *relaycommon.RelayInfo, *dt
 
 func (a *Adaptor) ConvertClaudeRequest(*gin.Context, *relaycommon.RelayInfo, *dto.ClaudeRequest) (any, error) {
 	//TODO implement me
-	panic("implement me")
+	return nil, errors.New("not implemented")
 }
 
 func (a *Adaptor) ConvertAudioRequest(c *gin.Context, info *relaycommon.RelayInfo, request dto.AudioRequest) (io.Reader, error) {
@@ -87,6 +88,9 @@ func (a *Adaptor) DoResponse(c *gin.Context, resp *http.Response, info *relaycom
 		usage, err = common_handler.RerankHandler(c, info, resp)
 	case constant.RelayModeEmbeddings:
 		usage, err = openai.OpenaiHandler(c, info, resp)
+	default:
+		service.CloseResponseBodyGracefully(resp)
+		err = types.NewErrorWithStatusCode(fmt.Errorf("relay mode %d is not supported by %s", info.RelayMode, ChannelName), types.ErrorCodeInvalidRequest, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
 	}
 	return
 }

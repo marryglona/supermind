@@ -2314,3 +2314,26 @@ export function ingress(ctx, req) {
 	require.NoError(t, model.DB.Order("id DESC").First(&task).Error)
 	assert.Equal(t, "mail [email] a cat", task.Prompt)
 }
+
+// A channel whose adaptor has no handler for the client's protocol must fail
+// the request and return the reserved quota instead of panicking with it held.
+func TestUnsupportedAdaptorModeFailsAndRefunds(t *testing.T) {
+	harness := newRelayHarness(t)
+	harness.install(t, harness.newChannel(constant.ChannelCloudflare, "account|sk-cf"))
+
+	for _, tc := range []struct {
+		name string
+		path string
+		body string
+	}{
+		{name: "Claude messages on an adaptor without a Claude converter", path: "/v1/messages", body: `{"model":"` + relayTestModel + `","max_tokens":32,"messages":[{"role":"user","content":"hello there"}]}`},
+		{name: "legacy completions on an adaptor without a completions handler", path: "/v1/completions", body: `{"model":"` + relayTestModel + `","prompt":"hello there","max_tokens":32}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			outcome := harness.post(t, tc.path, tc.body)
+
+			assert.GreaterOrEqual(t, outcome.status, http.StatusBadRequest, outcome.body)
+			assert.Zero(t, outcome.quota)
+		})
+	}
+}
