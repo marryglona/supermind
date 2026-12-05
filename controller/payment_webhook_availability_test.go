@@ -24,6 +24,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/stripe/stripe-go/v81"
 	"github.com/stripe/stripe-go/v81/webhook"
 )
 
@@ -620,6 +621,50 @@ func TestStripeWebhookCreditsOnlySessionsCreatedForTheOrder(t *testing.T) {
 	assert.True(t, strings.Contains(logged, "session_id=cs_test_session"), "webhook log lacks the session id")
 	for _, personal := range []string{"payer@example.com", "Jane Payer", "1 Private Street", "SW1A 1AA"} {
 		assert.False(t, strings.Contains(logged, personal), "webhook log contains %q", personal)
+	}
+}
+
+// The webhook credits only sessions whose metadata names the order, so every
+// Checkout Session the gateway creates must carry it.
+func TestStripeCheckoutSessionsCarryTheOrderBinding(t *testing.T) {
+	originalAPISecret := setting.StripeApiSecret
+	originalBackend := stripe.GetBackend(stripe.APIBackend)
+	t.Cleanup(func() {
+		setting.StripeApiSecret = originalAPISecret
+		stripe.SetBackend(stripe.APIBackend, originalBackend)
+	})
+	setting.StripeApiSecret = "sk_test_123"
+
+	var form url.Values
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.NoError(t, r.ParseForm())
+		form = r.PostForm
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"id":"cs_test","object":"checkout.session","url":"https://checkout.stripe.test/cs_test"}`)
+	}))
+	t.Cleanup(server.Close)
+	stripe.SetBackend(stripe.APIBackend, stripe.GetBackendWithConfig(stripe.APIBackend, &stripe.BackendConfig{URL: stripe.String(server.URL)}))
+
+	for _, tc := range []struct {
+		name   string
+		create func(tradeNo string) (string, error)
+	}{
+		{name: "top-up", create: func(tradeNo string) (string, error) {
+			return genStripeLink(tradeNo, "cus_test", "", 10, "", "")
+		}},
+		{name: "subscription", create: func(tradeNo string) (string, error) {
+			return genStripeSubscriptionLink(tradeNo, "cus_test", "", "price_123")
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			form = nil
+			tradeNo := "ref_" + tc.name
+			link, err := tc.create(tradeNo)
+			require.NoError(t, err)
+			assert.Equal(t, "https://checkout.stripe.test/cs_test", link)
+			assert.Equal(t, tradeNo, form.Get("client_reference_id"))
+			assert.Equal(t, tradeNo, form.Get("metadata["+stripeOrderMetadataKey+"]"))
+		})
 	}
 }
 
