@@ -43,6 +43,7 @@ relay.access_token_unsupported: "Access tokens are not supported here"
 relay.request_rejected: "Request rejected by policy"
 relay.request_plugin_failed: "A request plugin failed"
 relay.response_rejected: "Response stopped by policy"
+relay.too_many_remote_media_urls: "The request references more than {{.Max}} remote media URLs; send fewer URLs or inline the files as base64"
 
 # Emails and the name of the token created at registration
 user.default_token_name: "{{.Username}}'s initial token"
