@@ -294,10 +294,11 @@ func TestChannelSecretsAreRedactedWithoutSecretViewAndSurviveEdits(t *testing.T)
 	storedParamsEdited := `{"operations":[{"mode":"set_header","path":"Authorization","value":"Bearer sk-param-secret"},{"mode":"set","path":"temperature","value":0.5}]}`
 	assert.JSONEq(t, storedParamsEdited, *stored().ParamOverride)
 
-	// A placeholder with no stored value behind it, or proxy credentials moved to another
-	// host, are rejected instead of being saved or sent upstream.
+	// A placeholder with no stored value behind it, a placeholder edited into a longer value, or
+	// proxy credentials moved to another host, are rejected instead of being saved or sent upstream.
 	for _, edit := range []map[string]any{
 		{"id": channel.Id, "header_override": `{"X-Renamed":"__redacted__"}`},
+		{"id": channel.Id, "header_override": `{"Authorization":"Bearer __redacted__","X-Api-Key":"new-key","*":true}`},
 		{"id": channel.Id, "setting": `{"force_format":true,"proxy":"http://__redacted__:__redacted__@attacker.example:8080"}`},
 		{"id": channel.Id, "param_override": `{"operations":[{"mode":"set_header","path":"X-Renamed","value":"__redacted__"}]}`},
 		{"id": channel.Id, "param_override": `{"operations":[{"mode":"set","path":"temperature","value":0.5},{"mode":"set_header","path":"Authorization","value":"__redacted__"}]}`},
@@ -311,4 +312,19 @@ func TestChannelSecretsAreRedactedWithoutSecretViewAndSurviveEdits(t *testing.T)
 	assert.JSONEq(t, `{"Authorization":"Bearer sk-upstream-secret","X-Api-Key":"new-key","*":true}`, *stored().HeaderOverride)
 	assert.Equal(t, storedSetting, *stored().Setting)
 	assert.JSONEq(t, storedParamsEdited, *stored().ParamOverride)
+
+	// A new channel has no stored value behind a placeholder copied from a redacted read.
+	for _, created := range []map[string]any{
+		{"type": 1, "name": "copied-headers", "key": "sk", "models": "gpt-4o", "group": "default", "header_override": *redacted.HeaderOverride},
+		{"type": 1, "name": "copied-proxy", "key": "sk", "models": "gpt-4o", "group": "default", "setting": *redacted.Setting},
+	} {
+		body, err = common.Marshal(map[string]any{"mode": "single", "channel": created})
+		require.NoError(t, err)
+		response = postAddChannel(t, 1, common.RoleRootUser, string(body))
+		assert.Contains(t, response.Body.String(), `"success":false`)
+		assert.Contains(t, response.Body.String(), "Redacted channel secrets cannot be saved")
+		var count int64
+		require.NoError(t, model.DB.Model(&model.Channel{}).Where("name = ?", created["name"]).Count(&count).Error)
+		assert.Zero(t, count, created["name"])
+	}
 }

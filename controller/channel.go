@@ -844,6 +844,11 @@ func AddChannel(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	// A placeholder copied from a redacted read has no stored value behind it on a new channel.
+	if err := restoreRedactedChannelSecrets(addChannelRequest.Channel, &model.Channel{}); err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	if err := checkPluginChannelKeys(c, addChannelRequest.Channel, addChannelRequest.Channel.Key, ""); err != nil {
 		common.ApiError(c, err)
 		return

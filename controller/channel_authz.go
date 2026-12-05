@@ -220,11 +220,14 @@ func restoreRedactedHeaderOverride(submitted string, stored *string) (string, er
 		}
 	}
 	for name, value := range headers {
-		if value != channelSecretPlaceholder {
+		text, isText := value.(string)
+		if !isText || !strings.Contains(text, channelSecretPlaceholder) {
 			continue
 		}
+		// Only the bare placeholder stands for the stored value; text around it would be saved
+		// and sent upstream as written.
 		storedValue, ok := storedHeaders[name].(string)
-		if !ok {
+		if text != channelSecretPlaceholder || !ok {
 			return "", errRedactedChannelSecret
 		}
 		headers[name] = storedValue
