@@ -23,6 +23,7 @@ import { toast } from 'sonner'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { logout } from '@/features/auth/api'
+import { clearPlaygroundData } from '@/features/playground/lib/storage/storage'
 import { clearAuthenticatedClientState } from '@/lib/auth-session'
 import { handleServerError } from '@/lib/handle-server-error'
 
@@ -46,6 +47,8 @@ export function SignOutDialog({ open, onOpenChange }: SignOutDialogProps) {
         return
       }
 
+      // Storage keys derive from the signed-in user, so clear before reset.
+      clearPlaygroundData()
       clearAuthenticatedClientState(queryClient)
       toast.success(t('Signed out'))
       void navigate({ to: '/sign-in', replace: true })

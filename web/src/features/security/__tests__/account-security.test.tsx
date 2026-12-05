@@ -29,6 +29,10 @@ import { createInstance } from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
+import {
+  loadMessages,
+  saveMessages,
+} from '@/features/playground/lib/storage/storage'
 import en from '@/i18n/locales/en.json'
 import ru from '@/i18n/locales/ru.json'
 import { api } from '@/lib/api'
@@ -59,6 +63,7 @@ afterEach(() => {
   navigate.mockReset()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
+  localStorage.clear()
   useAuthStore.getState().auth.reset('idle')
 })
 
@@ -96,8 +101,15 @@ it('requires verification after username confirmation and cancels without deleti
   expect(navigate).not.toHaveBeenCalled()
 })
 
-it('deletes the account only after 2FA verification and clears authentication', async () => {
+it('deletes the account only after 2FA verification and clears authentication and chat history', async () => {
   useAuthStore.getState().auth.setUser({ id: 1, username: 'user', role: 1 })
+  saveMessages([
+    {
+      key: 'private-chat',
+      from: 'user',
+      versions: [{ id: 'private-version', content: 'My private question' }],
+    },
+  ])
   vi.spyOn(api, 'get').mockResolvedValue({
     data: {
       success: true,
@@ -155,6 +167,8 @@ it('deletes the account only after 2FA verification and clears authentication', 
   expect(close).toHaveBeenCalledWith(false)
   expect(useAuthStore.getState().auth.user).toBeNull()
   expect(post.mock.calls.map(([url]) => url)).not.toContain('/api/user/logout')
+  useAuthStore.getState().auth.setUser({ id: 1, username: 'user', role: 1 })
+  expect(loadMessages()).toBeNull()
 })
 
 it.each(['unmount', 'account change'])(

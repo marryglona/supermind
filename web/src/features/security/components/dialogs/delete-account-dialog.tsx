@@ -26,6 +26,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { SecureVerificationDialog } from '@/features/auth/secure-verification'
+import { clearPlaygroundData } from '@/features/playground/lib/storage/storage'
 import { deleteUserAccount } from '@/features/profile/api'
 import { clearAuthentication } from '@/lib/api'
 
@@ -70,6 +71,7 @@ export function DeleteAccountDialog(props: DeleteAccountDialogProps) {
     if (!result) return
     toast.success(t('Account deleted successfully'))
     props.onOpenChange(false)
+    clearPlaygroundData()
     clearAuthentication()
     navigate({ to: '/sign-in' })
   }
