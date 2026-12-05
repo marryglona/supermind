@@ -2,6 +2,7 @@ package model
 
 import (
 	"errors"
+	"fmt"
 	"runtime"
 	"strconv"
 	"testing"
@@ -316,7 +317,8 @@ func TestResetUserPasswordByEmailRequiresSingleActiveMatch(t *testing.T) {
 		Status:   common.UserStatusEnabled,
 	}).Error)
 
-	err := ResetUserPasswordByEmail("legacy@example.com", "NewPassword123")
+	// Neither address is spelled as typed, so neither account is reset.
+	err := ResetUserPasswordByEmail("Legacy@example.com", "NewPassword123")
 	require.ErrorIs(t, err, ErrEmailAmbiguous)
 
 	var duplicates []User
@@ -492,6 +494,107 @@ func TestValidateAuthSessionWithTxChecksAccessTokenIdentity(t *testing.T) {
 			}
 			assert.ErrorIs(t, txErr, ErrUserSessionInactive)
 			assert.ErrorIs(t, plainErr, ErrUserSessionInactive)
+		})
+	}
+}
+
+// Account addresses match ignoring letter case the same way on every database:
+// sign-in, password reset, the availability check on sign-up and checkout, and
+// the administrator's user search. Of older accounts whose addresses differ only
+// in case, the one spelled exactly as typed is chosen, and when none or several
+// are, the lookup fails like an unknown address rather than picking one.
+func TestEmailLookupsIgnoreCaseDatabaseMatrix(t *testing.T) {
+	for _, dialect := range []string{"sqlite", "mysql", "postgres"} {
+		t.Run(dialect, func(t *testing.T) {
+			// The user search and the MySQL address lock name their tables in
+			// SQL, so these tables keep their own names.
+			db := useMatrixDatabase(t, dialect, "", &User{}, &UserSession{}, &TopUp{}, &Log{}, &SubscriptionPlan{}, &UserSubscription{})
+			previousRedis, previousBatch, previousQuota := common.RedisEnabled, common.BatchUpdateEnabled, common.QuotaForNewUser
+			common.RedisEnabled, common.BatchUpdateEnabled, common.QuotaForNewUser = false, false, 0
+			t.Cleanup(func() {
+				common.RedisEnabled, common.BatchUpdateEnabled, common.QuotaForNewUser = previousRedis, previousBatch, previousQuota
+			})
+			// Rows are written directly, as older versions stored them.
+			users := map[string]*User{
+				"mixed":    {Username: "mixed", Email: "Mixed@Example.com"},
+				"lower":    {Username: "dup-lower", Email: "dup@example.com"},
+				"upper":    {Username: "dup-upper", Email: "DUP@example.com"},
+				"squatter": {Username: "mixed@example.com"},
+				"buyer":    {Username: "buyer"},
+			}
+			for name, user := range users {
+				user.Status, user.AffCode = common.UserStatusEnabled, name+"-aff"
+				require.NoError(t, db.Create(user).Error)
+			}
+
+			for identifier, want := range map[string]string{
+				"mixed@EXAMPLE.com":   "mixed",
+				" Mixed@Example.com ": "mixed",
+				"MIXED@example.com":   "mixed",
+				"dup@example.com":     "dup-lower",
+				"DUP@example.com":     "dup-upper",
+				"Dup@example.com":     "",
+				"nobody@example.com":  "",
+				"dup-upper":           "dup-upper",
+				"mixed":               "mixed",
+				"buyer@example.com":   "",
+			} {
+				user, err := FindLoginUser(identifier)
+				require.NoError(t, err, identifier)
+				if want == "" {
+					assert.Nil(t, user, identifier)
+					continue
+				}
+				require.NotNil(t, user, identifier)
+				assert.Equal(t, want, user.Username, identifier)
+			}
+
+			for email, want := range map[string]string{"MIXED@example.COM": "mixed", "dup@example.com": "dup-lower", "DUP@example.com": "dup-upper"} {
+				user, err := GetUniqueUserByEmail(email)
+				require.NoError(t, err, email)
+				assert.Equal(t, want, user.Username, email)
+			}
+			_, err := GetUniqueUserByEmail("Dup@Example.com")
+			assert.ErrorIs(t, err, ErrEmailAmbiguous)
+			_, err = GetUniqueUserByEmail("nobody@example.com")
+			assert.ErrorIs(t, err, ErrEmailNotFound)
+
+			// A reset names one account; an ambiguous address resets none.
+			require.ErrorIs(t, ResetUserPasswordByEmail("Dup@example.com", "NewPassword123"), ErrEmailAmbiguous)
+			require.NoError(t, ResetUserPasswordByEmail("DUP@example.com", "NewPassword123"))
+			var lower, upper User
+			require.NoError(t, db.First(&lower, users["lower"].Id).Error)
+			require.NoError(t, db.First(&upper, users["upper"].Id).Error)
+			assert.Empty(t, lower.Password)
+			assert.True(t, common.ValidatePasswordAndHash("NewPassword123", upper.Password))
+
+			assert.ErrorIs(t, EnsureEmailAvailable(" mixed@EXAMPLE.com ", 0), ErrEmailAlreadyTaken)
+			assert.NoError(t, EnsureEmailAvailable("MIXED@example.com", users["mixed"].Id))
+			fresh := &User{Username: "fresh", Email: " Fresh@Example.COM ", Role: common.RoleCommonUser, Status: common.UserStatusEnabled}
+			require.NoError(t, fresh.Insert(0))
+			var stored User
+			require.NoError(t, db.Where("username = ?", "fresh").First(&stored).Error)
+			assert.Equal(t, "fresh@example.com", stored.Email)
+			again := &User{Username: "fresh-again", Email: "FRESH@example.com", Role: common.RoleCommonUser, Status: common.UserStatusEnabled}
+			assert.ErrorIs(t, again.Insert(0), ErrEmailAlreadyTaken)
+
+			matches, total, err := ListUsers(UserListFilters{Keyword: "DUP@EXAMPLE"}, &common.PageInfo{Page: 1, PageSize: 20}, NewUserSortOptions("id", "asc"))
+			require.NoError(t, err)
+			assert.EqualValues(t, 2, total)
+			require.Len(t, matches, 2)
+			assert.ElementsMatch(t, []string{"dup-lower", "dup-upper"}, []string{matches[0].Username, matches[1].Username})
+
+			// A checkout address is stored lowercase, and one another account
+			// uses in any case is not copied; the payment is credited either way.
+			for i, email := range []string{"Dup@EXAMPLE.com", " Buyer@Example.com "} {
+				order := TopUp{UserId: users["buyer"].Id, Amount: 5, Money: 1, TradeNo: fmt.Sprintf("creem-email-%d", i), PaymentProvider: PaymentProviderCreem, PaymentMethod: PaymentMethodCreem, CreateTime: common.GetTimestamp(), Status: common.TopUpStatusPending}
+				require.NoError(t, db.Create(&order).Error)
+				require.NoError(t, RechargeCreem(order.TradeNo, email, "Buyer", "127.0.0.1"))
+			}
+			var buyer User
+			require.NoError(t, db.First(&buyer, users["buyer"].Id).Error)
+			assert.Equal(t, 10, buyer.Quota)
+			assert.Equal(t, "buyer@example.com", buyer.Email)
 		})
 	}
 }

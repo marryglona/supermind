@@ -290,8 +290,8 @@ func ListUsers(filters UserListFilters, page *common.PageInfo, order UserSortOpt
 		query := tx.Unscoped().Model(&User{})
 		if filters.Keyword != "" {
 			like := "%" + filters.Keyword + "%"
-			condition := "username LIKE ? OR email LIKE ? OR display_name LIKE ?"
-			args := []any{like, like, like}
+			condition := "username LIKE ? OR LOWER(email) LIKE ? OR display_name LIKE ?"
+			args := []any{like, "%" + NormalizeEmail(filters.Keyword) + "%", like}
 			if id, err := strconv.Atoi(filters.Keyword); err == nil {
 				condition += " OR id = ?"
 				args = append(args, id)
@@ -875,21 +875,34 @@ func (user *User) ValidateAndFill() error {
 
 // FindLoginUser resolves the account a sign-in identifier (username or email)
 // names, so throttling applies to the account rather than to the spelling the
-// client typed. It returns nil without an error when no account matches.
+// client typed. Addresses match ignoring letter case. It returns nil without
+// an error when no account matches, or when the address names several accounts
+// none of which is spelled exactly as typed, so sign-in fails as for a wrong
+// password.
 func FindLoginUser(identifier string) (*User, error) {
 	identifier = strings.TrimSpace(identifier)
 	if identifier == "" {
 		return nil, nil
 	}
-	var user User
-	err := DB.Where("username = ? OR email = ?", identifier, identifier).First(&user).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
+	var candidates []User
+	err := DB.Where("username = ? OR LOWER(email) = ?", identifier, NormalizeEmail(identifier)).Find(&candidates).Error
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrDatabase, err)
 	}
-	return &user, nil
+	// An address names its account before a username does: usernames are
+	// chosen freely and may look like an address, so one spelled like another
+	// person's email must not take over or block that person's sign-in.
+	if user, err := selectUserByEmail(candidates, identifier); !errors.Is(err, ErrEmailNotFound) {
+		return user, nil
+	}
+	// Usernames compare as the database collates them (MySQL ignores case),
+	// and the unique index leaves at most one such account.
+	for i := range candidates {
+		if strings.EqualFold(candidates[i].Username, identifier) {
+			return &candidates[i], nil
+		}
+	}
+	return nil, nil
 }
 
 // loginDummyPasswordHash is compared against when a sign-in names no account
@@ -925,14 +938,6 @@ func (user *User) FillUserById() error {
 	return nil
 }
 
-func (user *User) FillUserByEmail() error {
-	if user.Email == "" {
-		return common.NewMessage("Email is empty!")
-	}
-	DB.Where(User{Email: user.Email}).First(user)
-	return nil
-}
-
 func (user *User) FillUserByTelegramId() error {
 	if user.TelegramId == "" {
 		return common.NewMessage("Telegram ID is empty!")
@@ -949,20 +954,46 @@ func IsEmailAlreadyTaken(email string) bool {
 	return err == nil && count > 0
 }
 
+// GetUniqueUserByEmail resolves the one account an address names, ignoring
+// letter case. See selectUserByEmail for accounts whose addresses differ only
+// in case.
 func GetUniqueUserByEmail(email string) (*User, error) {
-	email = NormalizeEmail(email)
-	if email == "" {
+	normalized := NormalizeEmail(email)
+	if normalized == "" {
 		return nil, ErrEmailNotFound
 	}
 	var users []User
-	if err := DB.Where("LOWER(email) = ?", email).Limit(2).Find(&users).Error; err != nil {
+	if err := DB.Where("LOWER(email) = ?", normalized).Find(&users).Error; err != nil {
 		return nil, err
 	}
-	switch len(users) {
-	case 0:
+	return selectUserByEmail(users, email)
+}
+
+// selectUserByEmail picks the account whose address matches email ignoring
+// letter case. Addresses are stored lowercase, but older accounts may differ
+// from one another only in case: the one spelled exactly as typed is chosen
+// when there is exactly one, and otherwise none is, with ErrEmailAmbiguous.
+// The comparison is made here rather than trusted to the database, whose
+// collation may also treat accented letters as equal.
+func selectUserByEmail(users []User, email string) (*User, error) {
+	normalized := NormalizeEmail(email)
+	var matched, exact []*User
+	for i := range users {
+		if users[i].Email == "" || NormalizeEmail(users[i].Email) != normalized {
+			continue
+		}
+		matched = append(matched, &users[i])
+		if strings.TrimSpace(users[i].Email) == strings.TrimSpace(email) {
+			exact = append(exact, &users[i])
+		}
+	}
+	switch {
+	case len(matched) == 0:
 		return nil, ErrEmailNotFound
-	case 1:
-		return &users[0], nil
+	case len(matched) == 1:
+		return matched[0], nil
+	case len(exact) == 1:
+		return exact[0], nil
 	default:
 		return nil, ErrEmailAmbiguous
 	}

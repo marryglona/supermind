@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
+	"strings"
 
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/constant"
@@ -202,13 +204,19 @@ func SendEmailVerification(c *gin.Context) {
 }
 
 func SendPasswordResetEmail(c *gin.Context) {
-	email := model.NormalizeEmail(c.Query("email"))
+	// Letter case is kept: of accounts whose addresses differ only in case,
+	// the one spelled as typed is the one reset.
+	email := strings.TrimSpace(c.Query("email"))
 	if err := common.Validate.Var(email, "required,email"); err != nil {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
 	user, err := model.GetUniqueUserByEmail(email)
 	if err == nil {
+		// The token and the link name the account's own address, which
+		// resolves to this account again when the link is used, and the
+		// mail goes to that address.
+		email = strings.TrimSpace(user.Email)
 		code := common.GenerateVerificationCode(0)
 		if err := common.RegisterVerificationCodeWithKey(email, code, common.PasswordResetPurpose); err != nil {
 			// The response stays the same for every address; only the log
@@ -217,7 +225,7 @@ func SendPasswordResetEmail(c *gin.Context) {
 			c.JSON(http.StatusOK, gin.H{"success": true, "message": ""})
 			return
 		}
-		link := fmt.Sprintf("%s/user/reset?email=%s&token=%s", system_setting.ServerAddress, email, code)
+		link := fmt.Sprintf("%s/user/reset?email=%s&token=%s", system_setting.ServerAddress, url.QueryEscape(email), url.QueryEscape(code))
 		lang := user.GetSetting().Language
 		if lang == "" {
 			lang = i18n.StatedLang(c)
@@ -261,7 +269,7 @@ func ResetPassword(c *gin.Context) {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
-	req.Email = model.NormalizeEmail(req.Email)
+	req.Email = strings.TrimSpace(req.Email)
 	if req.Email == "" || req.Token == "" {
 		common.ApiErrorT(c, "Invalid parameters")
 		return

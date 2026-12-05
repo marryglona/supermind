@@ -579,9 +579,21 @@ func RechargeCreem(referenceId string, customerEmail string, customerName string
 				return err
 			}
 
-			// Use the address provided at checkout.
-			if user.Email == "" {
-				updateFields["email"] = customerEmail
+			// Use the address provided at checkout, stored lowercase like every
+			// account address, unless another account already uses it in any
+			// letter case. The payment is credited either way.
+			email := NormalizeEmail(customerEmail)
+			if user.Email == "" && common.Validate.Var(email, "email") == nil {
+				if err := lockNormalizedEmail(tx, email); err != nil {
+					return err
+				}
+				err = ensureEmailAvailableWithTx(tx, email, user.Id)
+				if err != nil && !errors.Is(err, ErrEmailAlreadyTaken) {
+					return err
+				}
+				if err == nil {
+					updateFields["email"] = email
+				}
 			}
 		}
 

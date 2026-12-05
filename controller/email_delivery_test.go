@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -421,7 +422,70 @@ func TestPasswordResetEmailDoesNotRevealRegisteredAddresses(t *testing.T) {
 	close(hold)
 	mail := nextEmail(t, delivered)
 	assert.Equal(t, "reset@example.com", mail[0])
-	assert.Contains(t, mail[1], "/user/reset?email=reset@example.com")
+	assert.Contains(t, mail[1], "/user/reset?email=reset%40example.com")
+}
+
+// A reset requested in any letter case reaches the account's own address, and
+// its link names that address, escaped, so the reset applies to that account.
+// Of older accounts whose addresses differ only in case, only the one spelled
+// as typed can be reset, and an address matching none of them exactly gets no
+// mail and the same response.
+func TestPasswordResetMatchesAddressCaseAndNamesTheAccount(t *testing.T) {
+	setupManageUserTestDB(t)
+	delivered := captureResendEmails(t, nil)
+	accounts := []model.User{
+		{Username: "tagged", Email: "tag+box@example.com"},
+		{Username: "legacy-upper", Email: "Twin@example.com", Password: "upper-hash"},
+		{Username: "legacy-lower", Email: "twin@example.com", Password: "lower-hash"},
+	}
+	for i := range accounts {
+		accounts[i].Status, accounts[i].AffCode = common.UserStatusEnabled, accounts[i].Username+"-aff"
+		require.NoError(t, model.DB.Create(&accounts[i]).Error)
+	}
+	send := func(email string) string {
+		response := httptest.NewRecorder()
+		context, _ := gin.CreateTestContext(response)
+		context.Request = httptest.NewRequest(http.MethodGet, "/api/reset_password?email="+url.QueryEscape(email), nil)
+		SendPasswordResetEmail(context)
+		return response.Body.String()
+	}
+	linkPattern := regexp.MustCompile(`/user/reset\?email=([^&"]+)&(?:amp;)?token=([0-9a-f]+)`)
+	reset := func(mail [2]string) string {
+		match := linkPattern.FindStringSubmatch(mail[1])
+		require.Len(t, match, 3, mail[1])
+		email, err := url.QueryUnescape(match[1])
+		require.NoError(t, err)
+		body, err := common.Marshal(map[string]string{"email": email, "token": match[2]})
+		require.NoError(t, err)
+		response := httptest.NewRecorder()
+		context, _ := gin.CreateTestContext(response)
+		context.Request = httptest.NewRequest(http.MethodPost, "/api/user/reset", strings.NewReader(string(body)))
+		ResetPassword(context)
+		return response.Body.String()
+	}
+	unknown := send("nobody@example.com")
+
+	assert.Equal(t, unknown, send(" TAG+Box@Example.com "))
+	mail := nextEmail(t, delivered)
+	assert.Equal(t, "tag+box@example.com", mail[0])
+	assert.Contains(t, mail[1], "/user/reset?email=tag%2Bbox%40example.com")
+	assert.Contains(t, reset(mail), `"success":true`)
+
+	assert.Equal(t, unknown, send("TWIN@example.com"))
+	assert.Equal(t, unknown, send("Twin@example.com"))
+	mail = nextEmail(t, delivered)
+	assert.Equal(t, "Twin@example.com", mail[0])
+	assert.Contains(t, reset(mail), `"success":true`)
+	select {
+	case extra := <-delivered:
+		assert.Fail(t, "an ambiguous address was sent a reset email", extra[0])
+	default:
+	}
+	var upper, lower model.User
+	require.NoError(t, model.DB.First(&upper, accounts[1].Id).Error)
+	require.NoError(t, model.DB.First(&lower, accounts[2].Id).Error)
+	assert.NotEqual(t, "upper-hash", upper.Password)
+	assert.Equal(t, "lower-hash", lower.Password)
 }
 
 // useVerificationStore runs a verification test against the in-memory store
