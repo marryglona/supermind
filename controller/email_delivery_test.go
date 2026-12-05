@@ -2,10 +2,12 @@ package controller
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -416,4 +418,59 @@ func TestPasswordResetEmailDoesNotRevealRegisteredAddresses(t *testing.T) {
 	mail := nextEmail(t, delivered)
 	assert.Equal(t, "reset@example.com", mail[0])
 	assert.Contains(t, mail[1], "/user/reset?email=reset@example.com")
+}
+
+func TestRegistrationEmailCodeIsRandomSingleUseAndAttemptLimited(t *testing.T) {
+	setupManageUserTestDB(t)
+	delivered := captureResendEmails(t, nil)
+	previous := []bool{common.RegisterEnabled, common.PasswordRegisterEnabled, common.EmailVerificationEnabled}
+	previousMinutes := common.VerificationValidMinutes
+	common.RegisterEnabled, common.PasswordRegisterEnabled, common.EmailVerificationEnabled = true, true, true
+	t.Cleanup(func() {
+		common.RegisterEnabled, common.PasswordRegisterEnabled, common.EmailVerificationEnabled = previous[0], previous[1], previous[2]
+		common.VerificationValidMinutes = previousMinutes
+	})
+	codePattern := regexp.MustCompile(`<strong>([^<]*)</strong>`)
+	sendCode := func(email string) string {
+		response := httptest.NewRecorder()
+		context, _ := gin.CreateTestContext(response)
+		context.Request = httptest.NewRequest(http.MethodGet, "/api/verification?email="+email, nil)
+		SendEmailVerification(context)
+		require.Contains(t, response.Body.String(), `"success":true`)
+		match := codePattern.FindStringSubmatch(nextEmail(t, delivered)[1])
+		require.Len(t, match, 2)
+		return match[1]
+	}
+	register := func(username, email, code string) string {
+		body, err := common.Marshal(map[string]string{"username": username, "password": "register-password", "email": email, "verification_code": code})
+		require.NoError(t, err)
+		response := httptest.NewRecorder()
+		context, _ := gin.CreateTestContext(response)
+		context.Request = httptest.NewRequest(http.MethodPost, "/api/user/register", strings.NewReader(string(body)))
+		Register(context)
+		return response.Body.String()
+	}
+	const rejected = "Verification code is incorrect or has expired"
+
+	code := sendCode("first@example.com")
+	assert.Regexp(t, `^[0-9]{8}$`, code)
+	assert.Contains(t, register("first", "first@example.com", code), `"success":true`)
+	// A used code cannot be replayed, even for a different username.
+	assert.Contains(t, register("replayed", "first@example.com", code), rejected)
+
+	// Wrong codes are counted per address; the limit invalidates the real code.
+	code = sendCode("guessed@example.com")
+	for i := range common.VerificationCodeMaxFailures {
+		assert.Contains(t, register("guessed", "guessed@example.com", fmt.Sprintf("x%07d", i)), rejected)
+	}
+	assert.Contains(t, register("guessed", "guessed@example.com", code), rejected)
+	// A new code starts a new count.
+	code = sendCode("guessed@example.com")
+	assert.Contains(t, register("guessed", "guessed@example.com", "x0000000"), rejected)
+	assert.Contains(t, register("guessed", "guessed@example.com", code), `"success":true`)
+
+	// Expired codes are refused.
+	code = sendCode("late@example.com")
+	common.VerificationValidMinutes = 0
+	assert.Contains(t, register("late", "late@example.com", code), rejected)
 }
