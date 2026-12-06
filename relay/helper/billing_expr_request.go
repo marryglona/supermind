@@ -35,7 +35,7 @@ func ResolveIncomingBillingExprRequestInput(c *gin.Context, info *relaycommon.Re
 		// A later expression, such as compact repricing, may read a body the
 		// first expression did not need.
 		if readsBody && input.Body == nil {
-			bodyBytes, decoded, err := readIncomingBillingExprBody(c, info, info.Request)
+			bodyBytes, decoded, err := readIncomingBillingExprBody(c, info.Request)
 			if err != nil {
 				return billingexpr.RequestInput{}, err
 			}
@@ -54,7 +54,7 @@ func ResolveIncomingBillingExprRequestInput(c *gin.Context, info *relaycommon.Re
 		return input, nil
 	}
 
-	bodyBytes, decoded, err := readIncomingBillingExprBody(c, info, request)
+	bodyBytes, decoded, err := readIncomingBillingExprBody(c, request)
 	if err != nil {
 		return billingexpr.RequestInput{}, err
 	}
@@ -110,8 +110,10 @@ func BuildBillingExprRequestInputFromRequest(request dto.Request, headers map[st
 // decoded request, that request encoded again: param() reads a member from the
 // decoded request first, which is what a converted request forwards, and from
 // the client body only for members the request type does not model, which a
-// pass-through channel forwards as they are. Fields the selected channel does
-// not forward are removed from both. The body is read whenever the request
+// pass-through channel forwards as they are. Both keep every field the client
+// sent: relaycommon.ChannelBillingRequestInput and ServedBillingRequestInput
+// remove the fields a channel does not forward, so that a retry on another
+// channel is priced on what it receives. The body is read whenever the request
 // decoder treats it as JSON, including a multipart Content-Type without a
 // boundary.
 //
@@ -123,7 +125,7 @@ func BuildBillingExprRequestInputFromRequest(request dto.Request, headers map[st
 // pass-through upstream read names exactly. Maps keep the client's names, so a
 // tool schema with "ID" and "id" properties is accepted. The checks take one
 // pass over the body and one over the decoded request.
-func readIncomingBillingExprBody(c *gin.Context, info *relaycommon.RelayInfo, request dto.Request) ([]byte, []byte, error) {
+func readIncomingBillingExprBody(c *gin.Context, request dto.Request) ([]byte, []byte, error) {
 	if c == nil || c.Request == nil {
 		return nil, nil, nil
 	}
@@ -160,38 +162,7 @@ func readIncomingBillingExprBody(c *gin.Context, info *relaycommon.RelayInfo, re
 	if verdict.renamed != "" {
 		return nil, nil, types.NewError(errors.New(i18n.T(c, i18n.MsgRelayJSONKeyCase, map[string]any{"Field": verdict.renamed})), types.ErrorCodeInvalidRequest, types.ErrOptionWithStatusCode(http.StatusBadRequest), types.ErrOptionWithSkipRetry())
 	}
-	return removeChannelDisabledFields(c, info, body, decoded)
-}
-
-// removeChannelDisabledFields removes the fields the selected channel does not
-// forward, such as service_tier on a channel that does not allow it, from the
-// body and the decoded request, as the handlers of these formats do before
-// sending a converted request. A pass-through channel forwards them, and
-// RemoveDisabledFields then keeps them. Pricing uses the channel selected
-// first; a retry on another channel keeps the frozen snapshot.
-func removeChannelDisabledFields(c *gin.Context, info *relaycommon.RelayInfo, body, decoded []byte) ([]byte, []byte, error) {
-	if info == nil {
-		return body, decoded, nil
-	}
-	switch info.RelayFormat {
-	case types.RelayFormatOpenAI, types.RelayFormatClaude, types.RelayFormatOpenAIResponses, types.RelayFormatOpenAIResponsesCompaction:
-	default:
-		return body, decoded, nil
-	}
-	setting, other, ok := relaycommon.ChannelBodySettings(c, info.OriginModelName)
-	if !ok {
-		return body, decoded, nil
-	}
-	filteredBody, err := relaycommon.RemoveDisabledFields(body, other, setting.PassThroughBodyEnabled)
-	if err != nil {
-		return nil, nil, err
-	}
-	if len(decoded) > 0 {
-		if decoded, err = relaycommon.RemoveDisabledFields(decoded, other, setting.PassThroughBodyEnabled); err != nil {
-			return nil, nil, err
-		}
-	}
-	return filteredBody, decoded, nil
+	return body, decoded, nil
 }
 
 // smallKeySet is the member count up to which an object's names are compared
@@ -202,6 +173,13 @@ const smallKeySet = 16
 // Each member costs a few hash-map operations, so the bound keeps the check
 // near a second of CPU at worst; real requests stay far below it.
 const maxBillingBodyMembers = 1 << 20
+
+// maxFoldedNameRunes bounds the member names the scan folds. Folding maps each
+// rune to one rune, and no field or alias name of a request type comes near
+// this length, so a longer name cannot match a field in other letter case or
+// spelling: it is its own fold. A very long name then costs a hash of its
+// bytes, not a case-folding table lookup per rune.
+const maxFoldedNameRunes = 128
 
 // maxReportedFieldRunes bounds the field name echoed in a rejection.
 const maxReportedFieldRunes = 64
@@ -321,8 +299,7 @@ func foldedNameKey(exact, fold uint64) uint64 {
 // walks and across sibling containers, so memory grows with nesting depth and
 // object width, not with the body size.
 type jsonKeyWalker struct {
-	seed    maphash.Seed
-	scratch []byte
+	hasher  maphash.Hash
 	fold    []byte
 	text    []byte
 	index   []byte
@@ -333,18 +310,30 @@ type jsonKeyWalker struct {
 }
 
 func newJSONKeyWalker() *jsonKeyWalker {
-	return &jsonKeyWalker{seed: maphash.MakeSeed()}
+	walker := &jsonKeyWalker{}
+	walker.hasher.SetSeed(maphash.MakeSeed())
+	return walker
 }
 
+// hash hashes data joined with the path of its parent, without copying data.
 func (w *jsonKeyWalker) hash(parent uint64, kind byte, data []byte) uint64 {
-	w.scratch = binary.LittleEndian.AppendUint64(w.scratch[:0], parent)
-	w.scratch = append(w.scratch, kind)
-	w.scratch = append(w.scratch, data...)
-	return maphash.Bytes(w.seed, w.scratch)
+	var head [9]byte
+	binary.LittleEndian.PutUint64(head[:8], parent)
+	head[8] = kind
+	w.hasher.Reset()
+	_, _ = w.hasher.Write(head[:])
+	_, _ = w.hasher.Write(data)
+	return w.hasher.Sum64()
 }
 
 func (w *jsonKeyWalker) name(path uint64, text []byte) jsonName {
 	name := jsonName{text: text, exact: w.hash(path, 'e', text)}
+	// A rune takes at most four bytes, so a longer name has more runes.
+	if len(text) > 4*maxFoldedNameRunes || utf8.RuneCount(text) > maxFoldedNameRunes {
+		// No field takes this name, so it is its own fold.
+		name.caseFold, name.aliasFold = name.exact, name.exact
+		return name
+	}
 	w.fold = appendFoldedJSONName(w.fold[:0], text)
 	name.caseFold = w.hash(path, 'f', w.fold)
 	name.aliasFold = name.caseFold
@@ -487,7 +476,8 @@ type jsonNameVerdict struct {
 // see another request. A lower-case snake_case alias the request type accepts
 // passes, and its members are checked at the place of the field it stands for.
 // Two names of one object that differ only in case or underscores pass only
-// when the decoded request keeps both, as a map does.
+// when the decoded request keeps both, as a map does. A name longer than
+// maxFoldedNameRunes can be no field's spelling and is compared as written.
 func (w *jsonKeyWalker) checkNames(body []byte, index *decodedNameIndex) jsonNameVerdict {
 	var verdict jsonNameVerdict
 	w.walk(body, true, func(name *jsonName, object *jsonObjectNames) (uint64, bool) {

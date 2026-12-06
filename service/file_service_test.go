@@ -1,16 +1,19 @@
 package service
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync/atomic"
 	"testing"
 
+	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/constant"
 	"github.com/SuperMind/supermind/i18n"
 	relaycommon "github.com/SuperMind/supermind/relay/common"
@@ -139,6 +142,73 @@ func TestLoadFileSourceCapsRemoteMediaBytesPerRequest(t *testing.T) {
 	again, err := LoadFileSource(c, types.NewURLFileSource(server.URL+"/a.pdf"))
 	require.NoError(t, err)
 	assert.Same(t, first, again)
+}
+
+// A download through the worker logs the URL with its query values masked,
+// as a direct download does: signed object-store URLs carry credentials.
+func TestWorkerDownloadMasksSignedURL(t *testing.T) {
+	oldWorker, oldAllowHTTP := system_setting.WorkerUrl, system_setting.WorkerAllowHttpImageRequestEnabled
+	system_setting.WorkerUrl, system_setting.WorkerAllowHttpImageRequestEnabled = "http://127.0.0.1:1/worker", false
+	t.Cleanup(func() {
+		system_setting.WorkerUrl, system_setting.WorkerAllowHttpImageRequestEnabled = oldWorker, oldAllowHTTP
+	})
+	var logged bytes.Buffer
+	common.LogWriterMu.Lock()
+	oldWriter := gin.DefaultWriter
+	gin.DefaultWriter = &logged
+	common.LogWriterMu.Unlock()
+	t.Cleanup(func() {
+		common.LogWriterMu.Lock()
+		gin.DefaultWriter = oldWriter
+		common.LogWriterMu.Unlock()
+	})
+
+	// The worker accepts https only, so this URL is rejected without network I/O.
+	const signedURL = "http://bucket.example.com/x.png?X-Amz-Signature=SECRETSIG123&X-Amz-Security-Token=SECRETTOKEN456"
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+	_, err := loadFromURL(c, signedURL)
+	require.Error(t, err)
+
+	assert.Contains(t, logged.String(), "downloading file from worker: http://bucket.example.com/x.png?")
+	for _, secret := range []string{"SECRETSIG123", "SECRETTOKEN456"} {
+		assert.NotContains(t, logged.String(), secret)
+		assert.NotContains(t, err.Error(), secret)
+	}
+
+	// A direct download that fails in the HTTP client keeps the query out of
+	// the error, which names the URL.
+	system_setting.WorkerUrl = ""
+	fetchSetting := system_setting.GetFetchSetting()
+	originalFetchSetting := *fetchSetting
+	t.Cleanup(func() {
+		*fetchSetting = originalFetchSetting
+		InitHttpClient()
+	})
+	fetchSetting.EnableSSRFProtection = false
+	InitHttpClient()
+	closed := httptest.NewServer(http.NotFoundHandler())
+	closed.Close()
+	_, err = loadFromURL(c, closed.URL+"/x.png?X-Amz-Signature=SECRETSIG123&X-Amz-Security-Token=SECRETTOKEN456")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "/x.png?X-Amz-Security-Token=***&X-Amz-Signature=***\": dial tcp")
+	var urlErr *url.Error
+	require.ErrorAs(t, err, &urlErr)
+	for _, secret := range []string{"SECRETSIG123", "SECRETTOKEN456"} {
+		assert.NotContains(t, err.Error(), secret)
+	}
+
+	// A redirect the SSRF rules block names its target without the query.
+	configureSSRFTestFetchSetting(t)
+	redirect := httptest.NewRequest(http.MethodGet, "http://127.0.0.1/x.png?X-Amz-Signature=SECRETSIG123&X-Amz-Security-Token=SECRETTOKEN456", nil)
+	for _, check := range []func(*http.Request, []*http.Request) error{checkProtectedFetchRedirect, CheckRedirectTarget} {
+		err := check(redirect, nil)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "/x.png?X-Amz-Security-Token=***&X-Amz-Signature=*** blocked: private IP address not allowed")
+		for _, secret := range []string{"SECRETSIG123", "SECRETTOKEN456"} {
+			assert.NotContains(t, err.Error(), secret)
+		}
+	}
 }
 
 // heifBox encodes one ISOBMFF box with a 32-bit size header.

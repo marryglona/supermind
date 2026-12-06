@@ -100,6 +100,11 @@ const themeTextTokens = [
   ),
 ]
 
+// Theme colors that small text uses outside badges: --signal is the readable
+// form of --primary (the auth page eyebrow), --success marks plan prices.
+// --primary itself is a fill color and is not readable as dark-theme text.
+const pageTextTokens = ['--signal', '--success']
+
 describe('status badge text contrast', () => {
   const light = themeVariables(':root')
   const dark = themeVariables('.dark')
@@ -107,7 +112,7 @@ describe('status badge text contrast', () => {
 
   for (const [theme, scopes] of Object.entries(themes)) {
     for (const surface of ['--card', '--background']) {
-      test.each(themeTextTokens)(
+      test.each([...new Set([...themeTextTokens, ...pageTextTokens])])(
         `%s text is readable on ${surface} in the ${theme} theme`,
         (token) => {
           const ratio = contrast(

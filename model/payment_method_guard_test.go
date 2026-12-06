@@ -1,10 +1,13 @@
 package model
 
 import (
+	"context"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/SuperMind/supermind/common"
+	"github.com/go-redis/redis/v8"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -101,6 +104,35 @@ func TestRechargeWaffoPancake_RejectsMismatchedPaymentMethod(t *testing.T) {
 	require.NotNil(t, topUp)
 	assert.Equal(t, common.TopUpStatusPending, topUp.Status)
 	assert.Equal(t, 0, getUserQuotaForPaymentGuardTest(t, 101))
+}
+
+// A failed or expired Waffo order is a local judgement (an order-creation error with an unknown
+// outcome, a closed payment attempt); the provider's verified payment confirmation completes it
+// and credits it exactly once.
+func TestRechargeWaffoCompletesLocallyFailedOrdersOnce(t *testing.T) {
+	oldQuotaPerUnit := common.QuotaPerUnit
+	common.QuotaPerUnit = 500000
+	t.Cleanup(func() { common.QuotaPerUnit = oldQuotaPerUnit })
+
+	recharges := map[string]func(tradeNo string) error{
+		PaymentProviderWaffo:        func(tradeNo string) error { return RechargeWaffo(tradeNo, "127.0.0.1") },
+		PaymentProviderWaffoPancake: RechargeWaffoPancake,
+	}
+	for provider, recharge := range recharges {
+		for _, status := range []string{common.TopUpStatusFailed, common.TopUpStatusExpired} {
+			t.Run(provider+"/"+status, func(t *testing.T) {
+				truncateTables(t)
+				user := insertUserForPaymentGuardTest(t, 120, 0)
+				order := createEpayTestOrder(t, user.Id, "WAFFORECOVER", provider, status)
+
+				for range 2 {
+					require.NoError(t, recharge(order.TradeNo))
+					assert.Equal(t, common.TopUpStatusSuccess, getTopUpStatusForPaymentGuardTest(t, order.TradeNo))
+					assert.Equal(t, 2*500000, getUserQuotaForPaymentGuardTest(t, user.Id))
+				}
+			})
+		}
+	}
 }
 
 func TestUpdatePendingTopUpStatus_RejectsMismatchedPaymentProvider(t *testing.T) {
@@ -216,32 +248,86 @@ func TestRechargeEpayCreditsQuotaExactlyOnce(t *testing.T) {
 	assert.Equal(t, 2*500000, getUserQuotaForPaymentGuardTest(t, user.Id))
 }
 
-func TestRechargeEpayKeepsRedisAndDatabaseCreditInSync(t *testing.T) {
-	truncateTables(t)
-	useUserCacheMiniRedis(t)
+// fillUserCacheBeforeQuotaWrite stands in for a relay request that refills the
+// user hash from the committed row just before a credit path's post-commit
+// cache write reaches Redis.
+type fillUserCacheBeforeQuotaWrite struct {
+	t      *testing.T
+	userID int
+	fired  *bool
+}
 
+func (hook fillUserCacheBeforeQuotaWrite) BeforeProcess(ctx context.Context, cmd redis.Cmder) (context.Context, error) {
+	if *hook.fired || (cmd.Name() != "eval" && cmd.Name() != "evalsha" && cmd.Name() != "del") ||
+		!slices.Contains(cmd.Args(), any(getUserCacheKey(hook.userID))) {
+		return ctx, nil
+	}
+	*hook.fired = true
+	_, err := GetUserCache(hook.userID)
+	assert.NoError(hook.t, err)
+	return ctx, nil
+}
+
+func (fillUserCacheBeforeQuotaWrite) AfterProcess(context.Context, redis.Cmder) error { return nil }
+
+func (fillUserCacheBeforeQuotaWrite) BeforeProcessPipeline(ctx context.Context, _ []redis.Cmder) (context.Context, error) {
+	return ctx, nil
+}
+
+func (fillUserCacheBeforeQuotaWrite) AfterProcessPipeline(context.Context, []redis.Cmder) error {
+	return nil
+}
+
+// A credit must reach the cached balance exactly once, also when a concurrent
+// request refills the hash from the committed row before the credit path
+// updates the cache. Relay reservations delete the hash, so it is often absent.
+func TestCreditKeepsRedisAndDatabaseQuotaInSync(t *testing.T) {
 	oldQuotaPerUnit := common.QuotaPerUnit
 	common.QuotaPerUnit = 5
 	t.Cleanup(func() { common.QuotaPerUnit = oldQuotaPerUnit })
 
-	user := insertUserForPaymentGuardTest(t, 502, 7)
-	require.NoError(t, populateUserCache(*user))
-	order := createEpayTestOrder(t, user.Id, "EPAYTESTREDISSYNC", PaymentProviderEpay, common.TopUpStatusPending)
+	cases := []struct {
+		name   string
+		credit func(t *testing.T, userID int)
+	}{
+		{name: "epay top-up", credit: func(t *testing.T, userID int) {
+			order := createEpayTestOrder(t, userID, "EPAYTESTREDISSYNC", PaymentProviderEpay, common.TopUpStatusPending)
+			alreadyDone, err := RechargeEpay(order.TradeNo, "alipay", "127.0.0.1")
+			require.NoError(t, err)
+			assert.False(t, alreadyDone)
+			// A repeated callback credits nothing.
+			alreadyDone, err = RechargeEpay(order.TradeNo, "alipay", "127.0.0.1")
+			require.NoError(t, err)
+			assert.True(t, alreadyDone)
+		}},
+		{name: "admin adjustment", credit: func(t *testing.T, userID int) {
+			_, err := AdjustUserQuota(userID, common.RoleRootUser, "add", 10)
+			require.NoError(t, err)
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			truncateTables(t)
+			useUserCacheMiniRedis(t)
+			user := insertUserForPaymentGuardTest(t, 502, 7)
+			require.NoError(t, populateUserCache(*user))
+			cached, err := GetUserCache(user.Id)
+			require.NoError(t, err)
+			require.Equal(t, 7, cached.Quota)
+			// A relay reservation invalidated the hash.
+			require.NoError(t, invalidateUserCache(user.Id))
+			fired := false
+			common.RDB.AddHook(fillUserCacheBeforeQuotaWrite{t: t, userID: user.Id, fired: &fired})
 
-	alreadyDone, err := RechargeEpay(order.TradeNo, "alipay", "127.0.0.1")
-	require.NoError(t, err)
-	assert.False(t, alreadyDone)
-	assert.Equal(t, 17, getUserQuotaForPaymentGuardTest(t, user.Id))
-	cached, err := cacheGetUserBase(user.Id)
-	require.NoError(t, err)
-	assert.Equal(t, 17, cached.Quota)
+			tc.credit(t, user.Id)
 
-	alreadyDone, err = RechargeEpay(order.TradeNo, "alipay", "127.0.0.1")
-	require.NoError(t, err)
-	assert.True(t, alreadyDone)
-	cached, err = cacheGetUserBase(user.Id)
-	require.NoError(t, err)
-	assert.Equal(t, 17, cached.Quota)
+			require.True(t, fired, "the concurrent cache fill did not run")
+			assert.Equal(t, 17, getUserQuotaForPaymentGuardTest(t, user.Id))
+			cached, err = GetUserCache(user.Id)
+			require.NoError(t, err)
+			assert.Equal(t, 17, cached.Quota)
+		})
+	}
 }
 
 func TestRechargeEpayUpdatesPaymentMethodToActual(t *testing.T) {

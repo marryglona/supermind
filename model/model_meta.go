@@ -56,6 +56,7 @@ type Model struct {
 
 	HasMetadata            bool             `json:"has_metadata" gorm:"-"`
 	ConfiguredChannelCount int              `json:"configured_channel_count" gorm:"-"`
+	AvailableChannelCount  int              `json:"available_channel_count" gorm:"-"` // counts BoundChannels, left out for callers that may not read channels
 	SquareState            ModelSquareState `json:"square_state" gorm:"-"`
 }
 

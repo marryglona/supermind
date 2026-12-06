@@ -290,6 +290,51 @@ func (p *LoadedPlugin) ChannelConfigFor(stored json.RawMessage) json.RawMessage 
 	return encoded
 }
 
+// ChannelConfigSecretPaths returns where a channel's plugin config holds credentials: the path,
+// as the object keys and array indexes from the config root, of each non-empty text value whose
+// meta.channelConfig field has format password.
+func (p *LoadedPlugin) ChannelConfigSecretPaths(config json.RawMessage) [][]string {
+	if p.Meta.ChannelConfig == nil {
+		return nil
+	}
+	return p.Meta.ChannelConfig.root.secretPaths(gjson.ParseBytes(config), nil, nil)
+}
+
+func (f *configField) secretPaths(value gjson.Result, path []string, paths [][]string) [][]string {
+	member := func(name string) []string {
+		return append(slices.Clip(path), name)
+	}
+	switch f.Type {
+	case "string":
+		if f.Format == "password" && value.Type == gjson.String && value.Str != "" {
+			paths = append(paths, path)
+		}
+	case "array":
+		if f.Items != nil && value.IsArray() {
+			for index, item := range value.Array() {
+				paths = f.Items.secretPaths(item, member(strconv.Itoa(index)), paths)
+			}
+		}
+	case "object":
+		if !value.IsObject() {
+			return paths
+		}
+		value.ForEach(func(key, item gjson.Result) bool {
+			field := f.AdditionalProperties
+			if f.Properties != nil {
+				if index := slices.IndexFunc(*f.Properties, func(property configProperty) bool { return property.name == key.Str }); index >= 0 {
+					field = (*f.Properties)[index].field
+				}
+			}
+			if field != nil {
+				paths = field.secretPaths(item, member(key.Str), paths)
+			}
+			return true
+		})
+	}
+	return paths
+}
+
 // ChannelConfigURL returns the url property name of a channel plugin config,
 // empty when it has no value.
 func ChannelConfigURL(config json.RawMessage, name string) string {

@@ -38,6 +38,8 @@ export interface Model {
   square_state?: ModelSquareState
   has_metadata?: boolean
   configured_channel_count?: number
+  // Counts bound_channels, which is left out for admins who may not read channels
+  available_channel_count?: number
   id: number
   model_name: string
   description?: string

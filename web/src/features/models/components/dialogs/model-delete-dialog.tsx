@@ -28,7 +28,13 @@ import {
   useCanEditModelPricing,
   invalidateModelPricing,
 } from '@/features/model-pricing/api'
+import {
+  ADMIN_PERMISSION_ACTIONS,
+  ADMIN_PERMISSION_RESOURCES,
+  hasPermission,
+} from '@/lib/admin-permissions'
 import { createServerError, getServerMessage } from '@/lib/server-error-message'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { deleteModel, deleteModels } from '../../api'
 import type { Model } from '../../types'
@@ -48,6 +54,16 @@ export function ModelDeleteDialog(props: ModelDeleteDialogProps) {
   const supportsChannelRemoval = props.models.every(
     (model) => model.name_rule === 0
   )
+  // Removing models from channels edits channel model lists; the server
+  // refuses it without channel.write.
+  const canEditChannels = useAuthStore((state) =>
+    hasPermission(
+      state.auth.user,
+      ADMIN_PERMISSION_RESOURCES.CHANNEL,
+      ADMIN_PERMISSION_ACTIONS.WRITE
+    )
+  )
+  const channelRemovalAvailable = supportsChannelRemoval && canEditChannels
   const [removePricing, setRemovePricing] = useState(false)
   const [removeFromChannels, setRemoveFromChannels] = useState(false)
   const client = useQueryClient()
@@ -58,12 +74,12 @@ export function ModelDeleteDialog(props: ModelDeleteDialogProps) {
         ids.length === 1
           ? await deleteModel(
               ids[0],
-              removeFromChannels && supportsChannelRemoval,
+              removeFromChannels && channelRemovalAvailable,
               removePricing && canEditPricing
             )
           : await deleteModels(
               ids,
-              removeFromChannels && supportsChannelRemoval,
+              removeFromChannels && channelRemovalAvailable,
               removePricing && canEditPricing
             )
       if (!response.success) {
@@ -74,7 +90,7 @@ export function ModelDeleteDialog(props: ModelDeleteDialogProps) {
     onSuccess: async (result) => {
       await invalidateVendorData(client)
       if (removePricing) await invalidateModelPricing(client)
-      if (removeFromChannels) {
+      if (removeFromChannels && channelRemovalAvailable) {
         await client.invalidateQueries({ queryKey: ['channels'] })
       }
       toast.success(
@@ -114,15 +130,20 @@ export function ModelDeleteDialog(props: ModelDeleteDialogProps) {
           <Checkbox
             id={checkboxId}
             className='mt-0.5'
-            checked={removeFromChannels && supportsChannelRemoval}
-            disabled={mutation.isPending || !supportsChannelRemoval}
+            checked={removeFromChannels && channelRemovalAvailable}
+            disabled={mutation.isPending || !channelRemovalAvailable}
             onCheckedChange={(checked) =>
               setRemoveFromChannels(checked === true)
             }
           />
           <Label htmlFor={checkboxId} className='flex-wrap leading-normal'>
             {t('Also remove from all channels')}
-            {!supportsChannelRemoval && (
+            {!canEditChannels && (
+              <span className='text-muted-foreground text-xs font-normal'>
+                {t('You do not have permission to edit channels')}
+              </span>
+            )}
+            {canEditChannels && !supportsChannelRemoval && (
               <span className='text-muted-foreground text-xs font-normal'>
                 {t('Only available for exact matching')}
               </span>

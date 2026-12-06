@@ -157,6 +157,27 @@ func Redeem(key string, userId int) (quota int, err error) {
 		if redemption.ExpiredTime != 0 && redemption.ExpiredTime < common.GetTimestamp() {
 			return errors.New("redemption code expired")
 		}
+		// A code is quota its issuer grants, so it follows the rule of direct quota adjustments
+		// (AdjustUserQuota): an administrator's code cannot credit an account of the same or a
+		// higher role, including the administrator's own. Root's codes credit anyone. Only
+		// administrators issue codes, so an issuer whose role is lower now, or whose account is
+		// gone, counts as an administrator.
+		var accounts []User
+		if err := tx.Unscoped().Select("id", "role").Where("id IN ?", []int{redemption.UserId, userId}).Find(&accounts).Error; err != nil {
+			return err
+		}
+		issuerRole, redeemerRole := common.RoleAdminUser, common.RoleGuestUser
+		for _, account := range accounts {
+			if account.Id == redemption.UserId {
+				issuerRole = max(issuerRole, account.Role)
+			}
+			if account.Id == userId {
+				redeemerRole = account.Role
+			}
+		}
+		if issuerRole < common.RoleRootUser && redeemerRole >= issuerRole {
+			return errors.New("redemption code issued by an account without a higher role than the redeemer")
+		}
 		// Compare-and-swap on status: only the transaction that flips
 		// enabled -> used may credit quota, so a concurrent redeem of the
 		// same code loses here even without a row lock (e.g. on SQLite).
@@ -179,7 +200,7 @@ func Redeem(key string, userId int) (quota int, err error) {
 		common.SysError(common.LogText("redemption failed: %s", err.Error()))
 		return 0, ErrRedeemFailed
 	}
-	syncCreditUserQuotaCache(userId, redemption.Quota, common.LogText("redemption"))
+	invalidateCommittedUserQuota(userId)
 	RecordLog(userId, LogTypeTopup, common.NewMessage("Topped up {{quota}} with a redemption code, code ID {{id}}", map[string]any{"quota": logger.FormatQuota(redemption.Quota), "id": redemption.Id}))
 	return redemption.Quota, nil
 }
@@ -208,7 +229,7 @@ func (redemption *Redemption) Update() error {
 	if err := common.ValidateWalletQuota(redemption.Quota); err != nil {
 		return err
 	}
-	var err = DB.Model(redemption).Select("name", "status", "quota", "redeemed_time", "expired_time").Updates(redemption).Error
+	var err = DB.Model(redemption).Select("user_id", "name", "status", "quota", "redeemed_time", "expired_time").Updates(redemption).Error
 	return err
 }
 

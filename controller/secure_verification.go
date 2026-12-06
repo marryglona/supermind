@@ -36,6 +36,8 @@ func writeSecurityOperationError(c *gin.Context, err error) {
 		code, message = "EMAIL_ADDRESS_REJECTED", err.Error()
 	case errors.Is(err, model.ErrEmailAlreadyTaken):
 		code, message = "EMAIL_ALREADY_TAKEN", "This email address is already in use."
+	case errors.Is(err, model.ErrUsernameTaken):
+		code, message = "USERNAME_TAKEN", model.ErrUsernameTaken.Error()
 	case errors.Is(err, service.ErrEmailBindingDelivery):
 		code, message = "EMAIL_BINDING_DELIVERY_FAILED", err.Error()
 	case errors.Is(err, model.ErrEmailBindingCodeInvalid):

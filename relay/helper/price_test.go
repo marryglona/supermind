@@ -9,6 +9,7 @@ import (
 
 	"github.com/MoeForge/moego/ojson"
 	"github.com/SuperMind/supermind/common"
+	"github.com/SuperMind/supermind/constant"
 	"github.com/SuperMind/supermind/i18n"
 	"github.com/SuperMind/supermind/pkg/billingexpr"
 	relaycommon "github.com/SuperMind/supermind/relay/common"
@@ -169,6 +170,79 @@ func TestModelPriceHelperRequestRulesPriceForwardedRequest(t *testing.T) {
 			// Adaptors join every line (anthropic-beta) and passthrough rules
 			// read the first one; the request now holds the one value both send.
 			assert.Equal(t, []string{tc.forwarded}, ctx.Request.Header.Values(tc.header))
+		})
+	}
+}
+
+// Settlement prices the request as the channel that served it received it: a
+// retry on a channel with other body settings, or an upstream model that takes
+// thinking_budget, changes what param() sees from the estimate on the channel
+// selected first.
+func TestModelPriceHelperRequestRulesPriceServingChannel(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	require.NoError(t, i18n.Init())
+	saved := map[string]string{}
+	require.NoError(t, config.GlobalConfig.SaveToDB(func(key, value string) error {
+		saved[key] = value
+		return nil
+	}))
+	t.Cleanup(func() { require.NoError(t, config.GlobalConfig.LoadFromDB(saved)) })
+	require.NoError(t, config.GlobalConfig.LoadFromDB(map[string]string{
+		"billing_setting.billing_mode": `{"serve-model":"tiered_expr"}`,
+		"billing_setting.billing_expr": `{"serve-model":"param(\"service_tier\") == \"priority\" ? tier(\"priority\", p * 2) : (param(\"thinking_budget\") != nil ? tier(\"thinking\", p * 3) : tier(\"base\", p))"}`,
+	}))
+
+	const priority = `{"model":"serve-model","messages":[{"role":"user","content":"hi"}],"service_tier":"priority"}`
+	const thinking = `{"model":"serve-model","messages":[{"role":"user","content":"hi"}],"thinking_budget":1000}`
+	allowTier := dto.ChannelOtherSettings{AllowServiceTier: true}
+	passThrough := dto.ChannelSettings{PassThroughBodyEnabled: true}
+	for _, tc := range []struct {
+		name          string
+		body          string
+		selected      dto.ChannelOtherSettings
+		served        dto.ChannelOtherSettings
+		servedSetting dto.ChannelSettings
+		upstreamModel string
+		wantEstimate  string
+		wantSettled   string
+	}{
+		{name: "retry on a channel that removes service_tier", body: priority, selected: allowTier, wantEstimate: "priority", wantSettled: "base"},
+		{name: "retry on a channel that allows service_tier", body: priority, served: allowTier, wantEstimate: "base", wantSettled: "priority"},
+		{name: "retry on a pass-through channel", body: priority, servedSetting: passThrough, wantEstimate: "base", wantSettled: "priority"},
+		{name: "thinking_budget a converted request leaves out", body: thinking, wantEstimate: "base", wantSettled: "base"},
+		{name: "thinking_budget for a model mapped to Qwen", body: thinking, upstreamModel: "qwen-max", wantEstimate: "base", wantSettled: "thinking"},
+		{name: "thinking_budget on a pass-through channel", body: thinking, servedSetting: passThrough, wantEstimate: "base", wantSettled: "thinking"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+			ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader(tc.body))
+			ctx.Request.Header.Set("Content-Type", "application/json")
+			ctx.Set("group", "default")
+			t.Cleanup(func() { common.CleanupBodyStorage(ctx) })
+			common.SetContextKey(ctx, constant.ContextKeyChannelSetting, dto.ChannelSettings{})
+			common.SetContextKey(ctx, constant.ContextKeyChannelOtherSetting, tc.selected)
+			request := &dto.GeneralOpenAIRequest{}
+			require.NoError(t, common.UnmarshalBodyReusableNoCopy(ctx, request))
+			info := relaycommon.GenRelayInfoOpenAI(ctx, request)
+			info.OriginModelName = "serve-model"
+			info.UserGroup = "default"
+			info.UsingGroup = "default"
+			info.RelayFormat = types.RelayFormatOpenAI
+
+			_, err := ModelPriceHelper(ctx, info, 1000)
+			require.NoError(t, err)
+			assert.Equal(t, tc.wantEstimate, info.TieredBillingSnapshot.EstimatedTier)
+
+			// The attempt that serves the request runs on another channel.
+			upstreamModel := tc.upstreamModel
+			if upstreamModel == "" {
+				upstreamModel = "serve-model"
+			}
+			info.ChannelMeta = &relaycommon.ChannelMeta{ChannelSetting: tc.servedSetting, ChannelOtherSettings: tc.served, UpstreamModelName: upstreamModel}
+			ok, _, result := service.TryTieredSettle(info, billingexpr.TokenParams{P: 1000, Len: 1000})
+			require.True(t, ok)
+			require.NotNil(t, result)
+			assert.Equal(t, tc.wantSettled, result.MatchedTier)
 		})
 	}
 }

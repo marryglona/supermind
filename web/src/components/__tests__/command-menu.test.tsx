@@ -72,7 +72,7 @@ afterEach(() => {
   window.localStorage.clear()
 })
 
-async function searchEntriesFor(role: number, sidebarModulesAdmin = '') {
+async function renderCommandMenu(role: number, sidebarModulesAdmin = '') {
   useAuthStore.getState().auth.setUser({ id: 1, username: 'alice', role })
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -97,7 +97,10 @@ async function searchEntriesFor(role: number, sidebarModulesAdmin = '') {
       <RouterProvider router={router} />
     </QueryClientProvider>
   )
+}
 
+async function searchEntriesFor(role: number, sidebarModulesAdmin = '') {
+  await renderCommandMenu(role, sidebarModulesAdmin)
   await userEvent.click(await screen.findByRole('button', { name: 'Search' }))
   const options = await screen.findAllByRole('option')
   return options.map((option) => option.textContent)
@@ -124,6 +127,19 @@ test('search stays keyboard reachable without reserving a browser shortcut', asy
   expect(trigger).toHaveAttribute('title', 'Search')
   await userEvent.tab()
   expect(trigger).toHaveFocus()
+})
+
+test('the menu title names the open dialog and is not on the page while closed', async () => {
+  await renderCommandMenu(ROLE.USER)
+  const search = await screen.findByRole('button', { name: 'Search' })
+  expect(
+    screen.queryByText('Type a command or search...')
+  ).not.toBeInTheDocument()
+
+  await userEvent.click(search)
+
+  const dialog = await screen.findByRole('dialog', { name: 'Command' })
+  expect(dialog).toHaveAccessibleDescription('Type a command or search...')
 })
 
 test('regular users only find their own console pages in search', async () => {

@@ -259,3 +259,66 @@ func appendValueSecrets(secrets []OverrideSecret, path string, slot []string, va
 	}
 	return secrets
 }
+
+// ChannelSettingsSecrets returns the credentials a channel's other settings carry:
+//   - the auth value of each advanced custom route, unless it only places the channel key (see
+//     isAPIKeyAuthTemplate);
+//   - the plugin config values at the paths pluginSecretPaths returns for the plugin config, the
+//     fields the channel's plugin declares with format password.
+//
+// Settings that are not a JSON object without duplicate keys are an error.
+func ChannelSettingsSecrets(raw string, pluginSecretPaths func(config string) [][]string) ([]OverrideSecret, error) {
+	root, err := parseOverrideObject(raw)
+	if err != nil {
+		return nil, err
+	}
+	var secrets []OverrideSecret
+	for index, route := range root.Get("advanced_custom.advanced_routes").Array() {
+		value := route.Get("auth.value")
+		if value.Type != ojson.String || value.Str == "" || isAPIKeyAuthTemplate(value.Str) {
+			continue
+		}
+		slot := overrideSecretSlot("advanced_route", strconv.Itoa(index), route.Get("incoming_path").String(),
+			route.Get("upstream_path").String(), route.Get("auth.type").String(), route.Get("auth.name").String())
+		path := "advanced_custom.advanced_routes." + strconv.Itoa(index) + ".auth.value"
+		secrets = append(secrets, OverrideSecret{Path: path, Slot: slot, Value: value})
+	}
+	config := root.Get("plugin_config")
+	if pluginSecretPaths == nil || !config.IsObject() {
+		return secrets, nil
+	}
+	for _, components := range pluginSecretPaths(config.Raw) {
+		escaped := make([]string, len(components))
+		for i, component := range components {
+			escaped[i] = ojson.Escape(component)
+		}
+		path := strings.Join(escaped, ".")
+		if value := config.Get(path); value.Type == ojson.String {
+			slot := overrideSecretSlot(append([]string{"plugin_config"}, components...)...)
+			secrets = append(secrets, OverrideSecret{Path: "plugin_config." + path, Slot: slot, Value: value})
+		}
+	}
+	return secrets, nil
+}
+
+// isAPIKeyAuthTemplate reports whether an advanced route auth value only places the channel key:
+// it is {api_key}, alone or after one auth scheme word and a space, as in "Bearer {api_key}".
+func isAPIKeyAuthTemplate(value string) bool {
+	scheme, found := strings.CutSuffix(strings.TrimSpace(value), "{api_key}")
+	if !found {
+		return false
+	}
+	if scheme == "" {
+		return true
+	}
+	word := strings.TrimRightFunc(scheme, unicode.IsSpace)
+	if word == scheme {
+		return false
+	}
+	for _, r := range word {
+		if !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '-' && r != '_' {
+			return false
+		}
+	}
+	return true
+}

@@ -1752,7 +1752,12 @@ func normalizeHeaderContextKey(key string) string {
 	return strings.TrimSpace(strings.ToLower(key))
 }
 
-func buildRequestHeadersContext(headers map[string]string) map[string]any {
+// buildRequestHeadersContext is the client's request headers as parameter
+// override operations and conditions read them. The headers that carry gateway
+// credentials, and any other value that holds the client's token key, are left
+// out: an operation could copy them into the upstream body or headers, and a
+// condition could leak them through the body one prefix at a time.
+func buildRequestHeadersContext(headers map[string]string, tokenKey string) map[string]any {
 	if len(headers) == 0 {
 		return map[string]any{}
 	}
@@ -1760,7 +1765,10 @@ func buildRequestHeadersContext(headers map[string]string) map[string]any {
 	normalizedEntries := lo.FilterMap(entries, func(item lo.Entry[string, string], _ int) (lo.Entry[string, string], bool) {
 		normalized := normalizeHeaderContextKey(item.Key)
 		value := strings.TrimSpace(item.Value)
-		if normalized == "" || value == "" {
+		if normalized == "" || value == "" || IsGatewayCredentialHeader(item.Key) {
+			return lo.Entry[string, string]{}, false
+		}
+		if tokenKey != "" && strings.Contains(value, tokenKey) {
 			return lo.Entry[string, string]{}, false
 		}
 		return lo.Entry[string, string]{Key: normalized, Value: value}, true
@@ -2285,6 +2293,7 @@ func mergeObjects(doc *ojson.Doc, path string, value any, keepOrigin bool) error
 //   - token_group: the group specified by the token, or the user's group if unspecified.
 //   - using_group: the active group; may change on automatic cross-group retries.
 //   - request_path: the request path.
+//   - request_headers: the client's request headers, without its gateway credentials.
 //   - is_channel_test: whether this is a channel test request (alias: is_test).
 func BuildParamOverrideContext(info *RelayInfo) map[string]any {
 	if info == nil {
@@ -2307,14 +2316,20 @@ func BuildParamOverrideContext(info *RelayInfo) map[string]any {
 		}
 	}
 
-	if info.RequestURLPath != "" {
-		requestPath := info.RequestURLPath
-		if requestPath != "" {
-			ctx["request_path"] = requestPath
+	// A request path that still carries the gateway key loses its query, or
+	// the whole path, so no rule can match or copy the key.
+	requestPath := info.RequestURLPath
+	if info.TokenKey != "" && strings.Contains(requestPath, info.TokenKey) {
+		requestPath, _, _ = strings.Cut(requestPath, "?")
+		if strings.Contains(requestPath, info.TokenKey) {
+			requestPath = ""
 		}
 	}
+	if requestPath != "" {
+		ctx["request_path"] = requestPath
+	}
 
-	ctx[paramOverrideContextRequestHeaders] = buildRequestHeadersContext(info.RequestHeaders)
+	ctx[paramOverrideContextRequestHeaders] = buildRequestHeadersContext(info.RequestHeaders, info.TokenKey)
 
 	headerOverrideSource := GetEffectiveHeaderOverride(info)
 	ctx[paramOverrideContextHeaderOverride] = sanitizeHeaderOverrideMap(headerOverrideSource)

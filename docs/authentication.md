@@ -136,6 +136,8 @@ Per-user limits on successful model requests still use the Redis list approximat
 
 The critical IP rate limit (`CRITICAL_RATE_LIMIT` requests per `CRITICAL_RATE_LIMIT_DURATION` seconds) counts each action group separately: sign-in, registration, password reset, OAuth, account security, security verification, access tokens, payments, API key reveal, channel key reveal and token usage queries. Revealing keys or paying therefore cannot block sign-in for other browsers behind the same address.
 
+Failed password sign-ins are also limited per account: after 10 failures within 15 minutes, further password attempts for that account return `429` with `Retry-After`, from any address and even with the right password. The counter lives in Redis (`loginFailure:user:<id>` and `loginFailure:name:<identifier>`) or, without Redis, in each node's memory. So that this limit cannot be used to keep the owner out, every completed sign-in (after any second factor, with any login method) and every completed password reset sets the HttpOnly `supermind_login_device` cookie (path `/api/user/login`, 180 days), signed with a key derived from `SESSION_SECRET` and bound to the account. Attempts from a browser holding a valid cookie for the account count only against that cookie, with the same limit, so failures from other clients do not lock it. A user locked out on a new device can reset the password by email and then sign in from the browser that completed the reset.
+
 Open registration remains subject to the critical IP rate limit. IP limits alone do not prevent multi-account abuse spread across many IP addresses. Deployments offering public registration should also enable Turnstile and email verification. Stronger device-based or multi-signal controls require a separate security design.
 
 ## Personal access tokens
@@ -149,7 +151,7 @@ Send a panel personal access token (PAT) as `Authorization: Bearer <pat>`. A sin
 - Only browser login sessions can create, rename or revoke PATs or manage login sessions.
 - A PAT can complete step-up verification. The proof is bound to that token, which must also have the scope for the operation: `channel:secret_view` for `channel.key.read`, `user:write` for `admin.user.*`, or `account_security:write` for the user's own password, 2FA, passkeys, account bindings and account deletion. PATs cannot use OAuth for step-up verification.
 - Security changes made with a PAT (such as changing a password, 2FA or passkeys) sign the user out of all browser sessions. The PAT itself remains usable.
-- A disabled user's tokens are unusable until the account is enabled again. Closing or deleting the account deletes its tokens.
+- A disabled user's tokens are unusable until the account is enabled again. Closing or deleting the account deletes its tokens, and so does recovering it: a password reset by email or by an administrator deletes all of the user's tokens (the administrator's `user.update` audit record counts them in `revoked_access_tokens`).
 - Last-used time and IP address are updated at most once per token per minute. An update failure does not affect the request.
 
 ## Temporary authentication flows and step-up verification

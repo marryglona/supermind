@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/SuperMind/supermind/common"
+	"github.com/SuperMind/supermind/setting/operation_setting"
+	"github.com/SuperMind/supermind/setting/system_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 )
@@ -132,4 +134,102 @@ func TestSessionCookieOriginGuardDoesNotTrustForwardedProtoFromClient(t *testing
 	router.ServeHTTP(response, request)
 
 	assert.Equal(t, http.StatusForbidden, response.Code)
+}
+
+// A DNS-rebinding page reaches a loopback-only server under its own host
+// name. With ALLOWED_HOSTS set, only the listed names and the host names of
+// the Server Address and payment callback address settings are served,
+// whatever the port and letter case. The settings are read per request, so a
+// changed Server Address applies without a restart.
+func TestAllowedHostsRefusesOtherHostNames(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	serverAddress, callbackAddress := system_setting.ServerAddress, operation_setting.CustomCallbackAddress
+	t.Cleanup(func() {
+		system_setting.ServerAddress, operation_setting.CustomCallbackAddress = serverAddress, callbackAddress
+	})
+	t.Setenv("ALLOWED_HOSTS", " 127.0.0.1, localhost ")
+	router := gin.New()
+	router.Use(AllowedHosts())
+	router.GET("/api/status", func(c *gin.Context) { c.Status(http.StatusNoContent) })
+	serve := func(host string) int {
+		request := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+		request.Host = host
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, request)
+		return response.Code
+	}
+
+	cases := []struct {
+		name            string
+		serverAddress   string
+		callbackAddress string
+		served          map[string]int
+	}{
+		{
+			name:          "loopback names only",
+			serverAddress: "http://localhost:3000",
+			served: map[string]int{
+				"127.0.0.1:3000":           http.StatusNoContent,
+				"LOCALHOST:3000":           http.StatusNoContent,
+				"localhost":                http.StatusNoContent,
+				"rebind.evil.example:3000": http.StatusMisdirectedRequest,
+				"127.0.0.1.nip.io:3000":    http.StatusMisdirectedRequest,
+				"[::1]:3000":               http.StatusMisdirectedRequest,
+				"":                         http.StatusMisdirectedRequest,
+			},
+		},
+		{
+			name:            "server address and payment callback hosts",
+			serverAddress:   " https://Gateway.Tunnel.example/ ",
+			callbackAddress: "https://pay-callback.example:8443",
+			served: map[string]int{
+				"gateway.tunnel.example":      http.StatusNoContent,
+				"supermind.test:3000":         http.StatusMisdirectedRequest,
+				"pay-callback.example":        http.StatusNoContent,
+				"127.0.0.1:3000":              http.StatusNoContent,
+				"rebind.evil.example:3000":    http.StatusMisdirectedRequest,
+				"tunnel.example":              http.StatusMisdirectedRequest,
+				"gateway.tunnel.example.evil": http.StatusMisdirectedRequest,
+			},
+		},
+		{
+			name:          "hosts-file alias",
+			serverAddress: "http://supermind.test:3000",
+			served: map[string]int{
+				"supermind.test:3000":    http.StatusNoContent,
+				"gateway.tunnel.example": http.StatusMisdirectedRequest,
+				"pay-callback.example":   http.StatusMisdirectedRequest,
+				"localhost:3000":         http.StatusNoContent,
+			},
+		},
+		{
+			name:          "unusable server address adds nothing",
+			serverAddress: "not a url",
+			served: map[string]int{
+				"localhost:3000": http.StatusNoContent,
+				"":               http.StatusMisdirectedRequest,
+				"not a url":      http.StatusMisdirectedRequest,
+			},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			system_setting.ServerAddress, operation_setting.CustomCallbackAddress = tc.serverAddress, tc.callbackAddress
+			served := map[string]int{}
+			for host := range tc.served {
+				served[host] = serve(host)
+			}
+			assert.Equal(t, tc.served, served)
+		})
+	}
+
+	t.Setenv("ALLOWED_HOSTS", "")
+	unrestricted := gin.New()
+	unrestricted.Use(AllowedHosts())
+	unrestricted.GET("/api/status", func(c *gin.Context) { c.Status(http.StatusNoContent) })
+	request := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+	request.Host = "rebind.evil.example:3000"
+	response := httptest.NewRecorder()
+	unrestricted.ServeHTTP(response, request)
+	assert.Equal(t, http.StatusNoContent, response.Code, "unset serves every host")
 }

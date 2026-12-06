@@ -65,11 +65,13 @@ func TestSetupUsernameLimitCountsCharacters(t *testing.T) {
 func TestSetupConcurrentSubmissionsInitializeOnce(t *testing.T) {
 	db := setupManageUserTestDB(t)
 	require.NoError(t, db.AutoMigrate(&model.Option{}, &model.Setup{}))
-	previousSetup, previousOptions := constant.Setup, common.OptionMap
+	previousSetup, previousOptions := constant.Setup.Load(), common.OptionMap
 	previousDemo := operation_setting.DemoSiteEnabled
-	constant.Setup, common.OptionMap = false, map[string]string{}
+	constant.Setup.Store(false)
+	common.OptionMap = map[string]string{}
 	t.Cleanup(func() {
-		constant.Setup, common.OptionMap = previousSetup, previousOptions
+		constant.Setup.Store(previousSetup)
+		common.OptionMap = previousOptions
 		operation_setting.DemoSiteEnabled = previousDemo
 	})
 	gin.SetMode(gin.TestMode)
@@ -105,6 +107,42 @@ func TestSetupConcurrentSubmissionsInitializeOnce(t *testing.T) {
 	require.NoError(t, db.Model(&model.Setup{}).Count(&setups).Error)
 	assert.EqualValues(t, 1, roots)
 	assert.EqualValues(t, 1, setups)
+}
+
+// A node started before another node ran the setup has not seen it; the
+// stored setup record still closes the anonymous setup endpoint there.
+func TestSetupCompletedOnAnotherNodeClosesSetup(t *testing.T) {
+	db := setupManageUserTestDB(t)
+	require.NoError(t, db.AutoMigrate(&model.Option{}, &model.Setup{}))
+	previousSetup, previousOptions := constant.Setup.Load(), common.OptionMap
+	previousDemo := operation_setting.DemoSiteEnabled
+	constant.Setup.Store(false)
+	common.OptionMap = map[string]string{}
+	t.Cleanup(func() {
+		constant.Setup.Store(previousSetup)
+		common.OptionMap = previousOptions
+		operation_setting.DemoSiteEnabled = previousDemo
+	})
+	gin.SetMode(gin.TestMode)
+	require.NoError(t, db.Create(&model.User{Username: "root", Password: "x", Role: common.RoleRootUser, Status: common.UserStatusEnabled}).Error)
+	require.NoError(t, db.Create(&model.Setup{InitializedAt: 1}).Error)
+
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/setup", strings.NewReader(`{"DemoSiteEnabled":true}`))
+	PostSetup(ctx)
+	assert.Contains(t, recorder.Body.String(), "The system is already initialized")
+	var setups, demoOptions int64
+	require.NoError(t, db.Model(&model.Setup{}).Count(&setups).Error)
+	require.NoError(t, db.Model(&model.Option{}).Where(map[string]any{"key": "DemoSiteEnabled"}).Count(&demoOptions).Error)
+	assert.EqualValues(t, 1, setups)
+	assert.Zero(t, demoOptions)
+
+	recorder = httptest.NewRecorder()
+	ctx, _ = gin.CreateTestContext(recorder)
+	ctx.Request = httptest.NewRequest(http.MethodGet, "/api/setup", nil)
+	GetSetup(ctx)
+	assert.JSONEq(t, `{"success":true,"data":{"status":true,"root_init":false,"database_type":""}}`, recorder.Body.String())
 }
 
 func setupManageUserTestDB(t *testing.T) *gorm.DB {
@@ -304,6 +342,73 @@ func TestManageUserDeleteReturnsImmediatelyAndUnknownActionFails(t *testing.T) {
 	require.NoError(t, db.First(&unchanged, unchanged.Id).Error)
 	assert.EqualValues(t, 1, unchanged.AuthVersion)
 	assert.Equal(t, common.UserStatusEnabled, unchanged.Status)
+}
+
+// Per-user permission overrides end with the account: hard and soft deletion remove them, and a
+// promotion starts from the admin baseline, so an account that later holds the same id (MySQL 5.7
+// reuses the highest id after a restart) never inherits grants root gave someone else.
+func TestUserPermissionOverridesDoNotOutliveTheAccount(t *testing.T) {
+	db := setupManageUserTestDB(t)
+	require.NoError(t, db.AutoMigrate(&model.ExternalIdentityClaim{}, &model.TwoFABackupCode{}, &model.Token{}, &model.SystemTask{}))
+	previousMaster := common.IsMasterNode
+	common.IsMasterNode = true
+	t.Cleanup(func() { common.IsMasterNode = previousMaster })
+	require.NoError(t, authz.Init(db))
+
+	newUser := func(name string, role int) model.User {
+		user := model.User{Username: name, Password: "password", Role: role, Status: common.UserStatusEnabled,
+			Group: "default", AuthVersion: 1, AffCode: name + "-aff"}
+		require.NoError(t, db.Create(&user).Error)
+		require.NoError(t, authz.SetUserPermissions(user.Id, authz.PermissionsMap{"channel": {"sensitive_write": true, "secret_view": true}}))
+		require.True(t, authz.Can(user.Id, common.RoleAdminUser, authz.ChannelSensitiveWrite))
+		return user
+	}
+	assertNoOverrides := func(t *testing.T, id int) {
+		var rules int64
+		require.NoError(t, db.Model(&model.CasbinRule{}).Where("v0 = ?", authz.UserSubject(id)).Count(&rules).Error)
+		assert.Zero(t, rules)
+		assert.False(t, authz.Can(id, common.RoleAdminUser, authz.ChannelSensitiveWrite))
+		assert.False(t, authz.Can(id, common.RoleAdminUser, authz.ChannelSecretView))
+		assert.True(t, authz.Can(id, common.RoleAdminUser, authz.ChannelRead), "the admin baseline still applies")
+	}
+	hardDeleted := newUser("override-hard-delete", common.RoleAdminUser)
+	softDeleted := newUser("override-soft-delete", common.RoleAdminUser)
+	promoted := newUser("override-promote", common.RoleCommonUser)
+
+	identity, proof := manageUserProof(t, db, service.VerificationOperation{Scope: service.VerificationScopeAdminUserDelete, Context: []byte(fmt.Sprintf(`{"user_id":%d}`, softDeleted.Id))})
+	proofFor := func(operation service.VerificationOperation) string {
+		binding, err := service.BindVerificationOperation(operation)
+		require.NoError(t, err)
+		proof, _, err := service.IssueSecurityProof(identity, service.VerificationMethodPassword, binding)
+		require.NoError(t, err)
+		return proof
+	}
+
+	recorder := performVerifiedManageUserRequest(t, fmt.Sprintf(`{"id":%d,"action":"delete"}`, softDeleted.Id), identity, proof)
+	require.Contains(t, recorder.Body.String(), `"success":true`)
+	assertNoOverrides(t, softDeleted.Id)
+
+	recorder = httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(recorder)
+	c.Request = httptest.NewRequest(http.MethodDelete, fmt.Sprintf("/api/user/%d", hardDeleted.Id), nil)
+	c.Request.Header.Set("X-Security-Proof", proofFor(service.VerificationOperation{Scope: service.VerificationScopeAdminUserDelete, Context: []byte(fmt.Sprintf(`{"user_id":%d}`, hardDeleted.Id))}))
+	c.Params = gin.Params{{Key: "id", Value: strconv.Itoa(hardDeleted.Id)}}
+	c.Set("id", identity.UserID)
+	c.Set("role", common.RoleRootUser)
+	c.Set("session_id", identity.SessionID)
+	c.Set("auth_version", identity.UserAuthVersion)
+	c.Set("session_version", identity.SessionVersion)
+	DeleteUser(c)
+	require.Contains(t, recorder.Body.String(), `"success":true`)
+	assertNoOverrides(t, hardDeleted.Id)
+
+	recorder = performVerifiedManageUserRequest(t, fmt.Sprintf(`{"id":%d,"action":"promote"}`, promoted.Id), identity,
+		proofFor(service.VerificationOperation{Scope: service.VerificationScopeAdminUserManage, Context: []byte(fmt.Sprintf(`{"user_id":%d,"action":"promote"}`, promoted.Id))}))
+	require.Contains(t, recorder.Body.String(), `"success":true`)
+	var stored model.User
+	require.NoError(t, db.First(&stored, promoted.Id).Error)
+	assert.Equal(t, common.RoleAdminUser, stored.Role)
+	assertNoOverrides(t, promoted.Id)
 }
 
 func createQuotaTestOperator(t *testing.T, db *gorm.DB, role int) model.User {
@@ -651,17 +756,20 @@ func TestManageUserQuotaConcurrentSnapshots(t *testing.T) {
 	assert.Equal(t, balance, user.Quota)
 }
 
-func TestManageUserQuotaCacheUsesCommittedIntegerDifference(t *testing.T) {
+// The cached balance is never adjusted by a delta: a concurrent request may
+// already have refilled it from the committed row. A committed adjustment
+// drops it, so the next read loads the committed balance.
+func TestManageUserQuotaCacheReloadsCommittedBalance(t *testing.T) {
 	for _, tc := range []struct {
-		name, mode                               string
-		before, cached, value, after, wantCached int
-		failUpdate, failCache, missingCache      bool
+		name, mode                          string
+		before, cached, value, after        int
+		failUpdate, failCache, missingCache bool
 	}{
-		{name: "add_preserves_reservations", mode: "add", before: 1000, cached: 900, value: 500, after: 1500, wantCached: 1400},
-		{name: "subtract_preserves_reservations", mode: "subtract", before: 1000, cached: 900, value: 500, after: 500, wantCached: 400},
-		{name: "override_preserves_reservations", mode: "override", before: 1000, cached: 900, value: 2000, after: 2000, wantCached: 1900},
-		{name: "large_odd_difference", mode: "override", before: common.MaxWalletQuota - 1, cached: common.MaxWalletQuota - 1, value: -common.MaxWalletQuota, after: -common.MaxWalletQuota, wantCached: -common.MaxWalletQuota},
-		{name: "rollback_does_not_change_cache", mode: "subtract", before: 1000, cached: 900, value: 500, after: 1000, wantCached: 900, failUpdate: true},
+		{name: "add", mode: "add", before: 1000, cached: 900, value: 500, after: 1500},
+		{name: "subtract", mode: "subtract", before: 1000, cached: 900, value: 500, after: 500},
+		{name: "override", mode: "override", before: 1000, cached: 900, value: 2000, after: 2000},
+		{name: "large_odd_difference", mode: "override", before: common.MaxWalletQuota - 1, cached: common.MaxWalletQuota - 1, value: -common.MaxWalletQuota, after: -common.MaxWalletQuota},
+		{name: "rollback_does_not_change_cache", mode: "subtract", before: 1000, cached: 900, value: 500, after: 1000, failUpdate: true},
 		{name: "cache_error_keeps_committed_change", mode: "add", before: 1000, value: 500, after: 1500, failCache: true},
 		{name: "missing_cache_is_not_partially_created", mode: "add", before: 1000, value: 500, after: 1500, missingCache: true},
 	} {
@@ -707,16 +815,22 @@ func TestManageUserQuotaCacheUsesCommittedIntegerDifference(t *testing.T) {
 			assert.Contains(t, recorder.Body.String(), fmt.Sprintf(`"success":%t`, !tc.failUpdate))
 			require.NoError(t, db.First(&user, user.Id).Error)
 			assert.Equal(t, tc.after, user.Quota)
-			if tc.missingCache {
-				// Log username lookup may hydrate the whole user after commit.
-				if server.Exists(quotaKey) {
-					assert.Equal(t, strconv.Itoa(user.Id), server.HGet(quotaKey, "Id"))
-					assert.NotEmpty(t, server.HGet(quotaKey, "CacheSchema"))
-					assert.Equal(t, strconv.Itoa(tc.after), server.HGet(quotaKey, "Quota"))
-				}
-			} else if !tc.failCache {
-				assert.Equal(t, strconv.Itoa(tc.wantCached), server.HGet(quotaKey, "Quota"))
+			if tc.failCache {
+				return
 			}
+			if tc.failUpdate {
+				assert.Equal(t, strconv.Itoa(tc.cached), server.HGet(quotaKey, "Quota"))
+				return
+			}
+			// Log username lookup may hydrate the whole user after commit.
+			if server.Exists(quotaKey) {
+				assert.Equal(t, strconv.Itoa(user.Id), server.HGet(quotaKey, "Id"))
+				assert.NotEmpty(t, server.HGet(quotaKey, "CacheSchema"))
+				assert.Equal(t, strconv.Itoa(tc.after), server.HGet(quotaKey, "Quota"))
+			}
+			cache, err = model.GetUserCache(user.Id)
+			require.NoError(t, err)
+			assert.Equal(t, tc.after, cache.Quota)
 		})
 	}
 }
@@ -765,6 +879,52 @@ func TestAdminUserViewsOmitWebhookSecret(t *testing.T) {
 
 	self := buildSelfUserData(&member, member.Role)
 	assert.Contains(t, self["setting"], "whsec-owner-only")
+}
+
+// The admin user list and search show an administrator below root only the accounts GetUser
+// shows them, so a search cannot read or probe the email of root or another administrator.
+func TestAdminUserListHidesSameOrHigherRoles(t *testing.T) {
+	db := setupManageUserTestDB(t)
+	require.NoError(t, db.AutoMigrate(&model.SubscriptionPlan{}, &model.UserSubscription{}))
+	for _, user := range []model.User{
+		{Username: "list-root", Role: common.RoleRootUser, Email: "root-owner@example.com"},
+		{Username: "list-admin", Role: common.RoleAdminUser, Email: "admin-self@example.com"},
+		{Username: "list-peer", Role: common.RoleAdminUser, Email: "admin-peer@example.com"},
+		{Username: "list-member", Role: common.RoleCommonUser, Email: "member@example.com"},
+	} {
+		user.Status, user.AffCode = common.UserStatusEnabled, user.Username
+		require.NoError(t, db.Create(&user).Error)
+	}
+	list := func(role int, handler gin.HandlerFunc, target string) []string {
+		recorder := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(recorder)
+		c.Request = httptest.NewRequest(http.MethodGet, target, nil)
+		c.Set("id", 999)
+		c.Set("role", role)
+		handler(c)
+		var response struct {
+			Success bool `json:"success"`
+			Data    struct {
+				Total int                  `json:"total"`
+				Items []model.UserListItem `json:"items"`
+			} `json:"data"`
+		}
+		require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response), recorder.Body.String())
+		require.True(t, response.Success, recorder.Body.String())
+		names := make([]string, 0, len(response.Data.Items))
+		for _, item := range response.Data.Items {
+			names = append(names, item.Username)
+		}
+		sort.Strings(names)
+		assert.Len(t, names, response.Data.Total)
+		return names
+	}
+	assert.Equal(t, []string{"list-member"}, list(common.RoleAdminUser, GetAllUsers, "/api/user/?p=1&page_size=10"))
+	assert.Empty(t, list(common.RoleAdminUser, SearchUsers, "/api/user/search?keyword=root-owner"))
+	assert.Empty(t, list(common.RoleAdminUser, SearchUsers, fmt.Sprintf("/api/user/search?role=%d", common.RoleRootUser)))
+	assert.Equal(t, []string{"list-member"}, list(common.RoleAdminUser, SearchUsers, "/api/user/search?keyword=example.com"))
+	assert.Equal(t, []string{"list-admin", "list-member", "list-peer", "list-root"}, list(common.RoleRootUser, GetAllUsers, "/api/user/?p=1&page_size=10"))
+	assert.Equal(t, []string{"list-root"}, list(common.RoleRootUser, SearchUsers, "/api/user/search?keyword=root-owner"))
 }
 
 func TestUpdateSelfRejectsSidebarOnlyRequest(t *testing.T) {

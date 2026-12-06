@@ -65,7 +65,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
 
       <main className='mx-auto grid w-full max-w-md flex-1 items-center gap-8 px-4 py-8 lg:max-w-5xl lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:gap-16 lg:px-8'>
         <aside className='hidden space-y-5 lg:block'>
-          <p className='text-primary flex items-center gap-3 font-mono text-xs tracking-widest uppercase before:h-px before:w-8 before:bg-current'>
+          <p className='text-signal flex items-center gap-3 font-mono text-xs tracking-widest uppercase before:h-px before:w-8 before:bg-current'>
             {t('API gateway')}
           </p>
           <p className='max-w-sm text-5xl leading-tight font-semibold tracking-tight text-balance'>

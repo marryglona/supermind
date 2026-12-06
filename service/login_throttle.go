@@ -2,12 +2,16 @@ package service
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"net/http"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/SuperMind/supermind/common"
+	"github.com/gin-gonic/gin"
 )
 
 // Failed password sign-ins are limited per account as well as per client IP:
@@ -24,6 +28,14 @@ import (
 //
 // A check is reserved before the password is compared, so concurrent guesses
 // cannot all pass the limit before any of them is recorded as a failure.
+//
+// The account counter alone would let anyone who knows a username keep its
+// owner out of password sign-in by failing the limit once per window. A
+// client that has signed in to the account before, or reset its password,
+// holds a signed device cookie for it (OWASP Authentication Cheat Sheet,
+// "Slow Down Online Guessing Attacks with Device Cookies"). Its attempts
+// count only against that device, so failures from elsewhere never lock it
+// out, and a stolen cookie still allows no more guesses than the limit.
 var (
 	LoginFailureLimit                   = 10
 	LoginFailureWindowSeconds     int64 = 15 * 60
@@ -65,6 +77,64 @@ end
 return 0
 `
 
+// loginDeviceCookieName holds the device cookie: the account ID, the issue
+// time and a random device ID, signed with a key derived from SESSION_SECRET.
+const (
+	loginDeviceCookieName = "supermind_login_device"
+	loginDeviceTTL        = 180 * 24 * time.Hour
+	loginDeviceCookiePath = "/api/user/login"
+)
+
+func loginDeviceSignature(payload string) string {
+	return common.GenerateHMACWithKey(authSigningKey("login-device"), payload)
+}
+
+// WriteLoginDeviceCookie marks the client as one that has proven it can sign
+// in to userID: by completing a sign-in, second factor included, or a
+// password reset.
+func WriteLoginDeviceCookie(c *gin.Context, userID int) {
+	issuedAt := time.Now()
+	payload := strconv.Itoa(userID) + "." + strconv.FormatInt(issuedAt.Unix(), 10) + "." + rand.Text()
+	// #nosec G124 -- Secure follows SessionCookieSecure, which plain-HTTP deployments disable
+	http.SetCookie(c.Writer, &http.Cookie{
+		Name:     loginDeviceCookieName,
+		Value:    payload + "." + loginDeviceSignature(payload),
+		Path:     loginDeviceCookiePath,
+		MaxAge:   int(loginDeviceTTL / time.Second),
+		Expires:  issuedAt.Add(loginDeviceTTL),
+		HttpOnly: true,
+		Secure:   common.SessionCookieSecure,
+		SameSite: http.SameSiteStrictMode,
+	})
+}
+
+// LoginDevice returns the device ID of the request's device cookie when the
+// cookie is genuine, unexpired and was issued for userID, and "" otherwise.
+func LoginDevice(c *gin.Context, userID int) string {
+	if userID <= 0 {
+		return ""
+	}
+	raw, err := c.Cookie(loginDeviceCookieName)
+	if err != nil {
+		return ""
+	}
+	separator := strings.LastIndexByte(raw, '.')
+	if separator < 0 {
+		return ""
+	}
+	payload, signature := raw[:separator], raw[separator+1:]
+	if !hmac.Equal([]byte(signature), []byte(loginDeviceSignature(payload))) {
+		return ""
+	}
+	owner, rest, _ := strings.Cut(payload, ".")
+	issued, device, _ := strings.Cut(rest, ".")
+	issuedAt, err := strconv.ParseInt(issued, 10, 64)
+	if err != nil || owner != strconv.Itoa(userID) || device == "" || time.Since(time.Unix(issuedAt, 0)) > loginDeviceTTL {
+		return ""
+	}
+	return device
+}
+
 // LoginAttempt is one admitted password check for an account or identifier.
 type LoginAttempt struct {
 	keys         []string
@@ -87,7 +157,16 @@ func loginFailureKeys(userID int, identifier string) []string {
 // limit is reached it returns nil and the number of seconds the client should
 // wait. Every admitted attempt must be finished.
 func BeginLoginAttempt(userID int, identifier string) (*LoginAttempt, int64) {
-	keys := loginFailureKeys(userID, identifier)
+	return beginLoginAttempt(loginFailureKeys(userID, identifier))
+}
+
+// BeginDeviceLoginAttempt reserves a password check for a client whose device
+// cookie LoginDevice accepted. It counts only against that device.
+func BeginDeviceLoginAttempt(device string) (*LoginAttempt, int64) {
+	return beginLoginAttempt([]string{"loginFailure:device:" + device})
+}
+
+func beginLoginAttempt(keys []string) (*LoginAttempt, int64) {
 	if common.RedisEnabled {
 		retryAfter, err := common.RDB.Eval(context.Background(), loginReserveScript, keys, LoginFailureLimit, LoginFailureWindowSeconds).Int64()
 		if err != nil {

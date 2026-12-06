@@ -216,6 +216,46 @@ func TestCreateUserRejectsNonStandardRole(t *testing.T) {
 	}
 }
 
+// Recovering an account, by email or through an administrator, deletes its
+// personal access tokens: whoever held the account before keeps no access.
+func TestPasswordRecoveryRevokesAccessTokens(t *testing.T) {
+	_, identity, target := setupAdminUserTest(t)
+	router := newAccessTokenTestRouter()
+	for _, test := range []struct {
+		name    string
+		recover func(t *testing.T)
+	}{
+		{"email reset", func(t *testing.T) {
+			require.NoError(t, common.RegisterVerificationCodeWithKey("managed@example.com", "managed-reset-code", common.PasswordResetPurpose))
+			response := adminUserRequest(http.MethodPost, "/api/user/reset", `{"email":"managed@example.com","token":"managed-reset-code"}`, "", service.AuthIdentity{}, 0, nil, ResetPassword)
+			require.Contains(t, response.Body.String(), `"success":true`)
+		}},
+		{"administrator reset", func(t *testing.T) {
+			operation := service.VerificationOperation{Scope: service.VerificationScopeAdminUserUpdate, Context: []byte(fmt.Sprintf(`{"user_id":%d}`, target.Id))}
+			proof := issueSecurityEnrollmentProof(t, identity, operation, service.VerificationMethodPassword)
+			body := fmt.Sprintf(`{"id":%d,"username":"managed-user","display_name":"Managed","group":"default","password":"replacement-pass"}`, target.Id)
+			response := adminUserRequest(http.MethodPut, "/api/user/", body, proof, identity, common.RoleAdminUser, nil, UpdateUser)
+			require.Contains(t, response.Body.String(), `"success":true`)
+			var audit model.AuditLog
+			require.NoError(t, model.LOG_DB.Where("action = ?", "user.update").Last(&audit).Error)
+			require.NotNil(t, audit.Other.Op)
+			revoked, err := common.Marshal(audit.Other.Op.Params["revoked_access_tokens"])
+			require.NoError(t, err)
+			assert.JSONEq(t, "1", string(revoked))
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			pat, _ := createScopedAccessToken(t, target.Id, 0, "profile:read")
+			require.Equal(t, http.StatusOK, accessTokenRequest(router, http.MethodGet, "/api/user/self", pat, "", "").Code)
+			test.recover(t)
+			assert.Equal(t, http.StatusUnauthorized, accessTokenRequest(router, http.MethodGet, "/api/user/self", pat, "", "").Code)
+			tokens, err := model.ListUserAccessTokens(target.Id)
+			require.NoError(t, err)
+			assert.Empty(t, tokens)
+		})
+	}
+}
+
 func TestAdminUserProofIsBoundToTargetAndActionAndConsumedOnce(t *testing.T) {
 	_, identity, target := setupAdminUserTest(t)
 	other := &model.User{Username: "other-user", Password: target.Password, Role: common.RoleCommonUser, Status: common.UserStatusEnabled, Group: "default", AuthVersion: 1, AffCode: "other-aff"}

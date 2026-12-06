@@ -169,6 +169,11 @@ func applyHeaderOverridePlaceholders(template string, c *gin.Context, apiKey str
 		if c == nil || c.Request == nil {
 			return "", false, fmt.Errorf("missing request context for client_header placeholder")
 		}
+		// The client's gateway credentials stay with the gateway, as they do
+		// for passthrough rules.
+		if common.IsGatewayCredentialHeader(name) {
+			return "", false, nil
+		}
 		clientHeaderValue := c.Request.Header.Get(name)
 		if strings.TrimSpace(clientHeaderValue) == "" {
 			return "", false, nil
@@ -189,7 +194,8 @@ func applyHeaderOverridePlaceholders(template string, c *gin.Context, apiKey str
 // processHeaderOverride applies channel header overrides, with placeholder substitution.
 // Supported placeholders:
 //   - {api_key}: resolved to the channel API key
-//   - {client_header:<name>}: resolved to the incoming request header value
+//   - {client_header:<name>}: resolved to the incoming request header value; a header that
+//     carries the client's gateway credentials resolves to nothing
 //
 // Header passthrough rules (keys only; values are ignored):
 //   - "*": passthrough all incoming headers by name (excluding unsafe headers)
@@ -291,6 +297,17 @@ func processHeaderOverride(info *common.RelayInfo, c *gin.Context) (map[string]s
 		}
 
 		headerOverride[key] = value
+	}
+	// A channel never learns its users' gateway keys. Passthrough rules,
+	// {client_header:...} placeholders and parameter overrides skip the
+	// credential headers; this also drops a key the client sent in any other
+	// header.
+	if info.TokenKey != "" {
+		for key, value := range headerOverride {
+			if strings.Contains(value, info.TokenKey) {
+				delete(headerOverride, key)
+			}
+		}
 	}
 	return headerOverride, nil
 }
@@ -498,6 +515,7 @@ func DoWssRequest(a Adaptor, c *gin.Context, info *common.RelayInfo, requestBody
 		}
 		dialer.Proxy = http.ProxyURL(proxyURL)
 	}
+	dialer.Proxy = service.GuardChannelProxy(dialer.Proxy)
 	if info.ChannelSetting.TLSInsecureSkipVerify {
 		dialer.TLSClientConfig = common2.InsecureTLSConfig
 	}

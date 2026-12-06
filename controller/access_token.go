@@ -286,8 +286,9 @@ func DeleteAccessToken(c *gin.Context) {
 }
 
 func GetAuditLogs(c *gin.Context) {
+	// GetPageQuery clamps the page; the audit log rejects one out of range.
 	page := common.GetPageQuery(c)
-	if page.Page < 1 || page.Page > 100000000 {
+	if requested, _ := strconv.Atoi(c.Query("p")); requested < 0 || requested > 100000000 {
 		common.ApiErrorMsg(c, "Invalid audit pagination")
 		return
 	}

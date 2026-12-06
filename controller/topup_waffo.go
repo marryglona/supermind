@@ -242,8 +242,7 @@ func RequestWaffoPay(c *gin.Context) {
 	sdk, err := getWaffoSDK()
 	if err != nil {
 		logger.LogError(c.Request.Context(), common.LogText("Waffo SDK initialization failed user_id=%d trade_no=%s error=%q", id, merchantOrderId, err.Error()))
-		topUp.Status = common.TopUpStatusFailed
-		_ = topUp.Update()
+		markTopUpCreationFailed(c, merchantOrderId, model.PaymentProviderWaffo)
 		paymentError(c, common.NewMessage("Payment configuration error"))
 		return
 	}
@@ -288,15 +287,13 @@ func RequestWaffoPay(c *gin.Context) {
 	resp, err := sdk.Order().Create(c.Request.Context(), createParams, nil)
 	if err != nil {
 		logger.LogError(c.Request.Context(), common.LogText("Waffo failed to create order user_id=%d trade_no=%s error=%q", id, merchantOrderId, err.Error()))
-		topUp.Status = common.TopUpStatusFailed
-		_ = topUp.Update()
+		markTopUpCreationFailed(c, merchantOrderId, model.PaymentProviderWaffo)
 		paymentError(c, common.NewMessage("Failed to start payment"))
 		return
 	}
 	if !resp.IsSuccess() {
 		logger.LogWarn(c.Request.Context(), common.LogText("Waffo order creation rejected user_id=%d trade_no=%s code=%s message=%q response=%q", id, merchantOrderId, resp.Code, resp.Message, common.GetJsonString(resp)))
-		topUp.Status = common.TopUpStatusFailed
-		_ = topUp.Update()
+		markTopUpCreationFailed(c, merchantOrderId, model.PaymentProviderWaffo)
 		paymentError(c, common.NewMessage("Failed to start payment"))
 		return
 	}
@@ -392,11 +389,12 @@ func WaffoWebhook(c *gin.Context) {
 	}
 }
 
-// handleWaffoPayment handles payment completion notifications.
+// handleWaffoPayment handles payment notifications. Waffo sends one for every payment attempt,
+// including intermediate states, so only PAY_SUCCESS credits the order and only the terminal
+// ORDER_CLOSE marks a pending order failed.
 func handleWaffoPayment(c *gin.Context, wh *core.WebhookHandler, result *core.PaymentNotificationResult) {
-	if result.OrderStatus != "PAY_SUCCESS" {
-		logger.LogInfo(c.Request.Context(), common.LogText("Waffo order not successful, top-up skipped trade_no=%s order_status=%s client_ip=%s", result.MerchantOrderID, result.OrderStatus, c.ClientIP()))
-		// Mark terminal failures as failed so orders do not remain pending indefinitely.
+	if result.OrderStatus == core.OrderStatusOrderClose {
+		logger.LogInfo(c.Request.Context(), common.LogText("Waffo order closed, top-up skipped trade_no=%s order_status=%s client_ip=%s", result.MerchantOrderID, result.OrderStatus, c.ClientIP()))
 		if result.MerchantOrderID != "" {
 			if err := model.UpdatePendingTopUpStatus(result.MerchantOrderID, model.PaymentProviderWaffo, common.TopUpStatusFailed); err != nil &&
 				!errors.Is(err, model.ErrTopUpNotFound) &&
@@ -404,6 +402,13 @@ func handleWaffoPayment(c *gin.Context, wh *core.WebhookHandler, result *core.Pa
 				logger.LogError(c.Request.Context(), common.LogText("Waffo failed to mark order as failed trade_no=%s error=%q", result.MerchantOrderID, err.Error()))
 			}
 		}
+		sendWaffoWebhookResponse(c, wh, true, "")
+		return
+	}
+	if result.OrderStatus != core.OrderStatusPaySuccess {
+		// PAY_IN_PROGRESS, AUTHORIZATION_REQUIRED, AUTHED_WAITING_CAPTURE and statuses this
+		// version does not know: the payment may still succeed, so the order stays as it is.
+		logger.LogInfo(c.Request.Context(), common.LogText("Waffo order not final, top-up deferred trade_no=%s order_status=%s client_ip=%s", result.MerchantOrderID, result.OrderStatus, c.ClientIP()))
 		sendWaffoWebhookResponse(c, wh, true, "")
 		return
 	}

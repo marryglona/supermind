@@ -12,8 +12,11 @@ import (
 	"time"
 
 	"github.com/SuperMind/supermind/common"
+	"github.com/SuperMind/supermind/constant"
 	"github.com/SuperMind/supermind/i18n"
 	"github.com/SuperMind/supermind/model"
+	"github.com/SuperMind/supermind/relay/channel/supermind"
+	relaycommon "github.com/SuperMind/supermind/relay/common"
 	"github.com/SuperMind/supermind/service"
 	"github.com/SuperMind/supermind/service/authz"
 	"github.com/gin-gonic/gin"
@@ -33,7 +36,7 @@ func setupDashboardAuthMiddlewareTest(t *testing.T) {
 	previousSecret := common.SessionSecret
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
-	require.NoError(t, db.AutoMigrate(&model.User{}, &model.UserSession{}, &model.AuditLog{}, &model.UserAccessToken{}, &model.Option{}))
+	require.NoError(t, db.AutoMigrate(&model.User{}, &model.UserSession{}, &model.AuditLog{}, &model.UserAccessToken{}, &model.Option{}, &model.CasbinRule{}))
 	model.DB = db
 	model.LOG_DB = db
 	common.SetMainDatabaseType(common.DatabaseTypeSQLite)
@@ -397,6 +400,59 @@ func TestTokenAuthRejectsKeysOfDeletedUser(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The Gemini "?key=" form authenticates the request and then leaves the URL,
+// so the relay never stores it, matches rules on it or forwards it upstream.
+func TestTokenAuthRemovesGeminiQueryKeyFromRelayedURL(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	gin.SetMode(gin.TestMode)
+	setupDashboardAuthMiddlewareTest(t)
+	require.NoError(t, model.DB.AutoMigrate(&model.Token{}))
+	t.Setenv("LOG_SQL_DSN", "")
+	require.NoError(t, model.InitLogDB())
+	user := createMiddlewareUser(t, "gemini-query-key-owner")
+	key := "geminiquerykey0123456789abcdefghijklmnopqrstuvwxy"
+	require.NoError(t, model.DB.Create(&model.Token{
+		UserId: user.Id, Key: key, Name: "gemini key", Status: common.TokenStatusEnabled,
+		ExpiredTime: -1, UnlimitedQuota: true,
+	}).Error)
+
+	var seen struct {
+		requestURI, relayPath, upstreamURL, body string
+		queryAuth                                bool
+	}
+	router := gin.New()
+	router.POST("/v1beta/models/*action", TokenAuth(), func(c *gin.Context) {
+		info := relaycommon.GenRelayInfoGemini(c, nil)
+		info.ChannelMeta = &relaycommon.ChannelMeta{
+			ChannelType: constant.ChannelTypeSuperMind, ChannelBaseUrl: "https://upstream.example.com",
+			ParamOverride: map[string]any{"operations": []any{
+				map[string]any{"mode": "set", "path": "metadata.probe", "value": "matched", "conditions": []any{
+					map[string]any{"path": "request_path", "mode": "contains", "value": "key=sk-gemini"},
+				}},
+			}},
+		}
+		adaptor := &supermind.Adaptor{}
+		upstreamURL, err := adaptor.GetRequestURL(info)
+		require.NoError(t, err)
+		body, err := relaycommon.ApplyParamOverrideWithRelayInfo([]byte(`{"model":"x"}`), info)
+		require.NoError(t, err)
+		seen.requestURI, seen.relayPath, seen.upstreamURL, seen.body = c.Request.RequestURI, info.RequestURLPath, upstreamURL, string(body)
+		seen.queryAuth = common.GetContextKeyBool(c, constant.ContextKeyGeminiQueryKeyAuth)
+		c.Status(http.StatusOK)
+	})
+
+	request := httptest.NewRequest(http.MethodPost, "/v1beta/models/gemini-2.5-pro:generateContent?key=sk-"+key+"&alt=sse", strings.NewReader(`{}`))
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+
+	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+	assert.True(t, seen.queryAuth)
+	assert.Equal(t, "/v1beta/models/gemini-2.5-pro:generateContent?alt=sse", seen.requestURI)
+	assert.Equal(t, "/v1beta/models/gemini-2.5-pro:generateContent?alt=sse", seen.relayPath)
+	assert.Equal(t, "https://upstream.example.com/v1beta/models/gemini-2.5-pro:generateContent?alt=sse", seen.upstreamURL)
+	assert.JSONEq(t, `{"model":"x"}`, seen.body)
 }
 
 func createMiddlewareScopedToken(t *testing.T, userID int, expiresAt int64, scopes ...string) (string, *model.UserAccessToken) {

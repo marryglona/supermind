@@ -26,11 +26,21 @@ type SetupRequest struct {
 	DemoSiteEnabled bool   `json:"DemoSiteEnabled"`
 }
 
+// setupCompleted reports an initialized system. Another node may have run the
+// setup after this one started, so until this node sees it the stored setup
+// record decides.
+func setupCompleted() bool {
+	if !constant.Setup.Load() && model.GetSetup() != nil {
+		constant.Setup.Store(true)
+	}
+	return constant.Setup.Load()
+}
+
 func GetSetup(c *gin.Context) {
 	setup := Setup{
-		Status: constant.Setup,
+		Status: setupCompleted(),
 	}
-	if constant.Setup {
+	if setup.Status {
 		c.JSON(200, gin.H{
 			"success": true,
 			"data":    setup,
@@ -54,7 +64,7 @@ func PostSetup(c *gin.Context) {
 	defer setupMutex.Unlock()
 
 	// Check if setup is already completed
-	if constant.Setup {
+	if setupCompleted() {
 		common.ApiErrorT(c, "The system is already initialized")
 		return
 	}
@@ -126,7 +136,7 @@ func PostSetup(c *gin.Context) {
 	}
 
 	// Update setup status
-	constant.Setup = true
+	constant.Setup.Store(true)
 
 	setup := model.Setup{
 		InitializedAt: time.Now().Unix(),

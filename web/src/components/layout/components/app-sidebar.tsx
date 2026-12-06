@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { useTranslation } from 'react-i18next'
 
 import { Search } from '@/components/search'
 import {
@@ -53,38 +54,45 @@ export function AppSidebar() {
   const { collapsible, variant } = useLayout()
   const { key, view, navGroups } = useSidebarView()
   const shouldReduce = useReducedMotion()
+  const { t } = useTranslation()
 
   return (
     <Sidebar collapsible={collapsible} variant={variant}>
-      {view ? (
-        <SidebarViewHeader view={view} />
-      ) : (
-        <SidebarHeader className='border-sidebar-border/70 gap-3 border-b px-2.5 py-2.5'>
-          <SystemBrand />
-          <Search className='bg-sidebar-accent/40 hover:bg-sidebar-accent border-sidebar-border/70 hidden min-w-0 md:flex group-data-[collapsible=icon]:md:w-8 group-data-[collapsible=icon]:md:px-2 group-data-[collapsible=icon]:md:[&>span]:hidden' />
-        </SidebarHeader>
-      )}
+      {/* A navigation landmark, so assistive technology can reach the sidebar
+          directly and its content is not left outside every landmark. */}
+      <nav aria-label={t('Sidebar')} className='flex min-h-0 flex-1 flex-col'>
+        {view ? (
+          <SidebarViewHeader view={view} />
+        ) : (
+          <SidebarHeader className='border-sidebar-border/70 gap-3 border-b px-2.5 py-2.5'>
+            <SystemBrand />
+            <Search className='bg-sidebar-accent/40 hover:bg-sidebar-accent border-sidebar-border/70 hidden min-w-0 md:flex group-data-[collapsible=icon]:md:w-8 group-data-[collapsible=icon]:md:px-2 group-data-[collapsible=icon]:md:[&>span]:hidden' />
+          </SidebarHeader>
+        )}
 
-      <SidebarContent className='py-1.5'>
-        <AnimatePresence mode='wait' initial={false}>
-          <motion.div
-            key={key}
-            initial={
-              shouldReduce ? false : MOTION_VARIANTS.sidebarSlide.initial
-            }
-            animate={MOTION_VARIANTS.sidebarSlide.animate}
-            exit={shouldReduce ? undefined : MOTION_VARIANTS.sidebarSlide.exit}
-            transition={MOTION_TRANSITION.fast}
-            className='flex flex-col'
-          >
-            {navGroups.map((props) => (
-              <NavGroup key={props.id || props.title} {...props} />
-            ))}
-          </motion.div>
-        </AnimatePresence>
-      </SidebarContent>
+        <SidebarContent className='py-1.5'>
+          <AnimatePresence mode='wait' initial={false}>
+            <motion.div
+              key={key}
+              initial={
+                shouldReduce ? false : MOTION_VARIANTS.sidebarSlide.initial
+              }
+              animate={MOTION_VARIANTS.sidebarSlide.animate}
+              exit={
+                shouldReduce ? undefined : MOTION_VARIANTS.sidebarSlide.exit
+              }
+              transition={MOTION_TRANSITION.fast}
+              className='flex flex-col'
+            >
+              {navGroups.map((props) => (
+                <NavGroup key={props.id || props.title} {...props} />
+              ))}
+            </motion.div>
+          </AnimatePresence>
+        </SidebarContent>
 
-      <SidebarRail />
+        <SidebarRail />
+      </nav>
     </Sidebar>
   )
 }

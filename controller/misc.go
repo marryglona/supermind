@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/SuperMind/supermind/common"
-	"github.com/SuperMind/supermind/constant"
 	"github.com/SuperMind/supermind/i18n"
 	"github.com/SuperMind/supermind/logger"
 	"github.com/SuperMind/supermind/middleware"
@@ -44,6 +43,7 @@ func GetStatus(c *gin.Context) {
 
 	cs := console_setting.GetConsoleSetting()
 	emailDeliveryConfigured := common.EmailDeliveryConfigured()
+	setup := setupCompleted()
 	common.OptionMapRWMutex.RLock()
 	defer common.OptionMapRWMutex.RUnlock()
 
@@ -98,7 +98,7 @@ func GetStatus(c *gin.Context) {
 		// Module management settings
 		"SidebarModulesAdmin": common.OptionMap["SidebarModulesAdmin"],
 
-		"setup":                  constant.Setup,
+		"setup":                  setup,
 		"user_agreement_enabled": legalSetting.UserAgreement != "",
 		"privacy_policy_enabled": legalSetting.PrivacyPolicy != "",
 		"checkin_enabled":        operation_setting.GetCheckinSetting().Enabled,
@@ -172,8 +172,21 @@ func SendEmailVerification(c *gin.Context) {
 	// and the work done stay the same, so the endpoint does not reveal which
 	// addresses have accounts. A code is stored for both, so a failing code
 	// store fails both alike; a registered address's code is never sent.
+	// Within the address's mail interval nothing is sent, to both alike, and
+	// the code sent before stays valid.
+	allowed, err := common.ReserveVerificationMail(email, common.EmailVerificationPurpose)
+	if err != nil {
+		logger.LogError(c.Request.Context(), common.LogText("failed to reserve verification email %s: %s", common.EmailLogReference(email), err.Error()))
+		common.ApiErrorT(c, "Failed to send verification email")
+		return
+	}
+	if !allowed {
+		c.JSON(http.StatusOK, gin.H{"success": true, "message": ""})
+		return
+	}
 	code := common.GenerateNumericVerificationCode(common.EmailVerificationCodeDigits)
 	if err := common.RegisterVerificationCodeWithKey(email, code, common.EmailVerificationPurpose); err != nil {
+		common.ReleaseVerificationMail(email, common.EmailVerificationPurpose)
 		logger.LogError(c.Request.Context(), common.LogText("failed to store verification code %s: %s", common.EmailLogReference(email), err.Error()))
 		common.ApiErrorT(c, "Failed to send verification email")
 		return
@@ -193,6 +206,7 @@ func SendEmailVerification(c *gin.Context) {
 	}
 	err = common.SendEmail(subject, email, content)
 	if err != nil {
+		common.ReleaseVerificationMail(email, common.EmailVerificationPurpose)
 		// Delivery errors name the internal mail server; keep them in the server log.
 		logger.LogError(c.Request.Context(), common.LogText("failed to send verification email %s", common.EmailDeliveryLogText(email, err)))
 		common.ApiErrorT(c, "Failed to send verification email")
@@ -218,10 +232,20 @@ func SendPasswordResetEmail(c *gin.Context) {
 		// resolves to this account again when the link is used, and the
 		// mail goes to that address.
 		email = strings.TrimSpace(user.Email)
+		// The response stays the same for every address; only the log
+		// records that no reset link was sent. Within the address's mail
+		// interval nothing is sent, and the links sent before stay valid.
+		allowed, err := common.ReserveVerificationMail(email, common.PasswordResetPurpose)
+		if err != nil {
+			logger.LogError(c.Request.Context(), common.LogText("failed to reserve password reset email %s: %s", common.EmailLogReference(email), err.Error()))
+		}
+		if !allowed {
+			c.JSON(http.StatusOK, gin.H{"success": true, "message": ""})
+			return
+		}
 		code := common.GenerateVerificationCode(0)
 		if err := common.RegisterVerificationCodeWithKey(email, code, common.PasswordResetPurpose); err != nil {
-			// The response stays the same for every address; only the log
-			// records that no reset link was sent.
+			common.ReleaseVerificationMail(email, common.PasswordResetPurpose)
 			logger.LogError(c.Request.Context(), common.LogText("failed to store password reset token %s: %s", common.EmailLogReference(email), err.Error()))
 			c.JSON(http.StatusOK, gin.H{"success": true, "message": ""})
 			return
@@ -247,6 +271,7 @@ func SendPasswordResetEmail(c *gin.Context) {
 		ctx := context.WithoutCancel(c.Request.Context())
 		gopool.Go(func() {
 			if err := common.SendEmail(subject, email, content); err != nil {
+				common.ReleaseVerificationMail(email, common.PasswordResetPurpose)
 				logger.LogError(ctx, common.LogText("failed to send password reset email user_id=%d %s", user.Id, common.EmailDeliveryLogText(email, err)))
 			}
 		})
@@ -288,6 +313,12 @@ func ResetPassword(c *gin.Context) {
 		}
 		common.ApiError(c, err)
 		return
+	}
+	// Completing the reset proves control of the account, so this client may
+	// sign in even while failed guesses from elsewhere hold the account's
+	// sign-in limit.
+	if user, err := model.GetUniqueUserByEmail(req.Email); err == nil {
+		service.WriteLoginDeviceCookie(c, user.Id)
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,

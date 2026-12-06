@@ -395,6 +395,46 @@ func TestAutoDisableKeepsManualDisable(t *testing.T) {
 	}
 }
 
+// Requests read a cached channel without a lock, and a concurrent map write
+// aborts the process, so a status change publishes a changed copy: a channel a
+// request already holds keeps its key statuses and status.
+func TestStatusChangeKeepsChannelsRequestsHold(t *testing.T) {
+	setupChannelStatusTest(t)
+	common.MemoryCacheEnabled = true
+	multi := Channel{Name: "held-multi", Key: "key-a\nkey-b", Status: common.ChannelStatusEnabled, Models: "held-model", Group: "default",
+		ChannelInfo: ChannelInfo{IsMultiKey: true, MultiKeySize: 2, MultiKeyMode: constant.MultiKeyModePolling,
+			MultiKeyStatusList: map[int]int{1: common.ChannelStatusAutoDisabled}}}
+	single := Channel{Name: "held-single", Key: "key-a", Status: common.ChannelStatusEnabled, Models: "held-model", Group: "default"}
+	require.NoError(t, multi.Insert())
+	require.NoError(t, single.Insert())
+	InitChannelCache()
+
+	heldMulti, err := CacheGetChannel(multi.Id)
+	require.NoError(t, err)
+	heldSingle, err := CacheGetChannel(single.Id)
+	require.NoError(t, err)
+
+	require.True(t, UpdateChannelStatus(multi.Id, "key-a", common.ChannelStatusAutoDisabled, "provider rejected key"))
+	require.True(t, UpdateChannelStatus(single.Id, "key-a", common.ChannelStatusAutoDisabled, "provider rejected key"))
+
+	assert.Equal(t, map[int]int{1: common.ChannelStatusAutoDisabled}, heldMulti.ChannelInfo.MultiKeyStatusList)
+	assert.Empty(t, heldMulti.ChannelInfo.MultiKeyDisabledReason)
+	assert.Equal(t, common.ChannelStatusEnabled, heldMulti.Status)
+	assert.Equal(t, common.ChannelStatusEnabled, heldSingle.Status)
+
+	cachedMulti, err := CacheGetChannel(multi.Id)
+	require.NoError(t, err)
+	assert.Equal(t, map[int]int{0: common.ChannelStatusAutoDisabled, 1: common.ChannelStatusAutoDisabled}, cachedMulti.ChannelInfo.MultiKeyStatusList)
+	assert.Equal(t, "provider rejected key", cachedMulti.ChannelInfo.MultiKeyDisabledReason[0])
+	assert.Equal(t, common.ChannelStatusAutoDisabled, cachedMulti.Status)
+	cachedSingle, err := CacheGetChannel(single.Id)
+	require.NoError(t, err)
+	assert.Equal(t, common.ChannelStatusAutoDisabled, cachedSingle.Status)
+	selected, err := GetRandomSatisfiedChannel("default", "held-model", 0, nil)
+	require.NoError(t, err)
+	assert.Nil(t, selected)
+}
+
 // A channel sync whose database read fails keeps the cached channels: an empty
 // cache would route no request and would report every channel as deleted, which
 // task polling answers by failing and refunding the channel's pending tasks.

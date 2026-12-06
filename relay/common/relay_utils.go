@@ -16,6 +16,20 @@ import (
 	"github.com/samber/lo"
 )
 
+// gatewayCredentialHeaders carry the client's gateway credentials, in
+// canonical form: TokenAuth reads the API key from Authorization, X-Api-Key,
+// X-Goog-Api-Key, Mj-Api-Secret and the Sec-WebSocket-Protocol subprotocol,
+// and the console session rides in Cookie.
+var gatewayCredentialHeaders = []string{"Authorization", "Proxy-Authorization", "Cookie", "X-Api-Key", "X-Goog-Api-Key", "Mj-Api-Secret", "Sec-Websocket-Protocol"}
+
+// IsGatewayCredentialHeader reports whether a client request header can carry
+// the client's gateway credentials. Such a header never reaches a channel's
+// header rules, parameter overrides or task plugin drivers: whoever configures
+// a channel must not learn the keys of the users it serves.
+func IsGatewayCredentialHeader(name string) bool {
+	return slices.Contains(gatewayCredentialHeaders, http.CanonicalHeaderKey(strings.TrimSpace(name)))
+}
+
 type HasPrompt interface {
 	GetPrompt() string
 }

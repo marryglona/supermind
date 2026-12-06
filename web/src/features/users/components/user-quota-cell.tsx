@@ -64,13 +64,15 @@ export function UserQuotaCell(props: UserQuotaCellProps) {
             )}
           >
             {formattedRemaining}
-          </span>
+          </span>{' '}
+          {/* The spaces keep the visible words apart in the button's text, so
+              the accessible name above contains them (WCAG 2.5.3). Grid and
+              flex layout does not render them. */}
           <span
             data-table-text='secondary'
             className='text-muted-foreground flex items-baseline gap-1 text-xs font-normal'
           >
-            <span>{t('Used amount')}</span>
-            <span>{formattedUsed}</span>
+            <span>{t('Used amount')}</span> <span>{formattedUsed}</span>
           </span>
         </span>
       ) : (

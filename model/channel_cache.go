@@ -280,8 +280,11 @@ func CacheUpdateChannelStatus(id int, status int) {
 	}
 	channelSyncLock.Lock()
 	defer channelSyncLock.Unlock()
-	if channel, ok := channelsIDM[id]; ok {
-		channel.Status = status
+	// Requests read cached channels without a lock: publish a changed copy.
+	if channel, ok := channelsIDM[id]; ok && channel.Status != status {
+		updated := *channel
+		updated.Status = status
+		channelsIDM[id] = &updated
 	}
 	if status != common.ChannelStatusEnabled {
 		// delete the channel from group2model2channels

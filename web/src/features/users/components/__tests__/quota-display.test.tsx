@@ -160,6 +160,8 @@ it('shows balance above secondary usage text and opens quota details on click', 
   const trigger = screen.getByRole('button', {
     name: 'Available Balance 0.0038; Used amount 0.0022',
   })
+  // The visible words appear, in order, in the accessible name (WCAG 2.5.3).
+  expect(trigger).toHaveTextContent(/^0\.0038 Used amount 0\.0022$/)
   await userEvent.click(trigger)
   const detail = await screen.findByRole('dialog', { name: 'Quota ($)' })
   expect(within(detail).getByText('Available Balance')).toBeInTheDocument()

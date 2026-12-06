@@ -11,6 +11,7 @@ import (
 	"github.com/SuperMind/supermind/constant"
 	"github.com/SuperMind/supermind/middleware"
 	"github.com/SuperMind/supermind/model"
+	"github.com/SuperMind/supermind/pkg/jsplugin"
 	relaycommon "github.com/SuperMind/supermind/relay/common"
 	"github.com/SuperMind/supermind/service"
 	"github.com/SuperMind/supermind/service/authz"
@@ -18,7 +19,8 @@ import (
 )
 
 // channelSecretPlaceholder replaces header override values, credential values of parameter
-// overrides and proxy credentials in channel responses for callers without channel.secret_view.
+// overrides and other settings, and proxy credentials in channel responses for callers without
+// channel.secret_view.
 // Header overrides commonly carry upstream Authorization headers and API keys, and proxy URLs
 // carry user:password. An edit that sends the placeholder back keeps the stored value.
 const channelSecretPlaceholder = "__redacted__"
@@ -40,9 +42,11 @@ func canViewChannelSecrets(c *gin.Context) bool {
 }
 
 // redactChannelSecrets masks the header override values, the parameter override values that
-// can carry upstream credentials (see relaycommon.ParamOverrideSecrets), and the proxy
-// credentials of a channel response, keeping header names and the proxy scheme, host and port.
+// can carry upstream credentials (see relaycommon.ParamOverrideSecrets), the credentials of the
+// other settings (see channelSettingsSecretsOf) and the proxy credentials of a channel response,
+// keeping header names and the proxy scheme, host and port.
 func redactChannelSecrets(channel *model.Channel) {
+	channel.OtherSettings = redactOverrideSecrets(channel.OtherSettings, channelSettingsSecretsOf(channel))
 	if channel.HeaderOverride != nil {
 		redacted := redactOverrideSecrets(*channel.HeaderOverride, relaycommon.HeaderOverrideSecrets)
 		channel.HeaderOverride = &redacted
@@ -54,8 +58,24 @@ func redactChannelSecrets(channel *model.Channel) {
 	channel.Setting = redactChannelSetting(channel.Setting)
 }
 
-// overrideSecretsFunc finds the credential values of a header or parameter override.
+// overrideSecretsFunc finds the credential values of a header or parameter override, or of the
+// other settings.
 type overrideSecretsFunc func(raw string) ([]relaycommon.OverrideSecret, error)
+
+// channelSettingsSecretsOf returns the function that finds the credentials in other settings of
+// channel: the literal auth values of advanced custom routes and, on a task plugin channel, the
+// plugin config fields its plugin declares with format password.
+func channelSettingsSecretsOf(channel *model.Channel) overrideSecretsFunc {
+	var pluginSecretPaths func(config string) [][]string
+	if channel.Type == constant.ChannelTypeTaskPlugin {
+		if plugin, ok := jsplugin.DefaultRegistry.Get(strings.TrimSpace(channel.GetSetting().TaskPluginKey)); ok {
+			pluginSecretPaths = func(config string) [][]string { return plugin.ChannelConfigSecretPaths([]byte(config)) }
+		}
+	}
+	return func(raw string) ([]relaycommon.OverrideSecret, error) {
+		return relaycommon.ChannelSettingsSecrets(raw, pluginSecretPaths)
+	}
+}
 
 // redactOverrideSecrets replaces each credential value of an override with the placeholder and
 // keeps every other byte, so numbers and member order read as stored. An override whose
@@ -264,6 +284,13 @@ func restoreRedactedChannelSecrets(channel *model.Channel, origin *model.Channel
 			return err
 		}
 		channel.ParamOverride = &restored
+	}
+	if channel.OtherSettings != "" {
+		restored, err := restoreOverrideSecrets(channel.OtherSettings, &origin.OtherSettings, channelSettingsSecretsOf(origin))
+		if err != nil {
+			return err
+		}
+		channel.OtherSettings = restored
 	}
 	if channel.Setting == nil || !strings.Contains(*channel.Setting, channelSecretPlaceholder) {
 		return nil
@@ -622,6 +649,23 @@ func overrideSecretsCarried(next *model.Channel, stored *model.Channel, submitte
 	return false
 }
 
+// settingsSecretsCarried reports whether next keeps a credential of the stored other settings that
+// the edit did not enter itself: through a placeholder, or by leaving the settings out.
+// submittedSettings is the other settings as the edit sent them.
+func settingsSecretsCarried(next *model.Channel, stored *model.Channel, submittedSettings string) bool {
+	secretsOf := channelSettingsSecretsOf(stored)
+	entered := overrideSecretValues(&submittedSettings, secretsOf)
+	storedValues := overrideSecretValues(&stored.OtherSettings, secretsOf)
+	for value := range overrideSecretValues(&next.OtherSettings, secretsOf) {
+		_, wasStored := storedValues[value]
+		_, wasEntered := entered[value]
+		if wasStored && !wasEntered {
+			return true
+		}
+	}
+	return false
+}
+
 // checkChannelCredentialRoute applies the rule that keeps stored channel credentials from a caller
 // who may change a channel but not read its secrets: an edit that changes where the credentials
 // are sent must not carry over the stored key or a stored override credential, and an edit of the
@@ -629,12 +673,12 @@ func overrideSecretsCarried(next *model.Channel, stored *model.Channel, submitte
 // conditions, must not carry over a stored override credential. next is the channel as the edit
 // leaves it; keyCarried reports whether it keeps stored key material the edit did not enter.
 // Callers that may view channel secrets are not restricted.
-func checkChannelCredentialRoute(c *gin.Context, next *model.Channel, stored *model.Channel, keyCarried bool, submittedHeader *string, submittedParam *string) error {
+func checkChannelCredentialRoute(c *gin.Context, next *model.Channel, stored *model.Channel, keyCarried bool, submittedHeader *string, submittedParam *string, submittedSettings string) error {
 	if canViewChannelSecrets(c) {
 		return nil
 	}
 	secretsCarried := overrideSecretsCarried(next, stored, submittedHeader, submittedParam)
-	if channelCredentialRouteChanged(next, stored) && (keyCarried || secretsCarried) {
+	if channelCredentialRouteChanged(next, stored) && (keyCarried || secretsCarried || settingsSecretsCarried(next, stored, submittedSettings)) {
 		return errChannelCredentialRoute
 	}
 	if !sameOverride(next.ParamOverride, stored.ParamOverride) && secretsCarried {

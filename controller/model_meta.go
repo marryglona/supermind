@@ -31,8 +31,9 @@ func listModelsMeta(c *gin.Context, keyword, vendor string) {
 		return
 	}
 
+	// GetPageQuery clamps the page; a square state filter rejects a negative one.
 	pageInfo := common.GetPageQuery(c)
-	if squareState != "" && pageInfo.GetPage() < 1 {
+	if requested, _ := strconv.Atoi(c.Query("p")); squareState != "" && requested < 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "Invalid pagination"})
 		return
 	}
@@ -55,6 +56,7 @@ func listModelsMeta(c *gin.Context, keyword, vendor string) {
 		common.ApiError(c, err)
 		return
 	}
+	hideBoundChannels(c, modelsMeta)
 	if squareState != "" {
 		filtered := make([]*model.Model, 0, len(modelsMeta))
 		for _, metadata := range modelsMeta {
@@ -100,7 +102,22 @@ func GetModelMeta(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	hideBoundChannels(c, []*model.Model{&m})
 	common.ApiSuccess(c, &m)
+}
+
+// hideBoundChannels removes the names and types of the channels that serve each model when the
+// caller may not read channels. The channel counts stay, so the catalog still shows whether a
+// model is served.
+func hideBoundChannels(c *gin.Context, models []*model.Model) {
+	if canUseChannelPermission(c, authz.ChannelRead) {
+		return
+	}
+	for _, metadata := range models {
+		if metadata != nil {
+			metadata.BoundChannels = nil
+		}
+	}
 }
 
 // CreateModelMeta creates a model.
@@ -315,6 +332,7 @@ func enrichModels(models []*model.Model) error {
 		for _, channel := range channels {
 			metadata.BoundChannels = append(metadata.BoundChannels, channel)
 		}
+		metadata.AvailableChannelCount = len(metadata.BoundChannels)
 		sort.Slice(metadata.BoundChannels, func(i, j int) bool {
 			a, b := metadata.BoundChannels[i], metadata.BoundChannels[j]
 			if a.Name == b.Name {

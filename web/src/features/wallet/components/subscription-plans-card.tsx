@@ -259,7 +259,8 @@ export function SubscriptionPlansCard({
   return (
     <>
       <TitledCard
-        title={t('Subscription Plans')}
+        // Wallet sections are second-level headings under the page title.
+        title={<h2>{t('Subscription Plans')}</h2>}
         description={t('Subscribe to a plan for model access')}
         icon={<Crown className='h-4 w-4' />}
         iconTone='warning'
@@ -407,6 +408,10 @@ export function SubscriptionPlansCard({
                   const usedAmount = Number(subscription?.amount_used || 0)
                   const remainAmount =
                     totalAmount > 0 ? Math.max(0, totalAmount - usedAmount) : 0
+                  // Settlement may charge the last request of a period past
+                  // the plan total; that overage is shown, not hidden.
+                  const overageAmount =
+                    totalAmount > 0 ? Math.max(0, usedAmount - totalAmount) : 0
                   const planTitle =
                     planTitleMap.get(subscription?.plan_id) || ''
                   const remainDays = getRemainingDays(sub)
@@ -507,9 +512,19 @@ export function SubscriptionPlansCard({
                             {t('Used')} {usagePercent}%
                           </span>
                         )}
+                        {overageAmount > 0 && (
+                          <span className='text-destructive ml-2 font-medium'>
+                            {t('Over plan quota by {{amount}}', {
+                              amount: formatQuota(overageAmount),
+                            })}
+                          </span>
+                        )}
                       </div>
                       {totalAmount > 0 && isActive && (
-                        <Progress value={usagePercent} className='mt-2 h-1.5' />
+                        <Progress
+                          value={Math.min(usagePercent, 100)}
+                          className='mt-2 h-1.5'
+                        />
                       )}
                     </div>
                   )
@@ -564,9 +579,9 @@ export function SubscriptionPlansCard({
                   <CardContent className='flex h-full flex-col p-3.5 sm:p-4'>
                     <div className='mb-2 flex flex-wrap items-start justify-between gap-2'>
                       <div className='min-w-0'>
-                        <h4 className='font-semibold wrap-anywhere'>
+                        <h3 className='font-semibold wrap-anywhere'>
                           {plan.title || t('Subscription Plans')}
-                        </h4>
+                        </h3>
                         {plan.subtitle && (
                           <p className='text-muted-foreground text-xs wrap-anywhere'>
                             {plan.subtitle}

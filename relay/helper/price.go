@@ -161,15 +161,21 @@ func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, billing
 		return hosttypes.PriceData{}, err
 	}
 
-	requestInput, err := ResolveIncomingBillingExprRequestInput(c, info, usedVars["param"])
+	sourceInput, err := ResolveIncomingBillingExprRequestInput(c, info, usedVars["param"])
 	if err != nil {
 		return hosttypes.PriceData{}, err
 	}
 	if usedVars["image_count"] {
-		requestInput, err = ResolveImageBillingRequestInput(c, info, requestInput)
+		sourceInput, err = ResolveImageBillingRequestInput(c, info, sourceInput)
 		if err != nil {
 			return hosttypes.PriceData{}, err
 		}
+	}
+	// The estimate prices what the selected channel receives; settlement
+	// prices what the channel that served the request received.
+	requestInput, err := relaycommon.ChannelBillingRequestInput(c, info, sourceInput)
+	if err != nil {
+		return hosttypes.PriceData{}, err
 	}
 
 	rawCost, trace, err := billingexpr.RunExprByHashWithRequest(exprStr, exprHash, billingexpr.TokenParams{
@@ -220,7 +226,7 @@ func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, billing
 		ExprVersion:               billingexpr.ExprVersion(exprStr),
 	}
 	info.TieredBillingSnapshot = snapshot
-	info.BillingRequestInput = &requestInput
+	info.BillingRequestInput = &sourceInput
 
 	priceData := hosttypes.PriceData{
 		FreeModel:         freeModel,

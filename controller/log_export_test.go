@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"fmt"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -292,5 +293,24 @@ func TestLogListPageSizeIsBounded(t *testing.T) {
 		assert.EqualValues(t, 120, data["total"], tc.query)
 		assert.EqualValues(t, tc.pageSize, data["page_size"], tc.query)
 		assert.Len(t, data["items"], tc.pageSize, tc.query)
+	}
+
+	// A page below 1 is the first page; a huge page is bounded instead of
+	// overflowing the offset into a negative one, which GORM drops.
+	for _, tc := range []struct {
+		query string
+		page  int
+		items int
+	}{
+		{"p=-3&page_size=50", 1, 50},
+		{"p=0&page_size=50", 1, 50},
+		{"p=3&page_size=50", 3, 20},
+		{"p=9223372036854775807&page_size=100", math.MaxInt32 / 100, 0},
+	} {
+		listed := callLogHandler(t, GetUserLogs, 1, common.RoleCommonUser, tc.query)[0]
+		require.Equal(t, true, listed["success"], tc.query)
+		data := listed["data"].(map[string]any)
+		assert.EqualValues(t, tc.page, data["page"], tc.query)
+		assert.Len(t, data["items"], tc.items, tc.query)
 	}
 }

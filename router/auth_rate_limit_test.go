@@ -9,6 +9,7 @@ import (
 
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/constant"
+	"github.com/SuperMind/supermind/model"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -100,4 +101,60 @@ func TestApiRoutesRejectOversizedBodies(t *testing.T) {
 	engine.ServeHTTP(recorder, request)
 
 	assert.Equal(t, http.StatusRequestEntityTooLarge, recorder.Code)
+}
+
+// Until setup is done, POST /api/setup creates the root account. A page on
+// another site must not do that through the user's browser, for example to the
+// desktop app's fixed loopback address with a text/plain no-cors fetch, which
+// the JSON binding still decodes. Same-origin pages and clients that send no
+// browser origin headers keep working.
+func TestSetupRefusesRequestsFromOtherSites(t *testing.T) {
+	setupRelayRouterTestDB(t)
+	require.NoError(t, model.DB.AutoMigrate(&model.Option{}, &model.Setup{}, &model.SystemTask{}))
+	previousSetup, previousOptions, previousGlobal := constant.Setup.Load(), common.OptionMap, common.GlobalApiRateLimitEnable
+	constant.Setup.Store(false)
+	common.OptionMap, common.GlobalApiRateLimitEnable = map[string]string{}, false
+	t.Cleanup(func() {
+		constant.Setup.Store(previousSetup)
+		common.OptionMap, common.GlobalApiRateLimitEnable = previousOptions, previousGlobal
+	})
+	engine := gin.New()
+	SetApiRouter(engine)
+	send := func(headers map[string]string) *httptest.ResponseRecorder {
+		request := httptest.NewRequest(http.MethodPost, "/api/setup", strings.NewReader(`{"username":"owner","password":"Forest7!Lake","confirmPassword":"Forest7!Lake"}`))
+		request.Host = "127.0.0.1:3000"
+		request.RemoteAddr = "127.0.0.1:4321"
+		for name, value := range headers {
+			request.Header.Set(name, value)
+		}
+		recorder := httptest.NewRecorder()
+		engine.ServeHTTP(recorder, request)
+		return recorder
+	}
+
+	refused := map[string]int{}
+	for name, headers := range map[string]map[string]string{
+		"cross-site no-cors fetch":       {"Content-Type": "text/plain;charset=UTF-8", "Origin": "https://evil.example", "Sec-Fetch-Site": "cross-site"},
+		"same-site page":                 {"Content-Type": "application/json", "Origin": "http://127.0.0.1:8080", "Sec-Fetch-Site": "same-site"},
+		"browser without fetch metadata": {"Content-Type": "text/plain", "Origin": "https://evil.example"},
+		"sandboxed frame":                {"Content-Type": "text/plain", "Origin": "null"},
+	} {
+		refused[name] = send(headers).Code
+	}
+	assert.Equal(t, map[string]int{
+		"cross-site no-cors fetch":       http.StatusForbidden,
+		"same-site page":                 http.StatusForbidden,
+		"browser without fetch metadata": http.StatusForbidden,
+		"sandboxed frame":                http.StatusForbidden,
+	}, refused)
+	var roots int64
+	require.NoError(t, model.DB.Model(&model.User{}).Where("role = ?", common.RoleRootUser).Count(&roots).Error)
+	require.Zero(t, roots)
+	require.False(t, constant.Setup.Load())
+
+	accepted := send(map[string]string{"Content-Type": "application/json", "Origin": "http://127.0.0.1:3000", "Sec-Fetch-Site": "same-origin"})
+	require.Equal(t, http.StatusOK, accepted.Code)
+	assert.Contains(t, accepted.Body.String(), `"success":true`)
+	require.NoError(t, model.DB.Model(&model.User{}).Where("role = ? AND username = ?", common.RoleRootUser, "owner").Count(&roots).Error)
+	assert.EqualValues(t, 1, roots)
 }

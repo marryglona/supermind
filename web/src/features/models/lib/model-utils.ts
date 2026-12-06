@@ -181,7 +181,8 @@ export function isModelSyncOfficial(model: Model): boolean {
 
 // Keep table labels compact; the drawer and tooltip share the full explanation.
 export function getModelChannelState(model: Model) {
-  const available = model.bound_channels?.length ?? 0
+  const available =
+    model.available_channel_count ?? model.bound_channels?.length ?? 0
   const configured = model.configured_channel_count ?? available
   if (configured === 0) {
     if (model.name_rule !== 0) {

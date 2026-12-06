@@ -3,6 +3,8 @@ package zhipu
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -30,20 +32,21 @@ import (
 var zhipuTokens sync.Map
 var expSeconds int64 = 24 * 3600
 
-func getZhipuToken(apikey string) string {
+// errInvalidZhipuKey names no part of the key, which is a credential.
+var errInvalidZhipuKey = errors.New("invalid zhipu key: expected the id.secret format")
+
+func getZhipuToken(apikey string) (string, error) {
 	data, ok := zhipuTokens.Load(apikey)
 	if ok {
 		tokenData := data.(zhipuTokenData)
 		if time.Now().Before(tokenData.ExpiryTime) {
-			return tokenData.Token
+			return tokenData.Token, nil
 		}
 	}
 
 	split := strings.Split(apikey, ".")
 	if len(split) != 2 {
-		// The key itself is a credential and must never reach the log.
-		common.SysLog(common.LogText("invalid zhipu key: expected the id.secret format"))
-		return ""
+		return "", errInvalidZhipuKey
 	}
 
 	id := split[0]
@@ -67,7 +70,7 @@ func getZhipuToken(apikey string) string {
 
 	tokenString, err := token.SignedString([]byte(secret))
 	if err != nil {
-		return ""
+		return "", fmt.Errorf("failed to sign the zhipu token: %w", err)
 	}
 
 	zhipuTokens.Store(apikey, zhipuTokenData{
@@ -75,7 +78,7 @@ func getZhipuToken(apikey string) string {
 		ExpiryTime: expiryTime,
 	})
 
-	return tokenString
+	return tokenString, nil
 }
 
 func requestOpenAI2Zhipu(request dto.GeneralOpenAIRequest) *ZhipuRequest {

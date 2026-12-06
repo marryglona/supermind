@@ -87,7 +87,7 @@ func populateUserCache(user User) error {
 }
 
 // updateUserCache refreshes non-quota user cache fields.
-// Quota is maintained by atomic quota delta paths and must not be overwritten
+// Quota comes only from the database on a cache fill (balance writes invalidate the hash) and must not be overwritten
 // by stale user snapshots from profile/settings updates.
 func updateUserCache(user User) error {
 	if !common.RedisEnabled {
@@ -151,33 +151,6 @@ func cacheGetUserBase(userId int) (*UserBase, error) {
 		return nil, ErrUserAuthCachePending
 	}
 	return &userCache, nil
-}
-
-// Add atomic quota operations using hash fields.
-// The Lua script skips missing hashes; the next read repopulates them from the database.
-// Unlike a bare HINCRBY, it never creates a partial hash containing only Quota.
-func cacheIncrUserQuota(userId int, delta int64) error {
-	if !common.RedisEnabled {
-		return nil
-	}
-	_, err := cacheApplyUserQuotaDelta(userId, delta)
-	return err
-}
-
-func cacheDecrUserQuota(userId int, delta int64) error {
-	return cacheIncrUserQuota(userId, -delta)
-}
-
-// syncCreditUserQuotaCache applies the balance increase to the cache immediately after a credit transaction
-// (top-up, redemption, etc.) commits. Reservations use the cached balance, so skipping this step would hide the
-// new quota until expiration. A missing entry needs no update: the next read loads the committed balance.
-func syncCreditUserQuotaCache(userId int, quota int, operation string) {
-	if quota <= 0 {
-		return
-	}
-	if err := cacheIncrUserQuota(userId, int64(quota)); err != nil {
-		common.SysLog(common.LogText("failed to sync %s credit to user quota cache: %s", operation, err.Error()))
-	}
 }
 
 // Helper functions to get individual fields if needed

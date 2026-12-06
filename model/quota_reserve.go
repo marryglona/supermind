@@ -1,49 +1,11 @@
 package model
 
 import (
-	"context"
 	"errors"
 
 	"github.com/SuperMind/supermind/common"
 	"gorm.io/gorm"
 )
-
-type cacheQuotaResult int
-
-const (
-	cacheQuotaInsufficient cacheQuotaResult = iota
-	cacheQuotaOK
-	cacheQuotaMiss
-)
-
-const userQuotaDeltaScript = `
-if tonumber(redis.call('HGET', KEYS[1], 'Id') or '0') ~= tonumber(ARGV[2])
-  or tonumber(redis.call('HGET', KEYS[1], 'CacheSchema') or '0') ~= tonumber(ARGV[3])
-  or redis.call('HEXISTS', KEYS[1], 'Quota') == 0 then
-  return -1
-end
-redis.call('HINCRBY', KEYS[1], 'Quota', ARGV[1])
-return 1`
-
-func quotaResultFromLua(result int, err error) (cacheQuotaResult, error) {
-	if err != nil {
-		return cacheQuotaMiss, err
-	}
-	switch result {
-	case 1:
-		return cacheQuotaOK, nil
-	case 0:
-		return cacheQuotaInsufficient, nil
-	default:
-		return cacheQuotaMiss, nil
-	}
-}
-
-func cacheApplyUserQuotaDelta(userID int, delta int64) (cacheQuotaResult, error) {
-	result, err := common.RDB.Eval(context.Background(), userQuotaDeltaScript,
-		[]string{getUserCacheKey(userID)}, delta, userID, userCacheSchemaVersion).Int()
-	return quotaResultFromLua(result, err)
-}
 
 // MySQL may count changed rather than matched rows; a no-op need not change a row.
 func quotaUpdateError(result *gorm.DB, nonzeroDelta bool) error {

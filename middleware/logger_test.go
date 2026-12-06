@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/SuperMind/supermind/common"
+	"github.com/SuperMind/supermind/i18n"
 	"github.com/SuperMind/supermind/logger"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -100,6 +101,45 @@ func TestAccessAndPanicLogsFollowLogRotation(t *testing.T) {
 	assert.Contains(t, string(content), "[Recovery]")
 	assert.Contains(t, string(content), "rotation-panic-marker\n")
 	assert.Contains(t, string(content), "middleware/logger_test.go")
+}
+
+// A panic is logged with its route and stack, never with the request's
+// credentials, even in gin's debug mode; the client gets no panic text.
+func TestPanicRecoverKeepsCredentialsAndPanicTextPrivate(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	previousMode, previousWriter, previousErrorWriter := gin.Mode(), gin.DefaultWriter, gin.DefaultErrorWriter
+	var output bytes.Buffer
+	gin.SetMode(gin.DebugMode)
+	common.LogWriterMu.Lock()
+	gin.DefaultWriter, gin.DefaultErrorWriter = &output, &output
+	common.LogWriterMu.Unlock()
+	t.Cleanup(func() {
+		gin.SetMode(previousMode)
+		common.LogWriterMu.Lock()
+		gin.DefaultWriter, gin.DefaultErrorWriter = previousWriter, previousErrorWriter
+		common.LogWriterMu.Unlock()
+	})
+
+	router := gin.New()
+	router.Use(PanicRecover())
+	router.GET("/api/item/:id", func(c *gin.Context) { panic("internal-panic-marker") })
+	request := httptest.NewRequest(http.MethodGet, "/api/item/7?key=sk-query-secret", nil)
+	request.Header.Set("Cookie", "session=cookie-secret")
+	request.Header.Set("X-Api-Key", "sk-header-secret")
+	request.Header.Set("Sec-WebSocket-Protocol", "realtime, openai-insecure-api-key.sk-ws-secret")
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+
+	require.Equal(t, http.StatusInternalServerError, response.Code)
+	assert.JSONEq(t, `{"error":{"message":"Internal server error, please contact the administrator","type":"supermind_panic"}}`, response.Body.String())
+	logged := output.String()
+	assert.Contains(t, logged, "[Recovery]")
+	assert.Contains(t, logged, "GET /api/item/:id")
+	assert.Contains(t, logged, "internal-panic-marker\n")
+	assert.Contains(t, logged, "middleware/logger_test.go")
+	for _, secret := range []string{"cookie-secret", "sk-header-secret", "sk-ws-secret", "sk-query-secret"} {
+		assert.NotContains(t, logged, secret)
+	}
 }
 
 func TestSetUpLoggerOmitsQueryCredentialsTakenOutByHandlers(t *testing.T) {

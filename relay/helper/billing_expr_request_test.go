@@ -124,7 +124,12 @@ func TestResolveIncomingBillingExprRequestInputIsLinear(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		body string
+		// maxAlloc bounds what reading allocates; 0 means 12 times the body.
+		maxAlloc int
 	}{
+		// Folding the letter case of a name longer than any field, a table
+		// lookup per rune, once cost seconds for a body of 100 MB.
+		{name: "one long non-ASCII name", body: `{"model": "m", "messages": [], "service_tier": "flex", "` + strings.Repeat("θ", 1<<20) + `": 1}`, maxAlloc: 1 << 18},
 		{name: "deep nesting", body: `{"model": "m", "messages": [], "service_tier": "flex", "metadata": [` + strings.Join([]string{chain, chain, chain, chain}, ", ") + `]}`},
 		{name: "many unknown members", body: `{"model": "m", "messages": [], "service_tier": "flex"` + unknown.String() + `}`},
 		{name: "many upper-case unknown members", body: `{"model": "m", "messages": [], "service_tier": "flex"` + upper.String() + `}`},
@@ -152,7 +157,11 @@ func TestResolveIncomingBillingExprRequestInputIsLinear(t *testing.T) {
 			// scan adds a frame per nesting level and a few words per member
 			// name of the decoded request. Building a tree of the body cost
 			// 50 to 90 times its size.
-			assert.LessOrEqual(t, readAlloc, uint64(12*len(tc.body)), "read allocated %d bytes for a %d-byte body; decoding allocated %d", readAlloc, len(tc.body), decodeAlloc)
+			maxAlloc := tc.maxAlloc
+			if maxAlloc == 0 {
+				maxAlloc = 12 * len(tc.body)
+			}
+			assert.LessOrEqual(t, readAlloc, uint64(maxAlloc), "read allocated %d bytes for a %d-byte body; decoding allocated %d", readAlloc, len(tc.body), decodeAlloc)
 			assert.Equal(t, "flex", ojson.GetBytes(input.Body, "service_tier").String())
 			assert.Equal(t, "flex", ojson.GetBytes(input.DecodedBody, "service_tier").String())
 		})
@@ -182,7 +191,9 @@ func TestResolveIncomingBillingExprRequestInputReadsDecodedRequest(t *testing.T)
 	claude := func() dto.Request { return &dto.ClaudeRequest{} }
 	gemini := func() dto.Request { return &dto.GeminiChatRequest{} }
 	const geminiContents = `"contents":[{"role":"user","parts":[{"text":"x"}]}]`
-	longName := strings.Repeat("Ab", 200)
+	// Shorter than the names the scan takes as their own fold.
+	longName := strings.Repeat("Ab", 60)
+	tooLongForAField := strings.Repeat("Ab", 100)
 	for _, tc := range []struct {
 		name    string
 		request func() dto.Request
@@ -200,6 +211,7 @@ func TestResolveIncomingBillingExprRequestInputReadsDecodedRequest(t *testing.T)
 		{name: "nested field in upper case", body: `{"model":"m","messages":[{"ROLE":"user","content":"hi"}]}`, wantErr: "letter case"},
 		{name: "camelCase field in lower case", body: `{"model":"m","messages":[],"imageconfig":{"imageSize":"4K"}}`, wantErr: "letter case"},
 		{name: "long rejected name is cut", body: `{"model":"m","messages":[],"` + longName + `":1,"` + strings.ToLower(longName) + `":2}`, wantErr: strings.Repeat("ab", 32) + "…"},
+		{name: "names longer than any field are read as sent", body: `{"model":"m","messages":[],"` + tooLongForAField + `":1,"` + strings.ToLower(tooLongForAField) + `":2}`, path: strings.ToLower(tooLongForAField), want: `2`},
 		{name: "claude thinking type in other case beside its own", request: claude, body: `{"model":"c","max_tokens":1,"messages":[],"thinking":{"type":"enabled","Type":"disabled","budget_tokens":2048}}`, wantErr: "letter case"},
 		{name: "claude thinking type in upper case alone", request: claude, body: `{"model":"c","max_tokens":1,"messages":[],"thinking":{"TYPE":"enabled","budget_tokens":2048}}`, wantErr: "letter case"},
 		{name: "claude unknown thinking member passes", request: claude, body: `{"model":"c","max_tokens":1,"messages":[],"thinking":{"type":"adaptive","Future_Field":1}}`, path: "thinking.Future_Field", want: `1`},
@@ -207,6 +219,12 @@ func TestResolveIncomingBillingExprRequestInputReadsDecodedRequest(t *testing.T)
 		{name: "gemini alias in mixed case beside the field", request: gemini, body: `{` + geminiContents + `,"generationConfig":{"imageConfig":{"imageSize":"4K"},"Image_Config":{"imageSize":"1K"}}}`, wantErr: "Image_Config"},
 		{name: "gemini alias in mixed case alone", request: gemini, body: `{` + geminiContents + `,"generationConfig":{"thinkingConfig":{"Thinking_Budget":0}}}`, wantErr: "Thinking_Budget"},
 		{name: "gemini field beside its snake_case alias", request: gemini, body: `{` + geminiContents + `,"generationConfig":{"responseJsonSchema":{"type":"object"},"response_json_schema":{"type":"string"}}}`, wantErr: "response_json_schema"},
+		{name: "gemini generation_config is the generation config", request: gemini, body: `{` + geminiContents + `,"generation_config":{"imageConfig":{"imageSize":"4K"}}}`, path: "generationConfig.imageConfig.imageSize", want: `"4K"`},
+		{name: "gemini image config members in snake_case", request: gemini, body: `{` + geminiContents + `,"generationConfig":{"image_config":{"image_size":"4K","image_output_options":{"mime_type":"image/png"}}}}`, path: "generationConfig.imageConfig.imageOutputOptions.mimeType", want: `"image/png"`},
+		{name: "gemini image size in snake_case under imageConfig", request: gemini, body: `{` + geminiContents + `,"generationConfig":{"imageConfig":{"image_size":"4K"}}}`, path: "generationConfig.imageConfig.imageSize", want: `"4K"`},
+		{name: "gemini image size with an escaped underscore", request: gemini, body: `{` + geminiContents + `,"generationConfig":{"imageConfig":{"image\u005fsize":"4K"}}}`, path: "generationConfig.imageConfig.imageSize", want: `"4K"`},
+		{name: "gemini image size in both spellings", request: gemini, body: `{` + geminiContents + `,"generationConfig":{"imageConfig":{"imageSize":"1K","image_size":"4K"}}}`, wantErr: "image_size"},
+		{name: "gemini generation config in both spellings", request: gemini, body: `{` + geminiContents + `,"generationConfig":{"imageConfig":{"imageSize":"1K"}},"generation_config":{"imageConfig":{"imageSize":"4K"}}}`, wantErr: "generation_config"},
 		{name: "gemini member under a snake_case alias in other case", request: gemini, body: `{` + geminiContents + `,"generationConfig":{"thinking_config":{"THINKINGBUDGET":0}}}`, wantErr: "THINKINGBUDGET"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -308,6 +326,8 @@ func TestResolveIncomingBillingExprRequestInputRemovesChannelDisabledFields(t *t
 			info := &relaycommon.RelayInfo{Request: request, RelayFormat: tc.format}
 
 			input, err := ResolveIncomingBillingExprRequestInput(ctx, info, true)
+			require.NoError(t, err)
+			input, err = relaycommon.ChannelBillingRequestInput(ctx, info, input)
 			require.NoError(t, err)
 			for path, want := range map[string]string{"service_tier": tc.wantTier, "store": tc.wantStore} {
 				got, _, err := billingexpr.RunExprWithRequest(`param("`+path+`") == nil ? 0 : 1`, billingexpr.TokenParams{}, input)

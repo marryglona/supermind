@@ -2,6 +2,7 @@
 
 # Errors returned to AI clients
 common.database_error: "Database error, please contact the administrator"
+common.server_panic: "Internal server error, please contact the administrator"
 auth.user_banned: "User has been banned"
 token.get_info_failed: "Failed to get token info, please try again later"
 token.invalid: "Invalid token"
@@ -67,6 +68,7 @@ email.binding.old_intro: "A change to your account email address was requested. 
 email.binding.code: "Verification code: <strong>{{.Code}}</strong>"
 email.binding.new_validity: "This code expires in {{.Minutes}} minutes. If you did not request this change, do not share this code."
 email.binding.old_validity: "This code expires in {{.Minutes}} minutes. If you did not request this change, do not share this code and contact your administrator."
+email.binding.taken: "This email address already belongs to a {{.SystemName}} account, so no verification code was issued and no account was changed. If you did not request this, please ignore this email."
 email.security_notice.subject: "{{.SystemName}} — Account security notification"
 email.security_notice.changed: "Your account security settings have changed: {{.Event}}."
 email.security_notice.advice: "If you did not make this change, open your account security settings, revoke other login sessions, and contact your administrator."

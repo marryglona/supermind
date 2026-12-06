@@ -19,7 +19,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { api } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth-store'
@@ -65,7 +65,19 @@ afterEach(() => {
   useAuthStore.getState().auth.reset()
 })
 
+// An administrator with channel.write may also remove models from channels.
+function signInChannelEditor() {
+  useAuthStore.getState().auth.setUser({
+    id: 3,
+    username: 'channel-editor',
+    role: 10,
+    permissions: { admin_permissions: { channel: { write: true } } },
+  })
+}
+
 describe('model deletion', () => {
+  beforeEach(signInChannelEditor)
+
   it('defaults to keeping channels and resets the option after cancelling', async () => {
     const remove = vi.spyOn(api, 'delete').mockResolvedValue({
       data: {
@@ -207,6 +219,7 @@ it('keeps pricing removal unavailable to an ordinary administrator', () => {
 it.each([1, 2, 3])(
   'disables channel removal when selection includes matching rule %i',
   (rule) => {
+    signInChannelEditor()
     const client = new QueryClient({
       defaultOptions: { mutations: { retry: false } },
     })
@@ -224,3 +237,31 @@ it.each([1, 2, 3])(
     expect(screen.getByText('Only available for exact matching')).toBeVisible()
   }
 )
+
+it('keeps channel removal unavailable to an administrator without channel write access', async () => {
+  useAuthStore.getState().auth.setUser({
+    id: 2,
+    username: 'admin',
+    role: 10,
+    permissions: { admin_permissions: { channel: { write: false } } },
+  })
+  const remove = vi.spyOn(api, 'delete').mockResolvedValue({
+    data: { success: true, data: { deleted_count: 1, updated_channels: 0 } },
+  })
+  const { onSuccess } = mount()
+  const user = userEvent.setup()
+  const channelRemoval = screen.getByRole('checkbox', {
+    name: /Also remove from all channels/,
+  })
+  expect(channelRemoval).toHaveAttribute('aria-disabled', 'true')
+  expect(
+    screen.getByText('You do not have permission to edit channels')
+  ).toBeVisible()
+  await user.click(channelRemoval)
+  expect(channelRemoval).not.toBeChecked()
+  await user.click(screen.getByRole('button', { name: 'Delete' }))
+  await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce())
+  expect(remove).toHaveBeenCalledWith('/api/models/7', {
+    params: { remove_from_channels: false, remove_pricing: false },
+  })
+})

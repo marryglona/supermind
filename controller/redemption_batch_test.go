@@ -191,3 +191,79 @@ func TestFailedRedemptionDoesNotLogTheCode(t *testing.T) {
 	assert.Contains(t, logs.String(), "failed to redeem")
 	assert.NotContains(t, logs.String(), code)
 }
+
+// A redemption code credits quota the way a direct adjustment does: an administrator's code
+// cannot credit the administrator or an account of the same or a higher role, while root's codes
+// and codes redeemed by common users work as before. An administrator who edits a code becomes
+// its issuer, so re-enabling or raising a code root issued does not let them redeem it either.
+func TestRedemptionCodesCannotCreditTheIssuerOrHigherRoles(t *testing.T) {
+	db := setupManageUserTestDB(t)
+	require.NoError(t, db.AutoMigrate(&model.Redemption{}))
+	account := func(name string, role int) model.User {
+		user := model.User{Username: name, Password: "unused", Role: role, Status: common.UserStatusEnabled, Group: "default", AffCode: name}
+		require.NoError(t, db.Create(&user).Error)
+		return user
+	}
+	root := account("redeem-root", common.RoleRootUser)
+	admin := account("redeem-admin", common.RoleAdminUser)
+	peer := account("redeem-peer", common.RoleAdminUser)
+	member := account("redeem-member", common.RoleCommonUser)
+	codes := 0
+	issue := func(issuer int) string {
+		codes++
+		key := fmt.Sprintf("%032d", codes)
+		require.NoError(t, db.Create(&model.Redemption{UserId: issuer, Key: key, Name: "role-rule", Status: common.RedemptionCodeStatusEnabled, Quota: 100}).Error)
+		return key
+	}
+	for _, tc := range []struct {
+		name             string
+		issuer, redeemer int
+		allowed          bool
+	}{
+		{"an administrator redeems their own code", admin.Id, admin.Id, false},
+		{"a peer administrator redeems it", admin.Id, peer.Id, false},
+		{"root redeems an administrator's code", admin.Id, root.Id, false},
+		{"a common user redeems an administrator's code", admin.Id, member.Id, true},
+		{"a common user redeems a code whose issuer is gone", 0, member.Id, true},
+		{"an administrator redeems a code whose issuer is gone", 0, admin.Id, false},
+		{"an administrator redeems root's code", root.Id, admin.Id, true},
+		{"root redeems its own code", root.Id, root.Id, true},
+	} {
+		quota, err := model.Redeem(issue(tc.issuer), tc.redeemer)
+		if tc.allowed {
+			assert.NoError(t, err, tc.name)
+			assert.Equal(t, 100, quota, tc.name)
+		} else {
+			assert.ErrorIs(t, err, model.ErrRedeemFailed, tc.name)
+		}
+	}
+	var credited model.User
+	require.NoError(t, db.First(&credited, admin.Id).Error)
+	assert.Equal(t, 100, credited.Quota, "only root's code credited the administrator")
+
+	// The administrator re-enables a used code root issued, then raises another; neither credits them.
+	used := issue(root.Id)
+	_, err := model.Redeem(used, member.Id)
+	require.NoError(t, err)
+	raised := issue(root.Id)
+	for _, edit := range []struct{ query, body, key string }{
+		{"?status_only=1", fmt.Sprintf(`{"id":%d,"status":%d}`, codes-1, common.RedemptionCodeStatusEnabled), used},
+		{"", fmt.Sprintf(`{"id":%d,"name":"raised","quota":500}`, codes), raised},
+	} {
+		recorder := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(recorder)
+		ctx.Request = httptest.NewRequest(http.MethodPut, "/api/redemption/"+edit.query, strings.NewReader(edit.body))
+		ctx.Request.Header.Set("Content-Type", "application/json")
+		ctx.Set("id", admin.Id)
+		ctx.Set("role", common.RoleAdminUser)
+		UpdateRedemption(ctx)
+		require.Contains(t, recorder.Body.String(), `"success":true`, edit.body)
+		_, err := model.Redeem(edit.key, admin.Id)
+		assert.ErrorIs(t, err, model.ErrRedeemFailed, edit.body)
+		quota, err := model.Redeem(edit.key, member.Id)
+		assert.NoError(t, err, edit.body)
+		assert.Positive(t, quota)
+	}
+	require.NoError(t, db.First(&credited, admin.Id).Error)
+	assert.Equal(t, 100, credited.Quota)
+}

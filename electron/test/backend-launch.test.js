@@ -10,7 +10,9 @@ test('packaged backend launch uses loopback and per-user storage', async () => {
   const stop = new Error('intercepted backend launch');
   let launch;
   const modules = {
-    electron: { app: { getPath: name => paths[name], whenReady: () => new Promise(() => {}), on() {} } },
+    electron: {
+      app: { getPath: name => paths[name], whenReady: () => new Promise(() => {}), on() {}, commandLine: { appendSwitch() {} } },
+    },
     child_process: { spawn(binary, args, options) { launch = { args, options }; throw stop; } },
     fs: { existsSync: () => true },
     path: path.posix,
@@ -18,7 +20,8 @@ test('packaged backend launch uses loopback and per-user storage', async () => {
   };
   const context = vm.createContext({
     require: name => modules[name],
-    process: { env: { HOST: '0.0.0.0' }, resourcesPath: '/read-only/resources', platform: 'linux' },
+    process: { env: { HOST: '0.0.0.0', ALLOWED_HOSTS: '' }, resourcesPath: '/read-only/resources', platform: 'linux' },
+    crypto,
   });
   vm.runInContext(readFileSync(path.join(__dirname, '../main.js'), 'utf8'), context);
   await assert.rejects(vm.runInContext('startServer()', context), err => err === stop);
@@ -26,12 +29,24 @@ test('packaged backend launch uses loopback and per-user storage', async () => {
     host: '127.0.0.1', args: ['--log-dir', paths.logs],
   });
   assert.equal(launch.options.env.SQLITE_PATH, '/profile/SuperMind/data/supermind.db');
+  // The backend answers only to its loopback names, so a DNS-rebinding page
+  // cannot use it, and it proves with a per-launch token that it holds the port.
+  assert.equal(launch.options.env.ALLOWED_HOSTS, '127.0.0.1,localhost');
+  assert.match(launch.options.env.STARTUP_READY_TOKEN, /^[0-9a-f-]{36}$/);
 });
 
+// The backend prints the ready token once it holds the port.
+function listeningBackend(child, env) {
+  child.stdout.emit('data', Buffer.from(`startup log\n${env.STARTUP_READY_TOKEN}\n`));
+}
+
 // Starts the packaged app with a backend whose status reports serverAddress,
-// and records what the app does with Electron.
-async function startPackagedApp(serverAddress) {
-  const started = { requests: [], loaded: [], windows: [], opened: [], appListeners: {}, permissions: {} };
+// and records what the app does with Electron. runBackend plays the spawned
+// backend process.
+async function startPackagedApp(serverAddress, runBackend = listeningBackend) {
+  const started = {
+    requests: [], loaded: [], windows: [], opened: [], dialogs: [], switches: [], appListeners: {}, permissions: {},
+  };
   let ready;
   const http = {
     get(options, respond) {
@@ -47,10 +62,15 @@ async function startPackagedApp(serverAddress) {
       return { on() {}, destroy() {} };
     },
   };
-  const child = { stdout: { on() {} }, stderr: { on() {} }, on() {} };
+  const child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter() });
+  const allWindows = [];
   class BrowserWindow {
-    constructor(options) { this.webContents = {}; started.windows.push(options); }
+    static getAllWindows() { return allWindows.filter(win => !win.destroyed); }
+    constructor(options) { this.webContents = {}; this.destroyed = false; allWindows.push(this); started.windows.push(options); started.window ??= this; }
     loadURL(url) { started.loaded.push(url); }
+    isDestroyed() { return this.destroyed; }
+    destroy() { this.destroyed = true; }
+    close() {}
     on() {}
   }
   const modules = {
@@ -59,11 +79,13 @@ async function startPackagedApp(serverAddress) {
         getPath: () => '/profile',
         whenReady: () => ({ then: (callback) => { ready = callback; } }),
         on(name, listener) { started.appListeners[name] = listener; },
+        exit() { started.exited = true; },
+        commandLine: { appendSwitch(name, value) { started.switches.push(`${name}=${value}`); } },
       },
       BrowserWindow,
       Tray: class { setToolTip() {} setContextMenu() {} on() {} },
       Menu: { buildFromTemplate: () => ({}) },
-      dialog: { showMessageBox: (message) => { throw new Error(message.detail); } },
+      dialog: { showMessageBox: (message) => { started.dialogs.push(message.title); return new Promise(() => {}); } },
       session: {
         defaultSession: {
           setPermissionRequestHandler(handler) { started.permissions.request = handler; },
@@ -72,7 +94,12 @@ async function startPackagedApp(serverAddress) {
       },
       shell: { openExternal(url) { started.opened.push(url); } },
     },
-    child_process: { spawn: () => child },
+    child_process: {
+      spawn: (binary, args, options) => {
+        process.nextTick(() => runBackend(child, options.env, started));
+        return child;
+      },
+    },
     fs: { existsSync: () => true },
     path: path.posix,
     http,
@@ -82,9 +109,15 @@ async function startPackagedApp(serverAddress) {
     process: { env: {}, resourcesPath: '/resources', platform: 'linux' },
     __dirname: '/app',
     URL,
+    crypto,
+    setTimeout,
+    clearTimeout,
   });
   vm.runInContext(readFileSync(path.join(__dirname, '../main.js'), 'utf8'), context);
   await ready();
+  started.backend = child;
+  started.app = modules.electron.app;
+  started.BrowserWindow = BrowserWindow;
   return started;
 }
 
@@ -107,9 +140,120 @@ test('packaged window opens on the loopback host name of the server address', as
     await t.test(serverAddress || 'empty', async () => {
       const { loaded, requests } = await startPackagedApp(serverAddress);
       assert.deepEqual(loaded, [expected]);
-      assert.deepEqual(requests, ['127.0.0.1:3000', '127.0.0.1:3000/api/status']);
+      assert.deepEqual(requests, ['127.0.0.1:3000/api/status']);
     });
   }
+});
+
+// Another process can hold 127.0.0.1:3000 before the app starts; it answers
+// every request, as the fake HTTP client here does. The window must not open
+// on it: the app waits for its own backend's ready token, and a backend that
+// exits first, here unable to bind, ends in the startup failure dialog. A
+// localhost window resolves only to 127.0.0.1, which the backend holds, not
+// to ::1, which any process can listen on.
+test('packaged window opens only once the spawned backend holds the port', async () => {
+  const squatted = await startPackagedApp('http://localhost:3000', (child) => {
+    child.stderr.emit('data', Buffer.from('failed to start HTTP server: listen tcp 127.0.0.1:3000: bind: address already in use'));
+    child.emit('close', 1);
+  });
+  assert.deepEqual(
+    { windows: squatted.windows.length, loaded: Array.from(squatted.loaded), requests: Array.from(squatted.requests), dialogs: Array.from(squatted.dialogs) },
+    { windows: 0, loaded: [], requests: [], dialogs: ['Port 3000 is in use'] },
+  );
+
+  // macOS emits 'activate' when the dock icon is clicked during the startup
+  // wait; no window may open before the backend proves it holds the port.
+  const activated = await startPackagedApp('http://localhost:3000', (child, env, app) => {
+    app.appListeners.activate();
+    child.stderr.emit('data', Buffer.from('failed to start HTTP server: listen tcp 127.0.0.1:3000: bind: address already in use'));
+    child.emit('close', 1);
+  });
+  assert.deepEqual(
+    { windows: activated.windows.length, loaded: Array.from(activated.loaded), dialogs: Array.from(activated.dialogs), permissionHandlers: Boolean(activated.permissions.request && activated.permissions.check) },
+    { windows: 0, loaded: [], dialogs: ['Port 3000 is in use'], permissionHandlers: true },
+  );
+
+  // A token printed by anything else, or a partial one, is not the backend's.
+  const impostor = await startPackagedApp('http://localhost:3000', (child, env) => {
+    child.stdout.emit('data', Buffer.from(`${env.STARTUP_READY_TOKEN.slice(0, 20)}\n00000000-0000-4000-8000-000000000000\n`));
+    child.emit('close', 1);
+  });
+  assert.deepEqual({ windows: impostor.windows.length, dialogs: Array.from(impostor.dialogs) }, { windows: 0, dialogs: ['Startup failed'] });
+
+  // The token may arrive split across output chunks.
+  const split = await startPackagedApp('http://localhost:3000', (child, env) => {
+    child.stdout.emit('data', Buffer.from(`log line\n${env.STARTUP_READY_TOKEN.slice(0, 7)}`));
+    child.stdout.emit('data', Buffer.from(`${env.STARTUP_READY_TOKEN.slice(7)}\n`));
+  });
+  assert.deepEqual(Array.from(split.loaded), ['http://localhost:3000']);
+  assert.deepEqual(Array.from(split.switches), ['host-resolver-rules=MAP localhost 127.0.0.1']);
+
+  // The backend's startup banner follows the token at once, often in the
+  // same output chunk, and is much longer than the token.
+  const bannered = await startPackagedApp('http://localhost:3000', (child, env) => {
+    child.stdout.emit('data', Buffer.from(
+      `${env.STARTUP_READY_TOKEN}\n\n`
+      + '  \x1b[33mWarning: Refresh cookie is not secure and refresh/logout Origin validation is disabled. Please set SESSION_COOKIE_SECURE=true in production.\x1b[0m\n\n\n'
+      + '  \x1b[32mSuperMind\x1b[0m  ready in 601 ms\n\n'
+      + '  ➜  \x1b[1mLocal:  \x1b[0m http://127.0.0.1:3000/\n\n',
+    ));
+  });
+  assert.deepEqual({ loaded: Array.from(bannered.loaded), dialogs: Array.from(bannered.dialogs) }, { loaded: ['http://localhost:3000'], dialogs: [] });
+});
+
+// Once the backend has stopped, another process may take the port the window
+// loads from. An exit the user did not ask for, even a clean one or by a signal
+// such as an out-of-memory kill, destroys the window rather than hiding it to
+// the tray, where Show would bring it back, and reports the crash. A popup the
+// console opened on a gateway page loads from the same port and goes too.
+test('packaged window goes when the backend stops outside a quit', async (t) => {
+  for (const code of [1, 0, null]) {
+    await t.test(`exit code ${code}`, async () => {
+      const started = await startPackagedApp('http://localhost:3000');
+      const popup = new started.BrowserWindow({});
+      started.backend.emit('close', code);
+      assert.deepEqual(
+        { destroyed: started.window.isDestroyed(), popupDestroyed: popup.isDestroyed(), dialogs: Array.from(started.dialogs) },
+        { destroyed: true, popupDestroyed: true, dialogs: ['Server crash'] },
+      );
+    });
+  }
+
+  // Quitting stops the backend on purpose: the window goes without a dialog.
+  const quitting = await startPackagedApp('http://localhost:3000');
+  quitting.backend.kill = () => {};
+  quitting.appListeners['before-quit']({ preventDefault() {} });
+  quitting.backend.emit('close', null);
+  assert.deepEqual(
+    { quitting: quitting.app.isQuitting, destroyed: quitting.window.isDestroyed(), dialogs: Array.from(quitting.dialogs), exited: quitting.exited },
+    { quitting: true, destroyed: true, dialogs: [], exited: true },
+  );
+});
+
+// The preload runs on every page of the window, including the OAuth
+// provider's sign-in pages. Only the gateway's own origins get the bridge and
+// the local data path.
+test('preload offers the bridge only to gateway pages', async () => {
+  const started = await startPackagedApp('http://localhost:3000');
+  const { additionalArguments } = started.windows[0].webPreferences;
+  const bridge = (origin, argv) => {
+    const exposed = {};
+    const context = vm.createContext({
+      require: () => ({ contextBridge: { exposeInMainWorld(name, api) { exposed[name] = api; } } }),
+      process: { argv: ['/app/SuperMind', ...argv], env: { ELECTRON_DATA_DIR: '/profile/data' }, versions: { electron: '42.0.0' }, platform: 'linux' },
+      window: { location: { origin } },
+    });
+    vm.runInContext(readFileSync(path.join(__dirname, '../preload.js'), 'utf8'), context);
+    return exposed.electron?.dataDir ?? null;
+  };
+  assert.deepEqual(Array.from(additionalArguments), ['--app-origins=http://localhost:3000']);
+  assert.deepEqual({
+    app: bridge('http://localhost:3000', additionalArguments),
+    provider: bridge('https://oauth.telegram.org', additionalArguments),
+    otherLoopbackName: bridge('http://127.0.0.1:3000', additionalArguments),
+    opaque: bridge('null', additionalArguments),
+    noArgument: bridge('http://localhost:3000', []),
+  }, { app: '/profile/data', provider: null, otherLoopbackName: null, opaque: null, noArgument: null });
 });
 
 // Links and redirects to other sites must not turn an app window, which has no
@@ -182,24 +326,68 @@ test('app windows keep to gateway pages and the OAuth sign-in', async () => {
     'https://checkout.example/pay', foreignOAuth, 'https://evil.example/', 'https://telegram.org/privacy',
   ]);
 
-  const granted = {};
-  for (const url of ['http://localhost:3000/console', 'https://oauth.telegram.org/auth', 'https://evil.example/']) {
-    started.permissions.request({}, 'notifications', (allowed) => { granted[url] = allowed; }, { requestingUrl: url });
-    granted[`${new URL(url).origin} check`] = started.permissions.check({}, 'geolocation', new URL(url).origin);
-  }
-  assert.deepEqual({ ...granted }, {
-    'http://localhost:3000/console': true,
-    'http://localhost:3000 check': true,
-    'https://oauth.telegram.org/auth': false,
-    'https://oauth.telegram.org check': false,
-    'https://evil.example/': false,
-    'https://evil.example check': false,
+  // Gateway pages get the permissions the console uses; nothing else does.
+  const request = (url, permission, details = {}) => {
+    let granted;
+    started.permissions.request({}, permission, (allowed) => { granted = allowed; }, { requestingUrl: url, ...details });
+    return granted;
+  };
+  const app = 'http://localhost:3000/console';
+  assert.deepEqual({
+    clipboardWrite: request(app, 'clipboard-sanitized-write'),
+    clipboardRead: request(app, 'clipboard-read'),
+    fullscreen: request(app, 'fullscreen'),
+    microphone: request(app, 'media', { mediaTypes: ['audio'] }),
+    camera: request(app, 'media', { mediaTypes: ['audio', 'video'] }),
+    screen: request(app, 'display-capture'),
+    notifications: request(app, 'notifications'),
+    geolocation: request(app, 'geolocation'),
+    usb: request(app, 'usb'),
+    mailClient: request(app, 'openExternal', { externalURL: 'mailto:support@example.com' }),
+    ccSwitch: request(app, 'openExternal', { externalURL: 'ccswitch://v1/import?resource=provider' }),
+    otherScheme: request(app, 'openExternal', { externalURL: 'ms-msdt:/id PCWDiagnostic' }),
+    fileScheme: request(app, 'openExternal', { externalURL: 'file:///etc/passwd' }),
+    providerClipboard: request('https://oauth.telegram.org/auth', 'clipboard-read'),
+    foreignClipboard: request('https://evil.example/', 'clipboard-sanitized-write'),
+    foreignMailClient: request('https://evil.example/', 'openExternal', { externalURL: 'mailto:x@example.com' }),
+  }, {
+    clipboardWrite: true,
+    clipboardRead: true,
+    fullscreen: true,
+    microphone: true,
+    camera: false,
+    screen: false,
+    notifications: false,
+    geolocation: false,
+    usb: false,
+    mailClient: true,
+    ccSwitch: true,
+    otherScheme: false,
+    fileScheme: false,
+    providerClipboard: false,
+    foreignClipboard: false,
+    foreignMailClient: false,
+  });
+  assert.deepEqual({
+    clipboardWrite: started.permissions.check({}, 'clipboard-sanitized-write', 'http://localhost:3000', {}),
+    microphone: started.permissions.check({}, 'media', 'http://localhost:3000', { mediaType: 'audio' }),
+    camera: started.permissions.check({}, 'media', 'http://localhost:3000', { mediaType: 'video' }),
+    geolocation: started.permissions.check({}, 'geolocation', 'http://localhost:3000', {}),
+    providerClipboard: started.permissions.check({}, 'clipboard-read', 'https://oauth.telegram.org', {}),
+    foreignClipboard: started.permissions.check({}, 'clipboard-sanitized-write', 'https://evil.example', {}),
+  }, {
+    clipboardWrite: true,
+    microphone: true,
+    camera: false,
+    geolocation: false,
+    providerClipboard: false,
+    foreignClipboard: false,
   });
 });
 
 test('server address read failures keep the 127.0.0.1 window', async () => {
   const modules = {
-    electron: { app: { whenReady: () => new Promise(() => {}), on() {} } },
+    electron: { app: { whenReady: () => new Promise(() => {}), on() {}, commandLine: { appendSwitch() {} } } },
     child_process: {},
     path: path.posix,
     fs: {},

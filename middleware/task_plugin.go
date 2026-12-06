@@ -76,23 +76,7 @@ func NativeRouteCredential(pluginKeys ...string) gin.HandlerFunc {
 			}
 		}
 		if googleKey {
-			queryKey, removed := "", false
-			kept := make([]string, 0)
-			for part := range strings.SplitSeq(c.Request.URL.RawQuery, "&") {
-				rawName, rawValue, _ := strings.Cut(part, "=")
-				if name, err := url.QueryUnescape(rawName); err != nil || name != "key" {
-					kept = append(kept, part)
-					continue
-				}
-				removed = true
-				if value, err := url.QueryUnescape(rawValue); err == nil && queryKey == "" {
-					queryKey = value
-				}
-			}
-			if removed {
-				c.Request.URL.RawQuery = strings.Join(kept, "&")
-				c.Request.RequestURI = c.Request.URL.RequestURI()
-			}
+			queryKey := takeGeminiQueryKey(c.Request)
 			headerKey := header.Get("X-Goog-Api-Key")
 			header.Del("X-Goog-Api-Key")
 			if header.Get("Authorization") == "" {

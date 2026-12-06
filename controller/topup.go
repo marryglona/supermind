@@ -280,6 +280,16 @@ func paymentError(c *gin.Context, err error) {
 	c.JSON(http.StatusOK, body)
 }
 
+// markTopUpCreationFailed marks a top-up order failed after its provider checkout could not be
+// started. The change applies only while the order is still pending, so it never overwrites an
+// order a payment callback has already completed.
+func markTopUpCreationFailed(c *gin.Context, tradeNo string, paymentProvider string) {
+	err := model.UpdatePendingTopUpStatus(tradeNo, paymentProvider, common.TopUpStatusFailed)
+	if err != nil && !errors.Is(err, model.ErrTopUpStatusInvalid) {
+		logger.LogError(c.Request.Context(), common.LogText("failed to mark top-up order as failed trade_no=%s payment_provider=%s error=%q", tradeNo, paymentProvider, err.Error()))
+	}
+}
+
 func rejectInvalidCreditedQuota(c *gin.Context, userId int, quota decimal.Decimal) bool {
 	creditedQuota, err := validateCreditedQuota(quota)
 	if err == nil {

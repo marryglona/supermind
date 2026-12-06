@@ -63,6 +63,11 @@ it('keeps credentials in the main landmark and gateway context in a separate des
     'lg:block'
   )
   expect(screen.getByRole('button', { name: 'Change language' })).toBeVisible()
+  // --primary is a fill color (3.6:1 as dark-theme text); small text uses the
+  // readable --signal token, whose contrast the theme tests check.
+  const eyebrow = within(main).getByText('API gateway')
+  expect(eyebrow).toHaveClass('text-signal')
+  expect(eyebrow).not.toHaveClass('text-primary')
 })
 
 it('names the home link with the gateway name it shows', async () => {

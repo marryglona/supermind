@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/textproto"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -456,6 +457,46 @@ func TestSecurityAccountProfileUpdateDoesNotRequireProof(t *testing.T) {
 	assert.Equal(t, user.Password, stored.Password)
 }
 
+// A self-service rename follows the sign-up and admin edit rules: the name is
+// trimmed and may not differ from another account's only by letter case.
+func TestSecurityAccountRenameRejectsTakenUsernames(t *testing.T) {
+	user, identity := setupSecurityEnrollmentTest(t)
+	require.NoError(t, model.DB.Create(&model.User{Username: "root", Password: "root-hash", Role: common.RoleRootUser, Status: common.UserStatusEnabled, Group: "default", AuthVersion: 1, AffCode: "root-aff"}).Error)
+	for _, test := range []struct {
+		name, body, message string
+		passwordChange      bool
+	}{
+		{"other letter case", `{"username":"Root"}`, "Username already exists or has been deleted", false},
+		{"trailing space", `{"username":"root "}`, "Username already exists or has been deleted", false},
+		{"blank", `{"username":"   ","display_name":"Blank"}`, "Invalid parameters", false},
+		{"with a password change", `{"username":"ROOT","password":"account-password!42","original_password":"enrollment-password"}`, "Username already exists or has been deleted", true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			proof := ""
+			if test.passwordChange {
+				proof = issueSecurityEnrollmentProof(t, identity, service.VerificationOperation{Scope: service.VerificationScopePasswordChange}, service.VerificationMethodPassword)
+			}
+			response := securityEnrollmentRequest(http.MethodPut, "/api/user/self", test.body, proof, identity, UpdateSelf)
+			var result securityEnrollmentResponse
+			require.NoError(t, common.Unmarshal(response.Body.Bytes(), &result))
+			assert.False(t, result.Success, response.Body.String())
+			assert.Equal(t, test.message, result.Message)
+			stored, err := model.GetUserById(user.Id, true)
+			require.NoError(t, err)
+			assert.Equal(t, "enrollment-user", stored.Username)
+			assert.Empty(t, stored.DisplayName)
+			assert.Equal(t, user.Password, stored.Password)
+		})
+	}
+
+	// Changing only the letter case of one's own name is allowed.
+	response := securityEnrollmentRequest(http.MethodPut, "/api/user/self", `{"username":" Enrollment-User "}`, "", identity, UpdateSelf)
+	require.Contains(t, response.Body.String(), `"success":true`)
+	stored, err := model.GetUserById(user.Id, false)
+	require.NoError(t, err)
+	assert.Equal(t, "Enrollment-User", stored.Username)
+}
+
 func TestSecurityAccountLongUnicodePasswordAndSessionRotation(t *testing.T) {
 	user, identity := setupSecurityEnrollmentTest(t)
 	other, err := service.CreateLoginSession(user.Id, "password", "127.0.0.1", "other-device")
@@ -631,6 +672,62 @@ func TestSecurityAccountEmailConfirmationAndAudit(t *testing.T) {
 			assert.NotRegexp(t, `(^|\D)`+newCode+`(\D|$)`, string(encoded))
 		})
 	}
+}
+
+// Starting a binding answers alike for a free address, one registered to
+// another account and one of a deleted account, so it cannot be used to find
+// registered addresses. A taken address is told about the attempt instead of
+// getting a code, also on resend, and the binding cannot be completed.
+func TestSecurityAccountEmailBindingStartDoesNotRevealRegisteredAddresses(t *testing.T) {
+	user, identity := setupSecurityEnrollmentTest(t)
+	mailbox := newSecurityMailbox(t)
+	for _, other := range []*model.User{
+		{Username: "registered-user", AffCode: "registered-aff", Email: "registered@example.com"},
+		{Username: "deleted-user", AffCode: "deleted-aff", Email: "deleted@example.com"},
+	} {
+		other.Group, other.Password, other.Status, other.Role, other.AuthVersion = "default", user.Password, common.UserStatusEnabled, common.RoleCommonUser, 1
+		require.NoError(t, model.DB.Create(other).Error)
+	}
+	require.NoError(t, model.DB.Where("username = ?", "deleted-user").Delete(&model.User{}).Error)
+	mails := func(receiver string) []string {
+		mailbox.mutex.Lock()
+		defer mailbox.mutex.Unlock()
+		return slices.Clone(mailbox.mail[receiver])
+	}
+
+	free := startSecurityEmailBinding(t, identity, "free@example.com", service.VerificationMethodPassword)
+	require.Len(t, mails("free@example.com"), 1)
+	assert.Contains(t, mails("free@example.com")[0], "Verification code:")
+	for _, email := range []string{"registered@example.com", "deleted@example.com"} {
+		flow := startSecurityEmailBinding(t, identity, email, service.VerificationMethodPassword)
+		assert.Equal(t, email, flow.Email)
+		assert.Equal(t, free.OldEmailRequired, flow.OldEmailRequired)
+		assert.Equal(t, free.NotificationWarning, flow.NotificationWarning)
+		received := mails(email)
+		require.Len(t, received, 1)
+		assert.Contains(t, received[0], "already belongs to a")
+		assert.NotContains(t, received[0], "Verification code:")
+
+		stored, state, err := model.GetEmailBinding(identity, flow.FlowToken)
+		require.NoError(t, err)
+		state.ResendAt = time.Now().Add(-time.Second).Unix()
+		payload, err := common.Marshal(state)
+		require.NoError(t, err)
+		require.NoError(t, model.DB.Model(stored).Update("payload", string(payload)).Error)
+		_, err = service.ResendAccountEmailBinding(identity, flow.FlowToken, "")
+		require.NoError(t, err)
+		received = mails(email)
+		require.Len(t, received, 2)
+		assert.NotContains(t, received[1], "Verification code:")
+
+		request, err := common.Marshal(map[string]string{"flow_token": flow.FlowToken, "new_code": "123456"})
+		require.NoError(t, err)
+		response := securityEnrollmentRequest("POST", "/api/oauth/email/bind", string(request), "", identity, EmailBind)
+		assert.Contains(t, response.Body.String(), `"code":"EMAIL_BINDING_CODE_INVALID"`)
+	}
+	current, err := model.GetUserById(user.Id, false)
+	require.NoError(t, err)
+	assert.Empty(t, current.Email)
 }
 
 func TestSecurityAccountEmailResendAndAttemptLimit(t *testing.T) {

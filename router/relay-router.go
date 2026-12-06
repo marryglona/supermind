@@ -3,6 +3,7 @@ package router
 import (
 	"strings"
 
+	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/constant"
 	"github.com/SuperMind/supermind/controller"
 	"github.com/SuperMind/supermind/middleware"
@@ -26,7 +27,7 @@ func SetRelayRouter(router *gin.Engine) {
 			switch {
 			case c.GetHeader("x-api-key") != "" && c.GetHeader("anthropic-version") != "":
 				controller.ListModels(c, constant.ChannelTypeAnthropic)
-			case c.GetHeader("x-goog-api-key") != "" || c.Query("key") != "": // Use the Gemini model list format.
+			case c.GetHeader("x-goog-api-key") != "" || common.GetContextKeyBool(c, constant.ContextKeyGeminiQueryKeyAuth): // Use the Gemini model list format.
 				controller.ListModels(c, constant.ChannelTypeGemini)
 			default:
 				controller.ListModels(c, constant.ChannelTypeOpenAI)
