@@ -258,10 +258,10 @@ export function SummaryCards() {
       <div className='grid lg:grid-cols-[minmax(15rem,.42fr)_minmax(0,1fr)]'>
         <div className='from-primary/10 to-card relative isolate flex min-w-0 flex-col justify-between gap-4 overflow-hidden border-b bg-linear-to-br to-60% p-5 sm:p-6 lg:border-r lg:border-b-0'>
           <div className='flex flex-wrap items-center justify-between gap-2'>
-            <h3 className='flex items-center gap-2 text-sm font-medium'>
+            <h2 className='flex items-center gap-2 text-sm font-medium'>
               <WalletCards aria-hidden='true' className='text-primary size-4' />
               {t('Credit remaining')}
-            </h3>
+            </h2>
             {hasHealth && (
               <span className='bg-card/80 text-muted-foreground inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs'>
                 <span
@@ -301,9 +301,9 @@ export function SummaryCards() {
         <div className='flex min-w-0 flex-col justify-between gap-4 p-4 sm:p-6'>
           <div className='flex flex-wrap items-start justify-between gap-3'>
             <div className='flex flex-col gap-1'>
-              <h3 className='text-sm font-semibold sm:text-base'>
+              <h2 className='text-sm font-semibold sm:text-base'>
                 {t('Usage at a glance')}
-              </h3>
+              </h2>
               <p className='text-muted-foreground text-xs sm:text-sm'>
                 {t('Monitor balance, usage, and request volume')}
               </p>

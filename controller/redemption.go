@@ -165,6 +165,10 @@ func UpdateRedemption(c *gin.Context) {
 	if statusOnly != "" {
 		cleanRedemption.Status = redemption.Status
 	}
+	// The operator who sets what a code is worth or whether it can be redeemed becomes its issuer,
+	// whose role decides which accounts may redeem it (see model.Redeem). Otherwise an
+	// administrator could re-enable or raise a code root issued and redeem it on their own account.
+	cleanRedemption.UserId = c.GetInt("id")
 	err = cleanRedemption.Update()
 	if err != nil {
 		common.ApiError(c, err)

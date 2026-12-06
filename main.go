@@ -5,6 +5,7 @@ import (
 	"context"
 	"embed"
 	"errors"
+	"fmt"
 	"log"
 	"net"
 	"net/http"
@@ -226,6 +227,7 @@ func main() {
 		return
 	}
 	server.Use(middleware.PanicRecover())
+	server.Use(middleware.AllowedHosts())
 	server.Use(middleware.SecurityHeaders())
 	server.Use(middleware.RequestId())
 	server.Use(middleware.I18n())
@@ -256,6 +258,11 @@ func main() {
 	listener, err := net.Listen("tcp", srv.Addr)
 	if err != nil {
 		common.FatalLog(common.LogText("failed to start HTTP server: %s", err.Error()))
+	}
+	// A launcher that starts this process, such as the desktop app, waits for
+	// this line before it trusts the port: it proves this process holds it.
+	if readyToken := os.Getenv("STARTUP_READY_TOKEN"); readyToken != "" {
+		fmt.Println(readyToken)
 	}
 	go func() {
 		if err := srv.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {

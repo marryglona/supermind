@@ -223,7 +223,7 @@ func RechargeEpay(tradeNo string, actualPaymentMethod string, callerIp string) (
 	if alreadyDone {
 		return true, nil
 	}
-	syncCreditUserQuotaCache(topUp.UserId, quotaToAdd, common.LogText("epay topup"))
+	invalidateCommittedUserQuota(topUp.UserId)
 
 	common.SysLog(common.LogText("Epay top-up succeeded trade_no=%s user_id=%d quota_to_add=%d money=%.2f", topUp.TradeNo, topUp.UserId, quotaToAdd, topUp.Money))
 	RecordTopupLog(topUp.UserId, common.NewMessage("Online top-up succeeded, amount added: {{quota}}, payment amount: {{amount}}", map[string]any{"quota": logger.FormatQuota(quotaToAdd), "amount": fmt.Sprintf("%f", topUp.Money)}), callerIp, topUp.PaymentMethod, PaymentProviderEpay)
@@ -285,7 +285,7 @@ func Recharge(referenceId string, customerId string, callerIp string) (err error
 		common.SysError(common.LogText("topup failed: %s", err.Error()))
 		return errors.New("top-up failed")
 	}
-	syncCreditUserQuotaCache(topUp.UserId, quota, common.LogText("stripe topup"))
+	invalidateCommittedUserQuota(topUp.UserId)
 
 	RecordTopupLog(topUp.UserId, common.NewMessage("Online top-up succeeded, amount added: {{quota}}, payment amount: {{amount}}", map[string]any{"quota": logger.FormatQuota(quota), "amount": topUp.Amount}), callerIp, topUp.PaymentMethod, PaymentMethodStripe)
 
@@ -521,7 +521,7 @@ func ManualCompleteTopUp(tradeNo string, callerIp string) error {
 	}
 
 	// Log outside the transaction to avoid blocking it.
-	syncCreditUserQuotaCache(userId, quotaToAdd, common.LogText("manual topup"))
+	invalidateCommittedUserQuota(userId)
 	RecordTopupLog(userId, common.NewMessage("Administrator completed the order, amount added: {{quota}}, payment amount: {{amount}}", map[string]any{"quota": logger.FormatQuota(quotaToAdd), "amount": fmt.Sprintf("%f", payMoney)}), callerIp, paymentMethod, "admin")
 	return nil
 }
@@ -602,11 +602,26 @@ func RechargeCreem(referenceId string, customerEmail string, customerName string
 		common.SysError(common.LogText("creem topup failed: %s", err.Error()))
 		return errors.New("top-up failed")
 	}
-	syncCreditUserQuotaCache(topUp.UserId, quota, common.LogText("creem topup"))
+	invalidateCommittedUserQuota(topUp.UserId)
 
 	RecordTopupLog(topUp.UserId, common.NewMessage("{{provider}} top-up succeeded, amount added: {{quota}}, payment amount: {{amount}}", map[string]any{"provider": "Creem", "quota": quota, "amount": fmt.Sprintf("%.2f", topUp.Money)}), callerIp, topUp.PaymentMethod, PaymentMethodCreem)
 
 	return nil
+}
+
+// waffoPaymentCanCompleteTopUp reports whether a signature-verified Waffo or Waffo Pancake payment
+// confirmation may complete an order in this status. Besides pending orders it accepts orders the
+// gateway marked failed or expired on its own: an order-creation error with an unknown outcome or a
+// closed payment attempt does not prove the customer was not charged, and the provider's success
+// notification is the authority. Completed orders are short-circuited by the caller, so a payment
+// is still credited at most once.
+func waffoPaymentCanCompleteTopUp(status string) bool {
+	switch status {
+	case common.TopUpStatusPending, common.TopUpStatusFailed, common.TopUpStatusExpired:
+		return true
+	default:
+		return false
+	}
 }
 
 func RechargeWaffo(tradeNo string, callerIp string) (err error) {
@@ -636,7 +651,7 @@ func RechargeWaffo(tradeNo string, callerIp string) (err error) {
 			return nil // Already completed; no further action is needed.
 		}
 
-		if topUp.Status != common.TopUpStatusPending {
+		if !waffoPaymentCanCompleteTopUp(topUp.Status) {
 			return errors.New("invalid top-up order status")
 		}
 
@@ -660,7 +675,7 @@ func RechargeWaffo(tradeNo string, callerIp string) (err error) {
 		common.SysError(common.LogText("waffo topup failed: %s", err.Error()))
 		return errors.New("top-up failed")
 	}
-	syncCreditUserQuotaCache(topUp.UserId, quotaToAdd, common.LogText("waffo topup"))
+	invalidateCommittedUserQuota(topUp.UserId)
 
 	if quotaToAdd > 0 {
 		RecordTopupLog(topUp.UserId, common.NewMessage("{{provider}} top-up succeeded, amount added: {{quota}}, payment amount: {{amount}}", map[string]any{"provider": "Waffo", "quota": logger.FormatQuota(quotaToAdd), "amount": fmt.Sprintf("%.2f", topUp.Money)}), callerIp, topUp.PaymentMethod, PaymentMethodWaffo)
@@ -696,7 +711,7 @@ func RechargeWaffoPancake(tradeNo string) (err error) {
 			return nil
 		}
 
-		if topUp.Status != common.TopUpStatusPending {
+		if !waffoPaymentCanCompleteTopUp(topUp.Status) {
 			return errors.New("invalid top-up order status")
 		}
 
@@ -720,7 +735,7 @@ func RechargeWaffoPancake(tradeNo string) (err error) {
 		common.SysError(common.LogText("waffo pancake topup failed: %s", err.Error()))
 		return errors.New("top-up failed")
 	}
-	syncCreditUserQuotaCache(topUp.UserId, quotaToAdd, common.LogText("waffo pancake topup"))
+	invalidateCommittedUserQuota(topUp.UserId)
 
 	if quotaToAdd > 0 {
 		RecordLog(topUp.UserId, LogTypeTopup, common.NewMessage("{{provider}} top-up succeeded, amount added: {{quota}}, payment amount: {{amount}}", map[string]any{"provider": "Waffo Pancake", "quota": logger.FormatQuota(quotaToAdd), "amount": fmt.Sprintf("%.2f", topUp.Money)}))

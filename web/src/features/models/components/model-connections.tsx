@@ -54,7 +54,13 @@ export function ModelConnections(props: { model: Model }) {
             ]}
           />
         ) : (
-          <EmptyState title={t('No available channels')} />
+          <EmptyState
+            title={t(
+              props.model.available_channel_count
+                ? 'Channel details require permission to read channels'
+                : 'No available channels'
+            )}
+          />
         )}
       </section>
       <section className='space-y-3'>

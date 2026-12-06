@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -502,9 +503,12 @@ func TokenAuth() func(c *gin.Context) {
 			strings.HasPrefix(c.Request.URL.Path, "/v1beta/models") ||
 			strings.HasPrefix(c.Request.URL.Path, "/v1beta/openai/models") ||
 			strings.HasPrefix(c.Request.URL.Path, "/v1/models/") {
-			skKey := c.Query("key")
+			// The key leaves the URL here, so the stored request path, logs,
+			// param-override rules and upstream URLs built from it never carry it.
+			skKey := takeGeminiQueryKey(c.Request)
 			if skKey != "" {
 				c.Request.Header.Set("Authorization", "Bearer "+skKey)
+				common.SetContextKey(c, constant.ContextKeyGeminiQueryKeyAuth, true)
 			}
 			// Read the key from the x-goog-api-key header.
 			xGoogKey := c.Request.Header.Get("x-goog-api-key")
@@ -605,6 +609,30 @@ func TokenAuth() func(c *gin.Context) {
 		}
 		c.Next()
 	}
+}
+
+// takeGeminiQueryKey removes every "key" query parameter, the Gemini API's
+// API-key form, from the request URL and returns the first value. The gateway
+// key it carries must not stay in the URL the relay stores and forwards.
+func takeGeminiQueryKey(request *http.Request) string {
+	queryKey, removed := "", false
+	kept := make([]string, 0)
+	for part := range strings.SplitSeq(request.URL.RawQuery, "&") {
+		rawName, rawValue, _ := strings.Cut(part, "=")
+		if name, err := url.QueryUnescape(rawName); err != nil || name != "key" {
+			kept = append(kept, part)
+			continue
+		}
+		removed = true
+		if value, err := url.QueryUnescape(rawValue); err == nil && queryKey == "" {
+			queryKey = value
+		}
+	}
+	if removed {
+		request.URL.RawQuery = strings.Join(kept, "&")
+		request.RequestURI = request.URL.RequestURI()
+	}
+	return queryKey
 }
 
 func applyWebSocketSubprotocolAuthorization(header http.Header) bool {

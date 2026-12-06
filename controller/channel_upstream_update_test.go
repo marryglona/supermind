@@ -266,7 +266,9 @@ func TestFetchModelsAdvancedCustomEditPreviewUsesSavedKeyAndExplicitClears(t *te
 	savedChannel.SetSetting(dto.ChannelSettings{Proxy: "http://127.0.0.1:1"})
 	require.NoError(t, db.Create(savedChannel).Error)
 
-	preserved, err := buildAdvancedCustomModelPreviewChannel(fetchModelsRequest{ChannelID: savedChannel.Id})
+	storedChannel, err := model.GetChannelById(savedChannel.Id, true)
+	require.NoError(t, err)
+	preserved, err := buildAdvancedCustomModelPreviewChannel(fetchModelsRequest{ChannelID: savedChannel.Id}, storedChannel)
 	require.NoError(t, err)
 	require.Equal(t, "http://127.0.0.1:1", preserved.GetBaseURL())
 	require.Equal(t, savedHeaderOverride, *preserved.HeaderOverride)
@@ -297,10 +299,14 @@ func TestFetchModelsAdvancedCustomEditPreviewUsesSavedKeyAndExplicitClears(t *te
 		AdvancedCustom: &rawConfig,
 		HeaderOverride: &explicitEmpty,
 		Proxy:          &explicitEmpty,
-	})
+	}, storedChannel)
 	require.NoError(t, err)
 	require.NotNil(t, cleared.BaseURL)
 	require.Empty(t, *cleared.BaseURL)
+	// FetchModels checks the preview's credential route against the row it was built from.
+	require.Equal(t, "http://127.0.0.1:1", storedChannel.GetBaseURL())
+	require.Equal(t, savedHeaderOverride, *storedChannel.HeaderOverride)
+	require.Equal(t, "http://127.0.0.1:1", storedChannel.GetSetting().Proxy)
 	require.NotNil(t, cleared.HeaderOverride)
 	require.Empty(t, *cleared.HeaderOverride)
 	require.Empty(t, cleared.GetSetting().Proxy)

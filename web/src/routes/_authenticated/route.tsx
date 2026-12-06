@@ -18,20 +18,19 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { createFileRoute, redirect } from '@tanstack/react-router'
 
 import { AuthenticatedLayout } from '@/components/layout'
-import { resolveAuthentication } from '@/lib/auth-session'
-import { useAuthStore } from '@/stores/auth-store'
+import { resolveGuardedAuthentication } from '@/lib/auth-session'
 
 export const Route = createFileRoute('/_authenticated')({
   beforeLoad: async ({ location }) => {
     // The root guard may have skipped its refresh because no session hint was
     // present. That skip is an optimization for public pages and must not
     // decide a protected route, so resolve against the server before
-    // redirecting. An in-memory session returns without a request.
-    await resolveAuthentication()
+    // redirecting. An in-memory session returns without a request. A refresh
+    // that failed temporarily (for example a 429) is thrown for the error
+    // page rather than treated as a sign-out.
+    const signedIn = await resolveGuardedAuthentication()
 
-    const { auth } = useAuthStore.getState()
-
-    if (!auth.user || !auth.accessToken) {
+    if (!signedIn) {
       // /dashboard is where sign-in lands by default, so carrying it in the
       // URL only produced an ugly ?redirect=%2Fdashboard on the sign-in page.
       const redirectTarget =

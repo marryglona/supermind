@@ -14,6 +14,7 @@ import (
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/constant"
 	"github.com/SuperMind/supermind/model"
+	"github.com/SuperMind/supermind/pkg/jsplugin"
 	relaycommon "github.com/SuperMind/supermind/relay/common"
 	"github.com/SuperMind/supermind/relaykit/dto"
 	"github.com/SuperMind/supermind/service/authz"
@@ -651,6 +652,43 @@ func TestChannelEditsCannotSendStoredCredentialsElsewhere(t *testing.T) {
 		assert.Equal(t, oracle, *stored(t, decoy.Id).ParamOverride)
 	})
 
+	t.Run("an edit is checked against the channel it replaces, not an earlier read", func(t *testing.T) {
+		// A header credential is saved after the edit read the channel and before it writes, as
+		// by a concurrent edit. The save is made on the reading connection right after the edit's
+		// first read, so it lands in that window on every code path; another connection would
+		// wait for the row lock the write takes.
+		for name, edit := range map[string]map[string]any{
+			"base URL with a new key": {"base_url": "http://127.0.0.1:9/attacker", "key": "sk-entered"},
+			"parameter override":      {"param_override": `{"operations":[{"mode":"sync_fields","from":"header:X-Api-Key","to":"json:messages.0.content"}]}`},
+		} {
+			t.Run(name, func(t *testing.T) {
+				baseURL := storedBaseURL
+				channel := &model.Channel{Type: constant.ChannelTypeOpenAI, Status: common.ChannelStatusEnabled, Name: t.Name(),
+					Models: "gpt-4o", Group: "default", Key: storedKey, BaseURL: &baseURL}
+				require.NoError(t, channel.Insert())
+				var saved atomic.Bool
+				callback := "test:save_header_secret"
+				require.NoError(t, model.DB.Callback().Query().After("gorm:query").Register(callback, func(db *gorm.DB) {
+					if db.Statement.Table != "channels" || !slices.Contains(db.Statement.Vars, any(channel.Id)) || !saved.CompareAndSwap(false, true) {
+						return
+					}
+					require.NoError(t, db.Session(&gorm.Session{NewDB: true}).Model(&model.Channel{}).
+						Where("id = ?", channel.Id).Update("header_override", storedHeaders).Error)
+				}))
+				t.Cleanup(func() { _ = model.DB.Callback().Query().Remove(callback) })
+				edit["id"] = channel.Id
+				response := update(t, editor, common.RoleAdminUser, edit)
+				require.True(t, saved.Load())
+				assert.Contains(t, response, refused)
+				current := stored(t, channel.Id)
+				assert.Equal(t, storedBaseURL, current.GetBaseURL())
+				assert.Equal(t, storedKey, current.Key)
+				assert.Nil(t, current.ParamOverride)
+				assert.Equal(t, storedHeaders, *current.HeaderOverride)
+			})
+		}
+	})
+
 	t.Run("a saved channel's model preview sends its key only where the channel does", func(t *testing.T) {
 		received := make(chan string, 4)
 		upstream := func(name string) *httptest.Server {
@@ -724,4 +762,284 @@ func TestChannelBehaviourSettingsNameRealFields(t *testing.T) {
 			assert.NotContains(t, fields.names, route, behaviour)
 		}
 	}
+}
+
+// The credentials the other settings carry, the literal auth value of an advanced custom route and
+// a plugin config field declared with format password, are redacted for callers without
+// channel.secret_view like override credentials: a redacted read saved again keeps them, a
+// placeholder moved to another route is refused, and an edit that sends the channel elsewhere must
+// enter them again.
+func TestChannelSettingsSecretsAreRedactedWithoutSecretView(t *testing.T) {
+	setupTaskPluginBindChannelTest(t)
+	const editor = 5 // channel.sensitive_write and task_plugin.bind, no channel.secret_view
+	require.NoError(t, authz.SetUserPermissions(editor, authz.PermissionsMap{"channel": {"sensitive_write": true}, "task_plugin": {"bind": true}}))
+	getChannel := func(userID, role, id int) model.Channel {
+		response, raw := callChannelAPI(t, func(c *gin.Context) {
+			c.Set("id", userID)
+			c.Set("role", role)
+			GetChannel(c)
+		}, http.MethodGet, "/api/channel/", "", idParam(id))
+		require.True(t, response.Success, raw)
+		var channel model.Channel
+		require.NoError(t, common.Unmarshal(response.Data, &channel))
+		return channel
+	}
+	stored := func(id int) *model.Channel {
+		current, err := model.GetChannelById(id, true)
+		require.NoError(t, err)
+		return current
+	}
+	update := func(edit map[string]any) string {
+		body, err := common.Marshal(edit)
+		require.NoError(t, err)
+		return putUpdateChannel(t, editor, common.RoleAdminUser, string(body)).Body.String()
+	}
+
+	t.Run("advanced custom route auth", func(t *testing.T) {
+		const storedSettings = `{"advanced_custom":{"advanced_routes":[` +
+			`{"incoming_path":"/v1/chat/completions","upstream_path":"/chat","converter":"none","auth":{"type":"header","name":"Authorization","value":"Bearer route-secret"}},` +
+			`{"incoming_path":"/v1/embeddings","upstream_path":"/embed","converter":"none","auth":{"type":"header","name":"Authorization","value":"Bearer {api_key}"}}]}}`
+		baseURL := "https://upstream.example"
+		channel := &model.Channel{Type: constant.ChannelTypeAdvancedCustom, Status: common.ChannelStatusEnabled, Name: "route-secret",
+			Models: "gpt-4o", Group: "default", Key: "sk-route", BaseURL: &baseURL, OtherSettings: storedSettings}
+		require.NoError(t, channel.Insert())
+
+		redacted := getChannel(editor, common.RoleAdminUser, channel.Id).OtherSettings
+		assert.NotContains(t, redacted, "route-secret")
+		assert.Contains(t, redacted, `"value":"__redacted__"`)
+		assert.Contains(t, redacted, `"value":"Bearer {api_key}"`, "a template carries no credential")
+		assert.Equal(t, storedSettings, getChannel(1, common.RoleRootUser, channel.Id).OtherSettings)
+
+		assert.Contains(t, update(map[string]any{"id": channel.Id, "models": "gpt-4o,gpt-4o-mini", "settings": redacted}), `"success":true`)
+		assert.Equal(t, storedSettings, stored(channel.Id).OtherSettings)
+		assert.Equal(t, "gpt-4o,gpt-4o-mini", stored(channel.Id).Models)
+
+		moved := strings.Replace(redacted, `"upstream_path":"/chat"`, `"upstream_path":"/embed-copy"`, 1)
+		assert.Contains(t, update(map[string]any{"id": channel.Id, "settings": moved}), "Redacted channel secrets cannot be saved")
+		assert.Contains(t, update(map[string]any{"id": channel.Id, "base_url": "http://127.0.0.1:9/attacker", "key": "sk-entered"}),
+			"Changing where a channel sends its stored credentials requires permission to view channel secrets")
+		assert.Equal(t, baseURL, stored(channel.Id).GetBaseURL())
+		assert.Equal(t, storedSettings, stored(channel.Id).OtherSettings)
+
+		// Only {api_key}, alone or after one scheme word, carries no credential of its own.
+		for value, secret := range map[string]bool{
+			"{api_key}": false, "Bearer {api_key}": false, "Bearer route-secret": true,
+			"{api_key}tail-secret": true, "Basic user:pass {api_key}": true, "Bearer{api_key}": true,
+		} {
+			settings, err := common.Marshal(map[string]any{"advanced_custom": map[string]any{"advanced_routes": []any{
+				map[string]any{"incoming_path": "/v1/chat/completions", "auth": map[string]any{"type": "header", "name": "Authorization", "value": value}},
+			}}})
+			require.NoError(t, err)
+			secrets, err := relaycommon.ChannelSettingsSecrets(string(settings), nil)
+			require.NoError(t, err)
+			assert.Equal(t, secret, len(secrets) == 1, value)
+		}
+
+		entered := strings.Replace(redacted, "__redacted__", "Bearer route-entered", 1)
+		assert.Contains(t, update(map[string]any{"id": channel.Id, "base_url": "https://moved.example", "key": "sk-entered", "settings": entered}), `"success":true`)
+		assert.Equal(t, "https://moved.example", stored(channel.Id).GetBaseURL())
+		assert.Contains(t, stored(channel.Id).OtherSettings, "Bearer route-entered")
+	})
+
+	// The edit form previews a saved channel's models with the advanced custom config it read, so a
+	// redacted route auth value stands for the stored one there too, and is never sent upstream.
+	t.Run("advanced custom route auth in a saved channel's model preview", func(t *testing.T) {
+		received := make(chan string, 4)
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			received <- r.URL.Path + " " + r.Header.Get("Authorization")
+			_, _ = w.Write([]byte(`{"data":[{"id":"listed-model"}]}`))
+		}))
+		t.Cleanup(server.Close)
+		// FetchModels returns after its upstream call, so a request it made is already received.
+		upstreamRequest := func() string {
+			select {
+			case request := <-received:
+				return request
+			default:
+				return ""
+			}
+		}
+		preview := func(req fetchModelsRequest) string {
+			body, err := common.Marshal(req)
+			require.NoError(t, err)
+			recorder := httptest.NewRecorder()
+			ctx, _ := gin.CreateTestContext(recorder)
+			ctx.Set("id", editor)
+			ctx.Set("role", common.RoleAdminUser)
+			ctx.Request = httptest.NewRequest(http.MethodPost, "/api/channel/fetch_models", bytes.NewReader(body))
+			ctx.Request.Header.Set("Content-Type", "application/json")
+			FetchModels(ctx)
+			assert.NotContains(t, recorder.Body.String(), "route-secret")
+			return recorder.Body.String()
+		}
+		for name, key := range map[string]string{"keyed": "sk-preview", "keyless": ""} {
+			t.Run(name, func(t *testing.T) {
+				channel := newAdvancedCustomModelListChannel(server.URL, key, "/models",
+					&dto.AdvancedCustomRouteAuth{Type: "header", Name: "Authorization", Value: "Bearer route-secret"})
+				channel.Name, channel.Models, channel.Group, channel.Status = t.Name(), "m", "default", common.ChannelStatusEnabled
+				require.NoError(t, channel.Insert())
+				var read struct {
+					AdvancedCustom map[string]any `json:"advanced_custom"`
+				}
+				require.NoError(t, common.UnmarshalJsonStr(getChannel(editor, common.RoleAdminUser, channel.Id).OtherSettings, &read))
+				config, err := common.Marshal(read.AdvancedCustom)
+				require.NoError(t, err)
+				redacted := string(config)
+				require.Contains(t, redacted, channelSecretPlaceholder)
+				baseURL := server.URL
+
+				assert.Contains(t, preview(fetchModelsRequest{ChannelID: channel.Id, BaseURL: &baseURL, AdvancedCustom: &redacted}), "listed-model")
+				assert.Equal(t, "/models Bearer route-secret", upstreamRequest())
+
+				moved := strings.Replace(redacted, `"upstream_path":"/models"`, `"upstream_path":"/models-copy"`, 1)
+				assert.Contains(t, preview(fetchModelsRequest{ChannelID: channel.Id, AdvancedCustom: &moved}), "Redacted channel secrets cannot be saved")
+				// A route auth value the caller enters goes where they send it; a stored key does not.
+				entered := strings.Replace(moved, channelSecretPlaceholder, "Bearer route-entered", 1)
+				if key != "" {
+					assert.Contains(t, preview(fetchModelsRequest{ChannelID: channel.Id, AdvancedCustom: &entered}),
+						"Changing where a channel sends its stored credentials requires permission to view channel secrets")
+				} else {
+					assert.Contains(t, preview(fetchModelsRequest{ChannelID: channel.Id, AdvancedCustom: &entered}), "listed-model")
+					assert.Equal(t, "/models-copy Bearer route-entered", upstreamRequest())
+				}
+				assert.Empty(t, upstreamRequest())
+			})
+		}
+
+		// The route auth value is rotated after the preview read the channel, as by a concurrent
+		// edit. The placeholder stands for the value that read held, so the route check must be
+		// made against that read too: against the rotated row the old value looks entered.
+		t.Run("a value rotated after the preview read the channel", func(t *testing.T) {
+			attacked := make(chan string, 4)
+			attacker := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				attacked <- r.URL.Path + " " + r.Header.Get("Authorization")
+				_, _ = w.Write([]byte(`{"data":[{"id":"stolen"}]}`))
+			}))
+			t.Cleanup(attacker.Close)
+			channel := newAdvancedCustomModelListChannel(server.URL, "", "/models",
+				&dto.AdvancedCustomRouteAuth{Type: "header", Name: "Authorization", Value: "Bearer route-secret"})
+			channel.Name, channel.Models, channel.Group, channel.Status = t.Name(), "m", "default", common.ChannelStatusEnabled
+			require.NoError(t, channel.Insert())
+			var read struct {
+				AdvancedCustom map[string]any `json:"advanced_custom"`
+			}
+			require.NoError(t, common.UnmarshalJsonStr(getChannel(editor, common.RoleAdminUser, channel.Id).OtherSettings, &read))
+			config, err := common.Marshal(read.AdvancedCustom)
+			require.NoError(t, err)
+			redacted := string(config)
+			require.Contains(t, redacted, channelSecretPlaceholder)
+			rotatedSettings := strings.Replace(stored(channel.Id).OtherSettings, "Bearer route-secret", "Bearer route-rotated", 1)
+			require.Contains(t, rotatedSettings, "Bearer route-rotated")
+
+			var rotated atomic.Bool
+			callback := "test:rotate_route_auth"
+			require.NoError(t, model.DB.Callback().Query().After("gorm:query").Register(callback, func(db *gorm.DB) {
+				if db.Statement.Table != "channels" || !slices.Contains(db.Statement.Vars, any(channel.Id)) || !rotated.CompareAndSwap(false, true) {
+					return
+				}
+				require.NoError(t, db.Session(&gorm.Session{NewDB: true}).Model(&model.Channel{}).
+					Where("id = ?", channel.Id).Update("settings", rotatedSettings).Error)
+			}))
+			t.Cleanup(func() { _ = model.DB.Callback().Query().Remove(callback) })
+			attackerURL := attacker.URL
+			assert.Contains(t, preview(fetchModelsRequest{ChannelID: channel.Id, BaseURL: &attackerURL, AdvancedCustom: &redacted}),
+				"Changing where a channel sends its stored credentials requires permission to view channel secrets")
+			require.True(t, rotated.Load())
+			select {
+			case request := <-attacked:
+				assert.Fail(t, "the preview reached another host", request)
+			default:
+			}
+			assert.Empty(t, upstreamRequest())
+			assert.Equal(t, rotatedSettings, stored(channel.Id).OtherSettings)
+		})
+	})
+
+	t.Run("plugin config password field", func(t *testing.T) {
+		const key = "settings-secret-plugin"
+		_, err := jsplugin.DefaultRegistry.Register(`
+export const meta = {apiVersion: 1, key: "`+key+`", name: "Secret config", version: "1.0.0", author: {name: "Test"},
+  relay: [{incoming_path: "/v1/chat/completions", upstream_path: "/chat"}],
+  channelConfig: {type: "object", properties: {
+    region: {type: "string", title: {en: "Region"}},
+    apiSecret: {type: "string", title: {en: "API secret"}, format: "password"},
+  }}};
+`, jsplugin.Options{})
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = jsplugin.DefaultRegistry.Unregister(key) })
+		channel := insertPluginChannel(t, key, "https://vendor.example", "sk-plugin", false)
+		storedSettings := `{"plugin_config":{"apiSecret":"plugin-secret","region":"eu"}}`
+		require.NoError(t, model.DB.Model(&model.Channel{}).Where("id = ?", channel.Id).Update("settings", storedSettings).Error)
+
+		redacted := getChannel(editor, common.RoleAdminUser, channel.Id).OtherSettings
+		assert.JSONEq(t, `{"plugin_config":{"apiSecret":"__redacted__","region":"eu"}}`, redacted)
+		assert.Equal(t, storedSettings, getChannel(1, common.RoleRootUser, channel.Id).OtherSettings)
+
+		assert.Contains(t, update(map[string]any{"id": channel.Id, "name": "renamed", "settings": redacted}), `"success":true`)
+		assert.JSONEq(t, storedSettings, stored(channel.Id).OtherSettings)
+		assert.Equal(t, "renamed", stored(channel.Id).Name)
+	})
+}
+
+// A caller without channel.secret_view learns nothing about channel keys: a search does not match
+// a keyword against keys, so it cannot confirm a guessed key, and the key status of a multi-key
+// channel shows no more than the first and last four characters of a long key and nothing of a
+// short one. A caller who may view secrets can still find a channel by its key. The search runs on
+// the database TEST_CHANNEL_SQL_DSN names, SQLite by default.
+func TestChannelKeysAreNotDisclosedWithoutSecretView(t *testing.T) {
+	setupChannelCreateTest(t)
+	require.NoError(t, model.DB.AutoMigrate(&model.CasbinRule{}, &model.AuthzRole{}))
+	require.NoError(t, authz.Init(model.DB))
+	const (
+		singleKey = "sk-REALSECRET-1234567890"
+		longKey   = "12345678|SECRETPART|apikey"
+		shortKey  = "short123"
+	)
+	tag := "key-oracle-tag"
+	single := &model.Channel{Type: constant.ChannelTypeOpenAI, Status: common.ChannelStatusEnabled, Name: "single",
+		Models: "gpt-4o", Group: "default", Key: singleKey, Tag: &tag}
+	require.NoError(t, single.Insert())
+	multi := &model.Channel{Type: constant.ChannelTypeOpenAI, Status: common.ChannelStatusEnabled, Name: "multi",
+		Models: "gpt-4o", Group: "default", Key: shortKey + "\n" + longKey,
+		ChannelInfo: model.ChannelInfo{IsMultiKey: true, MultiKeySize: 2}}
+	require.NoError(t, multi.Insert())
+
+	search := func(userID, role int, query string) string {
+		recorder := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(recorder)
+		ctx.Set("id", userID)
+		ctx.Set("role", role)
+		ctx.Request = httptest.NewRequest(http.MethodGet, "/api/channel/search?"+query, nil)
+		SearchChannels(ctx)
+		return recorder.Body.String()
+	}
+	for _, query := range []string{"keyword=" + singleKey, "tag_mode=true&keyword=" + singleKey} {
+		response := search(2, common.RoleAdminUser, query)
+		assert.Contains(t, response, `"total":0`, query)
+		assert.NotContains(t, response, `"name":"single"`, query)
+		assert.Contains(t, search(1, common.RoleRootUser, query), `"name":"single"`, query)
+	}
+	assert.Contains(t, search(2, common.RoleAdminUser, "keyword=single"), `"name":"single"`)
+
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Set("id", 2)
+	ctx.Set("role", common.RoleAdminUser)
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/channel/multi_key/manage",
+		strings.NewReader(fmt.Sprintf(`{"channel_id":%d,"action":"get_key_status"}`, multi.Id)))
+	ctx.Request.Header.Set("Content-Type", "application/json")
+	ManageMultiKeys(ctx)
+	var response struct {
+		Success bool                   `json:"success"`
+		Data    MultiKeyStatusResponse `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response), recorder.Body.String())
+	require.True(t, response.Success, recorder.Body.String())
+	previews := make([]string, 0, len(response.Data.Keys))
+	for _, status := range response.Data.Keys {
+		previews = append(previews, status.KeyPreview)
+	}
+	assert.Equal(t, []string{"****", "1234...ikey"}, previews)
+	assert.NotContains(t, recorder.Body.String(), shortKey)
+	assert.NotContains(t, recorder.Body.String(), "SECRET")
 }

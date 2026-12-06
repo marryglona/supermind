@@ -27,6 +27,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/stripe/stripe-go/v81"
 	"github.com/stripe/stripe-go/v81/webhook"
+	waffoconfig "github.com/waffo-com/waffo-go/config"
+	waffocore "github.com/waffo-com/waffo-go/core"
 	"gorm.io/gorm"
 )
 
@@ -1238,4 +1240,119 @@ func TestWaffoWebhooksDoNotLogPayloads(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Waffo sends PAYMENT_NOTIFICATION for every payment attempt, including intermediate states. Only
+// PAY_SUCCESS may credit an order and only ORDER_CLOSE may fail it, and a verified PAY_SUCCESS
+// still credits an order an earlier closed attempt marked failed, exactly once.
+func TestWaffoPaymentNotificationSettlesOnlyOnFinalStatuses(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db := setupStripeWebhookTest(t)
+	user := model.User{Username: "waffo-payer", Status: common.UserStatusEnabled, AffCode: "waffo-payer-aff"}
+	require.NoError(t, db.Create(&user).Error)
+	now := time.Now().Unix()
+	for _, tradeNo := range []string{"WAFFO-intermediate", "WAFFO-closed"} {
+		require.NoError(t, db.Create(&model.TopUp{UserId: user.Id, Amount: 10, Money: 10, TradeNo: tradeNo, PaymentMethod: model.PaymentMethodWaffo, PaymentProvider: model.PaymentProviderWaffo, Status: common.TopUpStatusPending, CreateTime: now}).Error)
+	}
+	wh := waffocore.NewWebhookHandler(&waffoconfig.WaffoConfig{})
+	notify := func(tradeNo string, status string) string {
+		recorder := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(recorder)
+		c.Request = httptest.NewRequest(http.MethodPost, "/api/waffo/webhook", nil)
+		handleWaffoPayment(c, wh, &waffocore.PaymentNotificationResult{MerchantOrderID: tradeNo, OrderStatus: status})
+		return recorder.Body.String()
+	}
+	orderState := func(tradeNo string) (string, int) {
+		topUp, err := model.FindTopUpByTradeNo(tradeNo)
+		require.NoError(t, err)
+		require.NotNil(t, topUp)
+		var reloaded model.User
+		require.NoError(t, db.Select("quota").Where("id = ?", user.Id).First(&reloaded).Error)
+		return topUp.Status, reloaded.Quota
+	}
+	orderCredit := 10 * 500000
+
+	for _, status := range []string{
+		waffocore.OrderStatusPayInProgress,
+		waffocore.OrderStatusAuthorizationRequired,
+		waffocore.OrderStatusAuthedWaitingCapture,
+		"CAPTURE_IN_PROGRESS",
+	} {
+		assert.JSONEq(t, `{"message":"success"}`, notify("WAFFO-intermediate", status), status)
+		gotStatus, gotQuota := orderState("WAFFO-intermediate")
+		assert.Equal(t, common.TopUpStatusPending, gotStatus, status)
+		assert.Zero(t, gotQuota, status)
+	}
+	for range 2 {
+		assert.JSONEq(t, `{"message":"success"}`, notify("WAFFO-intermediate", waffocore.OrderStatusPaySuccess))
+		gotStatus, gotQuota := orderState("WAFFO-intermediate")
+		assert.Equal(t, common.TopUpStatusSuccess, gotStatus)
+		assert.Equal(t, orderCredit, gotQuota)
+	}
+
+	assert.JSONEq(t, `{"message":"success"}`, notify("WAFFO-closed", waffocore.OrderStatusOrderClose))
+	gotStatus, gotQuota := orderState("WAFFO-closed")
+	assert.Equal(t, common.TopUpStatusFailed, gotStatus)
+	assert.Equal(t, orderCredit, gotQuota)
+	for range 2 {
+		assert.JSONEq(t, `{"message":"success"}`, notify("WAFFO-closed", waffocore.OrderStatusPaySuccess))
+		gotStatus, gotQuota = orderState("WAFFO-closed")
+		assert.Equal(t, common.TopUpStatusSuccess, gotStatus)
+		assert.Equal(t, 2*orderCredit, gotQuota)
+	}
+	// A late ORDER_CLOSE for another attempt never reopens a completed order.
+	assert.JSONEq(t, `{"message":"success"}`, notify("WAFFO-closed", waffocore.OrderStatusOrderClose))
+	gotStatus, gotQuota = orderState("WAFFO-closed")
+	assert.Equal(t, common.TopUpStatusSuccess, gotStatus)
+	assert.Equal(t, 2*orderCredit, gotQuota)
+}
+
+// When the Waffo checkout cannot be started the order is marked failed, but only while it is still
+// pending: an order a payment callback completed in the meantime keeps its success status, so a
+// repeated success notification cannot credit it a second time.
+func TestWaffoTopUpCreationFailureDoesNotReopenSettledOrder(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db := setupStripeWebhookTest(t)
+	originalEnabled, originalSandbox := setting.WaffoEnabled, setting.WaffoSandbox
+	originalAPIKey, originalPrivateKey, originalPublicCert := setting.WaffoApiKey, setting.WaffoPrivateKey, setting.WaffoPublicCert
+	originalMinTopUp, originalUnitPrice := setting.WaffoMinTopUp, setting.WaffoUnitPrice
+	t.Cleanup(func() {
+		setting.WaffoEnabled, setting.WaffoSandbox = originalEnabled, originalSandbox
+		setting.WaffoApiKey, setting.WaffoPrivateKey, setting.WaffoPublicCert = originalAPIKey, originalPrivateKey, originalPublicCert
+		setting.WaffoMinTopUp, setting.WaffoUnitPrice = originalMinTopUp, originalUnitPrice
+	})
+	// Credentials that fail SDK initialization after the local order exists.
+	setting.WaffoEnabled, setting.WaffoSandbox = true, false
+	setting.WaffoApiKey, setting.WaffoPrivateKey, setting.WaffoPublicCert = "", "", ""
+	setting.WaffoMinTopUp, setting.WaffoUnitPrice = 1, 1
+	user := model.User{Username: "waffo-buyer", Status: common.UserStatusEnabled, AffCode: "waffo-buyer-aff"}
+	require.NoError(t, db.Create(&user).Error)
+
+	requestPay := func() model.TopUp {
+		recorder := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(recorder)
+		c.Request = httptest.NewRequest(http.MethodPost, "/api/user/waffo/pay", strings.NewReader(`{"amount":10}`))
+		c.Request.Header.Set("Content-Type", "application/json")
+		c.Set("id", user.Id)
+		RequestWaffoPay(c)
+		var body map[string]any
+		require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &body))
+		require.Equal(t, "error", body["message"])
+		require.Equal(t, "Payment configuration error", body["data"])
+		var latest model.TopUp
+		require.NoError(t, db.Where("user_id = ?", user.Id).Order("id desc").First(&latest).Error)
+		return latest
+	}
+
+	assert.Equal(t, common.TopUpStatusFailed, requestPay().Status)
+
+	// A payment callback completes the order between its insert and the failure handling.
+	require.NoError(t, db.Callback().Create().After("gorm:create").Register("test:settle_waffo_order", func(tx *gorm.DB) {
+		topUp, ok := tx.Statement.Dest.(*model.TopUp)
+		if !ok || tx.Error != nil {
+			return
+		}
+		require.NoError(t, tx.Session(&gorm.Session{NewDB: true}).Model(&model.TopUp{}).Where("id = ?", topUp.Id).Update("status", common.TopUpStatusSuccess).Error)
+	}))
+	assert.Equal(t, common.TopUpStatusSuccess, requestPay().Status)
 }

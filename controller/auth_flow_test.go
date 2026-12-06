@@ -5,7 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/http/cookiejar"
 	"net/http/httptest"
+	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -572,7 +575,7 @@ func TestLoginThrottlesFailedPasswordsPerAccount(t *testing.T) {
 }
 
 func testLoginThrottlesFailedPasswordsPerAccount(t *testing.T, useRedis bool) {
-	setupSecurityEnrollmentTest(t)
+	enrollment, _ := setupSecurityEnrollmentTest(t)
 	if useRedis {
 		server := miniredis.RunT(t)
 		previousRDB := common.RDB
@@ -597,6 +600,38 @@ func testLoginThrottlesFailedPasswordsPerAccount(t *testing.T, useRedis bool) {
 		require.NoError(t, err)
 		return securityEnrollmentRequest(http.MethodPost, "/api/user/login", string(body), "", service.AuthIdentity{}, Login)
 	}
+	// browserRequest sends a request from a browser that keeps the cookies
+	// the gateway sets, from its own address.
+	browserRequest := func(browser http.CookieJar, address, path, body string, handler gin.HandlerFunc) *httptest.ResponseRecorder {
+		target, err := url.Parse("https://panel.example.com" + path)
+		require.NoError(t, err)
+		response := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(response)
+		c.Request = httptest.NewRequest(http.MethodPost, target.String(), strings.NewReader(body))
+		c.Request.Header.Set("Content-Type", "application/json")
+		c.Request.RemoteAddr = address + ":40000"
+		for _, cookie := range browser.Cookies(target) {
+			c.Request.AddCookie(cookie)
+		}
+		handler(c)
+		browser.SetCookies(target, response.Result().Cookies())
+		return response
+	}
+	browserLogin := func(browser http.CookieJar, address, username, password string) *httptest.ResponseRecorder {
+		body, err := common.Marshal(map[string]string{"username": username, "password": password})
+		require.NoError(t, err)
+		return browserRequest(browser, address, "/api/user/login", string(body), Login)
+	}
+	newBrowser := func() http.CookieJar {
+		browser, err := cookiejar.New(nil)
+		require.NoError(t, err)
+		return browser
+	}
+	// The owner has signed in from this browser before; another browser has
+	// signed in to a different account.
+	ownerBrowser, otherBrowser := newBrowser(), newBrowser()
+	require.Contains(t, browserLogin(ownerBrowser, "198.51.100.9", "throttle-user", "throttle-password").Body.String(), `"success":true`)
+	require.Contains(t, browserLogin(otherBrowser, "198.51.100.10", "enrollment-user", "enrollment-password").Body.String(), `"success":true`)
 
 	// Guesses through the username and the email address count against the
 	// same account.
@@ -608,8 +643,9 @@ func testLoginThrottlesFailedPasswordsPerAccount(t *testing.T, useRedis bool) {
 		response := login(identifier, fmt.Sprintf("wrong-%d", i))
 		require.Contains(t, response.Body.String(), "Username or password is incorrect", "attempt %d", i+1)
 	}
-	// Further guesses are refused without checking the password, whatever the
-	// identifier or client address, and also for the right password.
+	// Further guesses from clients that have not signed in to the account are
+	// refused without checking the password, whatever the identifier or client
+	// address, and also for the right password.
 	for _, identifier := range []string{"throttle-user", "throttle@example.com"} {
 		response := login(identifier, "throttle-password")
 		assert.Equal(t, http.StatusTooManyRequests, response.Code, identifier)
@@ -617,6 +653,46 @@ func testLoginThrottlesFailedPasswordsPerAccount(t *testing.T, useRedis bool) {
 	}
 	// Other accounts are not affected.
 	assert.NotEqual(t, http.StatusTooManyRequests, login("enrollment-user", "enrollment-password").Code)
+
+	// The guesses do not lock the owner out of a browser that signed in
+	// before.
+	assert.Contains(t, browserLogin(ownerBrowser, "198.51.100.9", "throttle@example.com", "throttle-password").Body.String(), `"success":true`)
+	// A device cookie admits only the account it was issued for, and only
+	// with its signature intact.
+	assert.Equal(t, http.StatusTooManyRequests, browserLogin(otherBrowser, "198.51.100.10", "throttle-user", "throttle-password").Code)
+	forgedBrowser := newBrowser()
+	loginURL, err := url.Parse("https://panel.example.com/api/user/login")
+	require.NoError(t, err)
+	enrollmentPrefix, throttledPrefix := strconv.Itoa(enrollment.Id)+".", strconv.Itoa(throttled.Id)+"."
+	for _, cookie := range otherBrowser.Cookies(loginURL) {
+		if value, found := strings.CutPrefix(cookie.Value, enrollmentPrefix); found {
+			cookie.Value = throttledPrefix + value
+		}
+		forgedBrowser.SetCookies(loginURL, []*http.Cookie{{Name: cookie.Name, Value: cookie.Value, Path: "/api/user/login"}})
+	}
+	assert.Equal(t, http.StatusTooManyRequests, browserLogin(forgedBrowser, "198.51.100.11", "throttle-user", "throttle-password").Code)
+
+	// Completing a password reset proves control of the account, so the
+	// browser that did it can sign in with the new password.
+	resetBrowser := newBrowser()
+	require.NoError(t, common.RegisterVerificationCodeWithKey("throttle@example.com", "throttle-reset-code", common.PasswordResetPurpose))
+	resetResponse := browserRequest(resetBrowser, "198.51.100.12", "/api/user/reset", `{"email":"throttle@example.com","token":"throttle-reset-code"}`, ResetPassword)
+	var reset struct {
+		Success bool   `json:"success"`
+		Data    string `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(resetResponse.Body.Bytes(), &reset))
+	require.True(t, reset.Success, resetResponse.Body.String())
+	assert.Equal(t, http.StatusTooManyRequests, login("throttle-user", reset.Data).Code)
+	assert.Contains(t, browserLogin(resetBrowser, "198.51.100.12", "throttle-user", reset.Data).Body.String(), `"success":true`)
+
+	// A browser that signed in before is limited on its own, so a stolen
+	// device cookie allows no more guesses than any client.
+	for i := range service.LoginFailureLimit {
+		require.Contains(t, browserLogin(resetBrowser, "198.51.100.12", "throttle-user", "wrong").Body.String(), "Username or password is incorrect", "attempt %d", i+1)
+	}
+	assert.Equal(t, http.StatusTooManyRequests, browserLogin(resetBrowser, "198.51.100.12", "throttle-user", reset.Data).Code)
+	assert.Contains(t, browserLogin(ownerBrowser, "198.51.100.9", "throttle-user", reset.Data).Body.String(), `"success":true`)
 
 	// Failures under another letter case of an identifier also count against
 	// the identifier itself, whether or not it names an account, so the

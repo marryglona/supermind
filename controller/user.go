@@ -88,7 +88,16 @@ func Login(c *gin.Context) {
 	if user != nil {
 		userID = user.Id
 	}
-	attempt, retryAfter := service.BeginLoginAttempt(userID, username)
+	// A client that signed in to this account before is limited on its own,
+	// so other clients' failures cannot lock the owner out.
+	device := service.LoginDevice(c, userID)
+	var attempt *service.LoginAttempt
+	var retryAfter int64
+	if device != "" {
+		attempt, retryAfter = service.BeginDeviceLoginAttempt(device)
+	} else {
+		attempt, retryAfter = service.BeginLoginAttempt(userID, username)
+	}
 	if attempt == nil {
 		c.Header("Retry-After", strconv.FormatInt(retryAfter, 10))
 		common.ApiErrorStatus(c, http.StatusTooManyRequests, common.NewMessage("Too many requests. Please try again later."))
@@ -197,6 +206,9 @@ func writeLoginResponse(c *gin.Context, user *model.User, bundle *service.AuthBu
 	c.Set("login_method", bundle.Session.LoginMethod)
 	model.UpdateUserLastLoginAt(user.Id)
 	service.WriteRefreshCookie(c, bundle.RefreshToken)
+	// This browser has now signed in to the account, so failed password
+	// sign-ins elsewhere no longer lock it out.
+	service.WriteLoginDeviceCookie(c, user.Id)
 	setAuthNoStore(c)
 	recordLoginAudit(user, c)
 	c.JSON(http.StatusOK, gin.H{
@@ -380,6 +392,11 @@ func listUsers(c *gin.Context, filters model.UserListFilters) {
 			return
 		}
 		filters.ActiveSubscription = &active
+	}
+	// List only the accounts GetUser would show: an administrator below root does not see
+	// accounts of the same or a higher role, and cannot search them by email either.
+	if myRole := c.GetInt("role"); myRole != common.RoleRootUser {
+		filters.BelowRole = myRole
 	}
 	pageInfo := common.GetPageQuery(c)
 	sortOptions := model.NewUserSortOptions(c.Query("sort_by"), c.Query("sort_order"))
@@ -658,6 +675,15 @@ func UpdateUser(c *gin.Context) {
 		if err := updatedUser.EditWithTx(tx, updatePassword); err != nil {
 			return err
 		}
+		if updatePassword {
+			// An administrator resets a password to recover the account, so
+			// none of its earlier credentials survive the reset.
+			revoked, err := model.DeleteUserAccessTokensWithTx(tx, updatedUser.Id)
+			if err != nil {
+				return err
+			}
+			auditParams["revoked_access_tokens"] = revoked
+		}
 		touched, err := updateAdminPermissionsForUserInTx(c, tx, updatedUser.Id, originUser.Role, updatedUser.AdminPermissions)
 		authzTouched = touched
 		return err
@@ -790,6 +816,13 @@ func UpdateSelf(c *gin.Context) {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
+	// Trimmed as on sign-up and admin edits, so "root " cannot pass for "root".
+	requestedUsername := user.Username
+	user.Username = strings.TrimSpace(user.Username)
+	if requestedUsername != "" && user.Username == "" {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
 	if user.Username == "" && user.DisplayName == "" && user.Password == "" {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
@@ -884,6 +917,7 @@ func DeleteUser(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	reloadAuthzAfterUserDelete(id)
 	recordManageAuditFor(c, originUser.Id, "user.delete", map[string]any{
 		"username":              originUser.Username,
 		"id":                    originUser.Id,
@@ -894,6 +928,15 @@ func DeleteUser(c *gin.Context) {
 		"success": true,
 		"message": "",
 	})
+}
+
+// reloadAuthzAfterUserDelete refreshes this node's authorization policy after an account was
+// deleted together with its permission overrides. The deletion has committed, so a failed
+// reload is only logged; the periodic policy sync catches up.
+func reloadAuthzAfterUserDelete(userID int) {
+	if err := authz.ReloadPolicy(); err != nil {
+		common.SysError(common.LogText("failed to reload authz policy after deleting user %d: %v", userID, err))
+	}
 }
 
 func DeleteSelf(c *gin.Context) {
@@ -920,6 +963,7 @@ func DeleteSelf(c *gin.Context) {
 		writeSecurityOperationError(c, err)
 		return
 	}
+	reloadAuthzAfterUserDelete(identity.UserID)
 	succeeded = true
 	service.ClearRefreshCookie(c)
 	c.JSON(http.StatusOK, gin.H{
@@ -974,8 +1018,16 @@ func CreateUser(c *gin.Context) {
 		if err := cleanUser.InsertWithTx(tx, 0); err != nil {
 			return err
 		}
+		// A new administrator starts from the admin baseline, not from overrides an earlier
+		// holder of its id left behind.
+		if cleanUser.Role >= common.RoleAdminUser {
+			authzTouched = true
+			if err := authz.ClearUserAuthorizationInTx(tx, cleanUser.Id); err != nil {
+				return err
+			}
+		}
 		touched, err := updateAdminPermissionsForUserInTx(c, tx, cleanUser.Id, cleanUser.Role, user.AdminPermissions)
-		authzTouched = touched
+		authzTouched = authzTouched || touched
 		return err
 	}); err != nil {
 		common.ApiError(c, err)
@@ -1071,6 +1123,7 @@ func ManageUser(c *gin.Context) {
 			common.ApiError(c, err)
 			return
 		}
+		reloadAuthzAfterUserDelete(user.Id)
 		// Evict all of the deleted user's cached tokens from Redis so TokenAuth cannot
 		// continue accepting them until their TTL expires.
 		if err := model.InvalidateUserTokensCache(user.Id); err != nil {
@@ -1117,7 +1170,10 @@ func ManageUser(c *gin.Context) {
 	if authorization == nil {
 		return
 	}
-	if req.Action == "demote" {
+	if req.Action == "demote" || req.Action == "promote" {
+		// A role change clears the account's permission overrides: a demoted account keeps none,
+		// and a promoted one starts from the admin baseline rather than from overrides an earlier
+		// holder of its id left behind.
 		if err := model.DB.Transaction(func(tx *gorm.DB) error {
 			if err := user.UpdateWithTx(tx, false); err != nil {
 				return err
@@ -1136,7 +1192,11 @@ func ManageUser(c *gin.Context) {
 			common.ApiError(c, err)
 			return
 		}
-		if _, err := model.RevokeAllUserSessions(user.Id, "admin_demote"); err != nil {
+		revokeReason := "admin_demote"
+		if req.Action == "promote" {
+			revokeReason = "user_security_changed"
+		}
+		if _, err := model.RevokeAllUserSessions(user.Id, revokeReason); err != nil {
 			common.ApiError(c, err)
 			return
 		}

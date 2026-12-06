@@ -419,8 +419,7 @@ func RequestWaffoPancakePay(c *gin.Context) {
 	})
 	if err != nil {
 		logger.LogError(c.Request.Context(), common.LogText("Waffo Pancake failed to create checkout session user_id=%d trade_no=%s error=%q", id, tradeNo, err.Error()))
-		topUp.Status = common.TopUpStatusFailed
-		_ = topUp.Update()
+		markTopUpCreationFailed(c, tradeNo, model.PaymentProviderWaffoPancake)
 		paymentError(c, common.NewMessage("Failed to start payment"))
 		return
 	}

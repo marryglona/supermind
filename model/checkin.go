@@ -113,10 +113,7 @@ func userCheckinWithTransaction(checkin *Checkin, userId int, quotaAwarded int) 
 		return nil, err
 	}
 
-	// Update the cache asynchronously after the transaction commits.
-	go func() {
-		_ = cacheIncrUserQuota(userId, int64(quotaAwarded))
-	}()
+	invalidateCommittedUserQuota(userId)
 
 	return checkin, nil
 }

@@ -1014,6 +1014,10 @@ func ApplyChannelUpstreamModelUpdates(c *gin.Context) {
 	recordManageAudit(c, "channel.upstream_apply", map[string]any{
 		"id": channel.Id,
 	})
+	settings := channel.OtherSettings
+	if !canViewChannelSecrets(c) {
+		settings = redactOverrideSecrets(settings, channelSettingsSecretsOf(channel))
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -1025,7 +1029,7 @@ func ApplyChannelUpstreamModelUpdates(c *gin.Context) {
 			"remaining_models":        remainingModels,
 			"remaining_remove_models": remainingRemoveModels,
 			"models":                  channel.Models,
-			"settings":                channel.OtherSettings,
+			"settings":                settings,
 		},
 	})
 }

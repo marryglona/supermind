@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math/rand"
 	"slices"
 	"strings"
@@ -447,7 +448,10 @@ func GetChannelsByTag(tag string, idSort bool, selectAll bool, sortOptions ...Ch
 	return channels, err
 }
 
-func SearchChannels(keyword string, group string, model string, idSort bool, sortOptions ...ChannelSortOptions) ([]*Channel, error) {
+// SearchChannels finds channels by id, name, base URL or, when matchKey is set, an exact key.
+// Callers that may not see channel keys leave matchKey unset, so the search cannot confirm a
+// guessed key.
+func SearchChannels(keyword string, group string, model string, idSort bool, matchKey bool, sortOptions ...ChannelSortOptions) ([]*Channel, error) {
 	var channels []*Channel
 	modelsCol := "`models`"
 
@@ -468,8 +472,7 @@ func SearchChannels(keyword string, group string, model string, idSort bool, sor
 	baseQuery := DB.Model(&Channel{}).Omit("key")
 
 	// Build the WHERE clause.
-	whereClause := "(id = ? OR name LIKE ? OR " + commonKeyCol + " = ? OR " + baseURLCol + " LIKE ?) AND " + modelsCol + " LIKE ?"
-	args := []any{common.String2Int(keyword), "%" + keyword + "%", keyword, "%" + keyword + "%", "%" + model + "%"}
+	whereClause, args := channelSearchCondition(keyword, model, baseURLCol, modelsCol, matchKey)
 	baseQuery = ApplyChannelGroupFilter(baseQuery.Where(whereClause, args...), group)
 
 	// Run the query.
@@ -478,6 +481,18 @@ func SearchChannels(keyword string, group string, model string, idSort bool, sor
 		return nil, err
 	}
 	return channels, nil
+}
+
+// channelSearchCondition builds the keyword condition of a channel search: the id, a name or
+// base URL containing the keyword and, with matchKey, a key equal to it.
+func channelSearchCondition(keyword string, model string, baseURLCol string, modelsCol string, matchKey bool) (string, []any) {
+	condition := "id = ? OR name LIKE ? OR " + baseURLCol + " LIKE ?"
+	args := []any{common.String2Int(keyword), "%" + keyword + "%", "%" + keyword + "%"}
+	if matchKey {
+		condition += " OR " + commonKeyCol + " = ?"
+		args = append(args, keyword)
+	}
+	return "(" + condition + ") AND " + modelsCol + " LIKE ?", append(args, "%"+model+"%")
 }
 
 // GetChannelById loads a channel directly from the database, bypassing the
@@ -631,48 +646,65 @@ func (channel *Channel) Insert() error {
 // UpdateChannelLocked, so an edit never writes back a key a refresh replaced
 // after the edit read it.
 func (channel *Channel) Update() error {
-	// If this is a multi-key channel, recalculate MultiKeySize based on the stored key list to avoid inconsistency after editing keys
-	if channel.ChannelInfo.IsMultiKey {
-		var keyStr string
-		if existing, err := GetChannelById(channel.Id, true); err == nil {
-			keyStr = existing.Key
+	return channel.UpdateChecked(nil)
+}
+
+// UpdateChecked saves an edit of a stored channel, except its key. It reads the stored channel and
+// locks it, then calls check, when it is not nil, with it; an error from check cancels the edit. A
+// check made on an earlier read could miss a change saved since, which the edit would then keep.
+func (channel *Channel) UpdateChecked(check func(stored *Channel) error) error {
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		var stored Channel
+		if err := lockForUpdate(tx).First(&stored, "id = ?", channel.Id).Error; err != nil {
+			return err
 		}
-		// Parse the key list (supports newline separation or JSON array)
-		keys := []string{}
-		if keyStr != "" {
-			trimmed := strings.TrimSpace(keyStr)
-			if strings.HasPrefix(trimmed, "[") {
-				var arr []json.RawMessage
-				if err := common.Unmarshal([]byte(trimmed), &arr); err == nil {
-					keys = make([]string, len(arr))
-					for i, v := range arr {
-						keys[i] = string(v)
+		if check != nil {
+			if err := check(&stored); err != nil {
+				return err
+			}
+		}
+		// If this is a multi-key channel, recalculate MultiKeySize based on the stored key list to avoid inconsistency after editing keys
+		if channel.ChannelInfo.IsMultiKey {
+			// Parse the key list (supports newline separation or JSON array)
+			keys := []string{}
+			if stored.Key != "" {
+				trimmed := strings.TrimSpace(stored.Key)
+				if strings.HasPrefix(trimmed, "[") {
+					var arr []json.RawMessage
+					if err := common.Unmarshal([]byte(trimmed), &arr); err == nil {
+						keys = make([]string, len(arr))
+						for i, v := range arr {
+							keys[i] = string(v)
+						}
+					}
+				}
+				if len(keys) == 0 { // fallback to newline split
+					keys = strings.Split(strings.Trim(stored.Key, "\n"), "\n")
+				}
+			}
+			channel.ChannelInfo.MultiKeySize = len(keys)
+			// Clean up status data that exceeds the new key count to prevent index out of range
+			if channel.ChannelInfo.MultiKeyStatusList != nil {
+				for idx := range channel.ChannelInfo.MultiKeyStatusList {
+					if idx >= channel.ChannelInfo.MultiKeySize {
+						delete(channel.ChannelInfo.MultiKeyStatusList, idx)
 					}
 				}
 			}
-			if len(keys) == 0 { // fallback to newline split
-				keys = strings.Split(strings.Trim(keyStr, "\n"), "\n")
-			}
 		}
-		channel.ChannelInfo.MultiKeySize = len(keys)
-		// Clean up status data that exceeds the new key count to prevent index out of range
-		if channel.ChannelInfo.MultiKeyStatusList != nil {
-			for idx := range channel.ChannelInfo.MultiKeyStatusList {
-				if idx >= channel.ChannelInfo.MultiKeySize {
-					delete(channel.ChannelInfo.MultiKeyStatusList, idx)
-				}
-			}
+		if err := tx.Model(channel).Omit("key").Updates(channel).Error; err != nil {
+			return err
 		}
-	}
-	var err error
-	err = DB.Model(channel).Omit("key").Updates(channel).Error
+		if err := tx.First(channel, "id = ?", channel.Id).Error; err != nil {
+			return err
+		}
+		return channel.UpdateAbilities(tx)
+	})
 	if err != nil {
 		return err
 	}
-	defer BumpSyncTopic(SyncTopicChannels)
-	DB.Model(channel).First(channel, "id = ?", channel.Id)
-	err = channel.UpdateAbilities(nil)
-	return err
+	BumpSyncTopic(SyncTopicChannels)
+	return nil
 }
 
 func (channel *Channel) UpdateResponseTime(responseTime int64) {
@@ -885,14 +917,23 @@ func UpdateChannelStatus(channelId int, usingKey string, status int, reason stri
 			return false
 		}
 		if channelCache.ChannelInfo.IsMultiKey {
-			beforeStatus := channelCache.Status
-			// Update the cached key status for multi-key channels.
-			handlerMultiKeyUpdate(channelCache, usingKey, status, reason)
-			if beforeStatus != channelCache.Status {
-				CacheUpdateChannelStatus(channelId, channelCache.Status)
+			// Requests read the cached channel's key maps without a lock, and a
+			// concurrent map write aborts the process: change a copy and publish
+			// it. The polling lock held here keeps the copied polling index current.
+			updated := *channelCache
+			updated.ChannelInfo.MultiKeyStatusList = maps.Clone(channelCache.ChannelInfo.MultiKeyStatusList)
+			updated.ChannelInfo.MultiKeyDisabledReason = maps.Clone(channelCache.ChannelInfo.MultiKeyDisabledReason)
+			updated.ChannelInfo.MultiKeyDisabledTime = maps.Clone(channelCache.ChannelInfo.MultiKeyDisabledTime)
+			handlerMultiKeyUpdate(&updated, usingKey, status, reason)
+			channelSyncLock.Lock()
+			// A cache reload in between published newer channels; keep them.
+			if channelsIDM[channelId] == channelCache {
+				channelsIDM[channelId] = &updated
 			}
-			//CacheUpdateChannel(channelCache)
-			//return true
+			channelSyncLock.Unlock()
+			if channelCache.Status != updated.Status {
+				CacheUpdateChannelStatus(channelId, updated.Status)
+			}
 		} else {
 			// Skip the update if the cached channel already has the desired status.
 			if channelCache.Status == status {
@@ -1114,7 +1155,8 @@ func GetPaginatedChannelTags(query *gorm.DB, offset int, limit int) ([]*string, 
 	return tags, err
 }
 
-func SearchTags(keyword string, group string, model string, idSort bool) ([]*string, error) {
+// SearchTags finds the tags of the channels SearchChannels would find.
+func SearchTags(keyword string, group string, model string, idSort bool, matchKey bool) ([]*string, error) {
 	var tags []*string
 	modelsCol := "`models`"
 
@@ -1138,8 +1180,7 @@ func SearchTags(keyword string, group string, model string, idSort bool) ([]*str
 	baseQuery := DB.Model(&Channel{}).Omit("key")
 
 	// Build the WHERE clause.
-	whereClause := "(id = ? OR name LIKE ? OR " + commonKeyCol + " = ? OR " + baseURLCol + " LIKE ?) AND " + modelsCol + " LIKE ?"
-	args := []any{common.String2Int(keyword), "%" + keyword + "%", keyword, "%" + keyword + "%", "%" + model + "%"}
+	whereClause, args := channelSearchCondition(keyword, model, baseURLCol, modelsCol, matchKey)
 	baseQuery = ApplyChannelGroupFilter(baseQuery.Where(whereClause, args...), group)
 
 	subQuery := baseQuery.

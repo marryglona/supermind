@@ -56,6 +56,7 @@ var privateIPv4Nets = []net.IPNet{
 	{IP: net.IPv4(10, 0, 0, 0), Mask: net.CIDRMask(8, 32)},         // 10.0.0.0/8 (private)
 	{IP: net.IPv4(100, 64, 0, 0), Mask: net.CIDRMask(10, 32)},      // 100.64.0.0/10 (carrier-grade NAT)
 	{IP: net.IPv4(127, 0, 0, 0), Mask: net.CIDRMask(8, 32)},        // 127.0.0.0/8 (loopback)
+	{IP: net.IPv4(168, 63, 129, 16), Mask: net.CIDRMask(32, 32)},   // 168.63.129.16/32 (Azure WireServer, not in the registry)
 	{IP: net.IPv4(169, 254, 0, 0), Mask: net.CIDRMask(16, 32)},     // 169.254.0.0/16 (link-local)
 	{IP: net.IPv4(172, 16, 0, 0), Mask: net.CIDRMask(12, 32)},      // 172.16.0.0/12 (private)
 	{IP: net.IPv4(192, 0, 0, 0), Mask: net.CIDRMask(24, 32)},       // 192.0.0.0/24 (IETF protocol assignments)
@@ -209,15 +210,16 @@ func (p *SSRFProtection) isAllowedPort(port int) bool {
 	return slices.Contains(p.AllowedPorts, port)
 }
 
-// isDomainWhitelisted reports whether the domain matches the allowlist.
+// isDomainListed reports whether the domain matches an entry of the list. A trailing dot, which
+// names the same host as an absolute name, is ignored on both sides.
 func isDomainListed(domain string, list []string) bool {
 	if len(list) == 0 {
 		return false
 	}
 
-	domain = strings.ToLower(domain)
+	domain = strings.TrimRight(strings.ToLower(strings.TrimSpace(domain)), ".")
 	for _, item := range list {
-		item = strings.ToLower(strings.TrimSpace(item))
+		item = strings.TrimRight(strings.ToLower(strings.TrimSpace(item)), ".")
 		if item == "" {
 			continue
 		}

@@ -208,7 +208,9 @@ func TestProtectedFetchClientRefusesMetadataAddressWhenFiltersRelaxed(t *testing
 		AllowPrivateIp:         true,
 		ApplyIPFilterForDomain: false,
 	}))
-	for _, target := range []string{"http://169.254.169.254/latest/meta-data/", "http://100.100.100.200/latest/meta-data/"} {
+	for _, target := range []string{
+		"http://169.254.169.254/latest/meta-data/", "http://100.100.100.200/latest/meta-data/", "http://168.63.129.16/?comp=versions",
+	} {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 		require.NoError(t, err)

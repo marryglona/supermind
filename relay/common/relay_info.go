@@ -190,8 +190,11 @@ type RelayInfo struct {
 	// Auto-group retries refresh its group-dependent fields before each attempt
 	// and again before settlement. Non-nil only when billing mode is "tiered_expr".
 	TieredBillingSnapshot *billingexpr.BillingSnapshot
-	BillingRequestInput   *billingexpr.RequestInput
-	BillingImageCount     *int
+	// BillingRequestInput is the request param() reads, with every field the
+	// client sent; ServedBillingRequestInput removes what a channel does not
+	// forward.
+	BillingRequestInput *billingexpr.RequestInput
+	BillingImageCount   *int
 	// ImageRequestCount is the effective quantity sent on the current attempt.
 	ImageRequestCount int
 
@@ -294,6 +297,72 @@ func channelBodySettings(c *gin.Context, channelType int, providerPlugin bool, o
 		}
 	}
 	return setting, other, hasSetting || hasOther
+}
+
+// ChannelBillingRequestInput is BillingRequestInput as the channel selected
+// in the context forwards the request, for an estimate before that channel's
+// attempt starts. The upstream model is not known yet; the request's model
+// stands for it. Without a selected channel the input is returned as it is.
+func ChannelBillingRequestInput(c *gin.Context, info *RelayInfo, source billingexpr.RequestInput) (billingexpr.RequestInput, error) {
+	if info == nil {
+		return source, nil
+	}
+	setting, other, ok := ChannelBodySettings(c, info.OriginModelName)
+	if !ok {
+		return source, nil
+	}
+	return billingRequestInputForChannel(info.RelayFormat, source, setting, other, info.OriginModelName)
+}
+
+// ServedBillingRequestInput is BillingRequestInput as the channel of the
+// latest attempt forwarded the request, for settlement: a retry on a channel
+// with other settings is priced on what that channel received.
+func (info *RelayInfo) ServedBillingRequestInput() (billingexpr.RequestInput, error) {
+	if info.BillingRequestInput == nil {
+		return billingexpr.RequestInput{}, nil
+	}
+	if info.ChannelMeta == nil {
+		return *info.BillingRequestInput, nil
+	}
+	return billingRequestInputForChannel(info.RelayFormat, *info.BillingRequestInput, info.ChannelSetting, info.ChannelOtherSettings, info.UpstreamModelName)
+}
+
+// billingRequestInputForChannel removes from the request input the fields a
+// channel does not forward, as the handlers of these formats remove them
+// before sending a converted request: the fields RemoveDisabledFields removes,
+// such as service_tier on a channel that does not allow it, and
+// thinking_budget, which the OpenAI request types encode only for a Qwen
+// model. A pass-through channel forwards the body as sent and keeps them. The
+// source keeps every field the client sent.
+func billingRequestInputForChannel(format types.RelayFormat, source billingexpr.RequestInput, setting dto.ChannelSettings, other dto.ChannelOtherSettings, upstreamModel string) (billingexpr.RequestInput, error) {
+	switch format {
+	case types.RelayFormatOpenAI, types.RelayFormatClaude, types.RelayFormatOpenAIResponses, types.RelayFormatOpenAIResponsesCompaction:
+	default:
+		return source, nil
+	}
+	if model_setting.GetGlobalSettings().PassThroughRequestEnabled || setting.PassThroughBodyEnabled {
+		return source, nil
+	}
+	dropThinkingBudget := format != types.RelayFormatClaude && !dto.IsQwenThinkingBudgetModel(upstreamModel)
+	view := source
+	for _, body := range []*[]byte{&view.Body, &view.DecodedBody} {
+		if len(*body) == 0 {
+			continue
+		}
+		filtered, err := RemoveDisabledFields(*body, other, false)
+		if err != nil {
+			return billingexpr.RequestInput{}, err
+		}
+		if dropThinkingBudget && ojson.GetBytesNoCopy(filtered, "thinking_budget").Exists() {
+			doc := ojson.NewDoc(filtered)
+			if err := DeleteJSONMember(doc, "thinking_budget"); err != nil {
+				return billingexpr.RequestInput{}, err
+			}
+			filtered = doc.Bytes()
+		}
+		*body = filtered
+	}
+	return view, nil
 }
 
 func (info *RelayInfo) InitChannelMeta(c *gin.Context) {

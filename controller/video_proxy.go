@@ -23,7 +23,6 @@ import (
 	"github.com/SuperMind/supermind/pkg/jsplugin"
 	relaychannel "github.com/SuperMind/supermind/relay/channel"
 	"github.com/SuperMind/supermind/service"
-	"github.com/SuperMind/supermind/setting/system_setting"
 	"github.com/gin-gonic/gin"
 	"golang.org/x/net/http/httpguts"
 )
@@ -233,7 +232,7 @@ func proxyTaskMedia(c *gin.Context, task *model.Task, descriptor *relaychannel.T
 		}
 	}
 	if trustedOrigin == nil {
-		if err := validateTaskMediaURL(rawURL, proxy); err != nil {
+		if err := service.ValidateSSRFProtectedFetchURL(rawURL); err != nil {
 			return &taskMediaProxyError{
 				status: http.StatusBadGateway, code: "artifact_request_rejected",
 				message: "Artifact request was rejected", err: err,
@@ -241,14 +240,18 @@ func proxyTaskMedia(c *gin.Context, task *model.Task, descriptor *relaychannel.T
 		}
 	}
 
-	client := service.GetSSRFProtectedHTTPClient()
-	if trustedOrigin != nil || proxy != "" {
+	var client *http.Client
+	if trustedOrigin != nil {
 		client, err = service.GetHttpClientWithProxySettings(proxy, setting)
-		if err != nil {
-			return &taskMediaProxyError{
-				status: http.StatusInternalServerError, code: "artifact_internal_error",
-				message: "Failed to create artifact proxy client", err: err,
-			}
+	} else {
+		// Any other URL is the provider's or a plugin's choice: fetch it with the
+		// dial-time SSRF checks rather than through the channel proxy.
+		client, err = service.GetUpstreamMediaHTTPClient(proxy, setting)
+	}
+	if err != nil {
+		return &taskMediaProxyError{
+			status: http.StatusInternalServerError, code: "artifact_internal_error",
+			message: "Failed to create artifact proxy client", err: err,
 		}
 	}
 	if client == nil {
@@ -277,7 +280,7 @@ func proxyTaskMedia(c *gin.Context, task *model.Task, descriptor *relaychannel.T
 		req.Header.Set(name, value)
 	}
 
-	client = taskMediaRedirectClient(client, proxy, c, clientHeaders, descriptor.Credentialless, trustedOrigin)
+	client = taskMediaRedirectClient(client, c, clientHeaders, descriptor.Credentialless, trustedOrigin)
 	clientWithoutBodyTimeout := *client
 	clientWithoutBodyTimeout.Timeout = 0
 	resp, err := doTaskMediaRequest(&clientWithoutBodyTimeout, req, taskMediaResponseHeaderTimeout)
@@ -506,7 +509,7 @@ func applyTaskMediaRequestHeaders(destination http.Header, headers map[string]st
 	return nil
 }
 
-func taskMediaRedirectClient(base *http.Client, proxy string, c *gin.Context, clientHeaders map[string]string, credentialless bool, trustedOrigin *url.URL) *http.Client {
+func taskMediaRedirectClient(base *http.Client, c *gin.Context, clientHeaders map[string]string, credentialless bool, trustedOrigin *url.URL) *http.Client {
 	cloned := *base
 	cloned.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if len(via) >= 10 {
@@ -520,7 +523,7 @@ func taskMediaRedirectClient(base *http.Client, proxy string, c *gin.Context, cl
 			if !sameTaskMediaOrigin(trustedOrigin, req.URL) {
 				return fmt.Errorf("%w: redirect outside channel origin", errTaskMediaRequestRejected)
 			}
-		} else if err := validateTaskMediaURL(req.URL.String(), proxy); err != nil {
+		} else if err := service.ValidateSSRFProtectedFetchURL(req.URL.String()); err != nil {
 			return fmt.Errorf("%w: %v", errTaskMediaRequestRejected, err)
 		}
 		if isSelfTaskMediaURL(c, req.URL) {
@@ -543,24 +546,6 @@ func taskMediaRedirectClient(base *http.Client, proxy string, c *gin.Context, cl
 		return nil
 	}
 	return &cloned
-}
-
-func validateTaskMediaURL(rawURL, proxy string) error {
-	if proxy == "" {
-		return service.ValidateSSRFProtectedFetchURL(rawURL)
-	}
-	fetchSetting := system_setting.GetFetchSetting()
-	return common.ValidateURLWithFetchSetting(
-		rawURL,
-		fetchSetting.EnableSSRFProtection,
-		fetchSetting.AllowPrivateIp,
-		fetchSetting.DomainFilterMode,
-		fetchSetting.IpFilterMode,
-		fetchSetting.DomainList,
-		fetchSetting.IpList,
-		fetchSetting.AllowedPorts,
-		fetchSetting.ApplyIPFilterForDomain,
-	)
 }
 
 func sameTaskMediaOrigin(left, right *url.URL) bool {

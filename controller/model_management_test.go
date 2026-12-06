@@ -1176,6 +1176,69 @@ func TestModelDeletionDatabaseMatrix(t *testing.T) {
 					assert.Equal(t, "kept-model", stored.Models)
 				}
 			})
+			// The model list and a model's details name the channels that serve it only to callers
+			// who may read channels; the others still get the counts.
+			t.Run("bound_channels_require_channel_read", func(t *testing.T) {
+				require.NoError(t, db.AutoMigrate(&model.CasbinRule{}, &model.AuthzRole{}))
+				common.IsMasterNode = true
+				require.NoError(t, authz.Init(db))
+				const deniedReader, tokenAdmin = 503, 504
+				require.NoError(t, authz.SetUserPermissions(deniedReader, authz.PermissionsMap{"channel": {"read": false}}))
+				metadata := model.Model{ModelName: "channel-read-gate", NameRule: model.NameRuleExact, Status: 1}
+				require.NoError(t, metadata.Insert())
+				channel := model.Channel{Name: "Secret upstream route", Type: 1, Key: "fixture-key", Models: metadata.ModelName, Group: "default", Status: common.ChannelStatusEnabled}
+				require.NoError(t, db.Create(&channel).Error)
+				require.NoError(t, channel.UpdateAbilities(db))
+				type caller struct {
+					id     int
+					scopes []string
+				}
+				read := func(who caller, single bool) model.Model {
+					var response struct {
+						Success bool `json:"success"`
+						Data    struct {
+							model.Model
+							Items []model.Model `json:"items"`
+						} `json:"data"`
+					}
+					path := "/api/models/?include_channel_models=true&keyword=" + metadata.ModelName
+					modelManagementRequest(t, func(c *gin.Context) {
+						c.Set("id", who.id)
+						c.Set("role", common.RoleAdminUser)
+						if who.scopes != nil {
+							c.Set("use_access_token", true)
+							c.Set("access_token_scopes", who.scopes)
+						}
+						if single {
+							c.Params = gin.Params{{Key: "id", Value: strconv.Itoa(metadata.Id)}}
+							GetModelMeta(c)
+						} else {
+							SearchModelsMeta(c)
+						}
+					}, http.MethodGet, path, nil, &response)
+					require.True(t, response.Success)
+					if single {
+						return response.Data.Model
+					}
+					require.Len(t, response.Data.Items, 1)
+					return response.Data.Items[0]
+				}
+				for _, single := range []bool{false, true} {
+					for label, who := range map[string]caller{
+						"admin denied channel.read":     {id: deniedReader},
+						"token scoped to model:read":    {id: tokenAdmin, scopes: []string{"model:read"}},
+						"denied admin with full scopes": {id: deniedReader, scopes: []string{"model:read", "channel:read"}},
+					} {
+						listed := read(who, single)
+						assert.Empty(t, listed.BoundChannels, label)
+						assert.Equal(t, 1, listed.AvailableChannelCount, label)
+						assert.Equal(t, 1, listed.ConfiguredChannelCount, label)
+					}
+					listed := read(caller{id: tokenAdmin, scopes: []string{"model:read", "channel:read"}}, single)
+					assert.Equal(t, []model.BoundChannel{{Name: "Secret upstream route", Type: 1}}, listed.BoundChannels)
+					assert.Equal(t, 1, listed.AvailableChannelCount)
+				}
+			})
 			for _, ids := range [][]int{nil, {0}, {-1}, make([]int, 1001)} {
 				_, err := model.DeleteModelMetadata(ids, true, false)
 				assert.Error(t, err)

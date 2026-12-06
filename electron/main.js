@@ -12,6 +12,12 @@ let serverErrorLogs = [];
 const PORT = 3000;
 const DEV_FRONTEND_PORT = 5173; // Rsbuild dev server port
 
+// The backend listens on 127.0.0.1 only. Chromium would otherwise also try ::1
+// for a localhost window, where any local process can listen on the same port.
+if (process.env.NODE_ENV !== 'development') {
+  app.commandLine.appendSwitch('host-resolver-rules', 'MAP localhost 127.0.0.1');
+}
+
 // Save the log to a file and open it.
 function saveAndOpenErrorLog() {
   try {
@@ -310,8 +316,18 @@ function startServer() {
       return;
     }
 
-    // In production, start the bundled server executable.
-    const env = { ...process.env, HOST: '127.0.0.1', PORT: PORT.toString() };
+    // In production, start the bundled server executable. Another process can
+    // hold the port first, so the window waits until the backend prints the
+    // per-launch ready token, which it does once it holds the port itself. The
+    // backend answers only to the loopback names, which stops DNS rebinding.
+    const readyToken = crypto.randomUUID();
+    const env = {
+      ...process.env,
+      HOST: '127.0.0.1',
+      PORT: PORT.toString(),
+      ALLOWED_HOSTS: '127.0.0.1,localhost',
+      STARTUP_READY_TOKEN: readyToken
+    };
 
     if (!fs.existsSync(dataDir)) {
       fs.mkdirSync(dataDir, { recursive: true });
@@ -335,8 +351,29 @@ function startServer() {
       cwd: workingDir
     });
 
+    let listening = false;
+    let startupOutput = '';
+    const startupTimer = setTimeout(() => {
+      reject(new Error(`The server did not start listening on port ${PORT} within 60 seconds`));
+    }, 60000);
+
     serverProcess.stdout.on('data', (data) => {
       console.log(`Server: ${data}`);
+      if (listening) {
+        return;
+      }
+      // Search before trimming: more output often follows the token in the
+      // same chunk. Only a tail shorter than the token is kept, enough to
+      // join a token split across chunks.
+      startupOutput += data;
+      if (!startupOutput.includes(readyToken)) {
+        startupOutput = startupOutput.slice(-(readyToken.length - 1));
+        return;
+      }
+      listening = true;
+      clearTimeout(startupTimer);
+      console.log(`✓ Backend server is listening on port ${PORT}`);
+      resolve();
     });
 
     serverProcess.stderr.on('data', (data) => {
@@ -356,9 +393,25 @@ function startServer() {
 
     serverProcess.on('close', (code) => {
       console.log(`Server process exited with code ${code}`);
-      
-      // A nonzero exit code means the server exited abnormally.
-      if (code !== 0 && code !== null) {
+      serverProcess = null;
+
+      // Before it listened, the startup failure dialog reports the exit.
+      if (!listening) {
+        clearTimeout(startupTimer);
+        reject(new Error(`The server exited with code ${code} before it started listening on port ${PORT}`));
+        return;
+      }
+
+      // Every window goes, the main one even if only hidden to the tray, and
+      // any popup the console opened, because another process may now take
+      // the port they load from.
+      for (const win of BrowserWindow.getAllWindows()) {
+        win.destroy();
+      }
+
+      // Quitting stops the server on purpose. Any other exit, including a
+      // clean one or by a signal such as an out-of-memory kill, is a crash.
+      if (!app.isQuitting || (code !== 0 && code !== null)) {
         const errorDetails = serverErrorLogs.length > 0 
           ? serverErrorLogs.slice(-20).join('\n') 
           : 'No error logs were captured.';
@@ -421,23 +474,8 @@ function startServer() {
             app.quit();
           }
         });
-      } else {
-        // For a normal exit (code 0 or null), just close the window.
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.close();
-        }
       }
     });
-
-    checkServerAvailability(PORT)
-      .then(() => {
-        console.log('✓ Backend server is accessible on port 3000');
-        resolve();
-      })
-      .catch((err) => {
-        console.error('✗ Failed to connect to backend server');
-        reject(err);
-      });
   });
 }
 
@@ -445,12 +483,36 @@ function startServer() {
 // on and, on the same host name, the backend port that OAuth returns to (the
 // same origin outside development). Other pages open outside the app, where the
 // user sees the address and the preload and permissions of the app do not reach.
-function isAppURL(url) {
+function appOrigins() {
   const isDev = process.env.NODE_ENV === 'development';
   const windowAddress = new URL(mainWindowURL || `http://127.0.0.1:${isDev ? DEV_FRONTEND_PORT : PORT}`);
+  return [...new Set([windowAddress.origin, `http://${windowAddress.hostname}:${PORT}`])];
+}
+
+function isAppURL(url) {
   const target = URL.parse(url);
-  return target !== null &&
-    (target.origin === windowAddress.origin || target.origin === `http://${windowAddress.hostname}:${PORT}`);
+  return target !== null && appOrigins().includes(target.origin);
+}
+
+// Gateway pages copy to and paste from the clipboard, show media full screen
+// and take voice input; openExternal hands the mailto: and ccswitch: links they
+// offer to the system. Other permissions, and other pages, get none.
+function allowsPermission(permission, url, details) {
+  if (!isAppURL(url)) {
+    return false;
+  }
+  switch (permission) {
+    case 'clipboard-read':
+    case 'clipboard-sanitized-write':
+    case 'fullscreen':
+      return true;
+    case 'media':
+      return (details.mediaTypes || [details.mediaType]).every((type) => type === 'audio');
+    case 'openExternal':
+      return ['mailto:', 'ccswitch:'].includes(URL.parse(details.externalURL || '')?.protocol);
+    default:
+      return false;
+  }
 }
 
 // An OAuth sign-in the backend starts leaves for the provider with a
@@ -513,13 +575,22 @@ app.on('web-contents-created', (_event, contents) => {
 
 function createWindow() {
   const isDev = process.env.NODE_ENV === 'development';
-  const loadURL = mainWindowURL || `http://127.0.0.1:${isDev ? DEV_FRONTEND_PORT : PORT}`;
-  
+  // Until the backend has proven it holds the port (mainWindowURL is set only
+  // after its ready token), the port the window loads from may be another
+  // process's. macOS emits 'activate' from the dock during that wait.
+  if (!mainWindowURL || (!isDev && !serverProcess)) {
+    return;
+  }
+  const loadURL = mainWindowURL;
+
   mainWindow = new BrowserWindow({
     width: 1080,
     height: 720,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
+      // The preload offers its bridge only to these origins, not to the OAuth
+      // provider's pages the window also shows.
+      additionalArguments: [`--app-origins=${appOrigins().join(',')}`],
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: true
@@ -602,15 +673,18 @@ function createTray() {
 }
 
 app.whenReady().then(async () => {
+  // Installed before anything can open a window, so no page ever runs under
+  // Electron's grant-everything default.
+  session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
+    callback(allowsPermission(permission, details.requestingUrl, details));
+  });
+  session.defaultSession.setPermissionCheckHandler((contents, permission, requestingOrigin, details) => {
+    return allowsPermission(permission, requestingOrigin, details || {});
+  });
   try {
     await startServer();
     const loadPort = process.env.NODE_ENV === 'development' ? DEV_FRONTEND_PORT : PORT;
     mainWindowURL = windowURL(await readServerAddress(PORT), PORT, loadPort);
-    // Gateway pages keep the permissions they use; other origins get none.
-    session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
-      callback(isAppURL(details.requestingUrl));
-    });
-    session.defaultSession.setPermissionCheckHandler((contents, permission, requestingOrigin) => isAppURL(requestingOrigin));
     createTray();
     createWindow();
   } catch (err) {
@@ -703,13 +777,14 @@ app.on('activate', () => {
 });
 
 app.on('before-quit', (event) => {
+  app.isQuitting = true;
   if (serverProcess) {
     event.preventDefault();
 
     console.log('Shutting down server...');
     serverProcess.kill('SIGTERM');
 
-    setTimeout(() => {
+    const forceExit = setTimeout(() => {
       if (serverProcess) {
         serverProcess.kill('SIGKILL');
       }
@@ -717,6 +792,7 @@ app.on('before-quit', (event) => {
     }, 5000);
 
     serverProcess.on('close', () => {
+      clearTimeout(forceExit);
       serverProcess = null;
       app.exit();
     });

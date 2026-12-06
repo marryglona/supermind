@@ -7,6 +7,7 @@ package i18n
 // Errors returned to AI clients
 const (
 	MsgDatabaseError  = "common.database_error"
+	MsgServerPanic    = "common.server_panic"
 	MsgAuthUserBanned = "auth.user_banned"
 	// #nosec G101 -- message key, not a credential
 	MsgTokenGetInfoFailed = "token.get_info_failed"
@@ -89,6 +90,9 @@ const (
 	MsgEmailBindingCode        = "email.binding.code"
 	MsgEmailBindingNewValidity = "email.binding.new_validity"
 	MsgEmailBindingOldValidity = "email.binding.old_validity"
+	// MsgEmailBindingTaken replaces the code for an address that already
+	// belongs to another account.
+	MsgEmailBindingTaken = "email.binding.taken"
 
 	MsgEmailSecurityNoticeSubject = "email.security_notice.subject"
 	MsgEmailSecurityNoticeChanged = "email.security_notice.changed"

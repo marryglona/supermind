@@ -205,6 +205,66 @@ func TestPrivateChannelMediaUsesChannelProxy(t *testing.T) {
 	assert.Equal(t, int32(1), requests.Load())
 }
 
+// A URL outside the channel origin is the provider's or a plugin's choice. The
+// channel proxy would resolve its host again after our check (DNS rebinding),
+// so with SSRF protection on it is fetched with the dial-time checks instead.
+func TestUntrustedTaskMediaBypassesChannelProxy(t *testing.T) {
+	for _, tc := range []struct {
+		name              string
+		credentialless    bool
+		ssrfProtectionOff bool
+		wantBody          string
+	}{
+		{name: "credentialless", credentialless: true, wantBody: "direct"},
+		{name: "legacy task", wantBody: "direct"},
+		{name: "ssrf protection off keeps the channel proxy", credentialless: true, ssrfProtectionOff: true, wantBody: "via-proxy"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			task := setupPrivateChannelMediaTest(t)
+			if !tc.credentialless {
+				task.PrivateData.Execution = nil
+			}
+			fetchSetting := system_setting.GetFetchSetting()
+			fetchSetting.EnableSSRFProtection = !tc.ssrfProtectionOff
+			fetchSetting.AllowPrivateIp = true
+			fetchSetting.AllowedPorts = []string{"1-65535"}
+			service.InitHttpClient()
+			var directRequests, proxyRequests atomic.Int32
+			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				directRequests.Add(1)
+				_, _ = w.Write([]byte("direct"))
+			}))
+			defer upstream.Close()
+			proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				proxyRequests.Add(1)
+				_, _ = w.Write([]byte("via-proxy"))
+			}))
+			defer proxy.Close()
+			channel, err := model.CacheGetChannel(task.ChannelId)
+			require.NoError(t, err)
+			channel.SetSetting(dto.ChannelSettings{Proxy: proxy.URL})
+			require.NoError(t, model.DB.Model(channel).Updates(map[string]any{
+				"base_url": "https://provider.example", "setting": channel.Setting,
+			}).Error)
+			recorder := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(recorder)
+			c.Request = httptest.NewRequest(http.MethodGet, "/content", nil)
+			require.NoError(t, proxyTaskMedia(c, task, &relaychannel.TaskContentRequest{
+				URL: upstream.URL + "/video", Method: http.MethodGet, Credentialless: tc.credentialless,
+			}))
+			assert.Equal(t, http.StatusOK, recorder.Code)
+			assert.Equal(t, tc.wantBody, recorder.Body.String())
+			if tc.wantBody == "direct" {
+				assert.Equal(t, int32(1), directRequests.Load())
+				assert.Zero(t, proxyRequests.Load(), "the channel proxy must not fetch an upstream-reported URL")
+				return
+			}
+			assert.Zero(t, directRequests.Load())
+			assert.Equal(t, int32(1), proxyRequests.Load())
+		})
+	}
+}
+
 func TestPrivateChannelMediaUsesChannelTLSSettings(t *testing.T) {
 	for _, skipVerify := range []bool{false, true} {
 		t.Run(map[bool]string{false: "verify", true: "channel-opt-out"}[skipVerify], func(t *testing.T) {

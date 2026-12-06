@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/SuperMind/supermind/common"
+	"github.com/SuperMind/supermind/logger"
 	"github.com/SuperMind/supermind/pkg/cachex"
 	"github.com/samber/hot"
 	"github.com/shopspring/decimal"
@@ -883,9 +884,7 @@ func PurchaseSubscriptionWithBalance(userId int, planId int) error {
 	}
 
 	if chargedQuota > 0 {
-		if err := cacheDecrUserQuota(userId, int64(chargedQuota)); err != nil {
-			common.SysLog(common.LogText("failed to decrease user quota cache after subscription balance purchase: %s", err.Error()))
-		}
+		invalidateCommittedUserQuota(userId)
 	}
 	if upgradeGroup != "" {
 		refreshSubscriptionUserGroupCache(userId, common.LogText("subscription balance purchase"))
@@ -1209,6 +1208,13 @@ type SubscriptionPreConsumeResult struct {
 }
 
 // ExpireDueSubscriptions marks expired subscriptions and handles group downgrade.
+// Overuse that settlement recorded past a subscription's total, and that no
+// remaining reset period can pay off, is charged to the wallet when the
+// subscription expires, as wallet-funded settlement is, and may take the
+// balance below zero. That overuse can include reservations of requests still
+// running; a refund that later removes them returns the charge (see
+// postConsumeUserSubscriptionDeltaTx). A failed lookup rolls the user's expiry
+// back so the next run retries it.
 func ExpireDueSubscriptions(limit int) (int, error) {
 	if limit <= 0 {
 		limit = 200
@@ -1233,9 +1239,38 @@ func ExpireDueSubscriptions(limit int) (int, error) {
 	}
 	for userId := range userIds {
 		cacheGroup := ""
+		var expired, overuse int64
 		err := DB.Transaction(func(tx *gorm.DB) error {
-			res := tx.Model(&UserSubscription{}).
+			var due []UserSubscription
+			if err := lockForUpdate(tx).
 				Where("user_id = ? AND status = ? AND end_time > 0 AND end_time <= ?", userId, "active", now).
+				Find(&due).Error; err != nil {
+				return err
+			}
+			if len(due) == 0 {
+				return nil
+			}
+			ids := make([]int, 0, len(due))
+			for i := range due {
+				sub := &due[i]
+				ids = append(ids, sub.Id)
+				if sub.AmountTotal <= 0 || sub.AmountUsed <= sub.AmountTotal {
+					continue
+				}
+				// Reset periods that began before the end still pay off overuse.
+				plan, err := getSubscriptionPlanByIdTx(tx, sub.PlanId)
+				if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+					return err
+				}
+				if plan != nil {
+					if err := maybeResetUserSubscriptionWithPlanTx(tx, sub, plan, now); err != nil {
+						return err
+					}
+				}
+				overuse += max(sub.AmountUsed-sub.AmountTotal, 0)
+			}
+			res := tx.Model(&UserSubscription{}).
+				Where("id IN ? AND status = ?", ids, "active").
 				Updates(map[string]any{
 					"status":     "expired",
 					"updated_at": common.GetTimestamp(),
@@ -1243,7 +1278,13 @@ func ExpireDueSubscriptions(limit int) (int, error) {
 			if res.Error != nil {
 				return res.Error
 			}
-			expiredCount += int(res.RowsAffected)
+			expired = res.RowsAffected
+			if overuse > 0 {
+				if err := tx.Model(&User{}).Where("id = ?", userId).
+					Update("quota", gorm.Expr("quota - ?", overuse)).Error; err != nil {
+					return err
+				}
+			}
 
 			// If there's an active upgraded subscription, keep current group.
 			var activeSub UserSubscription
@@ -1252,7 +1293,10 @@ func ExpireDueSubscriptions(limit int) (int, error) {
 				Order("end_time desc, id desc").
 				Limit(1).
 				Find(&activeSub)
-			if activeQuery.Error == nil && activeQuery.RowsAffected > 0 {
+			if activeQuery.Error != nil {
+				return activeQuery.Error
+			}
+			if activeQuery.RowsAffected > 0 {
 				return nil
 			}
 
@@ -1264,7 +1308,10 @@ func ExpireDueSubscriptions(limit int) (int, error) {
 				Order("end_time desc, id desc").
 				Limit(1).
 				Find(&lastExpired)
-			if expiredQuery.Error != nil || expiredQuery.RowsAffected == 0 {
+			if expiredQuery.Error != nil {
+				return expiredQuery.Error
+			}
+			if expiredQuery.RowsAffected == 0 {
 				return nil
 			}
 			currentGroup, err := getUserGroupByIdTx(tx, userId)
@@ -1298,6 +1345,13 @@ func ExpireDueSubscriptions(limit int) (int, error) {
 		})
 		if err != nil {
 			return expiredCount, err
+		}
+		expiredCount += int(expired)
+		if overuse > 0 {
+			invalidateCommittedUserQuota(userId)
+			RecordLog(userId, LogTypeSystem, common.NewMessage("Subscription usage beyond the plan total charged to the wallet on expiry: {{quota}}", map[string]any{
+				"quota": logger.FormatQuota(int(overuse)),
+			}))
 		}
 		if cacheGroup != "" {
 			refreshSubscriptionUserGroupCache(userId, common.LogText("subscription expiration"))
@@ -1475,7 +1529,9 @@ func RefundSubscriptionPreConsume(requestId string) error {
 	if strings.TrimSpace(requestId) == "" {
 		return errors.New("requestId is empty")
 	}
-	return DB.Transaction(func(tx *gorm.DB) error {
+	var walletDelta int64
+	var userId, subscriptionId int
+	err := DB.Transaction(func(tx *gorm.DB) error {
 		var record SubscriptionPreConsumeRecord
 		if err := lockForUpdate(tx).
 			Where("request_id = ?", requestId).First(&record).Error; err != nil {
@@ -1485,13 +1541,21 @@ func RefundSubscriptionPreConsume(requestId string) error {
 			return nil
 		}
 		if record.PreConsumed > 0 {
-			if _, _, err := postConsumeUserSubscriptionDeltaTx(tx, record.UserSubscriptionId, -record.PreConsumed, false); err != nil {
+			var err error
+			walletDelta, userId, err = postConsumeUserSubscriptionDeltaTx(tx, record.UserSubscriptionId, -record.PreConsumed, false)
+			if err != nil {
 				return err
 			}
+			subscriptionId = record.UserSubscriptionId
 		}
 		record.Status = "refunded"
 		return tx.Save(&record).Error
 	})
+	if err != nil {
+		return err
+	}
+	_, err = settleSubscriptionWallet(subscriptionId, userId, walletDelta)
+	return err
 }
 
 // ResetDueSubscriptions resets subscriptions whose next_reset_time has passed.
@@ -1578,11 +1642,15 @@ func GetSubscriptionPlanInfoByUserSubscriptionId(userSubscriptionId int) (*Subsc
 
 // PostConsumeUserSubscriptionDelta settles usage against a subscription and returns the quota it
 // charged to the wallet. A positive delta charges usage that was already delivered, so it is never
-// refused for lack of subscription quota. On a subscription that allows wallet overflow, the part
-// beyond the plan total is charged to the wallet, as wallet-funded settlement is, and may take the
-// balance below zero. Otherwise it is recorded as overuse: AmountUsed goes past AmountTotal,
-// PreConsumeUserSubscription refuses the subscription, and a reset carries the overuse into the next
-// period. A negative delta refunds and never takes AmountUsed below zero.
+// refused for lack of subscription quota. On a subscription that allows wallet overflow, or one that
+// has already expired, the part beyond the plan total is charged to the wallet, as wallet-funded
+// settlement is, and may take the balance below zero. Otherwise it is recorded as overuse: AmountUsed
+// goes past AmountTotal, PreConsumeUserSubscription refuses the subscription, a reset carries the
+// overuse into the next period, and expiry charges what is left to the wallet. An expired
+// subscription also keeps the late charge recorded past AmountTotal as overuse the wallet has paid.
+// A negative delta refunds and never takes AmountUsed below zero. On an expired subscription, the
+// part of a refund that removes paid overuse (charged at expiry or by a late settlement) goes back to
+// the wallet; the returned charge stays zero.
 func PostConsumeUserSubscriptionDelta(userSubscriptionId int, delta int64) (int64, error) {
 	return updateUserSubscriptionDelta(userSubscriptionId, delta, false)
 }
@@ -1601,41 +1669,79 @@ func updateUserSubscriptionDelta(userSubscriptionId int, delta int64, reserve bo
 	if delta == 0 {
 		return 0, nil
 	}
-	var overflow int64
+	var walletDelta int64
 	var userId int
 	err := DB.Transaction(func(tx *gorm.DB) error {
 		var err error
-		overflow, userId, err = postConsumeUserSubscriptionDeltaTx(tx, userSubscriptionId, delta, reserve)
+		walletDelta, userId, err = postConsumeUserSubscriptionDeltaTx(tx, userSubscriptionId, delta, reserve)
 		return err
 	})
-	if err != nil || overflow <= 0 {
+	if err != nil {
 		return 0, err
 	}
-	// Charge the wallet only after the subscription row is committed and unlocked. Purchases lock the
-	// user row and then insert a subscription; taking the user row while holding a subscription row
-	// would close a lock cycle with them and with pre-consume, which MySQL breaks by rolling back the
-	// settlement. overflow is part of delta, which settlement callers pass from an int.
-	walletErr := DecreaseUserQuota(userId, int(overflow), false)
-	if walletErr == nil {
-		return overflow, nil
+	return settleSubscriptionWallet(userSubscriptionId, userId, walletDelta)
+}
+
+// settleSubscriptionWallet applies to the wallet the change that postConsumeUserSubscriptionDeltaTx
+// committed on a subscription and returns the quota it charged. A positive walletDelta charges
+// overflow beyond the plan total; a negative one returns paid overuse of an expired subscription
+// (charged at expiry or by a late settlement) that a later refund took off the subscription.
+//
+// The wallet is touched only after the subscription row is committed and unlocked. Purchases lock the
+// user row and then insert a subscription; taking the user row while holding a subscription row would
+// close a lock cycle with them and with pre-consume, which MySQL breaks by rolling back the settlement.
+// walletDelta is part of a delta that callers pass from an int.
+//
+// If the wallet update fails, the amount goes back on the subscription so the two still agree: past
+// AmountTotal, an active subscription records overuse the wallet still owes and an expired one records
+// overuse the wallet has paid.
+func settleSubscriptionWallet(userSubscriptionId int, userId int, walletDelta int64) (int64, error) {
+	if walletDelta == 0 {
+		return 0, nil
 	}
-	// The wallet could not be charged: keep the overflow on the subscription as overuse instead.
-	common.SysError(common.LogText("failed to charge subscription overflow %d to user %d wallet: %s", overflow, userId, walletErr.Error()))
+	var walletErr error
+	if walletDelta > 0 {
+		walletErr = DecreaseUserQuota(userId, int(walletDelta), false)
+		if walletErr == nil {
+			return walletDelta, nil
+		}
+		common.SysError(common.LogText("failed to charge subscription overflow %d to user %d wallet: %s", walletDelta, userId, walletErr.Error()))
+	} else {
+		walletErr = IncreaseUserQuota(userId, int(-walletDelta), false)
+		if walletErr == nil {
+			RecordLog(userId, LogTypeSystem, common.NewMessage("Subscription usage charged to the wallet on expiry returned after a refund: {{quota}}", map[string]any{
+				"quota": logger.FormatQuota(int(-walletDelta)),
+			}))
+			return 0, nil
+		}
+		common.SysError(common.LogText("failed to return subscription overuse %d to user %d wallet: %s", -walletDelta, userId, walletErr.Error()))
+	}
 	if err := DB.Transaction(func(tx *gorm.DB) error {
 		var sub UserSubscription
 		if err := lockForUpdate(tx).Where("id = ?", userSubscriptionId).First(&sub).Error; err != nil {
 			return err
 		}
-		sub.AmountUsed += overflow
+		switch {
+		case walletDelta > 0 && sub.Status == "expired":
+			// The late overflow was recorded as paid overuse but the wallet was not charged. Take it
+			// off again so a later refund does not return money that was never paid.
+			common.SysError(common.LogText("overflow %d of expired subscription %d was not charged", walletDelta, userSubscriptionId))
+			sub.AmountUsed = max(sub.AmountUsed-walletDelta, sub.AmountTotal)
+		default:
+			// Unpaid overflow, or paid overuse that was not returned, goes back above the plan total.
+			sub.AmountUsed += max(walletDelta, -walletDelta)
+		}
 		return tx.Save(&sub).Error
 	}); err != nil {
-		return 0, fmt.Errorf("charge subscription overflow: %w; record overuse: %w", walletErr, err)
+		return 0, fmt.Errorf("update wallet for subscription: %w; keep amount on subscription: %w", walletErr, err)
 	}
 	return 0, nil
 }
 
-// postConsumeUserSubscriptionDeltaTx applies delta to the subscription and returns the part of it
-// beyond the plan total that the wallet must pay, together with the owner's id. With reserve set, a
+// postConsumeUserSubscriptionDeltaTx applies delta to the subscription and returns the change the
+// wallet needs, together with the owner's id. A positive result is the part of delta beyond the plan
+// total that the wallet must pay. A negative result is paid overuse of an expired subscription that
+// this refund takes off the subscription, which the wallet gets back. With reserve set, a
 // positive delta must fit in the remaining quota; otherwise it follows PostConsumeUserSubscriptionDelta.
 // It locks only the subscription row.
 func postConsumeUserSubscriptionDeltaTx(tx *gorm.DB, userSubscriptionId int, delta int64, reserve bool) (int64, int, error) {
@@ -1644,20 +1750,31 @@ func postConsumeUserSubscriptionDeltaTx(tx *gorm.DB, userSubscriptionId int, del
 		return 0, 0, err
 	}
 	newUsed := max(sub.AmountUsed+delta, 0)
-	var overflow int64
+	var walletDelta int64
 	if delta > 0 && sub.AmountTotal > 0 && newUsed > sub.AmountTotal {
 		if reserve {
 			return 0, 0, fmt.Errorf("subscription used exceeds total, used=%d total=%d", newUsed, sub.AmountTotal)
 		}
-		if sub.AllowWalletOverflow {
+		switch {
+		case sub.Status == "expired":
+			// An expired subscription has no reset left to pay off overuse, so a late settlement
+			// beyond the plan total goes to the wallet. It stays recorded above the total, which on
+			// an expired subscription is overuse the wallet has paid, so a later refund returns it.
+			walletDelta = newUsed - max(sub.AmountTotal, sub.AmountUsed)
+		case sub.AllowWalletOverflow:
 			// Only the part of this delta beyond the plan total overflows to the wallet.
-			overflow = newUsed - max(sub.AmountTotal, sub.AmountUsed)
-			newUsed -= overflow
+			walletDelta = newUsed - max(sub.AmountTotal, sub.AmountUsed)
+			newUsed -= walletDelta
 		}
+	}
+	if delta < 0 && sub.Status == "expired" && sub.AmountTotal > 0 && sub.AmountUsed > sub.AmountTotal {
+		// The overuse the wallet paid at expiry or in a late settlement still counted this request's
+		// reservation or settlement. Return the part of it that this refund takes off the subscription.
+		walletDelta = max(newUsed, sub.AmountTotal) - sub.AmountUsed
 	}
 	sub.AmountUsed = newUsed
 	if err := tx.Save(&sub).Error; err != nil {
 		return 0, 0, err
 	}
-	return overflow, sub.UserId, nil
+	return walletDelta, sub.UserId, nil
 }

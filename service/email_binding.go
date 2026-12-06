@@ -81,7 +81,7 @@ func StartEmailBinding(identity AuthIdentity, authorization *model.AuthFlowAutho
 	if err != nil {
 		return nil, err
 	}
-	if err := sendEmailBindingCodes(lang, state, codes); err != nil {
+	if err := sendEmailBindingCodes(lang, identity.UserID, state, codes); err != nil {
 		// A partially delivered pair must not leave a usable change request.
 		_, _ = model.ConsumeAuthFlow(token, model.AuthFlowMatch{Purpose: model.AuthFlowPurposeEmailBinding, UserId: identity.UserID, SessionId: identity.SessionID})
 		return nil, ErrEmailBindingDelivery
@@ -119,7 +119,7 @@ func ResendAccountEmailBinding(identity AuthIdentity, token string, lang string)
 	if err != nil {
 		return nil, err
 	}
-	if err := sendEmailBindingCodes(lang, *state, codes); err != nil {
+	if err := sendEmailBindingCodes(lang, identity.UserID, *state, codes); err != nil {
 		_, _ = model.ConsumeAuthFlow(token, model.AuthFlowMatch{Purpose: model.AuthFlowPurposeEmailBinding, UserId: identity.UserID, SessionId: identity.SessionID})
 		return nil, ErrEmailBindingDelivery
 	}
@@ -178,13 +178,28 @@ func generateEmailBindingCodes(requireOld bool) (emailBindingCodes, error) {
 	return codes, nil
 }
 
-func sendEmailBindingCodes(lang string, state model.EmailBindingState, codes emailBindingCodes) error {
-	subject := i18n.Translate(lang, i18n.MsgEmailBindingSubject, map[string]any{"SystemName": common.SystemName})
+// sendEmailBindingCodes mails the new address its code, and the current
+// address its code when one is required. An address that already belongs to
+// another account gets a notice instead of a code, with the same response and
+// the same work done, so binding cannot be used to find registered addresses;
+// without the code that binding cannot be completed.
+func sendEmailBindingCodes(lang string, userID int, state model.EmailBindingState, codes emailBindingCodes) error {
+	available, err := model.IsEmailAvailable(state.Email, userID)
+	if err != nil {
+		return err
+	}
+	systemName := map[string]any{"SystemName": common.SystemName}
+	subject := i18n.Translate(lang, i18n.MsgEmailBindingSubject, systemName)
 	minutes := map[string]any{"Minutes": int(model.EmailBindingTTL / time.Minute)}
-	content := fmt.Sprintf("<p>%s</p><p>%s</p><p>%s</p>",
+	content := fmt.Sprintf("<p>%s</p><p>%s</p>",
 		i18n.Translate(lang, i18n.MsgEmailBindingNewIntro),
-		i18n.Translate(lang, i18n.MsgEmailBindingCode, map[string]any{"Code": html.EscapeString(codes.New)}),
-		i18n.Translate(lang, i18n.MsgEmailBindingNewValidity, minutes))
+		i18n.Translate(lang, i18n.MsgEmailBindingTaken, systemName))
+	if available {
+		content = fmt.Sprintf("<p>%s</p><p>%s</p><p>%s</p>",
+			i18n.Translate(lang, i18n.MsgEmailBindingNewIntro),
+			i18n.Translate(lang, i18n.MsgEmailBindingCode, map[string]any{"Code": html.EscapeString(codes.New)}),
+			i18n.Translate(lang, i18n.MsgEmailBindingNewValidity, minutes))
+	}
 	if err := common.SendEmail(subject, state.Email, content); err != nil {
 		return err
 	}

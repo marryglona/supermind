@@ -58,6 +58,11 @@ it('displays the current monitor state separately from historical uptime', async
     expect(await screen.findByText('Gateway')).toBeVisible()
     expect(screen.getByText('Maintenance')).toBeVisible()
     expect(screen.getByText('99.95%')).toBeVisible()
+    // Overview panels sit directly under the page's h1 (axe heading-order).
+    expect(
+      screen.getByRole('heading', { name: 'Uptime', level: 2 })
+    ).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'API', level: 3 })).toBeVisible()
   } finally {
     client.clear()
     if (animationApi) {

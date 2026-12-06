@@ -15,6 +15,8 @@ import (
 // A Midjourney poll that cannot resolve a task's channel fails and refunds the
 // task only when the database confirms the channel is gone. A failed lookup or
 // a channel this node has not cached yet leaves the task pending and charged.
+// A task upstream accepted without an ID can never be polled, so it fails and
+// is refunded once as well.
 // Set TEST_TASK_DB_DIALECT plus TEST_MYSQL_DSN or TEST_POSTGRES_DSN to run it
 // on MySQL or PostgreSQL.
 func TestMidjourneyPollMissingChannel(t *testing.T) {
@@ -23,6 +25,7 @@ func TestMidjourneyPollMissingChannel(t *testing.T) {
 
 	cases := []struct {
 		name               string
+		withoutMjID        bool
 		channelInDB        bool
 		memoryCache        bool
 		failChannelLookup  bool
@@ -38,6 +41,17 @@ func TestMidjourneyPollMissingChannel(t *testing.T) {
 			wantStatus:         "FAILURE",
 			wantProgress:       "100%",
 			wantFailReason:     failReason,
+			wantTaskQuota:      0,
+			wantUserQuota:      initialUserQuota + chargedQuota,
+			wantRefundLogCount: 1,
+		},
+		{
+			name:               "task without upstream ID fails and refunds once",
+			withoutMjID:        true,
+			channelInDB:        true,
+			wantStatus:         "FAILURE",
+			wantProgress:       "100%",
+			wantFailReason:     "Upstream returned no task ID",
 			wantTaskQuota:      0,
 			wantUserQuota:      initialUserQuota + chargedQuota,
 			wantRefundLogCount: 1,
@@ -82,6 +96,9 @@ func TestMidjourneyPollMissingChannel(t *testing.T) {
 				require.NoError(t, db.Create(&model.Channel{Id: channelID, Name: "mj", Key: "sk-mj", Status: common.ChannelStatusEnabled}).Error)
 			}
 			task := &model.Midjourney{UserId: user.Id, Action: "IMAGINE", MjId: "mj-missing-channel", Status: "IN_PROGRESS", Progress: "10%", ChannelId: channelID, Quota: chargedQuota, SubmitTime: 1}
+			if tc.withoutMjID {
+				task.MjId = ""
+			}
 			require.NoError(t, db.Create(task).Error)
 			if tc.failChannelLookup {
 				require.NoError(t, db.Callback().Query().Before("gorm:query").Register("test:fail-channel-lookup", func(tx *gorm.DB) {

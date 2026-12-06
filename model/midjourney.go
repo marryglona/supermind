@@ -185,12 +185,6 @@ func MjBulkUpdate(mjIds []string, params map[string]any) error {
 		Updates(params).Error
 }
 
-func MjBulkUpdateByTaskIds(taskIDs []int, params map[string]any) error {
-	return DB.Model(&Midjourney{}).
-		Where("id in (?)", taskIDs).
-		Updates(params).Error
-}
-
 // CountAllTasks returns total midjourney tasks for admin query
 func CountAllTasks(queryParams TaskQueryParams) int64 {
 	var total int64

@@ -40,9 +40,10 @@ func CreateEmailBinding(identity AuthSessionIdentity, state EmailBindingState) (
 		if err := validateEmailBindingAccountWithTx(tx, identity, &state); err != nil {
 			return err
 		}
-		if err := ensureEmailAvailableWithTx(tx, state.Email, identity.UserID); err != nil {
-			return err
-		}
+		// Starting a binding does not check whether another account owns the
+		// address, so its response does not reveal registered addresses; such
+		// an address is never sent a code, and CompleteEmailBinding checks
+		// ownership under the address lock.
 		payload, err := common.Marshal(state)
 		if err != nil {
 			return err

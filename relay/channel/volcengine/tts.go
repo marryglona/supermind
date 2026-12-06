@@ -2,17 +2,20 @@ package volcengine
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/MoeForge/moego/base64"
+	"github.com/SuperMind/supermind/common"
+	"github.com/SuperMind/supermind/constant"
 	relaycommon "github.com/SuperMind/supermind/relay/common"
 	"github.com/SuperMind/supermind/relaykit/dto"
 	"github.com/SuperMind/supermind/relaykit/types"
+	"github.com/SuperMind/supermind/service"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
@@ -154,7 +157,7 @@ func handleTTSResponse(c *gin.Context, resp *http.Response, info *relaycommon.Re
 	defer func() { _ = resp.Body.Close() }()
 
 	var volcResp VolcengineTTSResponse
-	if unmarshalErr := json.Unmarshal(body, &volcResp); unmarshalErr != nil {
+	if unmarshalErr := common.Unmarshal(body, &volcResp); unmarshalErr != nil {
 		return nil, types.NewErrorWithStatusCode(
 			errors.New("failed to parse volcengine response"),
 			types.ErrorCodeBadResponseBody,
@@ -209,9 +212,31 @@ func handleTTSWebSocketResponse(c *gin.Context, requestURL string, volcRequest V
 	header := http.Header{}
 	header.Set("Authorization", fmt.Sprintf("Bearer;%s", token))
 
-	conn, resp, dialErr := websocket.DefaultDialer.DialContext(context.Background(), requestURL, header)
+	// Dial as the other WebSocket upstreams do: through the channel proxy and
+	// dialer policy, and bound to the client request.
+	dialer := *websocket.DefaultDialer
+	dialer.NetDialContext = service.ChannelDialContext
+	if info.ChannelSetting.Proxy != "" {
+		proxyURL, _, proxyErr := common.ParseProxyURLRuntime(info.ChannelSetting.Proxy)
+		if proxyErr != nil {
+			return nil, types.NewErrorWithStatusCode(
+				fmt.Errorf("invalid channel proxy: %w", proxyErr),
+				types.ErrorCodeDoRequestFailed,
+				http.StatusInternalServerError,
+			)
+		}
+		dialer.Proxy = http.ProxyURL(proxyURL)
+	}
+	if info.ChannelSetting.TLSInsecureSkipVerify {
+		dialer.TLSClientConfig = common.InsecureTLSConfig.Clone()
+	}
+	ctx := c.Request.Context()
+	conn, resp, dialErr := dialer.DialContext(ctx, requestURL, header)
 	if dialErr != nil {
 		if resp != nil {
+			if resp.Body != nil {
+				_ = resp.Body.Close()
+			}
 			return nil, types.NewErrorWithStatusCode(
 				fmt.Errorf("failed to connect to websocket: %w, status: %d", dialErr, resp.StatusCode),
 				types.ErrorCodeBadResponseStatusCode,
@@ -225,8 +250,16 @@ func handleTTSWebSocketResponse(c *gin.Context, requestURL string, volcRequest V
 		)
 	}
 	defer func() { _ = conn.Close() }()
+	// A client that goes away closes the upstream connection, which ends a read
+	// that would otherwise wait for the next audio frame.
+	stopCloseOnCancel := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer stopCloseOnCancel()
+	idleTimeout := time.Duration(constant.StreamingTimeout) * time.Second
+	if idleTimeout <= 0 {
+		idleTimeout = 300 * time.Second
+	}
 
-	payload, marshalErr := json.Marshal(volcRequest)
+	payload, marshalErr := common.Marshal(volcRequest)
 	if marshalErr != nil {
 		return nil, types.NewErrorWithStatusCode(
 			fmt.Errorf("failed to marshal request: %w", marshalErr),
@@ -248,6 +281,13 @@ func handleTTSWebSocketResponse(c *gin.Context, requestURL string, volcRequest V
 	c.Header("Transfer-Encoding", "chunked")
 
 	for {
+		if deadlineErr := conn.SetReadDeadline(time.Now().Add(idleTimeout)); deadlineErr != nil {
+			return nil, types.NewErrorWithStatusCode(
+				fmt.Errorf("failed to set read deadline: %w", deadlineErr),
+				types.ErrorCodeBadResponse,
+				http.StatusInternalServerError,
+			)
+		}
 		msg, recvErr := ReceiveMessage(conn)
 		if recvErr != nil {
 			if websocket.IsCloseError(recvErr, websocket.CloseNormalClosure, websocket.CloseGoingAway) {

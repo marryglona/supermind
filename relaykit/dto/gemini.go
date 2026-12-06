@@ -1,6 +1,7 @@
 package dto
 
 import (
+	"bytes"
 	"encoding/json"
 	"maps"
 	"net/http"
@@ -23,13 +24,19 @@ type GeminiChatRequest struct {
 	ContinuationToken  json.RawMessage            `json:"continuationToken,omitempty"`
 }
 
-// UnmarshalJSON allows GeminiChatRequest to accept both snake_case and camelCase fields.
+// UnmarshalJSON allows GeminiChatRequest to accept both snake_case and camelCase
+// fields, as Gemini does: it reads a proto field by its snake_case name too, so
+// a pass-through channel forwards generation_config with the same meaning.
 func (r *GeminiChatRequest) UnmarshalJSON(data []byte) error {
 	type Alias GeminiChatRequest
 	var aux struct {
 		Alias
-		SystemInstructionSnake *GeminiChatContent `json:"system_instruction,omitempty"`
-		ContinuationTokenSnake json.RawMessage    `json:"continuation_token,omitempty"`
+		SafetySettingsSnake    []GeminiChatSafetySettings  `json:"safety_settings,omitempty"`
+		GenerationConfigSnake  *GeminiChatGenerationConfig `json:"generation_config,omitempty"`
+		ToolConfigSnake        *ToolConfig                 `json:"tool_config,omitempty"`
+		SystemInstructionSnake *GeminiChatContent          `json:"system_instruction,omitempty"`
+		CachedContentSnake     string                      `json:"cached_content,omitempty"`
+		ContinuationTokenSnake json.RawMessage             `json:"continuation_token,omitempty"`
 	}
 
 	if err := kitutil.Unmarshal(data, &aux); err != nil {
@@ -38,8 +45,20 @@ func (r *GeminiChatRequest) UnmarshalJSON(data []byte) error {
 
 	*r = GeminiChatRequest(aux.Alias)
 
+	if aux.SafetySettingsSnake != nil {
+		r.SafetySettings = aux.SafetySettingsSnake
+	}
+	if aux.GenerationConfigSnake != nil {
+		r.GenerationConfig = *aux.GenerationConfigSnake
+	}
+	if aux.ToolConfigSnake != nil {
+		r.ToolConfig = aux.ToolConfigSnake
+	}
 	if aux.SystemInstructionSnake != nil {
 		r.SystemInstructions = aux.SystemInstructionSnake
+	}
+	if aux.CachedContentSnake != "" {
+		r.CachedContent = aux.CachedContentSnake
 	}
 	if aux.ContinuationTokenSnake != nil {
 		r.ContinuationToken = aux.ContinuationTokenSnake
@@ -515,8 +534,99 @@ func (c *GeminiChatGenerationConfig) UnmarshalJSON(data []byte) error {
 	if len(aux.ImageConfigSnake) > 0 {
 		c.ImageConfig = aux.ImageConfigSnake
 	}
+	// These configs are kept as raw JSON; Gemini reads their members by
+	// either name, so the request forwards and prices one spelling.
+	c.SpeechConfig = protoJSONLowerCamel(c.SpeechConfig, protoJSONMaxDepth)
+	c.ImageConfig = protoJSONLowerCamel(c.ImageConfig, protoJSONMaxDepth)
 
 	return nil
+}
+
+// protoJSONMaxDepth bounds the nesting protoJSONLowerCamel rewrites; the
+// configs it is used on nest a few levels.
+const protoJSONMaxDepth = 6
+
+// protoJSONLowerCamel rewrites the snake_case member names of a proto message
+// given as JSON, such as image_size, to their lowerCamelCase JSON names, such
+// as imageSize, down to depth levels. It is only for messages whose members are
+// all proto fields, never maps of client names. A member given in both
+// spellings takes the snake_case value, as the typed aliases do; a message
+// nested deeper than depth, or whose names collide otherwise, is kept as sent.
+func protoJSONLowerCamel(raw json.RawMessage, depth int) json.RawMessage {
+	// A name holds an underscore as written or escaped.
+	if len(raw) == 0 || depth <= 0 || bytes.IndexByte(raw, '_') < 0 && bytes.IndexByte(raw, '\\') < 0 {
+		return raw
+	}
+	switch kitutil.GetJsonType(raw) {
+	case "object":
+		var members map[string]json.RawMessage
+		if kitutil.Unmarshal(raw, &members) != nil {
+			return raw
+		}
+		renamed := make(map[string]json.RawMessage, len(members))
+		spelled := make(map[string]string, len(members))
+		changed := false
+		for name, value := range members {
+			camel := lowerCamelProtoName(name)
+			if first, taken := spelled[camel]; taken {
+				switch {
+				case name == camel:
+					// The snake_case spelling wins, as the typed aliases do.
+					continue
+				case first != camel:
+					return raw
+				}
+			}
+			spelled[camel] = name
+			rewritten := protoJSONLowerCamel(value, depth-1)
+			changed = changed || camel != name || !bytes.Equal(rewritten, value)
+			renamed[camel] = rewritten
+		}
+		if !changed {
+			return raw
+		}
+		if encoded, err := kitutil.Marshal(renamed); err == nil {
+			return encoded
+		}
+	case "array":
+		var items []json.RawMessage
+		if kitutil.Unmarshal(raw, &items) != nil {
+			return raw
+		}
+		changed := false
+		for i, item := range items {
+			rewritten := protoJSONLowerCamel(item, depth-1)
+			changed = changed || !bytes.Equal(rewritten, item)
+			items[i] = rewritten
+		}
+		if !changed {
+			return raw
+		}
+		if encoded, err := kitutil.Marshal(items); err == nil {
+			return encoded
+		}
+	}
+	return raw
+}
+
+// lowerCamelProtoName is the lowerCamelCase JSON name of a snake_case proto
+// field name: each underscore before a lower-case letter is dropped and the
+// letter capitalized.
+func lowerCamelProtoName(name string) string {
+	if !strings.Contains(name, "_") {
+		return name
+	}
+	var camel strings.Builder
+	camel.Grow(len(name))
+	for i := 0; i < len(name); i++ {
+		if name[i] == '_' && i+1 < len(name) && name[i+1] >= 'a' && name[i+1] <= 'z' {
+			camel.WriteByte(name[i+1] - 'a' + 'A')
+			i++
+			continue
+		}
+		camel.WriteByte(name[i])
+	}
+	return camel.String()
 }
 
 type MediaResolution string

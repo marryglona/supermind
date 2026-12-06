@@ -65,8 +65,10 @@ export const OTP_REGEX = /^\d{6}$/
 // Countdown Constants
 // ============================================================================
 
-export const EMAIL_VERIFICATION_COUNTDOWN = 30 // seconds
-export const PASSWORD_RESET_COUNTDOWN = 30 // seconds
+// The server sends at most one verification or reset mail per address a
+// minute (common.VerificationMailInterval); an earlier resend sends nothing.
+export const EMAIL_VERIFICATION_COUNTDOWN = 60 // seconds
+export const PASSWORD_RESET_COUNTDOWN = 60 // seconds
 
 // ============================================================================
 // OAuth Constants

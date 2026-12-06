@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/SuperMind/supermind/common"
@@ -54,7 +56,7 @@ func DoWorkerRequest(req *WorkerRequest) (*http.Response, error) {
 // request's context so a disconnect stops the download.
 func DoDownloadRequest(ctx context.Context, originUrl string, reason ...string) (resp *http.Response, err error) {
 	if system_setting.EnableWorker() {
-		common.SysLog(common.LogText("downloading file from worker: %s, reason: %s", originUrl, strings.Join(reason, ", ")))
+		common.SysLog(common.LogText("downloading file from worker: %s, reason: %s", common.MaskSensitiveInfo(originUrl), strings.Join(reason, ", ")))
 		req := &WorkerRequest{
 			URL: originUrl,
 			Key: system_setting.WorkerValidKey,
@@ -71,6 +73,12 @@ func DoDownloadRequest(ctx context.Context, originUrl string, reason ...string) 
 		if err != nil {
 			return nil, err
 		}
-		return GetSSRFProtectedHTTPClient().Do(req)
+		resp, err = GetSSRFProtectedHTTPClient().Do(req)
+		// The client's error names the URL, whose query can carry signed credentials.
+		var urlErr *url.Error
+		if errors.As(err, &urlErr) {
+			urlErr.URL = common.MaskSensitiveInfo(urlErr.URL)
+		}
+		return resp, err
 	}
 }

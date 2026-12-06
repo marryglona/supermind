@@ -21,11 +21,16 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { api } from '@/lib/api'
+import { formatQuota } from '@/lib/format'
 import { STATUS_QUERY_KEY } from '@/lib/status-query'
 
 import { Wallet } from '..'
 
-function renderWallet(plans: string[], showReferrals = false) {
+function renderWallet(
+  plans: string[],
+  showReferrals = false,
+  subscriptionSelf: unknown = {}
+) {
   const responses: Record<string, unknown> = {
     '/api/status': { show_wallet_referrals: showReferrals },
     '/api/user/self': { quota: 1000, aff_quota: 500000 },
@@ -40,7 +45,7 @@ function renderWallet(plans: string[], showReferrals = false) {
         duration_unit: 'month',
       },
     })),
-    '/api/subscription/self': {},
+    '/api/subscription/self': subscriptionSelf,
     '/api/user/topup/self?p=1&page_size=10': { items: [], total: 0 },
   }
   vi.spyOn(api, 'get').mockImplementation(async (url) => ({
@@ -106,6 +111,16 @@ test('a large plan catalog opens in a compact grid and every plan can still be s
   const toggle = await screen.findByRole('button', {
     name: 'Show all plans (5)',
   })
+  // Sections are h2 under the page title and plan names h3 (axe heading-order).
+  expect(
+    await screen.findByRole('heading', { name: 'Referral Program', level: 2 })
+  ).toBeVisible()
+  expect(
+    screen.getByRole('heading', { name: 'Subscription Plans', level: 2 })
+  ).toBeVisible()
+  expect(
+    screen.getByRole('heading', { name: 'Starter', level: 3 })
+  ).toBeVisible()
   expect(toggle).toHaveAttribute('aria-expanded', 'false')
   expect(screen.getAllByRole('button', { name: 'Subscribe Now' })).toHaveLength(
     3
@@ -132,4 +147,32 @@ test('a large plan catalog opens in a compact grid and every plan can still be s
     name: 'Purchase Subscription',
   })
   expect(within(dialog).getByText(last)).toBeVisible()
+})
+
+test('a subscription charged past its plan total shows the overage explicitly', async () => {
+  const now = Math.floor(Date.now() / 1000)
+  const record = {
+    subscription: {
+      id: 9,
+      plan_id: 1,
+      status: 'active',
+      end_time: now + 86400 * 10,
+      amount_total: 500000,
+      amount_used: 600000,
+    },
+  }
+  renderWallet(['Standard'], false, {
+    billing_preference: 'subscription_first',
+    subscriptions: [record],
+    all_subscriptions: [record],
+  })
+
+  expect(await screen.findByText('Used 120%')).toBeVisible()
+  expect(
+    screen.getByText(`Over plan quota by ${formatQuota(100000)}`)
+  ).toBeVisible()
+  expect(screen.getByRole('progressbar')).toHaveAttribute(
+    'aria-valuenow',
+    '100'
+  )
 })

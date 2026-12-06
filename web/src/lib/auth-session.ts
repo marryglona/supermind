@@ -39,6 +39,7 @@ export interface AuthRefreshHTTPResponse {
   status: number
   data?: unknown
   error?: unknown
+  retryAfterSeconds?: number
 }
 
 export interface AuthRefreshRuntime {
@@ -76,6 +77,10 @@ const authClient = axios.create({
 })
 
 const refreshRaceDelays = [80, 200, 500] as const
+// A rate-limited refresh is retried once when the server asks for a short
+// wait; a longer wait is reported as a temporary failure instead of stalling
+// navigation.
+const maxRefreshRetryAfterSeconds = 5
 let refreshPromise: Promise<RefreshOutcome> | null = null
 let authEpoch = 0
 
@@ -216,7 +221,8 @@ export function createRefreshRunner(
   })
   const run = async (
     raceAttempt: number,
-    allowMismatchRetry: boolean
+    allowMismatchRetry: boolean,
+    allowRateLimitRetry: boolean
   ): Promise<RefreshOutcome> => {
     if (runtime.isCurrent && !runtime.isCurrent()) return superseded()
     const response = await runtime.request(runtime.getExpectedSID())
@@ -234,7 +240,7 @@ export function createRefreshRunner(
       const delay = refreshRaceDelays[raceAttempt]
       if (delay !== undefined) {
         await runtime.wait(delay)
-        return run(raceAttempt + 1, allowMismatchRetry)
+        return run(raceAttempt + 1, allowMismatchRetry, allowRateLimitRetry)
       }
       runtime.clear(false)
       return { kind: 'out_of_sync', code }
@@ -243,7 +249,7 @@ export function createRefreshRunner(
     if (response.status === 409 && code === 'AUTH_SESSION_MISMATCH') {
       if (allowMismatchRetry) {
         runtime.clear(false, 'idle')
-        return run(0, false)
+        return run(0, false, allowRateLimitRetry)
       }
       runtime.clear(false)
       return { kind: 'out_of_sync', code }
@@ -252,6 +258,18 @@ export function createRefreshRunner(
     if (response.status === 401) {
       runtime.clear(true)
       return { kind: 'anonymous' }
+    }
+
+    // The rate limiter answers before the refresh cookie is read, so the
+    // session is untouched and the same refresh can be sent again.
+    if (
+      response.status === 429 &&
+      allowRateLimitRetry &&
+      response.retryAfterSeconds !== undefined &&
+      response.retryAfterSeconds <= maxRefreshRetryAfterSeconds
+    ) {
+      await runtime.wait(response.retryAfterSeconds * 1000)
+      return run(raceAttempt, allowMismatchRetry, false)
     }
 
     if (!response.status || response.status >= 500 || response.status === 429) {
@@ -269,7 +287,12 @@ export function createRefreshRunner(
     }
   }
 
-  return () => run(0, true)
+  return () => run(0, true, true)
+}
+
+function parseRetryAfterSeconds(value: unknown): number | undefined {
+  if (typeof value !== 'string' || !/^\d+$/.test(value.trim())) return undefined
+  return Number(value.trim())
 }
 
 async function requestRefresh(
@@ -290,6 +313,9 @@ async function requestRefresh(
       status: error.response?.status ?? 0,
       data: error.response?.data,
       error,
+      retryAfterSeconds: parseRetryAfterSeconds(
+        error.response?.headers?.['retry-after']
+      ),
     }
   }
 }
@@ -384,6 +410,30 @@ export async function resolveAuthentication(): Promise<RefreshOutcome> {
 
   auth.setBootstrapState('checking')
   return refreshAuthentication()
+}
+
+/**
+ * Resolve authentication for a route guard that sends anonymous visitors to
+ * sign-in, and report whether the visitor is signed in.
+ *
+ * A refresh that failed for a temporary reason (rate limit, server error,
+ * network) has not ended the session: the Refresh Cookie is still valid. The
+ * failure is thrown for the route's error page, because a redirect to sign-in
+ * would look like a sign-out.
+ */
+export async function resolveGuardedAuthentication(): Promise<boolean> {
+  const outcome = await resolveAuthentication()
+  const auth = useAuthStore.getState().auth
+  if (auth.user && auth.accessToken) return true
+  if (
+    outcome.kind === 'transient_error' &&
+    !(outcome.error instanceof AuthRefreshSupersededError)
+  ) {
+    throw outcome.error instanceof Error
+      ? outcome.error
+      : new Error(t('Request failed'), { cause: outcome.error })
+  }
+  return false
 }
 
 /**

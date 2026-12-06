@@ -176,6 +176,92 @@ func TestProcessHeaderOverride_PassthroughSkipsGatewayKeyHeaders(t *testing.T) {
 	}
 }
 
+// A rule that names a header carrying the client's gateway credentials, a
+// {client_header:...} placeholder or a parameter override that copies, syncs
+// or tests it, forwards nothing of it upstream, in the headers or the body,
+// also when the request has no token key (the playground's console session).
+func TestProcessHeaderOverride_ExplicitRulesSkipGatewayKey(t *testing.T) {
+	t.Parallel()
+
+	clientHeaders := map[string]string{
+		"Authorization": "Bearer sk-USERGATEWAYKEY-7",
+		"Cookie":        "session=CONSOLESESSIONSECRET",
+		"X-Api-Key":     "sk-USERGATEWAYKEY-7",
+		"X-Mirror":      "copy of sk-USERGATEWAYKEY-7",
+		"X-Trace-Id":    "trace-123",
+	}
+	newContext := func() *gin.Context {
+		ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+		ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+		for name, value := range clientHeaders {
+			ctx.Request.Header.Set(name, value)
+		}
+		return ctx
+	}
+
+	for _, tokenKey := range []string{"USERGATEWAYKEY", ""} {
+		placeholders := &relaycommon.RelayInfo{
+			TokenKey: tokenKey,
+			ChannelMeta: &relaycommon.ChannelMeta{HeadersOverride: map[string]any{
+				"X-Forwarded-Key":    "{client_header:Authorization}",
+				"X-Forwarded-Cookie": "{client_header:Cookie}",
+				"X-Forwarded-Api":    "{client_header:x-api-key}",
+				"X-Trace-Id":         "{client_header:X-Trace-Id}",
+				"Authorization":      "Bearer {api_key}",
+			}, ApiKey: "channel-key"},
+		}
+		headers, err := processHeaderOverride(placeholders, newContext())
+		require.NoError(t, err)
+		assert.Equal(t, map[string]string{"x-trace-id": "trace-123", "authorization": "Bearer channel-key"}, headers, "token key %q", tokenKey)
+	}
+
+	copies := &relaycommon.RelayInfo{
+		TokenKey:       "USERGATEWAYKEY",
+		RequestHeaders: clientHeaders,
+		ChannelMeta: &relaycommon.ChannelMeta{ParamOverride: map[string]any{"operations": []any{
+			map[string]any{"mode": "copy_header", "from": "Authorization", "to": "X-Upstream-Auth"},
+			map[string]any{"mode": "pass_headers", "value": []any{"Authorization", "Cookie", "X-Mirror", "X-Trace-Id"}},
+			map[string]any{"mode": "sync_fields", "from": "header:Authorization", "to": "json:metadata.auth"},
+			map[string]any{"mode": "sync_fields", "from": "header:Cookie", "to": "json:metadata.cookie"},
+			map[string]any{"mode": "sync_fields", "from": "header:X-Mirror", "to": "json:metadata.mirror"},
+			map[string]any{"mode": "sync_fields", "from": "header:X-Trace-Id", "to": "json:metadata.trace"},
+			map[string]any{"mode": "set", "path": "metadata.probe", "value": "matched", "conditions": []any{
+				map[string]any{"path": "request_headers.authorization", "mode": "prefix", "value": "Bearer sk-U"},
+			}},
+		}}},
+	}
+	body, err := relaycommon.ApplyParamOverrideWithRelayInfo([]byte(`{"model":"gpt-4.1"}`), copies)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"model":"gpt-4.1","metadata":{"trace":"trace-123"}}`, string(body))
+	headers, err := processHeaderOverride(copies, newContext())
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"x-trace-id": "trace-123"}, headers)
+	assert.Equal(t, "Bearer sk-USERGATEWAYKEY-7", copies.RequestHeaders["Authorization"], "billing expressions still read the client's headers")
+
+	// A request path that still carries the key (the Gemini "?key=" form)
+	// keeps its path for rules but not the query with the key.
+	pathProbe := func(requestPath string) string {
+		info := &relaycommon.RelayInfo{
+			TokenKey:       "USERGATEWAYKEY",
+			RequestURLPath: requestPath,
+			ChannelMeta: &relaycommon.ChannelMeta{ParamOverride: map[string]any{"operations": []any{
+				map[string]any{"mode": "set", "path": "metadata.key_probe", "value": "matched", "conditions": []any{
+					map[string]any{"path": "request_path", "mode": "contains", "value": "key=sk-USERG"},
+				}},
+				map[string]any{"mode": "set", "path": "metadata.route", "value": "gemini", "conditions": []any{
+					map[string]any{"path": "request_path", "mode": "contains", "value": ":generateContent"},
+				}},
+			}}},
+		}
+		body, err := relaycommon.ApplyParamOverrideWithRelayInfo([]byte(`{"model":"x"}`), info)
+		require.NoError(t, err)
+		return string(body)
+	}
+	assert.JSONEq(t, `{"model":"x","metadata":{"route":"gemini"}}`,
+		pathProbe("/v1beta/models/gemini-2.5-pro:generateContent?key=sk-USERGATEWAYKEY&alt=sse"))
+	assert.JSONEq(t, `{"model":"x"}`, pathProbe("/v1beta/models/sk-USERGATEWAYKEY:generateContent"))
+}
+
 func TestProcessHeaderOverride_PassHeadersTemplateSetsRuntimeHeaders(t *testing.T) {
 	t.Parallel()
 

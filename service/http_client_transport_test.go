@@ -11,6 +11,10 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"os"
+	"os/exec"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -714,7 +718,9 @@ func TestRelayHTTP2HealthCheck(t *testing.T) {
 
 // A redirect to another origin, or from HTTPS to HTTP, sends none of the credentials the first
 // request carried: not the Authorization and Cookie headers Go already drops, and not provider key
-// headers or header override values under any other name. A redirect within the origin keeps them.
+// headers or header override values under any other name. A 307 or 308 redirect there, which would
+// send the body again, is refused: the body holds the user's content and may hold credentials that
+// parameter overrides write into it. A redirect within the origin keeps credentials and body.
 func TestRelayRedirectToAnotherOriginSendsNoCredentials(t *testing.T) {
 	client := initDefaultHTTPClientFixture(t)
 	// The redirect target passes the fetch setting, as a public host would.
@@ -736,7 +742,11 @@ func TestRelayRedirectToAnotherOriginSendsNoCredentials(t *testing.T) {
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/elsewhere":
+			http.Redirect(w, r, attacker.URL+"/collect", http.StatusFound)
+		case "/elsewhere-307":
 			http.Redirect(w, r, attacker.URL+"/collect", http.StatusTemporaryRedirect)
+		case "/elsewhere-308":
+			http.Redirect(w, r, attacker.URL+"/collect", http.StatusPermanentRedirect)
 		case "/moved":
 			http.Redirect(w, r, upstreamURL+"/here", http.StatusTemporaryRedirect)
 		default:
@@ -751,8 +761,12 @@ func TestRelayRedirectToAnotherOriginSendsNoCredentials(t *testing.T) {
 		"Api-Key": "azure-key", "Mj-Api-Secret": "mj-secret", "X-Custom-Token": "header-override-secret",
 		"Cookie": "session=secret", "Proxy-Authorization": "Basic cHJveHk=",
 	}
-	send := func(path string) *http.Request {
-		request, err := http.NewRequest(http.MethodPost, upstream.URL+path, bytes.NewReader([]byte(`{"model":"m"}`)))
+	send := func(method string, path string) (*http.Request, error) {
+		var body io.Reader
+		if method == http.MethodPost {
+			body = bytes.NewReader([]byte(`{"model":"m","api_key":"param-override-secret"}`))
+		}
+		request, err := http.NewRequest(method, upstream.URL+path, body)
 		require.NoError(t, err)
 		for name, value := range credentials {
 			request.Header.Set(name, value)
@@ -760,31 +774,51 @@ func TestRelayRedirectToAnotherOriginSendsNoCredentials(t *testing.T) {
 		request.Header.Set("Content-Type", "application/json")
 		request.Header.Set("User-Agent", "relay-test")
 		response, err := client.Do(request)
-		require.NoError(t, err)
+		if err != nil {
+			return nil, err
+		}
 		_ = response.Body.Close()
-		return <-received
+		return <-received, nil
 	}
 
-	leaked := send("/elsewhere?key=query-secret")
-	assert.Equal(t, "/collect", leaked.URL.Path)
-	for name := range credentials {
-		assert.Empty(t, leaked.Header.Get(name), name)
+	// A 302 turns the POST into a GET without a body, and Go drops its Content-Type.
+	for _, test := range []struct{ method, path, contentType string }{
+		{method: http.MethodPost, path: "/elsewhere?key=query-secret"},
+		{method: http.MethodGet, path: "/elsewhere-307?key=query-secret", contentType: "application/json"},
+	} {
+		leaked, err := send(test.method, test.path)
+		require.NoError(t, err, test.path)
+		assert.Equal(t, http.MethodGet, leaked.Method, test.path)
+		assert.Equal(t, "/collect", leaked.URL.Path, test.path)
+		for name := range credentials {
+			assert.Empty(t, leaked.Header.Get(name), name)
+		}
+		// Go sets Referer to the previous URL with its query, which carries the key here.
+		assert.Empty(t, leaked.Header.Get("Referer"), test.path)
+		assert.Equal(t, test.contentType, leaked.Header.Get("Content-Type"), test.path)
+		assert.Equal(t, "relay-test", leaked.Header.Get("User-Agent"), test.path)
+		body, err := io.ReadAll(leaked.Body)
+		require.NoError(t, err)
+		assert.Empty(t, body, test.path)
 	}
-	// Go sets Referer to the previous URL with its query, which carries the key here.
-	assert.Empty(t, leaked.Header.Get("Referer"))
-	assert.Equal(t, "application/json", leaked.Header.Get("Content-Type"))
-	assert.Equal(t, "relay-test", leaked.Header.Get("User-Agent"))
-	body, err := io.ReadAll(leaked.Body)
+
+	for _, path := range []string{"/elsewhere-307", "/elsewhere-308"} {
+		_, err := send(http.MethodPost, path)
+		assert.ErrorIs(t, err, errRedirectBodyLeavingOrigin, path)
+		assert.Empty(t, received, "the body must not reach the other origin")
+	}
+
+	kept, err := send(http.MethodPost, "/moved")
 	require.NoError(t, err)
-	assert.JSONEq(t, `{"model":"m"}`, string(body))
-
-	kept := send("/moved")
 	assert.Equal(t, "/here", kept.URL.Path)
 	for name, value := range credentials {
 		if name != "Proxy-Authorization" { // a hop-by-hop header the server does not see
 			assert.Equal(t, value, kept.Header.Get(name), name)
 		}
 	}
+	body, err := io.ReadAll(kept.Body)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"model":"m","api_key":"param-override-secret"}`, string(body))
 }
 
 // A channel connection never reaches a cloud metadata service or another link-local address,
@@ -794,12 +828,18 @@ func TestChannelConnectionsRefuseMetadataAddresses(t *testing.T) {
 	for _, address := range []string{
 		"169.254.169.254:80", "169.254.170.2:80", "100.100.100.200:80", "[fd00:ec2::254]:80",
 		"[fe80::1]:80", "[::ffff:169.254.169.254]:80", "[64:ff9b::a9fe:a9fe]:80",
+		// Azure's WireServer and host agent.
+		"168.63.129.16:80", "168.63.129.16:32526",
+		// Metadata addresses in the NAT64 local-use prefix, after a /96, /64, /56 and /48 prefix.
+		"[64:ff9b:1::a9fe:a9fe]:80", "[64:ff9b:1::6464:64c8]:80", "[64:ff9b:1:0:a9:fea9:fe00:0]:80",
+		"[64:ff9b:1:a9:fe:a9fe::]:80", "[64:ff9b:1:a9fe:a9:fe00::]:80",
 	} {
 		assert.ErrorIs(t, refuseMetadataAddress("tcp", address, nil), errMetadataAddress, address)
 	}
 	for _, address := range []string{
 		"127.0.0.1:11434", "[::1]:8000", "10.0.0.5:443", "172.16.0.1:443", "192.168.1.10:8080",
 		"100.64.0.1:443", "100.100.100.100:443", "8.8.8.8:443", "[2001:4860:4860::8888]:443",
+		"168.63.129.15:443", "[64:ff9b::808:808]:443", "[64:ff9b:1::808:808]:443",
 	} {
 		assert.NoError(t, refuseMetadataAddress("tcp", address, nil), address)
 	}
@@ -809,7 +849,7 @@ func TestChannelConnectionsRefuseMetadataAddresses(t *testing.T) {
 	// metadata addresses are checked above: a host without IPv6 fails them before connecting.
 	for _, rawURL := range []string{
 		"http://169.254.169.254/latest/meta-data/", "http://[::ffff:169.254.169.254]/latest/meta-data/",
-		"http://[::ffff:a9fe:a9fe]/", "http://100.100.100.200/",
+		"http://[::ffff:a9fe:a9fe]/", "http://100.100.100.200/", "http://168.63.129.16/?comp=versions",
 	} {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		request, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
@@ -826,6 +866,147 @@ func TestChannelConnectionsRefuseMetadataAddresses(t *testing.T) {
 	dialer.Resolver = resolver
 	_, err := dialer.DialContext(context.Background(), "tcp", "rebound.test:80")
 	assert.ErrorIs(t, err, errMetadataAddress)
+}
+
+// A proxy connects to the target itself, so the dial guard sees only the proxy's address. A channel
+// request sent through a proxy, the channel's own HTTP or SOCKS proxy or the environment's
+// HTTP_PROXY, is therefore refused before it reaches the proxy when its target is a metadata
+// address in any notation, a metadata host name or a name the gateway resolves to a metadata
+// address. Other targets, private ones and names only the proxy can resolve included, still go
+// through the proxy.
+func TestChannelProxiesRefuseMetadataTargets(t *testing.T) {
+	const childEnv = "SUPERMIND_TEST_ENV_PROXY_CHILD"
+	lookups := proxyTargetLookups
+	t.Cleanup(func() { proxyTargetLookups = lookups })
+	proxyTargetLookups = &metadataLookupCache{resolver: staticSSRFResolver{
+		"rebound.test":  {{IP: net.ParseIP("169.254.169.254")}},
+		"upstream.test": {{IP: net.ParseIP("203.0.113.10")}},
+	}, entries: make(map[string]metadataLookup)}
+
+	refused := []string{
+		"http://169.254.169.254/latest/meta-data/", "http://[::ffff:169.254.169.254]/", "http://[fd00:ec2::254]/",
+		"http://[fe80::1%25eth0]/", "http://100.100.100.200/", "http://168.63.129.16/?comp=versions",
+		"http://[64:ff9b:1::a9fe:a9fe]/", "http://2852039166/", "http://0xa9.0xfe.0xa9.0xfe/", "http://169.254.43518/",
+		"http://metadata.google.internal/computeMetadata/v1/", "http://METADATA.google.internal./", "http://rebound.test/",
+		// Go maps these to 169.254.169.254:80 and metadata.google.internal:443 in the CONNECT target.
+		"https://１６９．２５４．１６９．２５４:80/latest/meta-data/", "https://ｍｅｔａｄａｔａ．ｇｏｏｇｌｅ．ｉｎｔｅｒｎａｌ/",
+	}
+	allowed := []string{"http://upstream.test/v1/models", "http://unresolvable.test/", "http://10.0.0.5:8000/", "http://100.64.0.1/"}
+	send := func(t *testing.T, client *http.Client, rawURL string) (*http.Response, error) {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		t.Cleanup(cancel)
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+		require.NoError(t, err)
+		response, err := client.Do(request)
+		if response != nil {
+			t.Cleanup(func() { _ = response.Body.Close() })
+		}
+		return response, err
+	}
+	checkHTTPProxy := func(t *testing.T, client *http.Client) {
+		for _, rawURL := range refused {
+			_, err := send(t, client, rawURL)
+			assert.ErrorIs(t, err, errMetadataAddress, rawURL)
+		}
+		for _, rawURL := range allowed {
+			response, err := send(t, client, rawURL)
+			if assert.NoError(t, err, rawURL) {
+				assert.Equal(t, "proxied", response.Header.Get("X-Test-Proxy"), rawURL)
+			}
+		}
+		// A plain-HTTP request names its Host, which a header override sets, in the request line
+		// it sends to the proxy.
+		for _, hostHeader := range []string{"169.254.169.254", "169.254.169.254:80", "[fd00:ec2::254]", "metadata.google.internal", "rebound.test:8080"} {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://upstream.test/latest/meta-data/", nil)
+			require.NoError(t, err)
+			request.Host = hostHeader
+			response, err := client.Do(request)
+			if response != nil {
+				_ = response.Body.Close()
+			}
+			cancel()
+			assert.ErrorIs(t, err, errMetadataAddress, hostHeader)
+		}
+	}
+
+	if os.Getenv(childEnv) == "1" {
+		// The environment proxy is read once per process, so it is set for this child process.
+		initDefaultHTTPClientFixture(t)
+		checkHTTPProxy(t, GetHttpClient())
+		checkHTTPProxy(t, &http.Client{Transport: ChannelTransport()})
+		return
+	}
+
+	var mutex sync.Mutex
+	var proxied []string
+	httpProxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mutex.Lock()
+		proxied = append(proxied, r.URL.String())
+		mutex.Unlock()
+		w.Header().Set("X-Test-Proxy", "proxied")
+	}))
+	defer httpProxy.Close()
+	takeProxied := func() []string {
+		mutex.Lock()
+		defer mutex.Unlock()
+		taken := proxied
+		proxied = nil
+		return taken
+	}
+
+	initDefaultHTTPClientFixture(t)
+	client, err := GetHttpClientWithProxy(httpProxy.URL)
+	require.NoError(t, err)
+	checkHTTPProxy(t, client)
+	assert.Equal(t, allowed, takeProxied(), "only allowed targets reach the channel's HTTP proxy")
+
+	// The SOCKS proxy here accepts connections and closes them: a target reached it when it connected.
+	socksProxy, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	defer func() { _ = socksProxy.Close() }()
+	var socksConnections atomic.Int32
+	go func() {
+		for {
+			conn, err := socksProxy.Accept()
+			if err != nil {
+				return
+			}
+			socksConnections.Add(1)
+			_ = conn.Close()
+		}
+	}()
+	socksClient, err := GetHttpClientWithProxy("socks5h://" + socksProxy.Addr().String())
+	require.NoError(t, err)
+	for _, rawURL := range refused {
+		_, err := send(t, socksClient, rawURL)
+		assert.ErrorIs(t, err, errMetadataAddress, rawURL)
+	}
+	assert.Zero(t, socksConnections.Load(), "no metadata target reaches the channel's SOCKS proxy")
+	for _, rawURL := range allowed {
+		_, err := send(t, socksClient, rawURL)
+		assert.NotErrorIs(t, err, errMetadataAddress, rawURL)
+	}
+	assert.Equal(t, int32(len(allowed)), socksConnections.Load())
+
+	// WebSocket dialers wrap their proxy selector the same way; a direct connection is left to the
+	// dial guard, so the selector's "no proxy" answer passes through without a lookup.
+	httpProxyURL, err := url.Parse(httpProxy.URL)
+	require.NoError(t, err)
+	request := httptest.NewRequest(http.MethodGet, "http://169.254.169.254/", nil)
+	_, err = GuardChannelProxy(http.ProxyURL(httpProxyURL))(request)
+	assert.ErrorIs(t, err, errMetadataAddress)
+	direct, err := GuardChannelProxy(func(*http.Request) (*url.URL, error) { return nil, nil })(request)
+	assert.NoError(t, err)
+	assert.Nil(t, direct)
+	assert.Nil(t, GuardChannelProxy(nil))
+
+	child := exec.Command(os.Args[0], "-test.run=^TestChannelProxiesRefuseMetadataTargets$", "-test.count=1", "-test.v")
+	child.Env = append(os.Environ(), childEnv+"=1", "HTTP_PROXY="+httpProxy.URL, "http_proxy=", "HTTPS_PROXY="+httpProxy.URL,
+		"https_proxy=", "NO_PROXY=", "no_proxy=", "REQUEST_METHOD=")
+	output, err := child.CombinedOutput()
+	require.NoError(t, err, string(output))
+	assert.Equal(t, append(slices.Clone(allowed), allowed...), takeProxied(), "only allowed targets reach the environment's proxy")
 }
 
 // fakeResolver answers every A query with ip, from a DNS server on the loopback interface.

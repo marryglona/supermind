@@ -66,9 +66,8 @@ func TestAuthCacheIntegrityDatabaseMatrix(t *testing.T) {
 			require.NoError(t, DB.Create(&user).Error)
 			t.Cleanup(func() { assert.NoError(t, db.Unscoped().Delete(&user).Error) })
 			require.NoError(t, populateUserCache(user))
-			quotaResult, err := cacheApplyUserQuotaDelta(user.Id, -70)
-			require.NoError(t, err)
-			require.Equal(t, cacheQuotaOK, quotaResult)
+			// A cached balance that differs from the row, as an in-flight reservation leaves it.
+			require.NoError(t, common.RDB.HSet(t.Context(), getUserCacheKey(user.Id), "Quota", 30).Err())
 
 			t.Run("user_metadata_and_partial_refresh", func(t *testing.T) {
 				for _, fields := range []map[string]any{
@@ -110,7 +109,7 @@ func TestAuthCacheIntegrityDatabaseMatrix(t *testing.T) {
 			t.Cleanup(func() { assert.NoError(t, db.Unscoped().Delete(&token).Error) })
 			_, err = GetTokenByKey(token.Key, false)
 			require.NoError(t, err)
-			quotaResult, err = cacheTryReserveTokenQuota(token.Id, token.Key, 70)
+			quotaResult, err := cacheTryReserveTokenQuota(token.Id, token.Key, 70)
 			require.NoError(t, err)
 			require.Equal(t, cacheQuotaOK, quotaResult)
 
@@ -224,7 +223,7 @@ func TestAuthCacheIntegrityDatabaseMatrix(t *testing.T) {
 				t.Cleanup(func() { assert.NoError(t, DB.Callback().Query().Remove("auth_cache_quota_race")) })
 				done := make(chan error, 1)
 				go func() {
-					_, err := GetTokenByKey(token.Key, false)
+					_, err = GetTokenByKey(token.Key, false)
 					done <- err
 				}()
 				<-snapshotRead

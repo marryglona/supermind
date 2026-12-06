@@ -96,3 +96,33 @@ func TestSSRFProtectionRejectsAlternativeAddressNotations(t *testing.T) {
 		require.Error(t, protection.ValidateURL(rawURL), rawURL)
 	}
 }
+
+// Azure's WireServer and host agent address is not in the special-purpose registries, but every
+// Azure VM reaches it, so it is refused like the other metadata addresses.
+func TestSSRFProtectionRejectsAzureWireServer(t *testing.T) {
+	protection := &SSRFProtection{ApplyIPFilterForDomain: true, AllowedPorts: []int{80, 443}}
+	require.Error(t, protection.ValidateURL("http://168.63.129.16/?comp=versions"))
+	require.Error(t, protection.ValidateResolvedIP("wire.example", net.ParseIP("168.63.129.16")))
+	require.NoError(t, protection.ValidateNetworkTarget("168.63.129.15", 80))
+	require.NoError(t, protection.ValidateNetworkTarget("168.63.129.17", 80))
+}
+
+// A host name with a trailing dot is the same absolute name, so it matches list entries written
+// either way, in any letter case, in blocklist and allowlist mode.
+func TestSSRFProtectionDomainListIgnoresTrailingDot(t *testing.T) {
+	blocklist := &SSRFProtection{DomainList: []string{"blocked.example.com", "*.evil.example", "dotted.example.org."}}
+	for _, host := range []string{
+		"blocked.example.com", "blocked.example.com.", "BLOCKED.example.com.", "a.evil.example.", "evil.example.",
+		"dotted.example.org", "dotted.example.org.",
+	} {
+		require.Error(t, blocklist.ValidateNetworkTarget(host, 443), host)
+	}
+	require.Error(t, blocklist.ValidateURL("https://blocked.example.com.:443/x"))
+	require.NoError(t, blocklist.ValidateNetworkTarget("other.example.com.", 443))
+
+	allowlist := &SSRFProtection{DomainFilterMode: true, DomainList: []string{"ok.example.com", "*.ok.example"}}
+	for _, host := range []string{"ok.example.com", "ok.example.com.", "OK.example.com.", "a.ok.example."} {
+		require.NoError(t, allowlist.ValidateNetworkTarget(host, 443), host)
+	}
+	require.Error(t, allowlist.ValidateNetworkTarget("other.example.com.", 443))
+}

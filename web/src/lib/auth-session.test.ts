@@ -16,8 +16,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { QueryClient } from '@tanstack/react-query'
-import { afterEach, describe, expect, test } from 'vitest'
+import { isRedirect } from '@tanstack/react-router'
+import { AxiosError } from 'axios'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 
+import { Route as AuthenticatedRoute } from '../routes/_authenticated/route'
 import { useAuthStore, type AuthBundle } from '../stores/auth-store'
 import {
   applyAuthRotation,
@@ -50,8 +53,43 @@ const bundle: AuthBundle = {
 }
 
 afterEach(() => {
+  vi.restoreAllMocks()
   useAuthStore.getState().auth.reset('idle')
 })
+
+// Answer the real refresh request through XMLHttpRequest, the axios adapter
+// in jsdom.
+function respondToRefresh(status: number, headers = ''): void {
+  vi.spyOn(XMLHttpRequest.prototype, 'getAllResponseHeaders').mockReturnValue(
+    headers
+  )
+  vi.spyOn(XMLHttpRequest.prototype, 'send').mockImplementation(function (
+    this: XMLHttpRequest
+  ) {
+    Object.defineProperties(this, {
+      status: { value: status, configurable: true },
+      statusText: { value: 'Refresh response', configurable: true },
+      responseText: {
+        value: JSON.stringify({ success: false }),
+        configurable: true,
+      },
+      readyState: { value: 4, configurable: true },
+    })
+    this.onloadend?.(new ProgressEvent('loadend'))
+  })
+}
+
+async function runAuthenticatedGuard(): Promise<unknown> {
+  const beforeLoad = AuthenticatedRoute.options.beforeLoad as unknown as (
+    context: unknown
+  ) => Promise<unknown>
+  try {
+    await beforeLoad({ location: { href: '/wallet' } })
+    return undefined
+  } catch (thrown: unknown) {
+    return thrown
+  }
+}
 
 describe('authentication session coordination', () => {
   test('bootstrap distinguishes a completed anonymous check from an active session', async () => {
@@ -166,6 +204,111 @@ describe('authentication session coordination', () => {
     expect(outcome.kind).toBe('transient_error')
     expect(clearCount).toBe(0)
     expect(transientCount).toBe(1)
+  })
+
+  test('a rate limited refresh is retried once after a short Retry-After', async () => {
+    const waits: number[] = []
+    let requests = 0
+    const runtime: AuthRefreshRuntime = {
+      request: async () => {
+        requests += 1
+        if (requests === 1) return { status: 429, retryAfterSeconds: 5 }
+        return { status: 200, data: { success: true, data: bundle } }
+      },
+      getExpectedSID: () => bundle.session.sid,
+      parseBundle: (value) => (isAuthBundle(value) ? value : null),
+      acceptBundle: () => undefined,
+      clear: () => undefined,
+      markTransient: () => undefined,
+      wait: async (delay) => {
+        waits.push(delay)
+      },
+    }
+
+    const outcome = await createRefreshRunner(runtime)()
+
+    expect(outcome.kind).toBe('authenticated')
+    expect(waits).toEqual([5000])
+    expect(requests).toBe(2)
+  })
+
+  test('a refresh rate limited again after its retry is not retried a second time', async () => {
+    const waits: number[] = []
+    let requests = 0
+    let transientCount = 0
+    const runtime: AuthRefreshRuntime = {
+      request: async () => {
+        requests += 1
+        // A runaway retry loop ends here instead of hanging the test.
+        if (requests > 3) {
+          return { status: 200, data: { success: true, data: bundle } }
+        }
+        return { status: 429, retryAfterSeconds: 1 }
+      },
+      getExpectedSID: () => bundle.session.sid,
+      parseBundle: (value) => (isAuthBundle(value) ? value : null),
+      acceptBundle: () => undefined,
+      clear: () => undefined,
+      markTransient: () => {
+        transientCount += 1
+      },
+      wait: async (delay) => {
+        waits.push(delay)
+      },
+    }
+
+    const outcome = await createRefreshRunner(runtime)()
+
+    expect(outcome.kind).toBe('transient_error')
+    expect(requests).toBe(2)
+    expect(waits).toEqual([1000])
+    expect(transientCount).toBe(1)
+  })
+
+  test('a refresh rate limited for more than five seconds is not retried or awaited', async () => {
+    const waits: number[] = []
+    let requests = 0
+    const runtime: AuthRefreshRuntime = {
+      request: async () => {
+        requests += 1
+        if (requests === 1) return { status: 429, retryAfterSeconds: 6 }
+        return { status: 200, data: { success: true, data: bundle } }
+      },
+      getExpectedSID: () => bundle.session.sid,
+      parseBundle: (value) => (isAuthBundle(value) ? value : null),
+      acceptBundle: () => undefined,
+      clear: () => undefined,
+      markTransient: () => undefined,
+      wait: async (delay) => {
+        waits.push(delay)
+      },
+    }
+
+    const outcome = await createRefreshRunner(runtime)()
+
+    expect(outcome.kind).toBe('transient_error')
+    expect(requests).toBe(1)
+    expect(waits).toEqual([])
+  })
+
+  test('the protected route shows a rate limited refresh as an error, not a sign-out', async () => {
+    respondToRefresh(429, 'retry-after: 120\r\n')
+
+    const thrown = await runAuthenticatedGuard()
+
+    expect(isRedirect(thrown)).toBe(false)
+    expect(thrown).toBeInstanceOf(AxiosError)
+    expect((thrown as AxiosError).response?.status).toBe(429)
+    expect(useAuthStore.getState().auth.bootstrapState).toBe('idle')
+  })
+
+  test('the protected route still sends a rejected refresh to sign-in', async () => {
+    respondToRefresh(401)
+
+    const thrown = await runAuthenticatedGuard()
+
+    expect(isRedirect(thrown)).toBe(true)
+    expect(useAuthStore.getState().auth.bootstrapState).toBe('complete')
   })
 
   test('an exhausted refresh race clears the unusable local session', async () => {

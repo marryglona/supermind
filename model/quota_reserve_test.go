@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -51,10 +52,12 @@ func TestBillingAdjustmentsDatabaseMatrix(t *testing.T) {
 			oldDB, oldType := DB, common.MainDatabaseType()
 			DB = db
 			common.SetMainDatabaseType(common.DatabaseType(dialect))
+			initCol()
 			tables := []any{&UserSubscription{}, &SubscriptionPreConsumeRecord{}, &SubscriptionPlan{}, &User{}, &Token{}}
 			t.Cleanup(func() {
 				DB = oldDB
 				common.SetMainDatabaseType(oldType)
+				initCol()
 				assert.NoError(t, db.Migrator().DropTable(tables...))
 				assert.NoError(t, sqlDB.Close())
 			})
@@ -69,6 +72,8 @@ func TestBillingAdjustmentsDatabaseMatrix(t *testing.T) {
 			t.Run("refund_rollback_and_retry", testSubscriptionRefundRollback)
 			t.Run("quota_rows", testQuotaAdjustmentRows)
 			t.Run("subscription_settle_overuse", testSubscriptionSettleOveruse)
+			t.Run("subscription_expiry", testSubscriptionExpiry)
+			t.Run("aff_quota_transfer", testAffQuotaTransfer)
 			for _, mode := range []string{"direct", "batch"} {
 				t.Run(mode, func(t *testing.T) {
 					resetBatchUpdateTestState(t)
@@ -262,6 +267,234 @@ func testSubscriptionSettleOveruse(t *testing.T) {
 	require.NoError(t, err)
 	assert.EqualValues(t, 50, res.AmountUsedBefore)
 	assert.EqualValues(t, 100, res.AmountUsedAfter)
+}
+
+// Expiry is all or nothing per user: a failed lookup keeps the subscription
+// active and the group upgraded for the next run to retry. Overuse that no
+// remaining reset period pays off is charged to the wallet when the
+// subscription expires, and so is a settlement that arrives after expiry.
+func testSubscriptionExpiry(t *testing.T) {
+	plan := SubscriptionPlan{Id: 9702, Title: "expiry", TotalAmount: 100, QuotaResetPeriod: SubscriptionResetCustom, QuotaResetCustomSeconds: 3600}
+	require.NoError(t, DB.Create(&plan).Error)
+	now := GetDBTimestamp()
+	userGroup := func(id int) string {
+		var user User
+		require.NoError(t, DB.Select(commonGroupCol).First(&user, id).Error)
+		return user.Group
+	}
+	subStatus := func(id int) string {
+		var sub UserSubscription
+		require.NoError(t, DB.First(&sub, id).Error)
+		return sub.Status
+	}
+
+	upgraded := createReserveTestUser(t, 0)
+	require.NoError(t, DB.Model(&User{}).Where("id = ?", upgraded.Id).Update(commonGroupCol, "premium").Error)
+	// No reset boundary falls before the end, so 30 of overuse is left.
+	elevating := UserSubscription{UserId: upgraded.Id, PlanId: plan.Id, AmountTotal: 100, AmountUsed: 130, Status: "active",
+		StartTime: now - 1800, EndTime: now - 10, UpgradeGroup: "premium", PrevUserGroup: "default"}
+	require.NoError(t, DB.Create(&elevating).Error)
+	require.NoError(t, LOG_DB.Where("user_id = ?", upgraded.Id).Delete(&Log{}).Error)
+
+	lookupFailure := errors.New("transient lookup failure")
+	fired := false
+	require.NoError(t, DB.Callback().Query().After("gorm:query").Register("test:fail_expired_lookup", func(tx *gorm.DB) {
+		if !fired && strings.Contains(tx.Statement.SQL.String(), "downgrade_group <> ") {
+			fired = true
+			_ = tx.AddError(lookupFailure)
+		}
+	}))
+	t.Cleanup(func() { assert.NoError(t, DB.Callback().Query().Remove("test:fail_expired_lookup")) })
+	_, err := ExpireDueSubscriptions(10)
+	require.ErrorIs(t, err, lookupFailure)
+	assert.Equal(t, "active", subStatus(elevating.Id))
+	assert.Equal(t, "premium", userGroup(upgraded.Id))
+	assert.Equal(t, 0, getUserQuotaFromDB(t, upgraded.Id))
+
+	n, err := ExpireDueSubscriptions(10)
+	require.NoError(t, err)
+	assert.Equal(t, 1, n)
+	assert.Equal(t, "expired", subStatus(elevating.Id))
+	assert.Equal(t, "default", userGroup(upgraded.Id))
+	assert.Equal(t, -30, getUserQuotaFromDB(t, upgraded.Id))
+	var chargeLogs int64
+	require.NoError(t, LOG_DB.Model(&Log{}).Where("user_id = ? AND type = ?", upgraded.Id, LogTypeSystem).Count(&chargeLogs).Error)
+	assert.EqualValues(t, 1, chargeLogs)
+	// A later run finds nothing due and charges nothing again.
+	n, err = ExpireDueSubscriptions(10)
+	require.NoError(t, err)
+	assert.Zero(t, n)
+	assert.Equal(t, -30, getUserQuotaFromDB(t, upgraded.Id))
+
+	// A reset boundary passed before the end but was not applied yet: its allowance pays off
+	// 100 of the 250 used, leaving 50 of overuse. A subscription within its total costs nothing.
+	user := createReserveTestUser(t, 100)
+	lagging := UserSubscription{UserId: user.Id, PlanId: plan.Id, AmountTotal: 100, AmountUsed: 250, Status: "active",
+		StartTime: now - 7200, EndTime: now - 10, LastResetTime: now - 7200, NextResetTime: now - 3600}
+	require.NoError(t, DB.Create(&lagging).Error)
+	within := UserSubscription{UserId: user.Id, PlanId: plan.Id, AmountTotal: 100, AmountUsed: 100, Status: "active",
+		StartTime: now - 1800, EndTime: now - 10}
+	require.NoError(t, DB.Create(&within).Error)
+	n, err = ExpireDueSubscriptions(10)
+	require.NoError(t, err)
+	assert.Equal(t, 2, n)
+	assert.Equal(t, 50, getUserQuotaFromDB(t, user.Id))
+	require.NoError(t, DB.First(&lagging, lagging.Id).Error)
+	assert.Equal(t, "expired", lagging.Status)
+	assert.EqualValues(t, 150, lagging.AmountUsed)
+
+	// A request reserved before expiry settles after it: the excess goes to the wallet.
+	charged, err := PostConsumeUserSubscriptionDelta(lagging.Id, 20)
+	require.NoError(t, err)
+	assert.EqualValues(t, 20, charged)
+	assert.Equal(t, 30, getUserQuotaFromDB(t, user.Id))
+	charged, err = PostConsumeUserSubscriptionDelta(within.Id, -10)
+	require.NoError(t, err)
+	assert.Zero(t, charged)
+	charged, err = PostConsumeUserSubscriptionDelta(within.Id, 10)
+	require.NoError(t, err)
+	assert.Zero(t, charged)
+	assert.Equal(t, 30, getUserQuotaFromDB(t, user.Id))
+	// The late charge stays recorded as paid overuse, so a refund of all 70 paid returns all of it.
+	require.NoError(t, DB.First(&lagging, lagging.Id).Error)
+	assert.EqualValues(t, 170, lagging.AmountUsed)
+	charged, err = PostConsumeUserSubscriptionDelta(lagging.Id, -70)
+	require.NoError(t, err)
+	assert.Zero(t, charged)
+	assert.Equal(t, 100, getUserQuotaFromDB(t, user.Id))
+
+	// No overuse at expiry while A (60) and B (40) are running. A settles 10 more after expiry and
+	// pays it from the wallet; B then fails. Real usage is 70 of 100, so B's refund returns the 10.
+	late := createReserveTestUser(t, 0)
+	lateSub := UserSubscription{UserId: late.Id, PlanId: plan.Id, AmountTotal: 100, Status: "active",
+		StartTime: now - 1800, EndTime: now + 3600}
+	require.NoError(t, DB.Create(&lateSub).Error)
+	for _, reservation := range []struct {
+		requestId string
+		amount    int64
+	}{{"expiry-late-a", 60}, {"expiry-late-b", 40}} {
+		_, err := PreConsumeUserSubscription(reservation.requestId, late.Id, "", 0, reservation.amount)
+		require.NoError(t, err)
+	}
+	require.NoError(t, DB.Model(&UserSubscription{}).Where("id = ?", lateSub.Id).Update("end_time", now-10).Error)
+	n, err = ExpireDueSubscriptions(10)
+	require.NoError(t, err)
+	assert.Equal(t, 1, n)
+	assert.Zero(t, getUserQuotaFromDB(t, late.Id))
+	charged, err = PostConsumeUserSubscriptionDelta(lateSub.Id, 10)
+	require.NoError(t, err)
+	assert.EqualValues(t, 10, charged)
+	assert.Equal(t, -10, getUserQuotaFromDB(t, late.Id))
+	require.NoError(t, RefundSubscriptionPreConsume("expiry-late-b"))
+	assert.Zero(t, getUserQuotaFromDB(t, late.Id))
+	require.NoError(t, DB.First(&lateSub, lateSub.Id).Error)
+	assert.EqualValues(t, 70, lateSub.AmountUsed)
+
+	// Requests still running at expiry: A reserved 50, B 30, C 20 and settled 50 more, so expiry
+	// charges 50 of overuse. B then fails and A settles 40 below its reservation; real usage is 80
+	// of 100, so both refunds give the expiry charge back to the wallet.
+	inflight := createReserveTestUser(t, 0)
+	require.NoError(t, LOG_DB.Where("user_id = ?", inflight.Id).Delete(&Log{}).Error)
+	running := UserSubscription{UserId: inflight.Id, PlanId: plan.Id, AmountTotal: 100, Status: "active",
+		StartTime: now - 1800, EndTime: now + 3600}
+	require.NoError(t, DB.Create(&running).Error)
+	for _, reservation := range []struct {
+		requestId string
+		amount    int64
+	}{{"expiry-inflight-a", 50}, {"expiry-inflight-b", 30}, {"expiry-inflight-c", 20}} {
+		_, err := PreConsumeUserSubscription(reservation.requestId, inflight.Id, "", 0, reservation.amount)
+		require.NoError(t, err)
+	}
+	charged, err = PostConsumeUserSubscriptionDelta(running.Id, 50)
+	require.NoError(t, err)
+	assert.Zero(t, charged)
+	require.NoError(t, DB.Model(&UserSubscription{}).Where("id = ?", running.Id).Update("end_time", now-10).Error)
+	n, err = ExpireDueSubscriptions(10)
+	require.NoError(t, err)
+	assert.Equal(t, 1, n)
+	assert.Equal(t, -50, getUserQuotaFromDB(t, inflight.Id))
+
+	require.NoError(t, RefundSubscriptionPreConsume("expiry-inflight-b"))
+	assert.Equal(t, -20, getUserQuotaFromDB(t, inflight.Id))
+	require.NoError(t, RefundSubscriptionPreConsume("expiry-inflight-b"))
+	assert.Equal(t, -20, getUserQuotaFromDB(t, inflight.Id))
+	charged, err = PostConsumeUserSubscriptionDelta(running.Id, -40)
+	require.NoError(t, err)
+	assert.Zero(t, charged)
+	assert.Equal(t, 0, getUserQuotaFromDB(t, inflight.Id))
+	require.NoError(t, DB.First(&running, running.Id).Error)
+	assert.EqualValues(t, 80, running.AmountUsed)
+	var returnLogs int64
+	require.NoError(t, LOG_DB.Model(&Log{}).Where("user_id = ? AND type = ?", inflight.Id, LogTypeSystem).Count(&returnLogs).Error)
+	assert.EqualValues(t, 3, returnLogs)
+	// Refunds within the plan total have nothing left to give back.
+	charged, err = PostConsumeUserSubscriptionDelta(running.Id, -30)
+	require.NoError(t, err)
+	assert.Zero(t, charged)
+	assert.Equal(t, 0, getUserQuotaFromDB(t, inflight.Id))
+
+	// A wallet that cannot take the return keeps the paid overuse on the subscription, so a later
+	// refund can still return it; an unpaid late overflow is never recorded as paid overuse.
+	capped := createReserveTestUser(t, common.MaxWalletQuota)
+	paid := UserSubscription{UserId: capped.Id, PlanId: plan.Id, AmountTotal: 100, AmountUsed: 130, Status: "expired",
+		StartTime: now - 1800, EndTime: now - 10}
+	require.NoError(t, DB.Create(&paid).Error)
+	_, err = PostConsumeUserSubscriptionDelta(paid.Id, -20)
+	require.NoError(t, err)
+	assert.Equal(t, common.MaxWalletQuota, getUserQuotaFromDB(t, capped.Id))
+	require.NoError(t, DB.First(&paid, paid.Id).Error)
+	assert.EqualValues(t, 130, paid.AmountUsed)
+	require.NoError(t, DB.Model(&User{}).Where("id = ?", capped.Id).Update("quota", 0).Error)
+	_, err = PostConsumeUserSubscriptionDelta(paid.Id, -20)
+	require.NoError(t, err)
+	assert.Equal(t, 20, getUserQuotaFromDB(t, capped.Id))
+	require.NoError(t, DB.First(&paid, paid.Id).Error)
+	assert.EqualValues(t, 110, paid.AmountUsed)
+
+	orphan := UserSubscription{UserId: capped.Id + 1000, PlanId: plan.Id, AmountTotal: 100, AmountUsed: 110, Status: "expired",
+		StartTime: now - 1800, EndTime: now - 10}
+	require.NoError(t, DB.Create(&orphan).Error)
+	charged, err = PostConsumeUserSubscriptionDelta(orphan.Id, 20)
+	require.NoError(t, err)
+	assert.Zero(t, charged)
+	require.NoError(t, DB.First(&orphan, orphan.Id).Error)
+	assert.EqualValues(t, 110, orphan.AmountUsed)
+}
+
+// A referral transfer moves quota only while the referral balance covers it and
+// the wallet stays within its ceiling, and the cache then reloads the committed row.
+func testAffQuotaTransfer(t *testing.T) {
+	useUserCacheMiniRedis(t)
+	transfer := common.QuotaFromFloat(common.QuotaPerUnit)
+	newUser := func(quota int) User {
+		user := createReserveTestUser(t, quota)
+		require.NoError(t, DB.Model(&User{}).Where("id = ?", user.Id).Update("aff_quota", 2*transfer).Error)
+		return user
+	}
+	affQuota := func(id int) int {
+		var user User
+		require.NoError(t, DB.Select("aff_quota").First(&user, id).Error)
+		return user.AffQuota
+	}
+
+	user := newUser(7)
+	require.NoError(t, populateUserCache(user))
+	require.NoError(t, user.TransferAffQuotaToQuota(transfer))
+	assert.Equal(t, 7+transfer, getUserQuotaFromDB(t, user.Id))
+	assert.Equal(t, transfer, affQuota(user.Id))
+	cached, err := GetUserCache(user.Id)
+	require.NoError(t, err)
+	assert.Equal(t, 7+transfer, cached.Quota)
+
+	var message *common.Message
+	require.ErrorAs(t, user.TransferAffQuotaToQuota(transfer+1), &message)
+	assert.Equal(t, "Invitation quota is insufficient!", message.Key)
+	assert.Equal(t, transfer, affQuota(user.Id))
+
+	full := newUser(common.MaxWalletQuota - transfer + 1)
+	assert.ErrorIs(t, full.TransferAffQuotaToQuota(transfer), ErrWalletQuotaLimitExceeded)
+	assert.Equal(t, common.MaxWalletQuota-transfer+1, getUserQuotaFromDB(t, full.Id))
+	assert.Equal(t, 2*transfer, affQuota(full.Id))
 }
 
 func createReserveTestUser(t *testing.T, quota int) User {
@@ -542,6 +775,28 @@ func TestTokenCacheInitPreservesLiveQuotaAndFenceBlocksStaleSnapshot(t *testing.
 	cached, err = cacheGetTokenByKey(token.Key)
 	require.NoError(t, err)
 	assert.Equal(t, 100, cached.RemainQuota)
+}
+
+type cacheQuotaResult int
+
+const (
+	cacheQuotaInsufficient cacheQuotaResult = iota
+	cacheQuotaOK
+	cacheQuotaMiss
+)
+
+func quotaResultFromLua(result int, err error) (cacheQuotaResult, error) {
+	if err != nil {
+		return cacheQuotaMiss, err
+	}
+	switch result {
+	case 1:
+		return cacheQuotaOK, nil
+	case 0:
+		return cacheQuotaInsufficient, nil
+	default:
+		return cacheQuotaMiss, nil
+	}
 }
 
 // Cache-integrity tests exercise hashes populated by older Redis-first nodes.

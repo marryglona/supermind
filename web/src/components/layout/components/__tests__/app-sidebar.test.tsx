@@ -81,3 +81,14 @@ test('keeps the sidebar search trigger on desktop', async () => {
     expect(screen.getAllByRole('button', { name: 'Search' })).toHaveLength(2)
   })
 })
+
+test('places the sidebar content in a named navigation landmark', async () => {
+  renderSidebar()
+
+  const navigation = await screen.findByRole('navigation', { name: 'Sidebar' })
+  const sidebar = document.querySelector('[data-slot="sidebar"]')
+  expect(sidebar).toContainElement(navigation)
+  expect(
+    within(navigation).getByRole('button', { name: 'Search' })
+  ).toBeInTheDocument()
+})

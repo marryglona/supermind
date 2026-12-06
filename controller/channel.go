@@ -25,6 +25,7 @@ import (
 	"github.com/SuperMind/supermind/service/authz"
 	"github.com/SuperMind/supermind/setting/request_plugin_setting"
 
+	"github.com/MoeForge/moego/ojson"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -403,9 +404,11 @@ func SearchChannels(c *gin.Context) {
 	idSort, _ := strconv.ParseBool(c.Query("id_sort"))
 	sortOptions := model.NewChannelSortOptions(c.Query("sort_by"), c.Query("sort_order"), idSort)
 	enableTagMode, _ := strconv.ParseBool(c.Query("tag_mode"))
+	// Matching the keyword against keys would confirm a guessed key to a caller who may not see keys.
+	showSecrets := canViewChannelSecrets(c)
 	channelData := make([]*model.Channel, 0)
 	if enableTagMode {
-		tags, err := model.SearchTags(keyword, group, modelKeyword, idSort)
+		tags, err := model.SearchTags(keyword, group, modelKeyword, idSort, showSecrets)
 		if err != nil {
 			common.ApiError(c, err)
 			return
@@ -424,7 +427,7 @@ func SearchChannels(c *gin.Context) {
 			}
 		}
 	} else {
-		channels, err := model.SearchChannels(keyword, group, modelKeyword, idSort, sortOptions)
+		channels, err := model.SearchChannels(keyword, group, modelKeyword, idSort, showSecrets, sortOptions)
 		if err != nil {
 			common.ApiError(c, err)
 			return
@@ -490,7 +493,6 @@ func SearchChannels(c *gin.Context) {
 
 	pagedData := channelData[startIdx:endIdx]
 
-	showSecrets := canViewChannelSecrets(c)
 	for _, datum := range pagedData {
 		clearChannelInfo(datum, showSecrets)
 	}
@@ -1168,7 +1170,7 @@ func EditTagChannels(c *gin.Context) {
 		checkTagged = func(tagged []*model.Channel) error {
 			for _, stored := range tagged {
 				if err := checkChannelCredentialRoute(c, channelAfterEdit(edit, stored), stored, stored.Key != "",
-					channelTag.HeaderOverride, channelTag.ParamOverride); err != nil {
+					channelTag.HeaderOverride, channelTag.ParamOverride, ""); err != nil {
 					return err
 				}
 			}
@@ -1289,7 +1291,7 @@ func UpdateChannel(c *gin.Context) {
 	}
 	// The overrides as the edit sent them, which restoring the placeholders replaces, tell the
 	// credentials it entered from those it kept.
-	submittedHeader, submittedParam := channel.HeaderOverride, channel.ParamOverride
+	submittedHeader, submittedParam, submittedSettings := channel.HeaderOverride, channel.ParamOverride, channel.OtherSettings
 	// An edit form filled from a redacted read sends the placeholders back.
 	if err := restoreRedactedChannelSecrets(&channel.Channel, originChannel); err != nil {
 		common.ApiError(c, err)
@@ -1412,10 +1414,16 @@ func UpdateChannel(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	// The stored key is kept by an empty key and by an append, which adds to it.
-	keyCarried := originChannel.Key != "" && (channel.Key == "" || requestedKey != channel.Key)
-	if err := checkChannelCredentialRoute(c, channelAfterEdit(&channel.Channel, originChannel), originChannel,
-		keyCarried, submittedHeader, submittedParam); err != nil {
+	// checkCredentialRoute applies the credential route rule to the edit laid over a stored channel.
+	// It runs on the channel read above and again on the locked row each write replaces, so a key or
+	// override credential saved meanwhile cannot be sent where the edit points. The stored key is
+	// kept by an empty key and by an append, which adds to it.
+	checkCredentialRoute := func(stored *model.Channel) error {
+		keyCarried := stored.Key != "" && (channel.Key == "" || requestedKey != channel.Key)
+		return checkChannelCredentialRoute(c, channelAfterEdit(&channel.Channel, stored), stored,
+			keyCarried, submittedHeader, submittedParam, submittedSettings)
+	}
+	if err := checkCredentialRoute(originChannel); err != nil {
 		common.ApiError(c, err)
 		return
 	}
@@ -1467,6 +1475,9 @@ func UpdateChannel(c *gin.Context) {
 	var keyBefore, keyAfter string
 	if keyChanged {
 		stored, err := model.UpdateChannelLocked(channel.Id, func(stored *model.Channel) error {
+			if err := checkCredentialRoute(stored); err != nil {
+				return err
+			}
 			next, err := nextKey(stored.Key)
 			if err != nil {
 				return err
@@ -1483,7 +1494,7 @@ func UpdateChannel(c *gin.Context) {
 		}
 		keyAfter = stored.Key
 	}
-	err = channel.Update()
+	err = channel.UpdateChecked(checkCredentialRoute)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -1623,17 +1634,37 @@ type fetchModelsRequest struct {
 	Proxy          *string `json:"proxy"`
 }
 
-func buildAdvancedCustomModelPreviewChannel(req fetchModelsRequest) (*model.Channel, error) {
+// submittedOtherSettings returns the advanced custom config a model preview sent as the other
+// settings hold it, so its redacted credentials are found and restored as in a channel edit. It
+// is empty when the preview sent no config.
+func (req fetchModelsRequest) submittedOtherSettings() (string, error) {
+	if req.AdvancedCustom == nil {
+		return "", nil
+	}
+	rawConfig := strings.TrimSpace(*req.AdvancedCustom)
+	if rawConfig == "" {
+		return "", fmt.Errorf("advanced_custom is required")
+	}
+	if !ojson.Valid(rawConfig) {
+		var config dto.AdvancedCustomConfig
+		return "", common.UnmarshalJsonStr(rawConfig, &config)
+	}
+	return `{"advanced_custom":` + rawConfig + `}`, nil
+}
+
+// buildAdvancedCustomModelPreviewChannel returns the channel a model preview fetches with. For a
+// saved channel, saved is the stored row read once for the whole preview: the redacted values the
+// form sent are restored from it, and the caller checks the preview's credential route against the
+// same row, so a value stored after that read can neither be sent nor make a carried value look
+// entered. saved itself is not changed.
+func buildAdvancedCustomModelPreviewChannel(req fetchModelsRequest, saved *model.Channel) (*model.Channel, error) {
 	var channel *model.Channel
-	if req.ChannelID > 0 {
-		savedChannel, err := model.GetChannelById(req.ChannelID, true)
-		if err != nil {
-			return nil, err
+	if saved != nil {
+		if saved.Type != constant.ChannelTypeAdvancedCustom {
+			return nil, fmt.Errorf("channel %d is not an advanced custom channel", saved.Id)
 		}
-		if savedChannel.Type != constant.ChannelTypeAdvancedCustom {
-			return nil, fmt.Errorf("channel %d is not an advanced custom channel", req.ChannelID)
-		}
-		channel = savedChannel
+		preview := *saved
+		channel = &preview
 	} else {
 		key := strings.TrimSpace(req.Key)
 		if key != "" {
@@ -1653,23 +1684,32 @@ func buildAdvancedCustomModelPreviewChannel(req fetchModelsRequest) (*model.Chan
 		channel.BaseURL = &baseURL
 	}
 
+	// A saved channel's form was filled from a redacted read.
 	settings := channel.GetOtherSettings()
-	if req.AdvancedCustom != nil {
-		rawConfig := strings.TrimSpace(*req.AdvancedCustom)
-		if rawConfig == "" {
-			return nil, fmt.Errorf("advanced_custom is required")
+	submittedSettings, err := req.submittedOtherSettings()
+	if err != nil {
+		return nil, err
+	}
+	if submittedSettings != "" {
+		if saved != nil {
+			submittedSettings, err = restoreOverrideSecrets(submittedSettings, &saved.OtherSettings, channelSettingsSecretsOf(saved))
+			if err != nil {
+				return nil, err
+			}
 		}
-		var config dto.AdvancedCustomConfig
-		if err := common.UnmarshalJsonStr(rawConfig, &config); err != nil {
+		var submitted dto.ChannelOtherSettings
+		if err := common.UnmarshalJsonStr(submittedSettings, &submitted); err != nil {
 			return nil, err
 		}
-		settings.AdvancedCustom = &config
-	} else if req.ChannelID <= 0 {
+		settings.AdvancedCustom = submitted.AdvancedCustom
+		if settings.AdvancedCustom == nil {
+			settings.AdvancedCustom = &dto.AdvancedCustomConfig{}
+		}
+	} else if saved == nil {
 		return nil, fmt.Errorf("advanced_custom is required")
 	}
 	channel.SetOtherSettings(settings)
 
-	// A saved channel's form was filled from a redacted read.
 	if req.HeaderOverride != nil {
 		rawHeaderOverride, err := restoreOverrideSecrets(strings.TrimSpace(*req.HeaderOverride), channel.HeaderOverride, relaycommon.HeaderOverrideSecrets)
 		if err != nil {
@@ -1757,20 +1797,28 @@ func FetchModels(c *gin.Context) {
 
 	var channel *model.Channel
 	if req.Type == constant.ChannelTypeAdvancedCustom || req.ChannelID > 0 {
+		var saved *model.Channel
 		var err error
-		channel, err = buildAdvancedCustomModelPreviewChannel(req)
+		if req.ChannelID > 0 {
+			saved, err = model.GetChannelById(req.ChannelID, true)
+			if err != nil {
+				common.ApiError(c, err)
+				return
+			}
+		}
+		channel, err = buildAdvancedCustomModelPreviewChannel(req, saved)
 		if err != nil {
 			common.ApiError(c, err)
 			return
 		}
 		// A saved channel's preview sends its stored key, which may go only where the channel sends it.
-		if req.ChannelID > 0 {
-			saved, err := model.GetChannelById(req.ChannelID, true)
+		if saved != nil {
+			submittedSettings, err := req.submittedOtherSettings()
 			if err != nil {
 				common.ApiError(c, err)
 				return
 			}
-			if err := checkChannelCredentialRoute(c, channel, saved, saved.Key != "", req.HeaderOverride, nil); err != nil {
+			if err := checkChannelCredentialRoute(c, channel, saved, saved.Key != "", req.HeaderOverride, nil, submittedSettings); err != nil {
 				common.ApiError(c, err)
 				return
 			}
@@ -1970,7 +2018,7 @@ type KeyStatus struct {
 	Status       int    `json:"status"` // 1: enabled, 2: disabled
 	DisabledTime int64  `json:"disabled_time,omitempty"`
 	Reason       string `json:"reason,omitempty"`
-	KeyPreview   string `json:"key_preview"` // first 10 chars of key for identification
+	KeyPreview   string `json:"key_preview"` // masked key for identification, never the whole key
 }
 
 // ManageMultiKeys handles multi-key management operations
@@ -2063,12 +2111,14 @@ func ManageMultiKeys(c *gin.Context) {
 				}
 			}
 
-			// Create key preview (first 10 chars); a plugin credential shows its label.
-			keyPreview := key
+			// A plugin credential shows its label. Any other key shows at most its first and
+			// last four characters, and only when they are a small part of it, since this
+			// action does not need channel.secret_view.
+			keyPreview := "****"
 			if preview, ok := service.PluginCredentialPreview(key); ok {
 				keyPreview = preview
-			} else if len(key) > 10 {
-				keyPreview = key[:10] + "..."
+			} else if len(key) >= 20 {
+				keyPreview = key[:4] + "..." + key[len(key)-4:]
 			}
 
 			allKeyStatusList = append(allKeyStatusList, KeyStatus{

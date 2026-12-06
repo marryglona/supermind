@@ -1,6 +1,7 @@
 package common
 
 import (
+	"math"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
@@ -47,16 +48,6 @@ func GetPageQuery(c *gin.Context) *PageInfo {
 	if pageSize, err := strconv.Atoi(c.Query("page_size")); err == nil {
 		pageInfo.PageSize = pageSize
 	}
-	if pageInfo.Page < 1 {
-		// Support the legacy parameter name.
-		page, _ := strconv.Atoi(c.Query("p"))
-		if page != 0 {
-			pageInfo.Page = page
-		} else {
-			pageInfo.Page = 1
-		}
-	}
-
 	// A page size below 1 must not reach the model layer: GORM drops LIMIT for a negative value and
 	// returns every row.
 	if pageInfo.PageSize < 1 {
@@ -77,6 +68,10 @@ func GetPageQuery(c *gin.Context) *PageInfo {
 	}
 
 	pageInfo.PageSize = min(pageInfo.PageSize, 100)
+	// A page below 1 is the first page. A huge page would overflow the offset
+	// into a negative one, which GORM drops, so it is bounded to keep the offset
+	// below math.MaxInt32 rows.
+	pageInfo.Page = min(max(pageInfo.Page, 1), math.MaxInt32/pageInfo.PageSize)
 
 	return pageInfo
 }

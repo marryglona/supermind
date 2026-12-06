@@ -357,6 +357,7 @@ func (a *Adaptor) dialWebSocket(c *gin.Context, info *relaycommon.RelayInfo, req
 		}
 		dialer.Proxy = http.ProxyURL(proxyURL)
 	}
+	dialer.Proxy = service.GuardChannelProxy(dialer.Proxy)
 	if info.ChannelSetting.TLSInsecureSkipVerify {
 		dialer.TLSClientConfig = common2.InsecureTLSConfig
 	}

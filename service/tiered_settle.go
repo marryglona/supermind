@@ -258,17 +258,18 @@ func TryTieredSettle(relayInfo *relaycommon.RelayInfo, params billingexpr.TokenP
 		return false, 0, nil
 	}
 
-	requestInput := billingexpr.RequestInput{}
-	if relayInfo.BillingRequestInput != nil {
-		requestInput = *relayInfo.BillingRequestInput
-	}
+	// The request is priced as the channel that served it received it.
+	requestInput, err := relayInfo.ServedBillingRequestInput()
 	if relayInfo.BillingImageCount != nil {
 		requestInput.ImageCount = relayInfo.BillingImageCount
 	} else if snap.EstimatedImageCount != nil {
 		requestInput.ImageCount = snap.EstimatedImageCount
 	}
 
-	tr, err := billingexpr.ComputeTieredQuotaWithRequest(snap, params, requestInput)
+	var tr billingexpr.TieredResult
+	if err == nil {
+		tr, err = billingexpr.ComputeTieredQuotaWithRequest(snap, params, requestInput)
+	}
 	if err != nil {
 		quota = relayInfo.FinalPreConsumedQuota
 		if quota <= 0 {

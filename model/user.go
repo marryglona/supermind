@@ -269,6 +269,8 @@ type UserListFilters struct {
 	Keyword, Group     string
 	Role, Status       *int
 	ActiveSubscription *bool
+	// BelowRole, when positive, keeps only accounts whose role is lower than it.
+	BelowRole int
 }
 
 type UserListSubscription struct {
@@ -303,6 +305,9 @@ func ListUsers(filters UserListFilters, page *common.PageInfo, order UserSortOpt
 		}
 		if filters.Role != nil {
 			query = query.Where("role = ?", *filters.Role)
+		}
+		if filters.BelowRole > 0 {
+			query = query.Where("role < ?", filters.BelowRole)
 		}
 		if filters.Status != nil {
 			if *filters.Status == -1 {
@@ -441,35 +446,33 @@ func (user *User) TransferAffQuotaToQuota(quota int) error {
 		return common.NewMessage("Minimum transfer quota is {{min}}!", map[string]any{"min": logger.FormatQuota(common.QuotaFromFloat(common.QuotaPerUnit))})
 	}
 
-	// Begin the transaction.
-	tx := DB.Begin()
-	if tx.Error != nil {
-		return tx.Error
-	}
-	defer tx.Rollback() // Roll back on any early return.
-
-	// Lock the user row to keep the transfer consistent.
-	err := lockForUpdate(tx).First(user, user.Id).Error
-	if err != nil {
-		return err
+	if quota > common.MaxWalletQuota {
+		return ErrWalletQuotaLimitExceeded
 	}
 
-	// Recheck the referral balance under the lock.
-	if user.AffQuota < quota {
-		return common.NewMessage("Invitation quota is insufficient!")
+	// Move the quota in one conditional UPDATE, as creditTopUpQuota does, so the
+	// referral balance and the wallet ceiling hold under concurrent writers.
+	result := DB.Model(&User{}).
+		Where("id = ? AND aff_quota >= ? AND quota <= ?", user.Id, quota, common.MaxWalletQuota-quota).
+		Updates(map[string]any{
+			"aff_quota": gorm.Expr("aff_quota - ?", quota),
+			"quota":     gorm.Expr("quota + ?", quota),
+		})
+	if result.Error != nil {
+		return result.Error
 	}
-
-	// Update the user's quota.
-	user.AffQuota -= quota
-	user.Quota += quota
-
-	// Save the user's updated balances.
-	if err := tx.Save(user).Error; err != nil {
-		return err
+	if result.RowsAffected == 0 {
+		var current User
+		if err := DB.Select("aff_quota").Where("id = ?", user.Id).First(&current).Error; err != nil {
+			return err
+		}
+		if current.AffQuota < quota {
+			return common.NewMessage("Invitation quota is insufficient!")
+		}
+		return ErrWalletQuotaLimitExceeded
 	}
-
-	// Commit the transaction.
-	return tx.Commit().Error
+	invalidateCommittedUserQuota(user.Id)
+	return nil
 }
 
 func (user *User) prepareForInsert(tx *gorm.DB) error {
@@ -624,6 +627,11 @@ func (user *User) UpdateWithTx(tx *gorm.DB, updatePassword bool) error {
 	if err = tx.First(&current, user.Id).Error; err != nil {
 		return err
 	}
+	if newUser.Username != "" && newUser.Username != current.Username {
+		if err = ensureUsernameAvailableWithTx(tx, newUser.Username, user.Id); err != nil {
+			return err
+		}
+	}
 	// Updates(struct) ignores zero values. Match that behavior when deciding
 	// whether this request actually changes authentication-sensitive state;
 	// partial self-profile updates intentionally leave role/status/group empty.
@@ -761,7 +769,7 @@ func (user *User) delete(identity *AuthSessionIdentity) (int64, error) {
 		return 0, common.NewMessage("ID is empty!")
 	}
 	var nextAuthVersion int64
-	var revokedAccessTokens int64
+	var revokedAccessTokens, removedOverrides int64
 	if err := DB.Transaction(func(tx *gorm.DB) error {
 		if identity != nil {
 			if err := ValidateAuthSessionWithTx(tx, *identity); err != nil {
@@ -784,9 +792,15 @@ func (user *User) delete(identity *AuthSessionIdentity) (int64, error) {
 		if err != nil {
 			return err
 		}
+		if removedOverrides, err = deleteUserAuthorizationOverridesWithTx(tx, user.Id); err != nil {
+			return err
+		}
 		return tx.Delete(user).Error
 	}); err != nil {
 		return 0, err
+	}
+	if removedOverrides > 0 {
+		BumpSyncTopic(SyncTopicAuthz)
 	}
 	if err := publishCommittedUserAuthVersion(user.Id, nextAuthVersion); err != nil {
 		return revokedAccessTokens, err
@@ -803,7 +817,7 @@ func (user *User) HardDelete() (int64, error) {
 	}
 	var tokens []Token
 	var deletedAuthVersion int64
-	var revokedAccessTokens int64
+	var revokedAccessTokens, removedOverrides int64
 	err := DB.Transaction(func(tx *gorm.DB) error {
 		var err error
 		deletedAuthVersion, err = IncrementUserAuthVersionWithTx(tx, user.Id)
@@ -822,10 +836,16 @@ func (user *User) HardDelete() (int64, error) {
 		if err := deleteUserAuthenticationData(tx, user.Id); err != nil {
 			return err
 		}
+		if removedOverrides, err = deleteUserAuthorizationOverridesWithTx(tx, user.Id); err != nil {
+			return err
+		}
 		return tx.Unscoped().Delete(user).Error
 	})
 	if err != nil {
 		return 0, err
+	}
+	if removedOverrides > 0 {
+		BumpSyncTopic(SyncTopicAuthz)
 	}
 	if err := publishCommittedUserAuthVersion(user.Id, deletedAuthVersion); err != nil {
 		common.SysError(common.LogText("failed to publish auth tombstone after hard deleting user %d: %v", user.Id, err))
@@ -855,6 +875,15 @@ func deleteUserAuthenticationData(tx *gorm.DB, userId int) error {
 		}
 	}
 	return nil
+}
+
+// deleteUserAuthorizationOverridesWithTx removes the per-user permission overrides of a deleted
+// account (the authorization policies of subject user:<id>, see authz.UserSubject), so they cannot
+// apply to whoever later holds the same id. It returns how many it removed; the caller announces
+// the change on the authz sync topic after the commit.
+func deleteUserAuthorizationOverridesWithTx(tx *gorm.DB, userId int) (int64, error) {
+	result := tx.Where("ptype = ? AND v0 = ?", "p", "user:"+strconv.Itoa(userId)).Delete(&CasbinRule{})
+	return result.RowsAffected, result.Error
 }
 
 // ValidateAndFill check password & user status
@@ -1003,6 +1032,9 @@ func IsTelegramIdAlreadyTaken(telegramId string) bool {
 	return DB.Unscoped().Where("telegram_id = ?", telegramId).Find(&User{}).RowsAffected == 1
 }
 
+// ResetUserPasswordByEmail recovers an account: it sets a new password, signs
+// out every session and deletes every personal access token, so whoever held
+// the account before the recovery keeps no credential for it.
 func ResetUserPasswordByEmail(email string, password string) error {
 	if email == "" || password == "" {
 		return common.NewMessage("Email or password is empty!")
@@ -1017,6 +1049,9 @@ func ResetUserPasswordByEmail(email string, password string) error {
 	}
 	if err = DB.Transaction(func(tx *gorm.DB) error {
 		if _, err := IncrementUserAuthVersionWithTx(tx, user.Id); err != nil {
+			return err
+		}
+		if _, err := DeleteUserAccessTokensWithTx(tx, user.Id); err != nil {
 			return err
 		}
 		return tx.Model(&User{}).Where("id = ?", user.Id).Update("password", hashedPassword).Error

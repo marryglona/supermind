@@ -17,8 +17,10 @@ import (
 	"github.com/SuperMind/supermind/model"
 	relaycommon "github.com/SuperMind/supermind/relay/common"
 	relayconstant "github.com/SuperMind/supermind/relay/constant"
+	kitdto "github.com/SuperMind/supermind/relaykit/dto"
 	"github.com/SuperMind/supermind/service"
 	"github.com/SuperMind/supermind/setting/config"
+	"github.com/SuperMind/supermind/setting/system_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -206,6 +208,89 @@ func TestRelayMidjourneySubmitHoldsPriceBeforeUpstream(t *testing.T) {
 				assert.Equal(t, 1, billed)
 				assert.Equal(t, mjTestTokenID, tasks[0].TokenId, "the refund path must restore the token that paid")
 			}
+		})
+	}
+}
+
+// TestRelayMidjourneyImageHardensAnonymousProxy covers GET /mj/image/:id, which
+// takes no token: the image host's reply must not run on the gateway origin or
+// reach the caller as an error page, and a channel proxy must not fetch the
+// upstream-reported URL while SSRF protection is on.
+func TestRelayMidjourneyImageHardensAnonymousProxy(t *testing.T) {
+	for _, tc := range []struct {
+		name               string
+		status             int
+		contentType        string
+		body               string
+		channelProxy       bool
+		ssrfProtectionOff  bool
+		wantStatus         int
+		wantContentType    string
+		wantBody           string
+		wantProxyRequests  int32
+		wantDirectRequests int32
+	}{
+		{name: "image keeps its type", status: http.StatusOK, contentType: "image/png", body: "png", wantStatus: http.StatusOK, wantContentType: "image/png", wantBody: "png", wantDirectRequests: 1},
+		{name: "html is sent as a download", status: http.StatusOK, contentType: "text/html; charset=utf-8", body: "<script>fetch('/api/user/self')</script>", wantStatus: http.StatusOK, wantContentType: "application/octet-stream", wantBody: "<script>fetch('/api/user/self')</script>", wantDirectRequests: 1},
+		{name: "error page is not reflected", status: http.StatusInternalServerError, contentType: "text/plain", body: "internal-secret " + strings.Repeat("x", 1<<20), wantStatus: http.StatusBadGateway, wantDirectRequests: 1},
+		{name: "channel proxy does not fetch the image", status: http.StatusOK, contentType: "image/png", body: "png", channelProxy: true, wantStatus: http.StatusOK, wantContentType: "image/png", wantBody: "png", wantDirectRequests: 1},
+		{name: "channel proxy applies without SSRF protection", status: http.StatusOK, contentType: "image/png", body: "png", channelProxy: true, ssrfProtectionOff: true, wantStatus: http.StatusOK, wantContentType: "image/png", wantBody: "via-proxy", wantProxyRequests: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			gin.SetMode(gin.TestMode)
+			database := setupRelayChannelDB(t)
+			require.NoError(t, database.AutoMigrate(&model.Midjourney{}))
+			previousFetch := *system_setting.GetFetchSetting()
+			*system_setting.GetFetchSetting() = system_setting.FetchSetting{
+				EnableSSRFProtection: !tc.ssrfProtectionOff, AllowPrivateIp: true,
+				ApplyIPFilterForDomain: true, AllowedPorts: []string{"1-65535"},
+			}
+			service.InitHttpClient()
+			t.Cleanup(func() {
+				*system_setting.GetFetchSetting() = previousFetch
+				service.InitHttpClient()
+			})
+
+			var directRequests, proxyRequests atomic.Int32
+			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				directRequests.Add(1)
+				w.Header().Set("Content-Type", tc.contentType)
+				w.WriteHeader(tc.status)
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			defer upstream.Close()
+			proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				proxyRequests.Add(1)
+				w.Header().Set("Content-Type", "image/png")
+				_, _ = w.Write([]byte("via-proxy"))
+			}))
+			defer proxy.Close()
+
+			channel := &model.Channel{Id: 1, Name: "mj", Key: "k", Status: common.ChannelStatusEnabled}
+			if tc.channelProxy {
+				channel.SetSetting(kitdto.ChannelSettings{Proxy: proxy.URL})
+			}
+			require.NoError(t, database.Create(channel).Error)
+			require.NoError(t, database.Create(&model.Midjourney{MjId: "mj-image-1", ChannelId: channel.Id, ImageUrl: upstream.URL + "/image.png"}).Error)
+
+			router := gin.New()
+			router.GET("/mj/image/:id", RelayMidjourneyImage)
+			recorder := httptest.NewRecorder()
+			router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/mj/image/mj-image-1", nil))
+
+			assert.Equal(t, tc.wantStatus, recorder.Code)
+			assert.Equal(t, tc.wantDirectRequests, directRequests.Load())
+			assert.Equal(t, tc.wantProxyRequests, proxyRequests.Load())
+			if tc.wantStatus != http.StatusOK {
+				assert.NotContains(t, recorder.Body.String(), "internal-secret")
+				assert.Less(t, recorder.Body.Len(), 256)
+				return
+			}
+			assert.Equal(t, tc.wantBody, recorder.Body.String())
+			assert.Equal(t, tc.wantContentType, recorder.Header().Get("Content-Type"))
+			assert.Equal(t, "sandbox; default-src 'none'", recorder.Header().Get("Content-Security-Policy"))
+			assert.Equal(t, "nosniff", recorder.Header().Get("X-Content-Type-Options"))
+			assert.Equal(t, "no-referrer", recorder.Header().Get("Referrer-Policy"))
 		})
 	}
 }

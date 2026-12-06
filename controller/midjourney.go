@@ -48,26 +48,33 @@ func runMidjourneyTaskUpdateOnce(ctx context.Context, report func(processed, tot
 	logger.LogInfo(ctx, common.LogText("unfinished tasks found: %v", len(tasks)))
 	taskChannelM := make(map[int][]string)
 	taskM := make(map[string]*model.Midjourney)
-	nullTaskIds := make([]int, 0)
 	for _, task := range tasks {
-		if task.MjId == "" {
-			// Count unfinished tasks that failed.
-			nullTaskIds = append(nullTaskIds, task.Id)
+		if task.MjId != "" {
+			taskM[task.MjId] = task
+			taskChannelM[task.ChannelId] = append(taskChannelM[task.ChannelId], task.MjId)
 			continue
 		}
-		taskM[task.MjId] = task
-		taskChannelM[task.ChannelId] = append(taskChannelM[task.ChannelId], task.MjId)
-	}
-	if len(nullTaskIds) > 0 {
-		summary.NullTasksFailed = len(nullTaskIds)
-		err := model.MjBulkUpdateByTaskIds(nullTaskIds, map[string]any{
-			"status":   "FAILURE",
-			"progress": "100%",
-		})
+		// Upstream accepted the task without an ID, so it can never be polled. Fail it
+		// like any other task: the status CAS lets only one poller refund it.
+		const reason = "Upstream returned no task ID"
+		preStatus := task.Status
+		task.Status = "FAILURE"
+		task.Progress = "100%"
+		if task.FailReason == "" {
+			// A rejected submission keeps the reason upstream gave.
+			task.FailReason = reason
+		}
+		won, err := task.UpdateWithStatus(preStatus)
 		if err != nil {
-			logger.LogError(ctx, common.LogText("Fix null mj_id task error: %v", err))
-		} else {
-			logger.LogInfo(ctx, common.LogText("Fix null mj_id task success: %v", nullTaskIds))
+			logger.LogError(ctx, common.LogText("Fix null mj_id task %d error: %v", task.Id, err))
+			continue
+		}
+		if !won {
+			continue
+		}
+		summary.NullTasksFailed++
+		if task.Quota != 0 {
+			service.RefundMidjourneyQuota(ctx, task, reason)
 		}
 	}
 	if len(taskChannelM) == 0 {

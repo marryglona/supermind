@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"mime"
 	"net/http"
 	"strconv"
 	"strings"
@@ -26,6 +27,8 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// RelayMidjourneyImage serves a Midjourney task's image by its mj_id. The route
+// takes no token because forwarded image URLs are public.
 func RelayMidjourneyImage(c *gin.Context) {
 	taskId := c.Param("id")
 	midjourneyTask := model.GetByOnlyMJId(taskId)
@@ -35,39 +38,36 @@ func RelayMidjourneyImage(c *gin.Context) {
 		})
 		return
 	}
+	// The upstream reported this URL, so it is fetched with the SSRF checks at
+	// dial time rather than through the channel proxy, which resolves it again.
 	var httpClient *http.Client
-	var proxy string
 	if channel, err := model.CacheGetChannel(midjourneyTask.ChannelId); err == nil {
 		channelSetting := channel.GetSetting()
-		proxy = channelSetting.Proxy
-		if proxy != "" {
-			if httpClient, err = service.GetHttpClientWithProxySettings(proxy, channelSetting); err != nil {
-				c.JSON(400, gin.H{
-					"error": "proxy_url_invalid",
-				})
-				return
-			}
+		if httpClient, err = service.GetUpstreamMediaHTTPClient(channelSetting.Proxy, channelSetting); err != nil {
+			c.JSON(400, gin.H{
+				"error": "proxy_url_invalid",
+			})
+			return
 		}
 	}
 	if httpClient == nil {
 		httpClient = service.GetSSRFProtectedHTTPClient()
 	}
-	var validateErr error
-	if proxy == "" {
-		validateErr = service.ValidateSSRFProtectedFetchURL(midjourneyTask.ImageUrl)
-	} else {
-		// The channel proxy opens the connection, so we cannot validate each IP at dial time.
-		// Keep the one-time SSRF check before the request.
-		fetchSetting := system_setting.GetFetchSetting()
-		validateErr = common.ValidateURLWithFetchSetting(midjourneyTask.ImageUrl, fetchSetting.EnableSSRFProtection, fetchSetting.AllowPrivateIp, fetchSetting.DomainFilterMode, fetchSetting.IpFilterMode, fetchSetting.DomainList, fetchSetting.IpList, fetchSetting.AllowedPorts, fetchSetting.ApplyIPFilterForDomain)
-	}
-	if validateErr != nil {
+	if err := service.ValidateSSRFProtectedFetchURL(midjourneyTask.ImageUrl); err != nil {
+		logger.LogWarn(c.Request.Context(), common.LogText("Midjourney image URL was blocked: %v", err))
 		c.JSON(http.StatusForbidden, gin.H{
-			"error": fmt.Sprintf("request blocked: %v", validateErr),
+			"error": "image_url_blocked",
 		})
 		return
 	}
-	resp, err := httpClient.Get(midjourneyTask.ImageUrl)
+	request, err := http.NewRequestWithContext(c.Request.Context(), http.MethodGet, midjourneyTask.ImageUrl, nil)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": "http_get_image_failed",
+		})
+		return
+	}
+	resp, err := httpClient.Do(request)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"error": "http_get_image_failed",
@@ -76,20 +76,31 @@ func RelayMidjourneyImage(c *gin.Context) {
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		responseBody, _ := io.ReadAll(resp.Body)
-		c.JSON(resp.StatusCode, gin.H{
-			"error": string(responseBody),
+		// The route is anonymous: never echo the image host's reply. Drain a
+		// bounded part of it so the connection can be reused.
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4<<10))
+		logger.LogWarn(c.Request.Context(), common.LogText("Midjourney image upstream returned status %d", resp.StatusCode))
+		c.JSON(http.StatusBadGateway, gin.H{
+			"error":           "upstream_image_error",
+			"upstream_status": resp.StatusCode,
 		})
 		return
 	}
-	// Read the MIME type from the Content-Type header.
+	// Only images are served as themselves; anything else, such as HTML, goes
+	// out as an opaque download. The sandbox CSP keeps even an SVG image from
+	// running script on the gateway origin.
 	contentType := resp.Header.Get("Content-Type")
 	if contentType == "" {
 		// Default to JPEG if the content type is unknown.
 		contentType = "image/jpeg"
+	} else if mediaType, _, parseErr := mime.ParseMediaType(contentType); parseErr != nil || !strings.HasPrefix(mediaType, "image/") {
+		contentType = "application/octet-stream"
 	}
-	// Set the response content type.
-	c.Writer.Header().Set("Content-Type", contentType)
+	header := c.Writer.Header()
+	header.Set("Content-Type", contentType)
+	header.Set("Content-Security-Policy", "sandbox; default-src 'none'")
+	header.Set("Referrer-Policy", "no-referrer")
+	header.Set("X-Content-Type-Options", "nosniff")
 	// Stream the image into the response body.
 	_, err = io.Copy(c.Writer, resp.Body)
 	if err != nil {

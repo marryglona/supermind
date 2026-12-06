@@ -17,18 +17,16 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import { createFileRoute, redirect } from '@tanstack/react-router'
 
-import { resolveAuthentication } from '@/lib/auth-session'
-import { useAuthStore } from '@/stores/auth-store'
+import { resolveGuardedAuthentication } from '@/lib/auth-session'
 
 export const Route = createFileRoute('/')({
   beforeLoad: async () => {
     // Resolve the session before choosing a destination: bouncing an anonymous
     // visitor through the protected layout leaves a ?redirect= query behind and
     // makes the first paint wait for a refused navigation.
-    await resolveAuthentication()
-    const { auth } = useAuthStore.getState()
+    const signedIn = await resolveGuardedAuthentication()
     throw redirect({
-      to: auth.user && auth.accessToken ? '/dashboard' : '/sign-in',
+      to: signedIn ? '/dashboard' : '/sign-in',
       replace: true,
     })
   },

@@ -44,12 +44,17 @@ func configureEmailDelivery(t *testing.T, options map[string]string) {
 	originalTransport := http.DefaultTransport
 	originalFrom, originalAccount, originalServer := common.SMTPFrom, common.SMTPAccount, common.SMTPServer
 	common.SMTPFrom, common.SMTPAccount, common.SMTPServer = "", "", ""
+	// Mail tests send to the same addresses repeatedly; the per-address mail
+	// interval is turned on by the test that covers it.
+	originalInterval := common.VerificationMailInterval
+	common.VerificationMailInterval = 0
 	t.Cleanup(func() {
 		common.OptionMapRWMutex.Lock()
 		common.OptionMap = original
 		common.OptionMapRWMutex.Unlock()
 		http.DefaultTransport = originalTransport
 		common.SMTPFrom, common.SMTPAccount, common.SMTPServer = originalFrom, originalAccount, originalServer
+		common.VerificationMailInterval = originalInterval
 	})
 }
 
@@ -712,6 +717,98 @@ func TestPasswordResetTokenSurvivesWrongGuessesAndWorksOnce(t *testing.T) {
 			require.NoError(t, common.RegisterVerificationCodeWithKey("resetting@example.com", token, common.PasswordResetPurpose))
 			expire()
 			assert.Contains(t, reset(token), rejected)
+		})
+	}
+}
+
+// Anyone who knows an address can ask for mail to it, limited only per
+// client. Within the address's mail interval, in any letter case, a request
+// is answered as usual but sends nothing and keeps the code already sent, and
+// a later reset request does not void the link the owner already holds; using
+// any reset link voids them all.
+func TestVerificationMailsArePacedPerAddressAndKeepEarlierLinks(t *testing.T) {
+	for _, store := range []string{"memory", "redis"} {
+		t.Run(store, func(t *testing.T) {
+			setupManageUserTestDB(t)
+			useVerificationStore(t, store)
+			delivered := captureResendEmails(t, nil)
+			common.VerificationMailInterval = time.Minute
+			// The in-memory store outlives the test; fresh addresses keep a
+			// repeated run from meeting the mail interval of an earlier one.
+			suffix := common.GenerateVerificationCode(8) + "@example.com"
+			fresh, paced := "fresh-"+suffix, "paced-"+suffix
+			require.NoError(t, model.DB.Create(&model.User{Username: "paced", Email: paced, Status: common.UserStatusEnabled, AffCode: "paced-aff"}).Error)
+			request := func(handler gin.HandlerFunc, path string) string {
+				response := httptest.NewRecorder()
+				context, _ := gin.CreateTestContext(response)
+				context.Request = httptest.NewRequest(http.MethodGet, path, nil)
+				handler(context)
+				return response.Body.String()
+			}
+			assertNoMail := func() {
+				select {
+				case mail := <-delivered:
+					assert.Fail(t, "a mail was sent within the address's mail interval", mail[0])
+				default:
+				}
+			}
+			reset := func(token string) string {
+				body, err := common.Marshal(map[string]string{"email": paced, "token": token})
+				require.NoError(t, err)
+				response := httptest.NewRecorder()
+				context, _ := gin.CreateTestContext(response)
+				context.Request = httptest.NewRequest(http.MethodPost, "/api/user/reset", strings.NewReader(string(body)))
+				ResetPassword(context)
+				return response.Body.String()
+			}
+			codePattern := regexp.MustCompile(`<strong>([^<]*)</strong>`)
+			linkPattern := regexp.MustCompile(`/user/reset\?email=[^&"]+&(?:amp;)?token=([0-9a-f]+)`)
+
+			// Registration codes, for free and registered addresses alike.
+			sent := request(SendEmailVerification, "/api/verification?email="+fresh)
+			mail := nextEmail(t, delivered)
+			code := codePattern.FindStringSubmatch(mail[1])
+			require.Len(t, code, 2)
+			assert.Equal(t, sent, request(SendEmailVerification, "/api/verification?email="+strings.ToUpper(fresh)))
+			assertNoMail()
+			assert.True(t, common.CheckVerificationCode(fresh, code[1], common.EmailVerificationPurpose))
+			assert.Equal(t, sent, request(SendEmailVerification, "/api/verification?email="+paced))
+			assert.Equal(t, paced, nextEmail(t, delivered)[0])
+			assert.Equal(t, sent, request(SendEmailVerification, "/api/verification?email="+paced))
+			assertNoMail()
+
+			// Password reset links.
+			sent = request(SendPasswordResetEmail, "/api/reset_password?email="+paced)
+			first := linkPattern.FindStringSubmatch(nextEmail(t, delivered)[1])
+			require.Len(t, first, 2)
+			assert.Equal(t, sent, request(SendPasswordResetEmail, "/api/reset_password?email="+strings.ToUpper(paced)))
+			// The reset mail goes out in the background, so the paced request
+			// is checked by its token instead: with these further tokens and
+			// the next link the address holds exactly PasswordResetMaxTokens,
+			// and a token stored by the paced request would evict the first.
+			for range common.PasswordResetMaxTokens - 2 {
+				require.NoError(t, common.RegisterVerificationCodeWithKey(paced, common.GenerateVerificationCode(0), common.PasswordResetPurpose))
+			}
+			// Once the interval has passed, a new request sends a new link
+			// and the earlier one keeps working.
+			common.VerificationMailInterval = 0
+			assert.Equal(t, sent, request(SendPasswordResetEmail, "/api/reset_password?email="+paced))
+			second := linkPattern.FindStringSubmatch(nextEmail(t, delivered)[1])
+			require.Len(t, second, 2)
+			assert.NotEqual(t, first[1], second[1])
+			assertNoMail()
+			assert.Contains(t, reset(first[1]), `"success":true`)
+			assert.Contains(t, reset(second[1]), "Password reset link is invalid or has expired")
+
+			// The tokens kept per address are bounded; the oldest goes first.
+			tokens := make([]string, common.PasswordResetMaxTokens+1)
+			for i := range tokens {
+				tokens[i] = common.GenerateVerificationCode(0)
+				require.NoError(t, common.RegisterVerificationCodeWithKey(paced, tokens[i], common.PasswordResetPurpose))
+			}
+			assert.False(t, common.CheckVerificationCode(paced, tokens[0], common.PasswordResetPurpose))
+			assert.True(t, common.CheckVerificationCode(paced, tokens[1], common.PasswordResetPurpose))
+			assert.True(t, common.CheckVerificationCode(paced, tokens[len(tokens)-1], common.PasswordResetPurpose))
 		})
 	}
 }
