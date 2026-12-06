@@ -44,7 +44,7 @@ func init() {
 			{
 				Action:         ActionSensitiveWrite,
 				LabelKey:       "Edit sensitive channel settings",
-				DescriptionKey: "Create channels or edit keys, base URLs, and overrides. Overrides can forward client request headers upstream, including users' API tokens.",
+				DescriptionKey: "Create channels or edit keys, base URLs, and overrides. Overrides can forward client request headers upstream, except the gateway credentials users sign in with.",
 			},
 			{
 				Action:         ActionSecretView,

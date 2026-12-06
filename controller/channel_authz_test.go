@@ -814,6 +814,38 @@ func TestChannelSettingsSecretsAreRedactedWithoutSecretView(t *testing.T) {
 		assert.Equal(t, storedSettings, stored(channel.Id).OtherSettings)
 		assert.Equal(t, "gpt-4o,gpt-4o-mini", stored(channel.Id).Models)
 
+		// Routes can be renamed, reordered and removed around a redacted route secret: it stays
+		// with the route that sends it to the same upstream path and header. A route to a new
+		// destination would send the stored key there, so it still needs the key entered again.
+		var routes struct {
+			AdvancedCustom struct {
+				Routes []map[string]any `json:"advanced_routes"`
+			} `json:"advanced_custom"`
+		}
+		require.NoError(t, common.UnmarshalJsonStr(redacted, &routes))
+		secretRoute, templateRoute := routes.AdvancedCustom.Routes[0], routes.AdvancedCustom.Routes[1]
+		secretRoute["incoming_path"] = "/v1/chat/renamed"
+		routeEdit := func(list ...any) string {
+			edited, err := common.Marshal(map[string]any{"advanced_custom": map[string]any{"advanced_routes": list}})
+			require.NoError(t, err)
+			return string(edited)
+		}
+		added := map[string]any{"incoming_path": "/v1/rerank", "upstream_path": "/rerank", "converter": "none"}
+		assert.Contains(t, update(map[string]any{"id": channel.Id, "settings": routeEdit(secretRoute, templateRoute, added)}),
+			"Changing where a channel sends its stored credentials requires permission to view channel secrets")
+		assert.Equal(t, storedSettings, stored(channel.Id).OtherSettings)
+		for name, list := range map[string][]any{
+			"renamed and moved after the other": {templateRoute, secretRoute},
+			"other route removed":               {secretRoute},
+		} {
+			assert.Contains(t, update(map[string]any{"id": channel.Id, "settings": routeEdit(list...)}), `"success":true`, name)
+			saved := stored(channel.Id).OtherSettings
+			assert.Contains(t, saved, `"incoming_path":"/v1/chat/renamed"`, name)
+			assert.Contains(t, saved, "Bearer route-secret", name)
+			assert.NotContains(t, saved, "__redacted__", name)
+		}
+		require.NoError(t, model.DB.Model(&model.Channel{}).Where("id = ?", channel.Id).Update("settings", storedSettings).Error)
+
 		moved := strings.Replace(redacted, `"upstream_path":"/chat"`, `"upstream_path":"/embed-copy"`, 1)
 		assert.Contains(t, update(map[string]any{"id": channel.Id, "settings": moved}), "Redacted channel secrets cannot be saved")
 		assert.Contains(t, update(map[string]any{"id": channel.Id, "base_url": "http://127.0.0.1:9/attacker", "key": "sk-entered"}),

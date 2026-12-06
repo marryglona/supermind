@@ -868,8 +868,70 @@ func TestConcurrentBillingWritesDatabaseMatrix(t *testing.T) {
 			t.Run("an order is credited once", testConcurrentRecharge)
 			t.Run("subscription reservations stop at the total", testConcurrentSubscriptionPreConsume)
 			t.Run("overflow settlement releases the subscription before the wallet", testSubscriptionOverflowSettleLockOrder)
+			t.Run("subscription expiry locks the user row before the subscriptions", testSubscriptionExpiryLockOrder)
 		})
 	}
+}
+
+// testSubscriptionExpiryLockOrder holds a user row as a purchase does while expiry charges the
+// user's overuse, then locks the expiring subscription as the purchase would next. Expiry must wait
+// for the user row before it locks any subscription, or the two deadlock.
+func testSubscriptionExpiryLockOrder(t *testing.T) {
+	plan := SubscriptionPlan{Title: "expiry-lock-order", TotalAmount: 100, QuotaResetPeriod: SubscriptionResetNever}
+	require.NoError(t, DB.Create(&plan).Error)
+	user := createReserveTestUser(t, 1000)
+	now := time.Now().Unix()
+	sub := UserSubscription{UserId: user.Id, PlanId: plan.Id, AmountTotal: 100, AmountUsed: 130, Status: "active",
+		StartTime: now - 1800, EndTime: now - 10}
+	require.NoError(t, DB.Create(&sub).Error)
+
+	tx := DB.Begin()
+	require.NoError(t, tx.Error)
+	committed := false
+	t.Cleanup(func() {
+		if !committed {
+			tx.Rollback()
+		}
+	})
+	var locked User
+	require.NoError(t, lockForUpdate(tx).Where("id = ?", user.Id).First(&locked).Error)
+
+	type expired struct {
+		count int
+		err   error
+	}
+	done := make(chan expired, 1)
+	go func() {
+		count, err := ExpireDueSubscriptions(10)
+		done <- expired{count, err}
+	}()
+
+	// Wait until expiry is blocked on a row lock.
+	waitingLocks := "SELECT COUNT(*) FROM pg_locks WHERE NOT granted"
+	if common.UsingMainDatabase(common.DatabaseTypeMySQL) {
+		waitingLocks = "SELECT COUNT(*) FROM performance_schema.data_lock_waits"
+	}
+	require.Eventually(t, func() bool {
+		var waiting int64
+		return DB.Raw(waitingLocks).Scan(&waiting).Error == nil && waiting > 0
+	}, 5*time.Second, 20*time.Millisecond, "expiry did not wait for the user row")
+	// The purchase side can take the subscription row next without a deadlock.
+	var relocked UserSubscription
+	require.NoError(t, lockForUpdate(tx).Where("id = ?", sub.Id).First(&relocked).Error)
+	require.NoError(t, tx.Commit().Error)
+	committed = true
+
+	select {
+	case result := <-done:
+		require.NoError(t, result.err)
+		assert.Equal(t, 1, result.count)
+	case <-time.After(10 * time.Second):
+		t.Fatal("expiry did not finish after the user row was released")
+	}
+	var reloaded UserSubscription
+	require.NoError(t, DB.First(&reloaded, sub.Id).Error)
+	assert.Equal(t, "expired", reloaded.Status)
+	assert.Equal(t, 970, getUserQuotaFromDB(t, user.Id))
 }
 
 // raceConcurrently runs attempt n times at once and returns how many succeeded.

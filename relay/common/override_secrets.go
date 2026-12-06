@@ -262,7 +262,8 @@ func appendValueSecrets(secrets []OverrideSecret, path string, slot []string, va
 
 // ChannelSettingsSecrets returns the credentials a channel's other settings carry:
 //   - the auth value of each advanced custom route, unless it only places the channel key (see
-//     isAPIKeyAuthTemplate);
+//     isAPIKeyAuthTemplate), in the slot of the upstream path, auth type and auth name it is sent
+//     with;
 //   - the plugin config values at the paths pluginSecretPaths returns for the plugin config, the
 //     fields the channel's plugin declares with format password.
 //
@@ -273,13 +274,20 @@ func ChannelSettingsSecrets(raw string, pluginSecretPaths func(config string) []
 		return nil, err
 	}
 	var secrets []OverrideSecret
+	// A route secret's slot is where the route sends it: the upstream path and the auth type and
+	// name, and the place among the routes that send theirs to the same spot. The route's position
+	// and incoming path are not part of it, so routes can be added, removed, reordered or matched
+	// to other requests without the secrets of the others.
+	destinations := make(map[string]int)
 	for index, route := range root.Get("advanced_custom.advanced_routes").Array() {
 		value := route.Get("auth.value")
 		if value.Type != ojson.String || value.Str == "" || isAPIKeyAuthTemplate(value.Str) {
 			continue
 		}
-		slot := overrideSecretSlot("advanced_route", strconv.Itoa(index), route.Get("incoming_path").String(),
-			route.Get("upstream_path").String(), route.Get("auth.type").String(), route.Get("auth.name").String())
+		destination := overrideSecretSlot(route.Get("upstream_path").String(), route.Get("auth.type").String(), route.Get("auth.name").String())
+		occurrence := destinations[destination]
+		destinations[destination] = occurrence + 1
+		slot := overrideSecretSlot("advanced_route", destination, strconv.Itoa(occurrence))
 		path := "advanced_custom.advanced_routes." + strconv.Itoa(index) + ".auth.value"
 		secrets = append(secrets, OverrideSecret{Path: path, Slot: slot, Value: value})
 	}

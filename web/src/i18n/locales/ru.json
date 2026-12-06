@@ -1635,7 +1635,7 @@
     "Create API token": "Создание токена API",
     "Create API token “{{name}}”": "Создание токена API «{{name}}»",
     "Create Channel": "Создать канал",
-    "Create channels or edit keys, base URLs, and overrides. Overrides can forward client request headers upstream, including users' API tokens.": "Создание каналов или изменение ключей, базовых URL и переопределений. Переопределения могут передавать заголовки клиентских запросов вышестоящему провайдеру, включая API-токены пользователей.",
+    "Create channels or edit keys, base URLs, and overrides. Overrides can forward client request headers upstream, except the gateway credentials users sign in with.": "Создание каналов или изменение ключей, базовых URL и переопределений. Переопределения могут передавать заголовки клиентских запросов вышестоящему провайдеру, кроме учётных данных шлюза, с которыми входят пользователи.",
     "Create Code": "Создать код",
     "Create credentials for the root user": "Создайте учётные данные для администратора",
     "Create metadata": "Создать метаданные",

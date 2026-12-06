@@ -1635,7 +1635,7 @@
     "Create API token": "Create API token",
     "Create API token “{{name}}”": "Create API token “{{name}}”",
     "Create Channel": "Create Channel",
-    "Create channels or edit keys, base URLs, and overrides. Overrides can forward client request headers upstream, including users' API tokens.": "Create channels or edit keys, base URLs, and overrides. Overrides can forward client request headers upstream, including users' API tokens.",
+    "Create channels or edit keys, base URLs, and overrides. Overrides can forward client request headers upstream, except the gateway credentials users sign in with.": "Create channels or edit keys, base URLs, and overrides. Overrides can forward client request headers upstream, except the gateway credentials users sign in with.",
     "Create Code": "Create Code",
     "Create credentials for the root user": "Create credentials for the root user",
     "Create metadata": "Create metadata",

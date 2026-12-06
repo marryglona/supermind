@@ -536,6 +536,100 @@ func credentialRouteSettings(raw string, behaviour map[string]struct{}) any {
 	return fields
 }
 
+// sameCredentialRouteOtherSettings reports whether the other settings next and stored send the
+// channel's credentials to the same places. Advanced custom routes compare by where they send
+// them: an edit may rename a route's incoming path, reorder routes or remove them, but every
+// route it leaves must match a stored one in all but its incoming path.
+func sameCredentialRouteOtherSettings(next string, stored string) bool {
+	nextFields := credentialRouteSettings(next, channelBehaviourOtherSettings)
+	storedFields := credentialRouteSettings(stored, channelBehaviourOtherSettings)
+	nextRoutes, nextOK := takeAdvancedRouteDestinations(nextFields)
+	storedRoutes, storedOK := takeAdvancedRouteDestinations(storedFields)
+	if !nextOK || !storedOK || !reflect.DeepEqual(nextFields, storedFields) {
+		return false
+	}
+	for destination := range nextRoutes {
+		if _, ok := storedRoutes[destination]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
+// takeAdvancedRouteDestinations removes the advanced custom routes from fields, the credential
+// route fields of other settings, and returns where each route sends the channel's credentials:
+// the route without its incoming path and its zero fields, as JSON. ok is false when the routes
+// are not a list of objects.
+func takeAdvancedRouteDestinations(fields any) (destinations map[string]struct{}, ok bool) {
+	destinations = map[string]struct{}{}
+	object, isObject := fields.(map[string]any)
+	if !isObject {
+		return destinations, true
+	}
+	custom, isCustom := object["advanced_custom"].(map[string]any)
+	if !isCustom {
+		return destinations, true
+	}
+	if routes, present := custom["advanced_routes"]; present {
+		list, isList := routes.([]any)
+		if !isList {
+			return nil, false
+		}
+		for _, item := range list {
+			route, isRoute := item.(map[string]any)
+			if !isRoute {
+				return nil, false
+			}
+			destination := maps.Clone(route)
+			delete(destination, "incoming_path")
+			data, err := common.Marshal(withoutZeroFields(destination))
+			if err != nil {
+				return nil, false
+			}
+			destinations[string(data)] = struct{}{}
+		}
+	}
+	rest := maps.Clone(custom)
+	delete(rest, "advanced_routes")
+	if len(rest) == 0 {
+		delete(object, "advanced_custom")
+	} else {
+		object["advanced_custom"] = rest
+	}
+	return destinations, true
+}
+
+// withoutZeroFields returns value with the null, zero, empty list and empty object members of its
+// objects left out, at any depth, as the settings decode them.
+func withoutZeroFields(value any) any {
+	switch typed := value.(type) {
+	case map[string]any:
+		kept := make(map[string]any, len(typed))
+		for name, member := range typed {
+			member = withoutZeroFields(member)
+			if member == nil || reflect.ValueOf(member).IsZero() {
+				continue
+			}
+			if nested, ok := member.(map[string]any); ok && len(nested) == 0 {
+				continue
+			}
+			if list, ok := member.([]any); ok && len(list) == 0 {
+				continue
+			}
+			kept[name] = member
+		}
+		return kept
+	case []any:
+		items := make([]any, len(typed))
+		for i, item := range typed {
+			items[i] = withoutZeroFields(item)
+		}
+		return items
+	default:
+		return value
+	}
+}
+
 // overrideCanSetHost reports whether a header or parameter override may write the Host header,
 // which sends the request to another site served at the same address. Any key or value naming the
 // Host header counts, so the check errs on the side of treating an override as a route change.
@@ -566,7 +660,7 @@ func overrideCanSetHost(raw *string) bool {
 
 // channelCredentialRouteChanged reports whether next sends the channel's credentials anywhere
 // stored does not: another channel type, base URL, provider option, proxy or TLS verification,
-// plugin, advanced route or cloud project, or a Host header written by an override.
+// plugin, advanced route destination or cloud project, or a Host header written by an override.
 func channelCredentialRouteChanged(next *model.Channel, stored *model.Channel) bool {
 	baseURL := func(channel *model.Channel) string {
 		if url := strings.TrimRight(strings.TrimSpace(channel.GetBaseURL()), "/"); url != "" {
@@ -586,8 +680,7 @@ func channelCredentialRouteChanged(next *model.Channel, stored *model.Channel) b
 	case !reflect.DeepEqual(credentialRouteSettings(settingText(next.Setting), channelBehaviourSettings),
 		credentialRouteSettings(settingText(stored.Setting), channelBehaviourSettings)):
 		return true
-	case !reflect.DeepEqual(credentialRouteSettings(next.OtherSettings, channelBehaviourOtherSettings),
-		credentialRouteSettings(stored.OtherSettings, channelBehaviourOtherSettings)):
+	case !sameCredentialRouteOtherSettings(next.OtherSettings, stored.OtherSettings):
 		return true
 	}
 	overridesChanged := !sameOverride(next.HeaderOverride, stored.HeaderOverride) ||

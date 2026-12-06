@@ -1241,6 +1241,13 @@ func ExpireDueSubscriptions(limit int) (int, error) {
 		cacheGroup := ""
 		var expired, overuse int64
 		err := DB.Transaction(func(tx *gorm.DB) error {
+			// Lock the user row before the subscriptions, as purchases and order completion do:
+			// the overuse charge and group change below write it, and taking it while holding a
+			// subscription row deadlocks with them.
+			var userRow User
+			if err := lockForUpdate(tx).Select("id").Where("id = ?", userId).Find(&userRow).Error; err != nil {
+				return err
+			}
 			var due []UserSubscription
 			if err := lockForUpdate(tx).
 				Where("user_id = ? AND status = ? AND end_time > 0 AND end_time <= ?", userId, "active", now).
