@@ -10,7 +10,11 @@ import (
 type RequestInput struct {
 	Headers map[string]string
 	Body    []byte
-	Usage   map[string]any
+	// DecodedBody is the decoded request encoded again, when one was decoded.
+	// param() reads a member from it first, which is what a converted request
+	// forwards, and from Body only for members the request type does not model.
+	DecodedBody []byte
+	Usage       map[string]any
 	// ImageCount is a validated billing quantity, separate from the frozen
 	// request's n. Settlement can replace it with the actual returned count.
 	ImageCount *int

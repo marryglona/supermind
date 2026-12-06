@@ -219,10 +219,12 @@ func postConsumeQuotaWithResult(relayInfo *relaycommon.RelayInfo, quota int, pre
 		}
 		delta := int64(quota)
 		if delta != 0 {
-			if err := model.PostConsumeUserSubscriptionDelta(relayInfo.SubscriptionId, delta); err != nil {
+			walletCharged, err := model.PostConsumeUserSubscriptionDelta(relayInfo.SubscriptionId, delta)
+			if err != nil {
 				return result, err
 			}
 			relayInfo.SubscriptionPostDelta += delta
+			relayInfo.SubscriptionWalletOverflow += walletCharged
 		}
 	} else {
 		// Wallet
@@ -296,7 +298,8 @@ func checkAndSendSubscriptionQuotaNotify(relayInfo *relaycommon.RelayInfo) {
 
 		lang := userSetting.Language
 		prompt := i18n.Translate(lang, i18n.MsgNotifySubscriptionQuotaLowTitle)
-		content, values := quotaNotifyContent(lang, prompt, logger.FormatQuota(int(remaining)))
+		// Settlement may record overuse past the plan total; report that as nothing left.
+		content, values := quotaNotifyContent(lang, prompt, logger.FormatQuota(int(max(remaining, 0))))
 		if err := NotifyUser(relayInfo.UserId, relayInfo.UserEmail, relayInfo.UserSetting, dto.NewNotify(dto.NotifyTypeQuotaExceed, prompt, content, values)); err != nil {
 			common.SysError(common.LogText("failed to send subscription quota notify to user %d: %s", relayInfo.UserId, err.Error()))
 		}

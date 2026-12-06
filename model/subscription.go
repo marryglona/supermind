@@ -315,6 +315,25 @@ func (s *UserSubscription) BeforeUpdate(tx *gorm.DB) error {
 	return nil
 }
 
+// startQuotaPeriods clears the usage of a finished quota period once the given number of period
+// boundaries has passed. Overuse that settlement recorded past AmountTotal is not forgiven: each
+// passed boundary's allowance pays it off, and what is left counts against the new period.
+func (s *UserSubscription) startQuotaPeriods(periods int64) {
+	if s.AmountTotal <= 0 || s.AmountUsed <= 0 {
+		s.AmountUsed = 0
+		return
+	}
+	spanned := s.AmountUsed / s.AmountTotal
+	if s.AmountUsed%s.AmountTotal != 0 {
+		spanned++
+	}
+	if periods >= spanned {
+		s.AmountUsed = 0
+		return
+	}
+	s.AmountUsed -= periods * s.AmountTotal
+}
+
 type SubscriptionSummary struct {
 	Subscription *UserSubscription `json:"subscription"`
 }
@@ -1041,7 +1060,7 @@ func resetUserSubscriptionTx(tx *gorm.DB, sub *UserSubscription, plan *Subscript
 	if tx == nil || sub == nil || plan == nil {
 		return errors.New("invalid reset args")
 	}
-	sub.AmountUsed = 0
+	sub.startQuotaPeriods(1)
 	if advanceResetTime {
 		nextReset := calcNextResetTime(time.Unix(now, 0), plan, sub.EndTime)
 		sub.NextResetTime = nextReset
@@ -1327,13 +1346,13 @@ func maybeResetUserSubscriptionWithPlanTx(tx *gorm.DB, sub *UserSubscription, pl
 	}
 	base := time.Unix(baseUnix, 0)
 	next := calcNextResetTime(base, plan, sub.EndTime)
-	advanced := false
+	var periods int64
 	for next > 0 && next <= now {
-		advanced = true
+		periods++
 		base = time.Unix(next, 0)
 		next = calcNextResetTime(base, plan, sub.EndTime)
 	}
-	if !advanced {
+	if periods == 0 {
 		if sub.NextResetTime == 0 && next > 0 {
 			sub.NextResetTime = next
 			sub.LastResetTime = base.Unix()
@@ -1341,7 +1360,7 @@ func maybeResetUserSubscriptionWithPlanTx(tx *gorm.DB, sub *UserSubscription, pl
 		}
 		return nil
 	}
-	sub.AmountUsed = 0
+	sub.startQuotaPeriods(periods)
 	sub.LastResetTime = base.Unix()
 	sub.NextResetTime = next
 	return tx.Save(sub).Error
@@ -1466,7 +1485,7 @@ func RefundSubscriptionPreConsume(requestId string) error {
 			return nil
 		}
 		if record.PreConsumed > 0 {
-			if err := postConsumeUserSubscriptionDeltaTx(tx, record.UserSubscriptionId, -record.PreConsumed); err != nil {
+			if _, _, err := postConsumeUserSubscriptionDeltaTx(tx, record.UserSubscriptionId, -record.PreConsumed, false); err != nil {
 				return err
 			}
 		}
@@ -1557,28 +1576,88 @@ func GetSubscriptionPlanInfoByUserSubscriptionId(userSubscriptionId int) (*Subsc
 	return info, nil
 }
 
-// Update subscription used amount by delta (positive consume more, negative refund).
-func PostConsumeUserSubscriptionDelta(userSubscriptionId int, delta int64) error {
-	if userSubscriptionId <= 0 {
-		return errors.New("invalid userSubscriptionId")
-	}
-	if delta == 0 {
-		return nil
-	}
-	return DB.Transaction(func(tx *gorm.DB) error {
-		return postConsumeUserSubscriptionDeltaTx(tx, userSubscriptionId, delta)
-	})
+// PostConsumeUserSubscriptionDelta settles usage against a subscription and returns the quota it
+// charged to the wallet. A positive delta charges usage that was already delivered, so it is never
+// refused for lack of subscription quota. On a subscription that allows wallet overflow, the part
+// beyond the plan total is charged to the wallet, as wallet-funded settlement is, and may take the
+// balance below zero. Otherwise it is recorded as overuse: AmountUsed goes past AmountTotal,
+// PreConsumeUserSubscription refuses the subscription, and a reset carries the overuse into the next
+// period. A negative delta refunds and never takes AmountUsed below zero.
+func PostConsumeUserSubscriptionDelta(userSubscriptionId int, delta int64) (int64, error) {
+	return updateUserSubscriptionDelta(userSubscriptionId, delta, false)
 }
 
-func postConsumeUserSubscriptionDeltaTx(tx *gorm.DB, userSubscriptionId int, delta int64) error {
+// ReserveUserSubscriptionDelta grows a reservation before the request is sent. It fails when the
+// subscription's remaining quota cannot cover a positive delta.
+func ReserveUserSubscriptionDelta(userSubscriptionId int, delta int64) error {
+	_, err := updateUserSubscriptionDelta(userSubscriptionId, delta, true)
+	return err
+}
+
+func updateUserSubscriptionDelta(userSubscriptionId int, delta int64, reserve bool) (int64, error) {
+	if userSubscriptionId <= 0 {
+		return 0, errors.New("invalid userSubscriptionId")
+	}
+	if delta == 0 {
+		return 0, nil
+	}
+	var overflow int64
+	var userId int
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		var err error
+		overflow, userId, err = postConsumeUserSubscriptionDeltaTx(tx, userSubscriptionId, delta, reserve)
+		return err
+	})
+	if err != nil || overflow <= 0 {
+		return 0, err
+	}
+	// Charge the wallet only after the subscription row is committed and unlocked. Purchases lock the
+	// user row and then insert a subscription; taking the user row while holding a subscription row
+	// would close a lock cycle with them and with pre-consume, which MySQL breaks by rolling back the
+	// settlement. overflow is part of delta, which settlement callers pass from an int.
+	walletErr := DecreaseUserQuota(userId, int(overflow), false)
+	if walletErr == nil {
+		return overflow, nil
+	}
+	// The wallet could not be charged: keep the overflow on the subscription as overuse instead.
+	common.SysError(common.LogText("failed to charge subscription overflow %d to user %d wallet: %s", overflow, userId, walletErr.Error()))
+	if err := DB.Transaction(func(tx *gorm.DB) error {
+		var sub UserSubscription
+		if err := lockForUpdate(tx).Where("id = ?", userSubscriptionId).First(&sub).Error; err != nil {
+			return err
+		}
+		sub.AmountUsed += overflow
+		return tx.Save(&sub).Error
+	}); err != nil {
+		return 0, fmt.Errorf("charge subscription overflow: %w; record overuse: %w", walletErr, err)
+	}
+	return 0, nil
+}
+
+// postConsumeUserSubscriptionDeltaTx applies delta to the subscription and returns the part of it
+// beyond the plan total that the wallet must pay, together with the owner's id. With reserve set, a
+// positive delta must fit in the remaining quota; otherwise it follows PostConsumeUserSubscriptionDelta.
+// It locks only the subscription row.
+func postConsumeUserSubscriptionDeltaTx(tx *gorm.DB, userSubscriptionId int, delta int64, reserve bool) (int64, int, error) {
 	var sub UserSubscription
 	if err := lockForUpdate(tx).Where("id = ?", userSubscriptionId).First(&sub).Error; err != nil {
-		return err
+		return 0, 0, err
 	}
 	newUsed := max(sub.AmountUsed+delta, 0)
-	if sub.AmountTotal > 0 && newUsed > sub.AmountTotal {
-		return fmt.Errorf("subscription used exceeds total, used=%d total=%d", newUsed, sub.AmountTotal)
+	var overflow int64
+	if delta > 0 && sub.AmountTotal > 0 && newUsed > sub.AmountTotal {
+		if reserve {
+			return 0, 0, fmt.Errorf("subscription used exceeds total, used=%d total=%d", newUsed, sub.AmountTotal)
+		}
+		if sub.AllowWalletOverflow {
+			// Only the part of this delta beyond the plan total overflows to the wallet.
+			overflow = newUsed - max(sub.AmountTotal, sub.AmountUsed)
+			newUsed -= overflow
+		}
 	}
 	sub.AmountUsed = newUsed
-	return tx.Save(&sub).Error
+	if err := tx.Save(&sub).Error; err != nil {
+		return 0, 0, err
+	}
+	return overflow, sub.UserId, nil
 }

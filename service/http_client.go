@@ -82,6 +82,7 @@ func checkProtectedFetchRedirect(req *http.Request, via []*http.Request) error {
 // request and its body and cannot carry a credential. Go drops only Authorization, Cookie and
 // WWW-Authenticate on such a redirect, and only for another domain, while provider keys travel in
 // headers such as X-Api-Key, Api-Key or X-Goog-Api-Key, and header overrides may name any header.
+// Referer is not kept: Go sets it to the previous URL with its query, which may hold a key.
 var redirectHeaders = map[string]struct{}{
 	"Accept":           {},
 	"Accept-Encoding":  {},
@@ -91,7 +92,6 @@ var redirectHeaders = map[string]struct{}{
 	"Content-Language": {},
 	"Content-Type":     {},
 	"Pragma":           {},
-	"Referer":          {},
 	"User-Agent":       {},
 }
 

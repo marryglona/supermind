@@ -765,11 +765,13 @@ func TestRelayRedirectToAnotherOriginSendsNoCredentials(t *testing.T) {
 		return <-received
 	}
 
-	leaked := send("/elsewhere")
+	leaked := send("/elsewhere?key=query-secret")
 	assert.Equal(t, "/collect", leaked.URL.Path)
 	for name := range credentials {
 		assert.Empty(t, leaked.Header.Get(name), name)
 	}
+	// Go sets Referer to the previous URL with its query, which carries the key here.
+	assert.Empty(t, leaked.Header.Get("Referer"))
 	assert.Equal(t, "application/json", leaked.Header.Get("Content-Type"))
 	assert.Equal(t, "relay-test", leaked.Header.Get("User-Agent"))
 	body, err := io.ReadAll(leaked.Body)

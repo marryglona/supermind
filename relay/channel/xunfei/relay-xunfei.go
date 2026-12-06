@@ -13,9 +13,11 @@ import (
 
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/constant"
+	relaycommon "github.com/SuperMind/supermind/relay/common"
 	"github.com/SuperMind/supermind/relay/helper"
 	"github.com/SuperMind/supermind/relaykit/dto"
 	"github.com/SuperMind/supermind/relaykit/types"
+	"github.com/SuperMind/supermind/service"
 	"github.com/samber/lo"
 
 	"github.com/gin-gonic/gin"
@@ -128,7 +130,7 @@ func buildXunfeiAuthUrl(hostUrl string, apiKey, apiSecret string) string {
 	return callUrl
 }
 
-func xunfeiStreamHandler(c *gin.Context, textRequest dto.GeneralOpenAIRequest, appId string, apiSecret string, apiKey string) (*dto.Usage, *types.SuperMindError) {
+func xunfeiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, textRequest dto.GeneralOpenAIRequest, appId string, apiSecret string, apiKey string) (*dto.Usage, *types.SuperMindError) {
 	domain, authUrl := getXunfeiAuthUrl(c, apiKey, apiSecret, textRequest.Model)
 	// c.Stream returns when the client leaves; done then ends the reader
 	// goroutine at its next upstream message, which closes the connection.
@@ -140,6 +142,7 @@ func xunfeiStreamHandler(c *gin.Context, textRequest dto.GeneralOpenAIRequest, a
 	}
 	helper.SetEventStreamHeaders(c)
 	var usage dto.Usage
+	var responseText strings.Builder
 	c.Stream(func(w io.Writer) bool {
 		select {
 		case xunfeiResponse := <-dataChan:
@@ -147,6 +150,7 @@ func xunfeiStreamHandler(c *gin.Context, textRequest dto.GeneralOpenAIRequest, a
 			usage.CompletionTokens += xunfeiResponse.Payload.Usage.Text.CompletionTokens
 			usage.TotalTokens += xunfeiResponse.Payload.Usage.Text.TotalTokens
 			response := streamResponseXunfei2OpenAI(&xunfeiResponse)
+			responseText.WriteString(xunfeiResponse.Payload.Choices.Text[0].Content)
 			jsonResponse, err := json.Marshal(response)
 			if err != nil {
 				common.SysLog(common.LogText("error marshalling stream response: %s", err.Error()))
@@ -159,6 +163,11 @@ func xunfeiStreamHandler(c *gin.Context, textRequest dto.GeneralOpenAIRequest, a
 			return false
 		}
 	})
+	// Usage arrives only with the final frame, which a client that leaves
+	// early never receives: bill the text sent instead.
+	if !service.ValidUsage(&usage) {
+		return service.ResponseText2Usage(c, responseText.String(), info.UpstreamModelName, info.GetEstimatePromptTokens()), nil
+	}
 	return &usage, nil
 }
 

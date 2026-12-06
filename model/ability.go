@@ -295,7 +295,8 @@ func UpdateAbilityStatusByTag(tag string, status bool) error {
 	return DB.Model(&Ability{}).Where("tag = ?", tag).Select("enabled").Update("enabled", status).Error
 }
 
-func UpdateAbilityByTag(tag string, newTag *string, priority *int64, weight *uint) error {
+// UpdateAbilityByTag updates the abilities of the channels channelIDs that are tagged tag.
+func UpdateAbilityByTag(tx *gorm.DB, tag string, channelIDs []int, newTag *string, priority *int64, weight *uint) error {
 	ability := Ability{}
 	if newTag != nil {
 		ability.Tag = newTag
@@ -306,7 +307,7 @@ func UpdateAbilityByTag(tag string, newTag *string, priority *int64, weight *uin
 	if weight != nil {
 		ability.Weight = *weight
 	}
-	return DB.Model(&Ability{}).Where("tag = ?", tag).Updates(ability).Error
+	return tx.Model(&Ability{}).Where("tag = ? AND channel_id IN ?", tag, channelIDs).Updates(ability).Error
 }
 
 var fixLock = sync.Mutex{}

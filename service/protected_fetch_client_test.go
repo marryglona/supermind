@@ -196,6 +196,32 @@ func TestProtectedFetchDialerSkipsResolvedIPCheckWhenDisabled(t *testing.T) {
 	require.Equal(t, []string{"safe.example:80"}, dialed)
 }
 
+// Settings that let private IPs and unfiltered domains through still do not reach a cloud
+// metadata service: the default dialer refuses metadata and link-local addresses at connect time.
+func TestProtectedFetchClientRefusesMetadataAddressWhenFiltersRelaxed(t *testing.T) {
+	configureSSRFTestFetchSetting(t)
+	fetchSetting := system_setting.GetFetchSetting()
+	fetchSetting.AllowPrivateIp = true
+	fetchSetting.ApplyIPFilterForDomain = false
+
+	client := newProtectedFetchHTTPClientWithDialer(staticSSRFResolver{}, nil, staticProtection(&common.SSRFProtection{
+		AllowPrivateIp:         true,
+		ApplyIPFilterForDomain: false,
+	}))
+	for _, target := range []string{"http://169.254.169.254/latest/meta-data/", "http://100.100.100.200/latest/meta-data/"} {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+		require.NoError(t, err)
+
+		resp, err := client.Do(req)
+		cancel()
+		if resp != nil {
+			_ = resp.Body.Close()
+		}
+		require.ErrorIs(t, err, errMetadataAddress, target)
+	}
+}
+
 func TestGetSSRFProtectedHTTPClientFallsBackToDefaultClientWhenProtectionDisabled(t *testing.T) {
 	fetchSetting := system_setting.GetFetchSetting()
 	originalFetchSetting := *fetchSetting

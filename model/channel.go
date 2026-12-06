@@ -1003,14 +1003,15 @@ func DisableChannelByTag(tag string) error {
 	return err
 }
 
-func EditChannelByTag(tag string, newTag *string, modelMapping *string, models *string, group *string, priority *int64, weight *uint, paramOverride *string, headerOverride *string) error {
+// EditChannelByTag edits the channels tagged tag. It reads them in full and locks them, then
+// calls check, when it is not nil, with them; an error from check cancels the edit. Only the
+// channels check saw are written, so a channel tagged tag after the read keeps its stored values.
+func EditChannelByTag(tag string, check func(tagged []*Channel) error, newTag *string, modelMapping *string, models *string, group *string, priority *int64, weight *uint, paramOverride *string, headerOverride *string) error {
 	updateData := Channel{}
 	shouldReCreateAbilities := false
-	updatedTag := tag
 	// Update the tag only when newTag is nonempty and differs from tag.
 	if newTag != nil && *newTag != tag {
 		updateData.Tag = newTag
-		updatedTag = *newTag
 	}
 	if modelMapping != nil {
 		updateData.ModelMapping = modelMapping
@@ -1036,27 +1037,44 @@ func EditChannelByTag(tag string, newTag *string, modelMapping *string, models *
 		updateData.HeaderOverride = headerOverride
 	}
 
-	err := DB.Model(&Channel{}).Where("tag = ?", tag).Updates(updateData).Error
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		var tagged []*Channel
+		if err := lockForUpdate(tx).Where("tag = ?", tag).Find(&tagged).Error; err != nil {
+			return err
+		}
+		if check != nil {
+			if err := check(tagged); err != nil {
+				return err
+			}
+		}
+		if len(tagged) == 0 {
+			return nil
+		}
+		ids := make([]int, 0, len(tagged))
+		for _, channel := range tagged {
+			ids = append(ids, channel.Id)
+		}
+		if err := tx.Model(&Channel{}).Where("tag = ? AND id IN ?", tag, ids).Updates(updateData).Error; err != nil {
+			return err
+		}
+		if !shouldReCreateAbilities {
+			return UpdateAbilityByTag(tx, tag, ids, newTag, priority, weight)
+		}
+		var channels []*Channel
+		if err := tx.Where("id IN ?", ids).Find(&channels).Error; err != nil {
+			return err
+		}
+		for _, channel := range channels {
+			if err := channel.UpdateAbilities(tx); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 	if err != nil {
 		return err
 	}
-	defer BumpSyncTopic(SyncTopicChannels)
-	if shouldReCreateAbilities {
-		channels, err := GetChannelsByTag(updatedTag, false, false)
-		if err == nil {
-			for _, channel := range channels {
-				err = channel.UpdateAbilities(nil)
-				if err != nil {
-					common.SysLog(common.LogText("failed to update abilities: channel_id=%d, tag=%s, error=%v", channel.Id, channel.GetTag(), err))
-				}
-			}
-		}
-	} else {
-		err := UpdateAbilityByTag(tag, newTag, priority, weight)
-		if err != nil {
-			return err
-		}
-	}
+	BumpSyncTopic(SyncTopicChannels)
 	return nil
 }
 

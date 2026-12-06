@@ -148,6 +148,9 @@ type RelayInfo struct {
 	SubscriptionPreConsumed int64
 	// SubscriptionPostDelta is the post-consume delta applied to amount_used (quota units; can be negative).
 	SubscriptionPostDelta int64
+	// SubscriptionWalletOverflow is the part of SubscriptionPostDelta that settlement charged to the wallet
+	// instead, because it went past the plan total and the subscription allows wallet overflow.
+	SubscriptionWalletOverflow int64
 	// SubscriptionPlanId / SubscriptionPlanTitle are used for logging/UI display.
 	SubscriptionPlanId    int
 	SubscriptionPlanTitle string
@@ -269,6 +272,30 @@ func (info *RelayInfo) RequestedImageCount() int {
 	return 1
 }
 
+// ChannelBodySettings returns the settings of the channel selected for the
+// request that decide how its body is forwarded: whether it passes through as
+// the client sent it, and which fields RemoveDisabledFields removes. ok is
+// false when no channel has been selected.
+func ChannelBodySettings(c *gin.Context, originModel string) (dto.ChannelSettings, dto.ChannelOtherSettings, bool) {
+	channelType := common.GetContextKeyInt(c, constant.ContextKeyChannelType)
+	pinnedProvider, _ := common.GetContextKey(c, constant.ContextKeyProviderPlugin)
+	return channelBodySettings(c, channelType, pinnedProvider != nil && channelType == constant.ChannelTypeTaskPlugin, originModel)
+}
+
+func channelBodySettings(c *gin.Context, channelType int, providerPlugin bool, originModel string) (dto.ChannelSettings, dto.ChannelOtherSettings, bool) {
+	setting, hasSetting := common.GetContextKeyType[dto.ChannelSettings](c, constant.ContextKeyChannelSetting)
+	other, hasOther := common.GetContextKeyType[dto.ChannelOtherSettings](c, constant.ContextKeyChannelOtherSetting)
+	if (channelType == constant.ChannelTypeAdvancedCustom || providerPlugin) &&
+		!setting.PassThroughBodyEnabled &&
+		c.Request != nil && c.Request.URL != nil {
+		route, matched := other.AdvancedCustom.MatchPathForModel(c.Request.URL.Path, originModel)
+		if matched && route.PassThroughBodyEnabled {
+			setting.PassThroughBodyEnabled = true
+		}
+	}
+	return setting, other, hasSetting || hasOther
+}
+
 func (info *RelayInfo) InitChannelMeta(c *gin.Context) {
 	info.ResponseModel = nil
 	info.FinalRequestRelayFormat = ""
@@ -315,24 +342,7 @@ func (info *RelayInfo) InitChannelMeta(c *gin.Context) {
 		channelMeta.ApiVersion = c.GetString("region")
 	}
 
-	channelSetting, ok := common.GetContextKeyType[dto.ChannelSettings](c, constant.ContextKeyChannelSetting)
-	if ok {
-		channelMeta.ChannelSetting = channelSetting
-	}
-
-	channelOtherSettings, ok := common.GetContextKeyType[dto.ChannelOtherSettings](c, constant.ContextKeyChannelOtherSetting)
-	if ok {
-		channelMeta.ChannelOtherSettings = channelOtherSettings
-	}
-
-	if (channelType == constant.ChannelTypeAdvancedCustom || providerPlugin) &&
-		!channelMeta.ChannelSetting.PassThroughBodyEnabled &&
-		c.Request != nil && c.Request.URL != nil {
-		route, matched := channelMeta.ChannelOtherSettings.AdvancedCustom.MatchPathForModel(c.Request.URL.Path, info.OriginModelName)
-		if matched && route.PassThroughBodyEnabled {
-			channelMeta.ChannelSetting.PassThroughBodyEnabled = true
-		}
-	}
+	channelMeta.ChannelSetting, channelMeta.ChannelOtherSettings, _ = channelBodySettings(c, channelType, providerPlugin, info.OriginModelName)
 
 	if streamSupportedChannels[channelMeta.ChannelType] || providerPlugin {
 		channelMeta.SupportStreamOptions = true
@@ -641,7 +651,7 @@ func genBaseRelayInfo(c *gin.Context, request dto.Request) *RelayInfo {
 		isFirstResponse: true,
 		RelayMode:       relayconstant.Path2RelayMode(c.Request.URL.Path),
 		RequestURLPath:  c.Request.URL.String(),
-		RequestHeaders:  cloneRequestHeaders(c),
+		RequestHeaders:  snapshotRequestHeaders(c),
 		IsStream:        isStream,
 
 		StartTime:         startTime,
@@ -674,7 +684,15 @@ func genBaseRelayInfo(c *gin.Context, request dto.Request) *RelayInfo {
 	return info
 }
 
-func cloneRequestHeaders(c *gin.Context) map[string]string {
+// snapshotRequestHeaders returns the request headers that header() billing
+// rules and param-override header operations read. A header the client sent
+// on several lines is first folded on the request itself into one
+// comma-separated line, so the snapshot and every path that forwards a client
+// header (adaptors such as Claude's anthropic-beta, header passthrough rules,
+// {client_header:...} placeholders) carry one identical value. Content-Type
+// keeps its lines: the body was already decoded by its first value, and the
+// billing body reader and every forwarding path read that same first value.
+func snapshotRequestHeaders(c *gin.Context) map[string]string {
 	if c == nil || c.Request == nil {
 		return nil
 	}
@@ -682,8 +700,15 @@ func cloneRequestHeaders(c *gin.Context) map[string]string {
 		return nil
 	}
 	headers := make(map[string]string, len(c.Request.Header))
-	for key := range c.Request.Header {
-		value := strings.TrimSpace(c.Request.Header.Get(key))
+	for key, values := range c.Request.Header {
+		if len(values) == 0 {
+			continue
+		}
+		if len(values) > 1 && key != "Content-Type" {
+			values = []string{strings.Join(values, ",")}
+			c.Request.Header[key] = values
+		}
+		value := strings.TrimSpace(values[0])
 		if value == "" {
 			continue
 		}

@@ -258,3 +258,34 @@ func TestAddChannelPanicRollsBackWithoutSuccess(t *testing.T) {
 	assert.Zero(t, channels)
 	assert.Zero(t, abilities)
 }
+
+// Channel search paginates in memory: the page size must be bounded like every other list, and a
+// huge page must give an empty page instead of an overflowed, negative slice index.
+func TestSearchChannelsPageSizeIsBounded(t *testing.T) {
+	setupChannelCreateTest(t)
+	const channels = 150
+	for i := range channels {
+		baseURL := "https://upstream.example"
+		require.NoError(t, model.DB.Create(&model.Channel{Type: constant.ChannelTypeOpenAI, Key: fmt.Sprintf("sk-search-%d", i), Status: common.ChannelStatusEnabled,
+			Name: fmt.Sprintf("search-%d", i), Models: "m", Group: "default", BaseURL: &baseURL}).Error)
+	}
+	for _, tc := range []struct {
+		query string
+		items int
+	}{
+		{"page_size=100000", 100},
+		{"p=2&page_size=100000", channels - 100},
+		{"p=3&page_size=4611686018427387904", 0},
+		{"p=9223372036854775807&page_size=100", 0},
+	} {
+		response, body := callChannelAPI(t, SearchChannels, http.MethodGet, "/api/channel/search?"+tc.query, "")
+		require.True(t, response.Success, body)
+		var data struct {
+			Items []common.RawMessage `json:"items"`
+			Total int                 `json:"total"`
+		}
+		require.NoError(t, common.Unmarshal(response.Data, &data), tc.query)
+		assert.Equal(t, channels, data.Total, tc.query)
+		assert.Len(t, data.Items, tc.items, tc.query)
+	}
+}

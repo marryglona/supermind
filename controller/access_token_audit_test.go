@@ -569,9 +569,21 @@ func TestAuditIsolationVisibilityContracts(t *testing.T) {
 	response = auditRequest(router, "GET", "/api/audit?category=security", pat)
 	assert.Contains(t, response.Body.String(), "admin_info")
 	assert.NotContains(t, response.Body.String(), "root-only")
-	for _, query := range []string{"success=bad", "category=bad", "token_ref=secret", "start_timestamp=-1", "start_timestamp=2&end_timestamp=1", "p=-1", "page_size=-1"} {
-		assert.Contains(t, auditRequest(router, "GET", "/api/audit/self?"+query, pat).Body.String(), `"success":false`)
+	for _, query := range []string{"success=bad", "category=bad", "token_ref=secret", "start_timestamp=-1", "start_timestamp=2&end_timestamp=1", "p=-1"} {
+		var rejected struct{ Success bool }
+		require.NoError(t, common.Unmarshal(auditRequest(router, "GET", "/api/audit/self?"+query, pat).Body.Bytes(), &rejected), query)
+		assert.False(t, rejected.Success, query)
 	}
+	// A negative page size gets the default page, as on every other list endpoint.
+	var negativePageSize struct {
+		Success bool
+		Data    struct {
+			PageSize int `json:"page_size"`
+		}
+	}
+	require.NoError(t, common.Unmarshal(auditRequest(router, "GET", "/api/audit/self?page_size=-1", pat).Body.Bytes(), &negativePageSize))
+	require.True(t, negativePageSize.Success)
+	assert.Equal(t, common.ItemsPerPage, negativePageSize.Data.PageSize)
 }
 
 func TestAuditRoleVisibilityAndPermissions(t *testing.T) {

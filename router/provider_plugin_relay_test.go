@@ -2367,7 +2367,9 @@ func TestStreamWithoutUpstreamUsageSettlesOnce(t *testing.T) {
 	assert.NotContains(t, outcome.body, `"error"`)
 	assert.Len(t, harness.upstream.captured(), 1)
 	require.NotZero(t, outcome.log.Id, "the answer was not settled")
+	assert.Positive(t, outcome.quota, "the delivered answer settles on the estimate, not for free")
 	assert.Equal(t, outcome.quota, outcome.log.Quota)
+	assert.Positive(t, outcome.log.CompletionTokens, "the streamed text is counted locally")
 }
 
 // An upstream reply without usage was handled and delivered: it settles as a
@@ -2391,7 +2393,9 @@ func TestReplyWithoutUpstreamUsageSettlesAsCompleted(t *testing.T) {
 	assert.Equal(t, 1, strings.Count(outcome.body, `"content":"hi"`), outcome.body)
 	assert.Len(t, harness.upstream.captured(), 1, "a delivered reply must not be retried")
 	assert.NotZero(t, outcome.log.Id, "the request must leave a consume log")
-	assert.Contains(t, outcome.log.Content, "Upstream returned no usage")
+	assert.Positive(t, outcome.quota, "the delivered reply settles on the estimate, not for free")
+	assert.Equal(t, outcome.quota, outcome.log.Quota)
+	assert.Positive(t, outcome.log.CompletionTokens, "the reply text is counted locally")
 }
 
 // A panic after the reservation, here a converter hook whose engine is gone,
@@ -2531,6 +2535,70 @@ func TestClientDisconnectEndsTheRelay(t *testing.T) {
 		require.Len(t, logs, 1, "the delivered part settles once")
 		assert.Positive(t, logs[0].Quota)
 		assert.Equal(t, charged, logs[0].Quota)
+	})
+
+	// The legacy Zhipu stream reports usage only in a trailing meta: line, which
+	// a client that leaves first never lets the gateway read: the text it
+	// received is still billed.
+	t.Run("legacy zhipu stream before its usage line", func(t *testing.T) {
+		harness := newRelayHarness(t)
+		clientGone, upstreamGone := make(chan struct{}), make(chan struct{})
+		upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			defer close(upstreamGone)
+			w.Header().Set("Content-Type", "text/event-stream")
+			_, _ = io.WriteString(w, "data:hi\n\n")
+			w.(http.Flusher).Flush()
+			// The handler sees the client leave only between upstream lines, so
+			// the answer goes on until the gateway closes this connection.
+			<-clientGone
+			for range 10_000 {
+				if r.Context().Err() != nil {
+					return
+				}
+				if _, err := io.WriteString(w, "data: more\n\n"); err != nil {
+					return
+				}
+				if http.NewResponseController(w).Flush() != nil {
+					return
+				}
+			}
+		}))
+		t.Cleanup(upstream.Close)
+		channel := harness.newChannel(constant.ChannelTypeZhipu, "zhipu-id.zhipu-secret")
+		channel.BaseURL = &upstream.URL
+		harness.install(t, channel)
+		observe := func(r *http.Request) {
+			go func() {
+				<-r.Context().Done()
+				close(clientGone)
+			}()
+		}
+		harness.observe.Store(&observe)
+		t.Cleanup(func() { harness.observe.Store(nil) })
+		start := snapshot(t, harness)
+
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		response, err := http.DefaultClient.Do(clientRequest(t, ctx, harness, strings.Replace(relayTestBody, `"max_tokens"`, `"stream":true,"max_tokens"`, 1)))
+		require.NoError(t, err)
+		reader := bufio.NewReader(response.Body)
+		for {
+			line, err := reader.ReadString('\n')
+			require.NoError(t, err)
+			if strings.Contains(line, `"content":"hi"`) {
+				break
+			}
+		}
+		cancel()
+		_ = response.Body.Close()
+
+		waitFor(t, upstreamGone, "the upstream request outlived the client")
+		harness.waitIdle(t)
+		charged, logs := settled(t, harness, start)
+		require.Len(t, logs, 1, "the delivered part settles once")
+		assert.Positive(t, logs[0].Quota, "the delivered part settles on the estimate, not for free")
+		assert.Equal(t, charged, logs[0].Quota)
+		assert.Positive(t, logs[0].CompletionTokens, "the streamed text is counted locally")
 	})
 
 	t.Run("non-stream", func(t *testing.T) {

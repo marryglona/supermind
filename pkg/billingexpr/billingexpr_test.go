@@ -251,6 +251,27 @@ func TestRequestProbeHelpers(t *testing.T) {
 	}
 }
 
+// param() reads the decoded request first and the client body only for paths
+// the decoded request does not hold.
+func TestParamProbePrefersDecodedBody(t *testing.T) {
+	expression := `param("service_tier") == "flex" ? p * 0.5 : (param("vendor_tier") == "gold" ? p * 3 : p)`
+	for _, tc := range []struct {
+		name  string
+		input billingexpr.RequestInput
+		want  float64
+	}{
+		{name: "decoded value wins", input: billingexpr.RequestInput{Body: []byte(`{"service_tier":"priority"}`), DecodedBody: []byte(`{"service_tier":"flex"}`)}, want: 500},
+		{name: "member missing from decoded request falls back to the body", input: billingexpr.RequestInput{Body: []byte(`{"vendor_tier":"gold"}`), DecodedBody: []byte(`{"model":"m"}`)}, want: 3000},
+		{name: "body alone", input: billingexpr.RequestInput{Body: []byte(`{"service_tier":"flex"}`)}, want: 500},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cost, _, err := billingexpr.RunExprWithRequest(expression, billingexpr.TokenParams{P: 1000}, tc.input)
+			require.NoError(t, err)
+			assert.InDelta(t, tc.want, cost, 1e-6)
+		})
+	}
+}
+
 func TestHeaderProbeHelper(t *testing.T) {
 	cost, _, err := billingexpr.RunExprWithRequest(
 		`p * 0.5 + c * 1.0 * (has(header("anthropic-beta"), "fast-mode") ? 2 : 1)`,

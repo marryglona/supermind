@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	relaycommon "github.com/SuperMind/supermind/relay/common"
+	"github.com/SuperMind/supermind/relaykit/dto"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -148,6 +149,33 @@ func TestProcessHeaderOverride_PassthroughSkipsAcceptEncoding(t *testing.T) {
 	require.False(t, hasAcceptEncoding)
 }
 
+func TestProcessHeaderOverride_PassthroughSkipsGatewayKeyHeaders(t *testing.T) {
+	t.Parallel()
+
+	for _, override := range []map[string]any{{"*": ""}, {"re:.*": ""}} {
+		recorder := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(recorder)
+		ctx.Request = httptest.NewRequest(http.MethodGet, "/v1/realtime", nil)
+		ctx.Request.Header.Set("X-Trace-Id", "trace-123")
+		ctx.Request.Header.Set("Authorization", "Bearer sk-USERGATEWAYKEY")
+		ctx.Request.Header.Set("X-Api-Key", "sk-USERGATEWAYKEY")
+		ctx.Request.Header.Set("X-Goog-Api-Key", "sk-USERGATEWAYKEY")
+		ctx.Request.Header.Set("Mj-Api-Secret", "sk-USERGATEWAYKEY")
+		ctx.Request.Header.Set("Sec-WebSocket-Protocol", "realtime, openai-insecure-api-key.sk-USERGATEWAYKEY")
+
+		info := &relaycommon.RelayInfo{
+			ChannelMeta: &relaycommon.ChannelMeta{HeadersOverride: override},
+		}
+
+		headers, err := processHeaderOverride(info, ctx)
+		require.NoError(t, err)
+		assert.Equal(t, "trace-123", headers["x-trace-id"])
+		for name, value := range headers {
+			assert.NotContains(t, value, "USERGATEWAYKEY", "header %s forwarded the client's gateway key", name)
+		}
+	}
+}
+
 func TestProcessHeaderOverride_PassHeadersTemplateSetsRuntimeHeaders(t *testing.T) {
 	t.Parallel()
 
@@ -199,6 +227,47 @@ func TestProcessHeaderOverride_PassHeadersTemplateSetsRuntimeHeaders(t *testing.
 	require.Equal(t, "Codex CLI", upstreamReq.Header.Get("Originator"))
 	require.Equal(t, "sess-123", upstreamReq.Header.Get("Session_id"))
 	require.Empty(t, upstreamReq.Header.Get("X-Codex-Beta-Features"))
+}
+
+// header() billing rules read RequestHeaders, so every path that forwards a
+// client header must send that same value, also for a header sent on several
+// lines.
+func TestProcessHeaderOverride_RepeatedClientHeaderForwardsBilledValue(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	copyHeader := map[string]any{"operations": []any{map[string]any{"mode": "copy_header", "from": "X-Priority", "to": "X-Upstream-Priority"}}}
+	passHeaders := map[string]any{"operations": []any{map[string]any{"mode": "pass_headers", "value": []any{"X-Priority"}}}}
+	for _, tc := range []struct {
+		name           string
+		headerOverride map[string]any
+		paramOverride  map[string]any
+		upstreamHeader string
+	}{
+		{name: "passthrough all", headerOverride: map[string]any{"*": ""}, upstreamHeader: "X-Priority"},
+		{name: "passthrough regex", headerOverride: map[string]any{"re:(?i)^x-priority$": ""}, upstreamHeader: "X-Priority"},
+		{name: "client_header placeholder", headerOverride: map[string]any{"X-Upstream-Priority": "{client_header:X-Priority}"}, upstreamHeader: "X-Upstream-Priority"},
+		{name: "param override pass_headers", paramOverride: passHeaders, upstreamHeader: "X-Priority"},
+		{name: "param override copy_header", paramOverride: copyHeader, upstreamHeader: "X-Upstream-Priority"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+			ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+			ctx.Request.Header.Add("X-Priority", "high")
+			ctx.Request.Header.Add("X-Priority", "low")
+			info := relaycommon.GenRelayInfoOpenAI(ctx, &dto.GeneralOpenAIRequest{})
+			require.Equal(t, "high,low", info.RequestHeaders["X-Priority"])
+			info.ChannelMeta = &relaycommon.ChannelMeta{HeadersOverride: tc.headerOverride, ParamOverride: tc.paramOverride}
+			if tc.paramOverride != nil {
+				_, err := relaycommon.ApplyParamOverrideWithRelayInfo([]byte(`{"model":"gpt-4.1"}`), info)
+				require.NoError(t, err)
+			}
+
+			headers, err := processHeaderOverride(info, ctx)
+			require.NoError(t, err)
+			upstreamReq := httptest.NewRequest(http.MethodPost, "https://example.com/v1/chat/completions", nil)
+			applyHeaderOverrideToRequest(upstreamReq, headers)
+			assert.Equal(t, []string{info.RequestHeaders["X-Priority"]}, upstreamReq.Header.Values(tc.upstreamHeader))
+		})
+	}
 }
 
 func TestToWebSocketURL(t *testing.T) {

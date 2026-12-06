@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"strconv"
@@ -30,8 +29,81 @@ func CovertMjpActionToModelName(mjAction string) string {
 	return modelName
 }
 
-// PrepareMidjourneyTaskBilling sets the durable refund marker before the task is inserted.
-func PrepareMidjourneyTaskBilling(relayInfo *relaycommon.RelayInfo, task *model.Midjourney, quota int, shouldBill bool) (bool, error) {
+// MidjourneyQuotaReservation is the price a legacy Midjourney submit holds on
+// the wallet and the token while the upstream call is in flight.
+type MidjourneyQuotaReservation struct {
+	relayInfo     *relaycommon.RelayInfo
+	quota         int
+	tokenReserved bool
+	held          bool
+}
+
+// ReserveMidjourneyQuota takes the price from the wallet and the token with
+// balance-predicated updates before the upstream call, so concurrent submits
+// cannot spend one balance twice and a token cannot pay more than it has left.
+func ReserveMidjourneyQuota(relayInfo *relaycommon.RelayInfo, quota int) (*MidjourneyQuotaReservation, *dto.MidjourneyResponse) {
+	if relayInfo == nil || quota < 0 {
+		return nil, MidjourneyErrorWrapper(constant.MjRequestError, "invalid_billing_state")
+	}
+	if quota == 0 {
+		// A free action holds nothing but still refuses a wallet in debt.
+		userQuota, err := model.GetUserQuota(relayInfo.UserId, false)
+		if err != nil {
+			common.SysLog(common.LogText("error reading Midjourney user quota (userId=%d): %s", relayInfo.UserId, err.Error()))
+			return nil, MidjourneyErrorWrapper(constant.MjRequestError, "reserve_quota_failed")
+		}
+		if userQuota < 0 {
+			return nil, MidjourneyErrorWrapper(constant.MjRequestError, "quota_not_enough")
+		}
+	}
+	reserved, err := model.TryReserveUserQuota(relayInfo.UserId, quota)
+	if err != nil {
+		common.SysLog(common.LogText("error reserving Midjourney user quota (userId=%d): %s", relayInfo.UserId, err.Error()))
+		return nil, MidjourneyErrorWrapper(constant.MjRequestError, "reserve_quota_failed")
+	}
+	if !reserved {
+		return nil, MidjourneyErrorWrapper(constant.MjRequestError, "quota_not_enough")
+	}
+	if relayInfo.IsPlayground {
+		return &MidjourneyQuotaReservation{relayInfo: relayInfo, quota: quota, held: true}, nil
+	}
+	reserved, err = model.TryReserveTokenQuota(relayInfo.TokenId, relayInfo.TokenKey, quota, relayInfo.TokenUnlimited)
+	if err != nil || !reserved {
+		if rollbackErr := model.IncreaseUserQuota(relayInfo.UserId, quota, false); rollbackErr != nil {
+			common.SysLog(common.LogText("error rolling back Midjourney user quota (userId=%d, amount=%d): %s", relayInfo.UserId, quota, rollbackErr.Error()))
+		}
+		if err != nil {
+			common.SysLog(common.LogText("error reserving Midjourney token quota (tokenId=%d): %s", relayInfo.TokenId, err.Error()))
+			return nil, MidjourneyErrorWrapper(constant.MjRequestError, "reserve_quota_failed")
+		}
+		return nil, MidjourneyErrorWrapper(constant.MjRequestError, "quota_not_enough")
+	}
+	return &MidjourneyQuotaReservation{relayInfo: relayInfo, quota: quota, tokenReserved: true, held: true}, nil
+}
+
+// Release returns a held price that no billed task kept. It does nothing once
+// the reservation has been released or settled, or when r is nil.
+func (r *MidjourneyQuotaReservation) Release() {
+	if r == nil || !r.held {
+		return
+	}
+	r.held = false
+	if r.quota == 0 {
+		return
+	}
+	if err := model.IncreaseUserQuota(r.relayInfo.UserId, r.quota, false); err != nil {
+		common.SysLog(common.LogText("error releasing Midjourney user quota (userId=%d, amount=%d): %s", r.relayInfo.UserId, r.quota, err.Error()))
+	}
+	if r.tokenReserved {
+		if err := model.IncreaseTokenQuota(r.relayInfo.TokenId, r.relayInfo.TokenKey, r.quota); err != nil {
+			common.SysLog(common.LogText("error releasing Midjourney token quota (tokenId=%d, amount=%d): %s", r.relayInfo.TokenId, r.quota, err.Error()))
+		}
+	}
+}
+
+// PrepareMidjourneyTaskBilling sets the durable refund marker for the held
+// price before the task is inserted.
+func PrepareMidjourneyTaskBilling(relayInfo *relaycommon.RelayInfo, task *model.Midjourney, reservation *MidjourneyQuotaReservation, shouldBill bool) (bool, error) {
 	if task == nil {
 		return false, errors.New("midjourney task is nil")
 	}
@@ -44,14 +116,17 @@ func PrepareMidjourneyTaskBilling(relayInfo *relaycommon.RelayInfo, task *model.
 	if relayInfo == nil {
 		return false, errors.New("relay info is nil")
 	}
-	if quota < 0 {
-		return false, errors.New("quota cannot be negative")
+	if reservation == nil || !reservation.held {
+		return false, errors.New("midjourney quota is not reserved")
 	}
 	if relayInfo.BillingSource == BillingSourceSubscription {
 		return false, errors.New("legacy Midjourney billing does not support subscriptions")
 	}
 
-	task.Quota = quota
+	task.Quota = reservation.quota
+	if reservation.tokenReserved {
+		task.TokenId = relayInfo.TokenId
+	}
 	task.BillingChannelId = task.ChannelId
 	if relayInfo.ChannelMeta != nil && relayInfo.ChannelId > 0 {
 		task.BillingChannelId = relayInfo.ChannelId
@@ -59,8 +134,9 @@ func PrepareMidjourneyTaskBilling(relayInfo *relaycommon.RelayInfo, task *model.
 	return true, nil
 }
 
-// SettleMidjourneyTaskBilling charges a persisted legacy task and records the applied stages.
-func SettleMidjourneyTaskBilling(relayInfo *relaycommon.RelayInfo, task *model.Midjourney, prepared bool) (bool, error) {
+// SettleMidjourneyTaskBilling keeps the held price for a persisted billed task.
+// An unprepared reservation stays held for the caller to release.
+func SettleMidjourneyTaskBilling(relayInfo *relaycommon.RelayInfo, task *model.Midjourney, reservation *MidjourneyQuotaReservation, prepared bool) (bool, error) {
 	if !prepared {
 		return false, nil
 	}
@@ -70,26 +146,14 @@ func SettleMidjourneyTaskBilling(relayInfo *relaycommon.RelayInfo, task *model.M
 	if task == nil || task.Id == 0 {
 		return false, errors.New("midjourney task must be persisted before billing")
 	}
-
-	result, billingErr := postConsumeQuotaWithResult(relayInfo, task.Quota, 0, true)
-	if !result.FundingApplied {
-		task.Quota = 0
-		task.TokenId = 0
-		task.BillingChannelId = 0
-		if updateErr := task.UpdateBillingState(); updateErr != nil {
-			return false, errors.Join(billingErr, fmt.Errorf("clear Midjourney billing state: %w", updateErr))
-		}
-		return false, billingErr
+	if reservation == nil || !reservation.held {
+		return false, errors.New("midjourney quota is not reserved")
 	}
-
-	task.TokenId = 0
-	if result.TokenApplied {
-		task.TokenId = relayInfo.TokenId
+	reservation.held = false
+	if reservation.quota != 0 {
+		checkAndSendQuotaNotify(relayInfo, reservation.quota, 0)
 	}
-	if updateErr := task.UpdateBillingState(); updateErr != nil {
-		return true, errors.Join(billingErr, fmt.Errorf("update Midjourney billing state: %w", updateErr))
-	}
-	return true, billingErr
+	return true, nil
 }
 
 // RefundMidjourneyQuota reverses every accounting element recorded for a billed legacy task.

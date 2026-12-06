@@ -16,6 +16,7 @@ import (
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/model"
 	"github.com/SuperMind/supermind/pkg/jsplugin"
+	"github.com/SuperMind/supermind/service/authz"
 	"github.com/SuperMind/supermind/setting/billing_setting"
 	"github.com/SuperMind/supermind/setting/config"
 	"github.com/gin-gonic/gin"
@@ -255,10 +256,18 @@ export function parseTaskResult() { return {}; }
 						assert.Equal(t, http.StatusBadRequest, recorder.Code)
 						assert.False(t, result.Success)
 					}
-					for _, query := range []string{"p=-1", "page_size=-1"} {
-						recorder := modelManagementRequest(t, SearchModelsMeta, "GET", "/api/models/search?square_state=visible&"+query, nil, nil)
-						assert.Equal(t, http.StatusBadRequest, recorder.Code)
+					recorder := modelManagementRequest(t, SearchModelsMeta, "GET", "/api/models/search?square_state=visible&p=-1", nil, nil)
+					assert.Equal(t, http.StatusBadRequest, recorder.Code)
+					// A negative page size gets the default page, as on every other list endpoint.
+					var negativePageSize struct {
+						Success bool
+						Data    struct {
+							PageSize int `json:"page_size"`
+						}
 					}
+					modelManagementRequest(t, SearchModelsMeta, "GET", "/api/models/search?square_state=visible&page_size=-1", nil, &negativePageSize)
+					require.True(t, negativePageSize.Success)
+					assert.Equal(t, common.ItemsPerPage, negativePageSize.Data.PageSize)
 					var oversizedPage filteredResponse
 					modelManagementRequest(t, SearchModelsMeta, "GET", "/api/models/search?square_state=visible&keyword=square-&p="+strconv.Itoa(int(^uint(0)>>1)), nil, &oversizedPage)
 					require.True(t, oversizedPage.Success)
@@ -1108,6 +1117,65 @@ func TestModelDeletionDatabaseMatrix(t *testing.T) {
 					assert.Zero(t, count)
 				})
 			}
+			// Removing models from channels edits channel model lists, so it needs channel.write
+			// from the user and, for a personal access token, the channel:write scope too.
+			t.Run("channel_removal_requires_channel_write", func(t *testing.T) {
+				require.NoError(t, db.AutoMigrate(&model.CasbinRule{}, &model.AuthzRole{}))
+				common.IsMasterNode = true
+				require.NoError(t, authz.Init(db))
+				const deniedAdmin, tokenAdmin = 501, 502
+				require.NoError(t, authz.SetUserPermissions(deniedAdmin, authz.PermissionsMap{"channel": {"write": false, "sensitive_write": false, "operate": false}}))
+				type caller struct {
+					id     int
+					scopes []string
+				}
+				callAs := func(who caller, single bool, metadataID int) *httptest.ResponseRecorder {
+					body := map[string]any{"model_ids": []int{metadataID}, "remove_from_channels": true}
+					return modelManagementRequest(t, func(c *gin.Context) {
+						c.Set("id", who.id)
+						c.Set("role", common.RoleAdminUser)
+						if who.scopes != nil {
+							c.Set("use_access_token", true)
+							c.Set("access_token_scopes", who.scopes)
+						}
+						if single {
+							c.Params = gin.Params{{Key: "id", Value: strconv.Itoa(metadataID)}}
+							DeleteModelMeta(c)
+						} else {
+							BatchDeleteModelMeta(c)
+						}
+					}, http.MethodPost, "/api/models/delete?remove_from_channels=true", body, nil)
+				}
+				for _, single := range []bool{false, true} {
+					name := fmt.Sprintf("channel-write-gate-%t", single)
+					metadata := model.Model{ModelName: name, NameRule: model.NameRuleExact, Status: 1}
+					require.NoError(t, metadata.Insert())
+					channel := model.Channel{Name: "Channel write gate", Type: 1, Key: "fixture-key", Models: name + ",kept-model", Group: "default", Status: common.ChannelStatusEnabled}
+					require.NoError(t, db.Create(&channel).Error)
+					require.NoError(t, channel.UpdateAbilities(db))
+					for label, who := range map[string]caller{
+						"admin denied channel.write":    {id: deniedAdmin},
+						"token scoped to model:write":   {id: tokenAdmin, scopes: []string{"model:write"}},
+						"denied admin with full scopes": {id: deniedAdmin, scopes: []string{"model:write", "channel:write"}},
+					} {
+						recorder := callAs(who, single, metadata.Id)
+						assert.Equal(t, http.StatusForbidden, recorder.Code, label)
+						var stored model.Channel
+						require.NoError(t, db.First(&stored, channel.Id).Error)
+						assert.Equal(t, channel.Models, stored.Models, label)
+						require.NoError(t, db.Model(&model.Ability{}).Where("channel_id = ? AND model = ?", channel.Id, name).Count(&count).Error)
+						assert.EqualValues(t, 1, count, label)
+						require.NoError(t, db.Model(&model.Model{}).Where("id = ?", metadata.Id).Count(&count).Error)
+						assert.EqualValues(t, 1, count, label)
+					}
+					recorder := callAs(caller{id: tokenAdmin, scopes: []string{"model:write", "channel:write"}}, single, metadata.Id)
+					require.Equal(t, http.StatusOK, recorder.Code)
+					assert.Contains(t, recorder.Body.String(), `"updated_channels":1`)
+					var stored model.Channel
+					require.NoError(t, db.First(&stored, channel.Id).Error)
+					assert.Equal(t, "kept-model", stored.Models)
+				}
+			})
 			for _, ids := range [][]int{nil, {0}, {-1}, make([]int, 1001)} {
 				_, err := model.DeleteModelMetadata(ids, true, false)
 				assert.Error(t, err)

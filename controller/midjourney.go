@@ -3,6 +3,7 @@ package controller
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -17,6 +18,7 @@ import (
 	"github.com/SuperMind/supermind/setting/system_setting"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 // midjourneyPollSummary is the result recorded on a midjourney_poll system task
@@ -89,14 +91,37 @@ func runMidjourneyTaskUpdateOnce(ctx context.Context, report func(processed, tot
 		}
 		midjourneyChannel, err := model.CacheGetChannel(channelId)
 		if err != nil {
+			// Only the database decides that a channel is gone: the memory
+			// cache of this node can predate a channel another node created,
+			// and a failed lookup leaves the tasks pending for the next poll.
 			logger.LogError(ctx, common.LogText("CacheGetChannel: %v", err))
-			err := model.MjBulkUpdate(taskIds, map[string]any{
-				"fail_reason": "Failed to get the channel information. Please contact the administrator",
-				"status":      "FAILURE",
-				"progress":    "100%",
-			})
-			if err != nil {
-				logger.LogInfo(ctx, common.LogText("UpdateMidjourneyTask error: %v", err))
+			if !errors.Is(err, model.ErrChannelNotFound) {
+				continue
+			}
+			if _, err := model.GetChannelById(channelId, false); err == nil {
+				logger.LogWarn(ctx, common.LogText("channel #%d is not in this node's channel cache yet", channelId))
+				continue
+			} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+				logger.LogError(ctx, common.LogText("channel #%d lookup failed: %v", channelId, err))
+				continue
+			}
+			const reason = "Failed to get the channel information. Please contact the administrator"
+			for _, task := range tasks {
+				if task.ChannelId != channelId || task.MjId == "" {
+					continue
+				}
+				preStatus := task.Status
+				task.Status = "FAILURE"
+				task.Progress = "100%"
+				task.FailReason = reason
+				won, err := task.UpdateWithStatus(preStatus)
+				if err != nil {
+					logger.LogError(ctx, common.LogText("UpdateMidjourneyTask task error: %s", err.Error()))
+					continue
+				}
+				if won && task.Quota != 0 {
+					service.RefundMidjourneyQuota(ctx, task, reason)
+				}
 			}
 			continue
 		}

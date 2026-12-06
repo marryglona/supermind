@@ -58,6 +58,10 @@ const (
 	MsgRelayRequestPluginFailed          = "relay.request_plugin_failed"
 	MsgRelayResponseRejected             = "relay.response_rejected"
 	MsgRelayTooManyRemoteMediaURLs       = "relay.too_many_remote_media_urls"
+	MsgRelayRemoteMediaTooLarge          = "relay.remote_media_too_large"
+	MsgRelayRepeatedJSONKey              = "relay.repeated_json_key"
+	MsgRelayJSONKeyCase                  = "relay.json_key_case"
+	MsgRelayJSONTooManyMembers           = "relay.json_too_many_members"
 )
 
 // Emails and the name of the token created at registration, in the

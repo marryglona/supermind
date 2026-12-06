@@ -1,6 +1,7 @@
 package relay
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/SuperMind/supermind/common"
@@ -44,6 +45,12 @@ func PrepareRequestBilling(c *gin.Context, info *relaycommon.RelayInfo) *types.S
 
 	priceData, err := helper.ModelPriceHelper(c, info, tokens)
 	if err != nil {
+		// Pricing classifies a request body it cannot price as forwarded as
+		// an invalid request; keep that classification.
+		var apiErr *types.SuperMindError
+		if errors.As(err, &apiErr) {
+			return apiErr
+		}
 		return types.NewError(err, types.ErrorCodeModelPriceError, types.ErrOptionWithStatusCode(http.StatusBadRequest))
 	}
 	if priceData.FreeModel {

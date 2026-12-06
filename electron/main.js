@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, Tray, Menu, shell } = require('electron');
+const { app, BrowserWindow, dialog, Tray, Menu, session, shell } = require('electron');
 const { spawn } = require('child_process');
 const path = require('path');
 const http = require('http');
@@ -441,6 +441,76 @@ function startServer() {
   });
 }
 
+// The windows show only the gateway's own pages: the origin the window opened
+// on and, on the same host name, the backend port that OAuth returns to (the
+// same origin outside development). Other pages open outside the app, where the
+// user sees the address and the preload and permissions of the app do not reach.
+function isAppURL(url) {
+  const isDev = process.env.NODE_ENV === 'development';
+  const windowAddress = new URL(mainWindowURL || `http://127.0.0.1:${isDev ? DEV_FRONTEND_PORT : PORT}`);
+  const target = URL.parse(url);
+  return target !== null &&
+    (target.origin === windowAddress.origin || target.origin === `http://${windowAddress.hostname}:${PORT}`);
+}
+
+// An OAuth sign-in the backend starts leaves for the provider with a
+// redirect_uri back to the gateway. It stays in the window, because the sign-in
+// binding and session cookies belong to this window, not to the system browser.
+function isOAuthAuthorization(url) {
+  const target = URL.parse(url);
+  return target?.protocol === 'https:' && isAppURL(target.searchParams.get('redirect_uri') || '');
+}
+
+// Web pages go to the system browser, mailto: to the mail client and ccswitch:
+// to CC Switch (the key import the console offers). Every other scheme, such as
+// file: or javascript:, is refused.
+function openOutside(url) {
+  const target = URL.parse(url);
+  if (target && ['http:', 'https:', 'mailto:', 'ccswitch:'].includes(target.protocol)) {
+    shell.openExternal(target.href);
+  }
+}
+
+// A main-frame navigation stays in the window when it goes to a gateway page, to
+// an OAuth authorization, or to another page of the https site it comes from
+// (the provider's own sign-in steps). Anything else is cancelled and opened
+// outside the app.
+function guardNavigation(event, fromURL) {
+  const target = URL.parse(event.url);
+  const sameOrigin = target?.protocol === 'https:' && target.origin === URL.parse(fromURL)?.origin;
+  if (isAppURL(event.url) || isOAuthAuthorization(event.url) || sameOrigin) {
+    return;
+  }
+  event.preventDefault();
+  openOutside(event.url);
+}
+
+// Applies to every window, including the OAuth pop-up the console opens on
+// about:blank before sending it to the provider.
+app.on('web-contents-created', (_event, contents) => {
+  // A server redirect continues the navigation it redirects.
+  let navigationURL = '';
+  contents.on('will-navigate', (event) => {
+    navigationURL = event.url;
+    guardNavigation(event, contents.getURL());
+  });
+  contents.on('will-redirect', (event) => {
+    if (!event.isMainFrame) {
+      return;
+    }
+    const fromURL = navigationURL;
+    navigationURL = event.url;
+    guardNavigation(event, fromURL);
+  });
+  contents.setWindowOpenHandler(({ url }) => {
+    if (url === 'about:blank' || isAppURL(url)) {
+      return { action: 'allow' };
+    }
+    openOutside(url);
+    return { action: 'deny' };
+  });
+});
+
 function createWindow() {
   const isDev = process.env.NODE_ENV === 'development';
   const loadURL = mainWindowURL || `http://127.0.0.1:${isDev ? DEV_FRONTEND_PORT : PORT}`;
@@ -451,7 +521,8 @@ function createWindow() {
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
-      contextIsolation: true
+      contextIsolation: true,
+      sandbox: true
     },
     title: 'SuperMind',
     icon: path.join(__dirname, 'icon.png')
@@ -535,6 +606,11 @@ app.whenReady().then(async () => {
     await startServer();
     const loadPort = process.env.NODE_ENV === 'development' ? DEV_FRONTEND_PORT : PORT;
     mainWindowURL = windowURL(await readServerAddress(PORT), PORT, loadPort);
+    // Gateway pages keep the permissions they use; other origins get none.
+    session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
+      callback(isAppURL(details.requestingUrl));
+    });
+    session.defaultSession.setPermissionCheckHandler((contents, permission, requestingOrigin) => isAppURL(requestingOrigin));
     createTray();
     createWindow();
   } catch (err) {

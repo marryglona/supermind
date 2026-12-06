@@ -73,6 +73,9 @@ const (
 	// ContextKeyRemoteMediaFetches counts the remote media URLs downloaded for this request.
 	ContextKeyRemoteMediaFetches ContextKey = "remote_media_fetches"
 
+	// ContextKeyRemoteMediaBytes sums the bytes of the remote media downloaded for this request.
+	ContextKeyRemoteMediaBytes ContextKey = "remote_media_bytes"
+
 	// ContextKeyAdminRejectReason stores an admin-only reject/block reason extracted from upstream responses.
 	// It is not returned to end users, but can be persisted into consume/error logs for debugging.
 	ContextKeyAdminRejectReason ContextKey = "admin_reject_reason"

@@ -135,7 +135,7 @@ func unmarshalBodyReusable(c *gin.Context, v any, noCopy bool) error {
 	contentType := c.Request.Header.Get("Content-Type")
 
 	switch {
-	case strings.HasPrefix(contentType, "application/json"):
+	case IsJSONRequestBody(c):
 		if storage.IsDisk() {
 			// Seek lets the decoder read large values through a bounded window.
 			reader, readErr := storage.NewReader()
@@ -423,18 +423,6 @@ func parseFormData(data []byte, v any) error {
 func parseMultipartFormData(c *gin.Context, v any) error {
 	form, err := ParseMultipartFormReusable(c)
 	if err != nil {
-		if errors.Is(err, errBoundaryNotFound) {
-			storage, err := GetBodyStorage(c)
-			if err != nil {
-				return err
-			}
-			reader, err := storage.NewReader()
-			if err != nil {
-				return err
-			}
-			defer func() { _ = reader.Close() }()
-			return DecodeJsonBody(reader, v)
-		}
 		return err
 	}
 	defer func() { _ = form.RemoveAll() }()
@@ -451,6 +439,28 @@ func parseMultipartFormData(c *gin.Context, v any) error {
 }
 
 var errBoundaryNotFound = errors.New("multipart boundary not found")
+
+// IsJSONRequestBody reports whether UnmarshalBodyReusable decodes the request
+// body as JSON: an application/json body, or a multipart/form-data body whose
+// Content-Type names no boundary, which is decoded as JSON for compatibility.
+// Billing reads the body whenever this holds, so request rules see the fields
+// the decoded request carries.
+func IsJSONRequestBody(c *gin.Context) bool {
+	contentType := c.Request.Header.Get("Content-Type")
+	switch {
+	case strings.HasPrefix(contentType, "application/json"):
+		return true
+	case strings.Contains(contentType, gin.MIMEPOSTForm), !strings.Contains(contentType, gin.MIMEMultipartPOSTForm):
+		return false
+	}
+	// ParseMultipartFormReusable reads the boundary from the Content-Type
+	// the request arrived with.
+	if saved, ok := c.Get("_original_multipart_ct"); ok {
+		contentType = saved.(string)
+	}
+	_, err := parseBoundary(contentType)
+	return errors.Is(err, errBoundaryNotFound)
+}
 
 // parseBoundary extracts the multipart boundary from the Content-Type header using mime.ParseMediaType
 func parseBoundary(contentType string) (string, error) {

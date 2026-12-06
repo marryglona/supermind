@@ -85,6 +85,7 @@ type SubscriptionFunding struct {
 	amount         int64 // Subscription quota to reserve (subConsume).
 	subscriptionId int
 	preConsumed    int64
+	walletCharged  int64 // Settlement beyond the plan total that the wallet paid (wallet overflow).
 	// PreConsume sets these fields on success so the session can copy them to RelayInfo.
 	AmountTotal     int64
 	AmountUsedAfter int64
@@ -116,7 +117,12 @@ func (s *SubscriptionFunding) Settle(delta int) error {
 	if delta == 0 {
 		return nil
 	}
-	return model.PostConsumeUserSubscriptionDelta(s.subscriptionId, int64(delta))
+	walletCharged, err := model.PostConsumeUserSubscriptionDelta(s.subscriptionId, int64(delta))
+	if err != nil {
+		return err
+	}
+	s.walletCharged += walletCharged
+	return nil
 }
 
 func (s *SubscriptionFunding) Refund() error {

@@ -107,7 +107,15 @@ func runProgram(prog *vm.Program, requestRules []RequestRuleTrace, usedVars map[
 		},
 		"param": func(path string) any {
 			path = strings.TrimSpace(path)
-			if path == "" || len(request.Body) == 0 {
+			if path == "" {
+				return nil
+			}
+			if len(request.DecodedBody) > 0 {
+				if result := ojson.GetBytes(request.DecodedBody, path); result.Exists() {
+					return result.Value()
+				}
+			}
+			if len(request.Body) == 0 {
 				return nil
 			}
 			result := ojson.GetBytes(request.Body, path)

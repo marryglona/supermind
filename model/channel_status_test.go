@@ -1,9 +1,11 @@
 package model
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -111,6 +113,78 @@ func TestBatchSetChannelTagDatabaseMatrix(t *testing.T) {
 					}
 				})
 			}
+
+			// EditChannelByTag writes only the tagged channels its check saw. A channel moved into
+			// the tag after the read is moved on the reading connection, so the move lands before
+			// the write on every database; another connection would wait for the row lock.
+			t.Run("edit by tag", func(t *testing.T) {
+				editTag, renamedTag, lateTag := "edit-tag", "renamed-tag", "late-tag"
+				storedParams := `{"operations":[{"mode":"set","path":"temperature","value":0.2}]}`
+				edited := []Channel{{Name: "edited-a"}, {Name: "edited-b"}}
+				late := Channel{Name: "late", Tag: &lateTag}
+				for _, channel := range []*Channel{&edited[0], &edited[1], &late} {
+					if channel.Tag == nil {
+						channel.Tag = &editTag
+					}
+					channel.Status, channel.Models, channel.Group = common.ChannelStatusEnabled, "model-a", "default"
+					channel.Priority, channel.Weight, channel.ParamOverride = &priority, &weight, &storedParams
+					require.NoError(t, db.Create(channel).Error)
+					require.NoError(t, channel.AddAbilities(db))
+				}
+				// A refused check writes nothing.
+				refused := errors.New("refused")
+				require.ErrorIs(t, EditChannelByTag(editTag, func([]*Channel) error { return refused },
+					nil, nil, nil, nil, nil, nil, common.GetPointer("{}"), nil), refused)
+				var unchanged Channel
+				require.NoError(t, db.First(&unchanged, edited[0].Id).Error)
+				assert.Equal(t, storedParams, *unchanged.ParamOverride)
+
+				var moved atomic.Bool
+				require.NoError(t, db.Callback().Query().After("gorm:query").Register("test:move_into_tag", func(tx *gorm.DB) {
+					if !strings.HasSuffix(tx.Statement.Table, "channels") || !slices.Contains(tx.Statement.Vars, any(editTag)) ||
+						!moved.CompareAndSwap(false, true) {
+						return
+					}
+					require.NoError(t, tx.Session(&gorm.Session{NewDB: true}).Model(&Channel{}).
+						Where("id = ?", late.Id).Update("tag", editTag).Error)
+				}))
+				t.Cleanup(func() { _ = db.Callback().Query().Remove("test:move_into_tag") })
+
+				editedParams, newPriority, models := `{"operations":[]}`, int64(9), "model-a,model-b"
+				var checked []int
+				require.NoError(t, EditChannelByTag(editTag, func(tagged []*Channel) error {
+					for _, channel := range tagged {
+						checked = append(checked, channel.Id)
+					}
+					return nil
+				}, &renamedTag, nil, &models, nil, &newPriority, nil, &editedParams, nil))
+				require.True(t, moved.Load())
+				assert.ElementsMatch(t, []int{edited[0].Id, edited[1].Id}, checked)
+
+				// Without a models or group change the abilities are updated in place.
+				newPriority = 11
+				require.NoError(t, EditChannelByTag(renamedTag, nil, nil, nil, nil, nil, &newPriority, nil, nil, nil))
+				for _, channel := range edited {
+					var stored Channel
+					require.NoError(t, db.First(&stored, channel.Id).Error)
+					assert.Equal(t, renamedTag, stored.GetTag())
+					assert.Equal(t, editedParams, *stored.ParamOverride)
+					assert.Equal(t, models, stored.Models)
+					var abilities []Ability
+					require.NoError(t, db.Where("channel_id = ?", channel.Id).Find(&abilities).Error)
+					require.Len(t, abilities, 2)
+					for _, ability := range abilities {
+						assert.Equal(t, renamedTag, *ability.Tag)
+						assert.Equal(t, newPriority, *ability.Priority)
+					}
+				}
+				var stored Channel
+				require.NoError(t, db.First(&stored, late.Id).Error)
+				assert.Equal(t, editTag, stored.GetTag())
+				assert.Equal(t, storedParams, *stored.ParamOverride)
+				assert.Equal(t, "model-a", stored.Models)
+				assert.Equal(t, priority, *stored.Priority)
+			})
 		})
 	}
 }

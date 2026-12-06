@@ -264,3 +264,33 @@ func TestAcquireLogExportLock(t *testing.T) {
 		})
 	}
 }
+
+// A list request cannot turn pagination off: GORM drops LIMIT for a negative page size, so the
+// page size stays between 1 and 100 whatever the client sends.
+func TestLogListPageSizeIsBounded(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db, _ := newAuditTestDatabase(t, "sqlite", "")
+	useLogExportDatabases(t, db, db, common.DatabaseTypeSQLite, common.DatabaseTypeSQLite)
+	require.NoError(t, db.AutoMigrate(&model.Log{}))
+	now := time.Now().Unix()
+	for i := range 120 {
+		require.NoError(t, db.Create(&model.Log{UserId: 1, Username: "alice", CreatedAt: now - int64(i), Type: model.LogTypeConsume, ModelName: "gpt-a"}).Error)
+	}
+
+	for _, tc := range []struct {
+		query    string
+		pageSize int
+	}{
+		{"page_size=-1", common.ItemsPerPage},
+		{"page_size=-1&ps=-1&size=-1", common.ItemsPerPage},
+		{"page_size=-1&ps=7", 7},
+		{"page_size=1000", 100},
+	} {
+		listed := callLogHandler(t, GetUserLogs, 1, common.RoleCommonUser, tc.query)[0]
+		require.Equal(t, true, listed["success"], tc.query)
+		data := listed["data"].(map[string]any)
+		assert.EqualValues(t, 120, data["total"], tc.query)
+		assert.EqualValues(t, tc.pageSize, data["page_size"], tc.query)
+		assert.Len(t, data["items"], tc.pageSize, tc.query)
+	}
+}

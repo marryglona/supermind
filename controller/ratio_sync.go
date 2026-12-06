@@ -196,6 +196,9 @@ func FetchUpstreamRatios(c *gin.Context) {
 		return dialer.DialContext(ctx, network, addr)
 	}
 	client := &http.Client{Transport: transport}
+	// The OpenRouter endpoint sends a stored channel key, which a caller that cannot view
+	// channel secrets (such as a token without channel:secret_view) may not use.
+	canSendChannelKey := canViewChannelSecrets(c)
 
 	for _, chn := range upstreams {
 		wg.Add(1)
@@ -207,10 +210,43 @@ func FetchUpstreamRatios(c *gin.Context) {
 
 			isOpenRouter := chItem.Endpoint == "openrouter"
 
+			uniqueName := chItem.Name
+			if chItem.ID != 0 {
+				uniqueName = fmt.Sprintf("%s(%d)", chItem.Name, chItem.ID)
+			}
+
 			endpoint := chItem.Endpoint
-			var fullURL string
+			var fullURL, channelKey string
 			if isOpenRouter {
-				fullURL = chItem.BaseURL + "/v1/models"
+				if chItem.ID == 0 {
+					ch <- upstreamResult{Name: uniqueName, Err: "OpenRouter requires a valid channel with API key"}
+					return
+				}
+				if !canSendChannelKey {
+					ch <- upstreamResult{Name: uniqueName, Err: "sending the channel key requires the channel secret view permission"}
+					return
+				}
+				dbCh, err := model.GetChannelById(chItem.ID, true)
+				if err != nil {
+					ch <- upstreamResult{Name: uniqueName, Err: "failed to get channel key: " + err.Error()}
+					return
+				}
+				key, _, apiErr := dbCh.GetNextEnabledKey()
+				if apiErr != nil {
+					ch <- upstreamResult{Name: uniqueName, Err: "failed to get enabled channel key: " + apiErr.Error()}
+					return
+				}
+				channelKey = strings.TrimSpace(key)
+				if channelKey == "" {
+					ch <- upstreamResult{Name: uniqueName, Err: "no API key configured for this channel"}
+					return
+				}
+				// The key goes only to the channel's own base URL, never to the submitted one.
+				baseURL := dbCh.GetBaseURL()
+				if baseURL == "" {
+					baseURL = constant.GetChannelBaseURL(dbCh.Type)
+				}
+				fullURL = strings.TrimRight(baseURL, "/") + "/v1/models"
 			} else if strings.HasPrefix(endpoint, "http://") || strings.HasPrefix(endpoint, "https://") {
 				fullURL = endpoint
 			} else {
@@ -223,11 +259,6 @@ func FetchUpstreamRatios(c *gin.Context) {
 			}
 			isModelsDev := isModelsDevAPIEndpoint(fullURL)
 
-			uniqueName := chItem.Name
-			if chItem.ID != 0 {
-				uniqueName = fmt.Sprintf("%s(%d)", chItem.Name, chItem.ID)
-			}
-
 			ctx, cancel := context.WithTimeout(c.Request.Context(), time.Duration(req.Timeout)*time.Second)
 			defer cancel()
 
@@ -239,25 +270,8 @@ func FetchUpstreamRatios(c *gin.Context) {
 			}
 
 			// OpenRouter requires Bearer token auth
-			if isOpenRouter && chItem.ID != 0 {
-				dbCh, err := model.GetChannelById(chItem.ID, true)
-				if err != nil {
-					ch <- upstreamResult{Name: uniqueName, Err: "failed to get channel key: " + err.Error()}
-					return
-				}
-				key, _, apiErr := dbCh.GetNextEnabledKey()
-				if apiErr != nil {
-					ch <- upstreamResult{Name: uniqueName, Err: "failed to get enabled channel key: " + apiErr.Error()}
-					return
-				}
-				if strings.TrimSpace(key) == "" {
-					ch <- upstreamResult{Name: uniqueName, Err: "no API key configured for this channel"}
-					return
-				}
-				httpReq.Header.Set("Authorization", "Bearer "+strings.TrimSpace(key))
-			} else if isOpenRouter {
-				ch <- upstreamResult{Name: uniqueName, Err: "OpenRouter requires a valid channel with API key"}
-				return
+			if isOpenRouter {
+				httpReq.Header.Set("Authorization", "Bearer "+channelKey)
 			}
 
 			// Make up to three attempts with exponential backoff.

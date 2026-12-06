@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
+	"github.com/MoeForge/moego/ojson"
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/i18n"
 	"github.com/SuperMind/supermind/pkg/billingexpr"
@@ -66,6 +68,109 @@ func TestModelPriceHelperTieredUsesPreloadedRequestInput(t *testing.T) {
 	require.Equal(t, "stream", info.TieredBillingSnapshot.EstimatedTier)
 	require.Equal(t, billing_setting.BillingModeTieredExpr, info.TieredBillingSnapshot.BillingMode)
 	require.Equal(t, common.QuotaPerUnit, info.TieredBillingSnapshot.QuotaPerUnit)
+}
+
+// Request rules price the request that is forwarded: param() sees the fields
+// the decoded request carries, header() sees the one value every forwarding
+// path sends for a repeated header, and a body that readers could resolve
+// differently (a repeated key, or a field name in other letter case) is
+// rejected.
+func TestModelPriceHelperRequestRulesPriceForwardedRequest(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	require.NoError(t, i18n.Init())
+	saved := map[string]string{}
+	require.NoError(t, config.GlobalConfig.SaveToDB(func(key, value string) error {
+		saved[key] = value
+		return nil
+	}))
+	t.Cleanup(func() { require.NoError(t, config.GlobalConfig.LoadFromDB(saved)) })
+	require.NoError(t, config.GlobalConfig.LoadFromDB(map[string]string{
+		"billing_setting.billing_mode": `{"tier-model":"tiered_expr","beta-model":"tiered_expr","priority-model":"tiered_expr"}`,
+		"billing_setting.billing_expr": `{"tier-model":"param(\"service_tier\") == \"priority\" ? tier(\"priority\", p * 2) : (param(\"service_tier\") == \"flex\" ? tier(\"flex\", p * 0.5) : tier(\"base\", p))","beta-model":"has(header(\"anthropic-beta\"), \"fast-mode\") ? tier(\"fast\", p * 6) : tier(\"base\", p)","priority-model":"header(\"x-priority\") == \"high\" ? tier(\"high\", p * 2) : tier(\"base\", p)"}`,
+	}))
+
+	const messages = `"messages":[{"role":"user","content":"hi"}]`
+	// The JSON escape of the underscore, spelled so the source holds it as is.
+	const escapedUnderscore = "\\" + "u005f"
+	for _, tc := range []struct {
+		name        string
+		model       string
+		contentType string
+		body        string
+		// request is the DTO the relay decodes; nil means a chat request.
+		request dto.Request
+		headers [][2]string
+		// header names the header the rule reads; empty means service_tier.
+		header string
+		// wantTier is the priced tier and forwarded the value sent upstream;
+		// wantErr instead names the rejection.
+		wantTier  string
+		forwarded string
+		wantErr   string
+	}{
+		{name: "single service_tier", model: "tier-model", contentType: "application/json", body: `{"model":"tier-model","service_tier":"priority",` + messages + `}`, wantTier: "priority", forwarded: "priority"},
+		{name: "repeated service_tier is rejected", model: "tier-model", contentType: "application/json", body: `{"model":"tier-model","service_tier":"flex",` + messages + `,"service_tier":"priority"}`, wantErr: "repeats a JSON object key"},
+		{name: "repeated escaped service_tier is rejected", model: "tier-model", contentType: "application/json", body: `{"model":"tier-model","service_tier":"flex",` + messages + `,"service` + escapedUnderscore + `tier":"priority"}`, wantErr: "repeats a JSON object key"},
+		{name: "service_tier repeated in other case is rejected", model: "tier-model", contentType: "application/json", body: `{"model":"tier-model","service_tier":"flex","Service_Tier":"priority",` + messages + `}`, wantErr: "letter case"},
+		{name: "service_tier in upper case is rejected", model: "tier-model", contentType: "application/json", body: `{"model":"tier-model","SERVICE_TIER":"priority",` + messages + `}`, wantErr: "letter case"},
+		{name: "service_tier with a long s is rejected", model: "tier-model", contentType: "application/json", body: `{"model":"tier-model","ſervice_tier":"priority",` + messages + `}`, wantErr: "letter case"},
+		{name: "service_tier emptied by a case variant is rejected", model: "tier-model", contentType: "application/json", body: `{"model":"tier-model","service_tier":"flex","SERVICE_TIER":"","input":"hi"}`, request: &dto.OpenAIResponsesRequest{}, wantErr: "letter case"},
+		{name: "responses service_tier", model: "tier-model", contentType: "application/json", body: `{"model":"tier-model","service_tier":"flex","input":"hi"}`, request: &dto.OpenAIResponsesRequest{}, wantTier: "flex", forwarded: "flex"},
+		{name: "nested field in other case is rejected", model: "tier-model", contentType: "application/json", body: `{"model":"tier-model","service_tier":"flex","messages":[{"ROLE":"user","content":"hi"}]}`, wantErr: "letter case"},
+		{name: "multipart without boundary is priced as decoded JSON", model: "tier-model", contentType: "multipart/form-data", body: `{"model":"tier-model","service_tier":"priority",` + messages + `}`, wantTier: "priority", forwarded: "priority"},
+		{name: "repeated Content-Type keeps the decoder's first value", model: "tier-model", contentType: "multipart/form-data", body: `{"model":"tier-model","service_tier":"priority",` + messages + `}`, headers: [][2]string{{"Content-Type", "application/json"}}, wantTier: "priority", forwarded: "priority"},
+		{name: "repeated anthropic-beta header", model: "beta-model", contentType: "application/json", body: `{"model":"beta-model",` + messages + `}`, headers: [][2]string{{"anthropic-beta", "prompt-caching-2024-07-31"}, {"anthropic-beta", "fast-mode-2026-02-01"}}, header: "anthropic-beta", wantTier: "fast", forwarded: "prompt-caching-2024-07-31,fast-mode-2026-02-01"},
+		{name: "single x-priority header", model: "priority-model", contentType: "application/json", body: `{"model":"priority-model",` + messages + `}`, headers: [][2]string{{"x-priority", "high"}}, header: "x-priority", wantTier: "high", forwarded: "high"},
+		{name: "repeated x-priority header", model: "priority-model", contentType: "application/json", body: `{"model":"priority-model",` + messages + `}`, headers: [][2]string{{"x-priority", "high"}, {"x-priority", "low"}}, header: "x-priority", wantTier: "base", forwarded: "high,low"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+			ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader(tc.body))
+			ctx.Request.Header.Set("Content-Type", tc.contentType)
+			for _, header := range tc.headers {
+				ctx.Request.Header.Add(header[0], header[1])
+			}
+			ctx.Set("group", "default")
+			t.Cleanup(func() { common.CleanupBodyStorage(ctx) })
+			// The relay prices and forwards the request it decoded.
+			request := tc.request
+			if request == nil {
+				request = &dto.GeneralOpenAIRequest{}
+			}
+			require.NoError(t, common.UnmarshalBodyReusableNoCopy(ctx, request))
+			info := relaycommon.GenRelayInfoOpenAI(ctx, request)
+			info.OriginModelName = tc.model
+			info.UserGroup = "default"
+			info.UsingGroup = "default"
+			info.RelayFormat = types.RelayFormatOpenAI
+
+			_, err := ModelPriceHelper(ctx, info, 1000)
+			if tc.wantErr != "" {
+				var apiErr *types.SuperMindError
+				require.ErrorAs(t, err, &apiErr)
+				assert.Equal(t, http.StatusBadRequest, apiErr.StatusCode)
+				assert.Equal(t, types.ErrorCodeInvalidRequest, apiErr.GetErrorCode())
+				assert.True(t, types.IsSkipRetryError(apiErr))
+				assert.Contains(t, apiErr.Error(), tc.wantErr)
+				assert.Nil(t, info.TieredBillingSnapshot)
+				return
+			}
+			require.NoError(t, err)
+			require.NotNil(t, info.TieredBillingSnapshot)
+			assert.Equal(t, tc.wantTier, info.TieredBillingSnapshot.EstimatedTier)
+
+			if tc.header == "" {
+				// A converted request is encoded from the decoded DTO.
+				forwarded, err := common.Marshal(request)
+				require.NoError(t, err)
+				assert.Equal(t, tc.forwarded, ojson.GetBytes(forwarded, "service_tier").String())
+				return
+			}
+			// Adaptors join every line (anthropic-beta) and passthrough rules
+			// read the first one; the request now holds the one value both send.
+			assert.Equal(t, []string{tc.forwarded}, ctx.Request.Header.Values(tc.header))
+		})
+	}
 }
 
 func TestFixedPricePreConsumeAndRealtimeRejection(t *testing.T) {

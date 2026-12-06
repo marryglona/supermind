@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -16,6 +17,7 @@ import (
 	"github.com/SuperMind/supermind/pkg/billingexpr"
 	"github.com/SuperMind/supermind/pkg/jsplugin"
 	relaycommon "github.com/SuperMind/supermind/relay/common"
+	relaytypes "github.com/SuperMind/supermind/relaykit/types"
 	"github.com/SuperMind/supermind/types"
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
@@ -55,6 +57,8 @@ func TestMain(m *testing.M) {
 		&model.Midjourney{},
 		&model.TopUp{},
 		&model.UserSubscription{},
+		&model.SubscriptionPlan{},
+		&model.SubscriptionPreConsumeRecord{},
 		&model.SystemTask{},
 		&model.SystemTaskLock{},
 	); err != nil {
@@ -79,6 +83,8 @@ func truncate(t *testing.T) {
 		model.DB.Exec("DELETE FROM midjourneys")
 		model.DB.Exec("DELETE FROM top_ups")
 		model.DB.Exec("DELETE FROM user_subscriptions")
+		model.DB.Exec("DELETE FROM subscription_plans")
+		model.DB.Exec("DELETE FROM subscription_pre_consume_records")
 		model.DB.Exec("DELETE FROM system_task_locks")
 		model.DB.Exec("DELETE FROM system_tasks")
 	})
@@ -450,7 +456,7 @@ func countLogs(t *testing.T) int64 {
 func TestPrepareMidjourneyTaskBillingKeepsUnbilledMarkerClear(t *testing.T) {
 	task := &model.Midjourney{Quota: 900, TokenId: 7, BillingChannelId: 8}
 
-	prepared, err := PrepareMidjourneyTaskBilling(&relaycommon.RelayInfo{}, task, 900, false)
+	prepared, err := PrepareMidjourneyTaskBilling(&relaycommon.RelayInfo{}, task, nil, false)
 
 	require.NoError(t, err)
 	assert.False(t, prepared)
@@ -477,17 +483,21 @@ func TestSettleMidjourneyTaskBillingRequiresPersistedTask(t *testing.T) {
 			ChannelId: channelID,
 		},
 	}
+	reservation, mjErr := ReserveMidjourneyQuota(relayInfo, chargedQuota)
+	require.Nil(t, mjErr)
 	task := &model.Midjourney{UserId: userID, ChannelId: channelID}
-	prepared, err := PrepareMidjourneyTaskBilling(relayInfo, task, chargedQuota, true)
+	prepared, err := PrepareMidjourneyTaskBilling(relayInfo, task, reservation, true)
 	require.NoError(t, err)
 	require.True(t, prepared)
 
-	billed, err := SettleMidjourneyTaskBilling(relayInfo, task, prepared)
+	billed, err := SettleMidjourneyTaskBilling(relayInfo, task, reservation, prepared)
 
 	require.Error(t, err)
 	assert.False(t, billed)
+	reservation.Release()
 	assert.Equal(t, initialUserQuota, getUserQuota(t, userID))
 	assert.Equal(t, initialTokenQuota, getTokenRemainQuota(t, tokenID))
+	assert.Zero(t, getTokenUsedQuota(t, tokenID))
 }
 
 func TestMidjourneyRefundRestoresEveryAccountingElementOnBillingChannel(t *testing.T) {
@@ -519,17 +529,23 @@ func TestMidjourneyRefundRestoresEveryAccountingElementOnBillingChannel(t *testi
 		Progress:  "0%",
 	}
 
-	prepared, err := PrepareMidjourneyTaskBilling(relayInfo, task, chargedQuota, true)
+	reservation, mjErr := ReserveMidjourneyQuota(relayInfo, chargedQuota)
+	require.Nil(t, mjErr)
+	assert.Equal(t, initialUserQuota-chargedQuota, getUserQuota(t, userID))
+	assert.Equal(t, initialTokenQuota-chargedQuota, getTokenRemainQuota(t, tokenID))
+	prepared, err := PrepareMidjourneyTaskBilling(relayInfo, task, reservation, true)
 	require.NoError(t, err)
 	require.True(t, prepared)
 	assert.Equal(t, chargedQuota, task.Quota)
-	assert.Zero(t, task.TokenId)
+	assert.Equal(t, tokenID, task.TokenId)
 	assert.Equal(t, billingChannelID, task.BillingChannelId)
 	require.NoError(t, task.Insert())
 
-	billed, err := SettleMidjourneyTaskBilling(relayInfo, task, prepared)
+	billed, err := SettleMidjourneyTaskBilling(relayInfo, task, reservation, prepared)
 	require.NoError(t, err)
 	require.True(t, billed)
+	// The billed task keeps a settled reservation; releasing it again must not refund.
+	reservation.Release()
 	assert.Equal(t, initialUserQuota-chargedQuota, getUserQuota(t, userID))
 	assert.Equal(t, initialTokenQuota-chargedQuota, getTokenRemainQuota(t, tokenID))
 	persisted := getMidjourneyTask(t, task.Id)
@@ -564,126 +580,41 @@ func TestMidjourneyRefundRestoresEveryAccountingElementOnBillingChannel(t *testi
 	assert.Equal(t, int64(1), countLogs(t))
 }
 
-func TestSettleMidjourneyTaskBillingFundingFailureClearsMarkers(t *testing.T) {
-	truncate(t)
+// The price is held before the upstream call, so a wallet or token that cannot
+// pay is rejected with nothing deducted from either.
+func TestReserveMidjourneyQuotaChargesNothingWhenWalletOrTokenCannotPay(t *testing.T) {
+	const userID, tokenID, chargedQuota = 52, 52, 3000
+	for _, tc := range []struct {
+		name               string
+		wallet, tokenQuota int
+	}{
+		{name: "wallet below price", wallet: chargedQuota - 1, tokenQuota: 10000},
+		{name: "token below price", wallet: 10000, tokenQuota: chargedQuota - 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			truncate(t)
+			seedUser(t, userID, tc.wallet)
+			seedToken(t, tokenID, userID, "sk-midjourney-short", tc.tokenQuota)
+			relayInfo := &relaycommon.RelayInfo{UserId: userID, TokenId: tokenID, TokenKey: "sk-midjourney-short"}
 
-	const userID, tokenID, channelID = 52, 52, 52
-	const initialUserQuota, initialTokenQuota, chargedQuota = 10000, 5000, 3000
-	seedUser(t, userID, initialUserQuota)
-	seedToken(t, tokenID, userID, "sk-midjourney-funding-failure", initialTokenQuota)
-	seedChannel(t, channelID)
+			reservation, mjErr := ReserveMidjourneyQuota(relayInfo, chargedQuota)
 
-	relayInfo := &relaycommon.RelayInfo{
-		UserId:    userID,
-		TokenId:   tokenID,
-		TokenKey:  "sk-midjourney-funding-failure",
-		UserQuota: initialUserQuota,
-		ChannelMeta: &relaycommon.ChannelMeta{
-			ChannelId: channelID,
-		},
+			assert.Nil(t, reservation)
+			require.NotNil(t, mjErr)
+			assert.Equal(t, "quota_not_enough", mjErr.Description)
+			assert.Equal(t, tc.wallet, getUserQuota(t, userID))
+			assert.Equal(t, tc.tokenQuota, getTokenRemainQuota(t, tokenID))
+			assert.Zero(t, getTokenUsedQuota(t, tokenID))
+		})
 	}
-	task := &model.Midjourney{UserId: userID, MjId: "mj-funding-failure", ChannelId: channelID}
-	prepared, err := PrepareMidjourneyTaskBilling(relayInfo, task, chargedQuota, true)
-	require.NoError(t, err)
-	require.True(t, prepared)
-	require.NoError(t, task.Insert())
-
-	require.NoError(t, model.DB.Exec(`
-		CREATE TRIGGER fail_midjourney_user_update
-		BEFORE UPDATE ON users
-		WHEN OLD.id = 52
-		BEGIN
-			SELECT RAISE(ABORT, 'forced user quota failure');
-		END;
-	`).Error)
-	t.Cleanup(func() {
-		model.DB.Exec("DROP TRIGGER IF EXISTS fail_midjourney_user_update")
-	})
-
-	billed, err := SettleMidjourneyTaskBilling(relayInfo, task, prepared)
-
-	require.Error(t, err)
-	assert.False(t, billed)
-	assert.Equal(t, initialUserQuota, getUserQuota(t, userID))
-	assert.Equal(t, initialTokenQuota, getTokenRemainQuota(t, tokenID))
-	persisted := getMidjourneyTask(t, task.Id)
-	assert.Zero(t, persisted.Quota)
-	assert.Zero(t, persisted.TokenId)
-	assert.Zero(t, persisted.BillingChannelId)
-	usedQuota, requestCount := getUserUsageAccounting(t, userID)
-	assert.Zero(t, usedQuota)
-	assert.Zero(t, requestCount)
-	assert.Zero(t, getChannelUsedQuota(t, channelID))
-	assert.Zero(t, countLogs(t))
-}
-
-func TestSettleMidjourneyTaskBillingTokenFailureKeepsFundingRefundable(t *testing.T) {
-	truncate(t)
-	ctx := context.Background()
-
-	const userID, tokenID, channelID = 53, 53, 53
-	const initialUserQuota, initialTokenQuota, chargedQuota = 10000, 5000, 3000
-	seedUser(t, userID, initialUserQuota)
-	seedToken(t, tokenID, userID, "sk-midjourney-token-failure", initialTokenQuota)
-	seedChannel(t, channelID)
-
-	relayInfo := &relaycommon.RelayInfo{
-		UserId:    userID,
-		TokenId:   tokenID,
-		TokenKey:  "sk-midjourney-token-failure",
-		UserQuota: initialUserQuota,
-		ChannelMeta: &relaycommon.ChannelMeta{
-			ChannelId: channelID,
-		},
-	}
-	task := &model.Midjourney{UserId: userID, MjId: "mj-token-failure", ChannelId: channelID}
-	prepared, err := PrepareMidjourneyTaskBilling(relayInfo, task, chargedQuota, true)
-	require.NoError(t, err)
-	require.True(t, prepared)
-	require.NoError(t, task.Insert())
-
-	require.NoError(t, model.DB.Exec(`
-		CREATE TRIGGER fail_midjourney_token_update
-		BEFORE UPDATE ON tokens
-		WHEN OLD.id = 53
-		BEGIN
-			SELECT RAISE(ABORT, 'forced token quota failure');
-		END;
-	`).Error)
-	t.Cleanup(func() {
-		model.DB.Exec("DROP TRIGGER IF EXISTS fail_midjourney_token_update")
-	})
-
-	billed, err := SettleMidjourneyTaskBilling(relayInfo, task, prepared)
-
-	require.Error(t, err)
-	require.True(t, billed)
-	assert.Equal(t, initialUserQuota-chargedQuota, getUserQuota(t, userID))
-	assert.Equal(t, initialTokenQuota, getTokenRemainQuota(t, tokenID))
-	assert.Zero(t, getTokenUsedQuota(t, tokenID))
-	persisted := getMidjourneyTask(t, task.Id)
-	assert.Equal(t, chargedQuota, persisted.Quota)
-	assert.Zero(t, persisted.TokenId)
-	assert.Equal(t, channelID, persisted.BillingChannelId)
-
-	seedChargedAccounting(t, userID, channelID, 0, chargedQuota, 1)
-	assert.True(t, RefundMidjourneyQuota(ctx, task, "token settlement failed"))
-	assert.Equal(t, initialUserQuota, getUserQuota(t, userID))
-	assert.Equal(t, initialTokenQuota, getTokenRemainQuota(t, tokenID))
-	usedQuota, requestCount := getUserUsageAccounting(t, userID)
-	assert.Zero(t, usedQuota)
-	assert.Equal(t, 1, requestCount)
-	assert.Zero(t, getChannelUsedQuota(t, channelID))
-	log := getLastLog(t)
-	require.NotNil(t, log)
-	assert.Zero(t, log.TokenId)
 }
 
 func TestPrepareMidjourneyTaskBillingRejectsSubscriptionBeforeCharge(t *testing.T) {
 	task := &model.Midjourney{Quota: 900, TokenId: 7, BillingChannelId: 8}
 	relayInfo := &relaycommon.RelayInfo{BillingSource: BillingSourceSubscription, SubscriptionId: 1}
+	reservation := &MidjourneyQuotaReservation{relayInfo: relayInfo, quota: 900, held: true}
 
-	prepared, err := PrepareMidjourneyTaskBilling(relayInfo, task, 900, true)
+	prepared, err := PrepareMidjourneyTaskBilling(relayInfo, task, reservation, true)
 
 	require.Error(t, err)
 	assert.False(t, prepared)
@@ -1055,6 +986,98 @@ func TestRecalculate_Subscription_NegativeDelta(t *testing.T) {
 	log := getLastLog(t)
 	require.NotNil(t, log)
 	assert.Equal(t, model.LogTypeRefund, log.Type)
+}
+
+// A subscription reserves only the prompt estimate, so settlement must collect
+// each request's full cost even past the plan total, also when several requests
+// were reserved before any of them settled. On a wallet-overflow plan the wallet
+// pays the excess as far as its balance covers it; the rest is overuse that
+// blocks the subscription and is still owed after the next reset.
+func TestBillingSessionSubscriptionSettleChargesOveruse(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	const subTotal, subUsed int64 = 1000, 900
+	const sessions, reserved, actualQuota, tokenRemain = 2, 5, 5000, 100000
+
+	cases := []struct {
+		name               string
+		allowOverflow      bool
+		wallet             int
+		wantWallet         int
+		wantUsed           int64
+		wantUsedAfterReset int64
+	}{
+		{name: "no wallet overflow", wallet: 100000, wantWallet: 100000, wantUsed: 10900, wantUsedAfterReset: 9900},
+		{name: "wallet overflow covers excess", allowOverflow: true, wallet: 100000, wantWallet: 90100, wantUsed: 1000, wantUsedAfterReset: 0},
+		// As with wallet-funded settlement, delivered usage is charged even when it takes the balance below zero.
+		{name: "wallet overflow goes into debt", allowOverflow: true, wallet: 3000, wantWallet: -6900, wantUsed: 1000, wantUsedAfterReset: 0},
+	}
+	for i, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			truncate(t)
+			userID, tokenID, planID := 1501+i, 1501+i, 9601+i
+			tokenKey := fmt.Sprintf("sk-sub-overuse-%d", i)
+			seedUser(t, userID, tc.wallet)
+			seedToken(t, tokenID, userID, tokenKey, tokenRemain)
+			plan := &model.SubscriptionPlan{Id: planID, Title: "overuse", TotalAmount: subTotal, AllowWalletOverflow: common.GetPointer(tc.allowOverflow),
+				QuotaResetPeriod: model.SubscriptionResetCustom, QuotaResetCustomSeconds: 3600}
+			require.NoError(t, model.DB.Create(plan).Error)
+			now := model.GetDBTimestamp()
+			sub := &model.UserSubscription{UserId: userID, PlanId: planID, AmountTotal: subTotal, AmountUsed: subUsed, Status: "active", AllowWalletOverflow: tc.allowOverflow,
+				StartTime: now - 60, EndTime: now + 30*24*3600, LastResetTime: now - 60, NextResetTime: now + 3540}
+			require.NoError(t, model.DB.Create(sub).Error)
+
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+			newInfo := func(requestID string) *relaycommon.RelayInfo {
+				info := &relaycommon.RelayInfo{UserId: userID, TokenId: tokenID, TokenKey: tokenKey, RequestId: requestID, OriginModelName: "test-model"}
+				info.UserSetting.BillingPreference = "subscription_only"
+				return info
+			}
+
+			// Every request is admitted on its prompt-sized reservation before any settles.
+			infos := make([]*relaycommon.RelayInfo, sessions)
+			for n := range sessions {
+				infos[n] = newInfo(fmt.Sprintf("sub-overuse-%d-%d", i, n))
+				session, apiErr := NewBillingSession(c, infos[n], reserved)
+				require.Nil(t, apiErr)
+				infos[n].Billing = session
+			}
+			// Growing a reservation before submission still requires remaining quota.
+			require.Error(t, infos[0].Billing.(*BillingSession).ReserveBeforeSubmit(200))
+
+			var walletOverflow int64
+			for _, info := range infos {
+				require.NoError(t, SettleBilling(c, info, actualQuota))
+				assert.False(t, info.Billing.NeedsRefund())
+				walletOverflow += info.SubscriptionWalletOverflow
+			}
+			// Subscription and wallet together collect the full cost of every request.
+			assert.Equal(t, tc.wantUsed, getSubscriptionUsed(t, sub.Id))
+			assert.Equal(t, tc.wantWallet, getUserQuota(t, userID))
+			assert.EqualValues(t, tc.wallet-tc.wantWallet, walletOverflow)
+			assert.EqualValues(t, sessions*actualQuota, tc.wantUsed-subUsed+walletOverflow)
+			assert.Equal(t, tokenRemain-sessions*actualQuota, getTokenRemainQuota(t, tokenID))
+
+			_, apiErr := NewBillingSession(c, newInfo(fmt.Sprintf("sub-overuse-%d-blocked", i)), reserved)
+			require.NotNil(t, apiErr)
+			assert.Equal(t, relaytypes.ErrorCodeInsufficientUserQuota, apiErr.GetErrorCode())
+
+			// A reset grants one period's allowance; overuse beyond it stays owed.
+			resetAt := model.GetDBTimestamp() - 10
+			require.NoError(t, model.DB.Model(sub).Updates(map[string]any{"last_reset_time": resetAt - 3600, "next_reset_time": resetAt}).Error)
+			_, err := model.ResetDueSubscriptions(10)
+			require.NoError(t, err)
+			assert.Equal(t, tc.wantUsedAfterReset, getSubscriptionUsed(t, sub.Id))
+
+			_, apiErr = NewBillingSession(c, newInfo(fmt.Sprintf("sub-overuse-%d-after-reset", i)), reserved)
+			if tc.wantUsedAfterReset+reserved > subTotal {
+				require.NotNil(t, apiErr)
+				assert.Equal(t, relaytypes.ErrorCodeInsufficientUserQuota, apiErr.GetErrorCode())
+			} else {
+				assert.Nil(t, apiErr)
+			}
+		})
+	}
 }
 
 // ===========================================================================

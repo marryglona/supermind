@@ -146,12 +146,18 @@ func TestImageBillingRequestValidatesProviderCountWithoutOverriding(t *testing.T
 			continue
 		}
 		require.NoError(t, err, tc.body)
-		input, err := ResolveImageBillingRequestInput(c, &relaycommon.RelayInfo{Request: request}, billingexpr.RequestInput{})
+		// The incoming input carries the decoded request, prompt and images
+		// included; image pricing keeps only the validated scalars.
+		input, err := ResolveImageBillingRequestInput(c, &relaycommon.RelayInfo{Request: request}, billingexpr.RequestInput{DecodedBody: []byte(tc.body)})
 		require.NoError(t, err)
 		require.Equal(t, tc.count, *input.ImageCount, tc.body)
+		require.Nil(t, input.DecodedBody, tc.body)
 		cost, _, err := billingexpr.RunExprWithRequest(`tier("image", fixed(0.04)) * image_count`, billingexpr.TokenParams{}, input)
 		require.NoError(t, err)
 		require.Equal(t, float64(tc.count)*40000, cost)
+		cost, _, err = billingexpr.RunExprWithRequest(`p * param("n")`, billingexpr.TokenParams{P: 1000}, input)
+		require.NoError(t, err)
+		require.Equal(t, float64(tc.count)*1000, cost, tc.body)
 	}
 }
 

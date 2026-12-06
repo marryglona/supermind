@@ -2,19 +2,24 @@ package controller
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/model"
+	"github.com/SuperMind/supermind/setting"
 	"github.com/SuperMind/supermind/setting/operation_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
 	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/stripe/stripe-go/v81"
 	"gorm.io/gorm"
 )
 
@@ -181,23 +186,103 @@ func TestValidateCreditedQuotaRejectsOverflow(t *testing.T) {
 	)
 }
 
-func TestStripeCreditedQuotaIncludesGroupRatio(t *testing.T) {
-	oldQuotaPerUnit := common.QuotaPerUnit
+// A Stripe Checkout Session sells amount units of the fixed StripePriceId: neither the top-up group
+// ratio nor an amount discount reaches Stripe. The /stripe/amount preview, the stored order and the
+// credit must therefore all follow those amount units, including for orders created while the
+// credit still followed the group ratio.
+func TestStripeTopUpCreditsPurchasedUnitsWhateverTheGroupRatio(t *testing.T) {
+	db := setupStripeWebhookTest(t)
+	paymentSetting := operation_setting.GetPaymentSetting()
 	oldTopupGroupRatio := common.TopupGroupRatio2JSONString()
-	common.QuotaPerUnit = 500000
-	require.NoError(t, common.UpdateTopupGroupRatioByJSONString(`{"vip":2}`))
+	oldUnitPrice := setting.StripeUnitPrice
+	oldMinTopUp := setting.StripeMinTopUp
+	oldDisplayType := operation_setting.GetGeneralSetting().QuotaDisplayType
+	oldAmountDiscount := paymentSetting.AmountDiscount
+	oldBackend := stripe.GetBackend(stripe.APIBackend)
 	t.Cleanup(func() {
-		common.QuotaPerUnit = oldQuotaPerUnit
 		require.NoError(t, common.UpdateTopupGroupRatioByJSONString(oldTopupGroupRatio))
+		setting.StripeUnitPrice = oldUnitPrice
+		setting.StripeMinTopUp = oldMinTopUp
+		operation_setting.GetGeneralSetting().QuotaDisplayType = oldDisplayType
+		paymentSetting.AmountDiscount = oldAmountDiscount
+		stripe.SetBackend(stripe.APIBackend, oldBackend)
 	})
+	require.NoError(t, common.UpdateTopupGroupRatioByJSONString(`{"default":1,"premium":2,"discounted":0.5}`))
+	setting.StripeUnitPrice = 1.5
+	setting.StripeMinTopUp = 1
+	operation_setting.GetGeneralSetting().QuotaDisplayType = operation_setting.QuotaDisplayTypeUSD
+	paymentSetting.AmountDiscount = map[int]float64{10: 0.8}
 
-	_, err := validateCreditedQuota(getStripeCreditedQuota(2147, "vip"))
-	require.NoError(t, err)
-	_, err = validateCreditedQuota(getStripeCreditedQuota(2148, "vip"))
-	require.NoError(t, err)
-	_, err = validateCreditedQuota(getStripeCreditedQuota(int64(common.MaxWalletQuota), "vip"))
-	require.Error(t, err)
+	// The Stripe API records the Checkout Session the gateway asks for.
+	var checkout url.Values
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.NoError(t, r.ParseForm())
+		checkout = r.PostForm
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"id":"cs_ratio","object":"checkout.session","url":"https://checkout.stripe.test/cs_ratio"}`)
+	}))
+	t.Cleanup(server.Close)
+	stripe.SetBackend(stripe.APIBackend, stripe.GetBackendWithConfig(stripe.APIBackend, &stripe.BackendConfig{
+		URL: stripe.String(server.URL), MaxNetworkRetries: stripe.Int64(0),
+	}))
 
-	require.NoError(t, common.UpdateTopupGroupRatioByJSONString(`{"free":0}`))
-	assert.True(t, decimal.NewFromInt(500000).Equal(getStripeCreditedQuota(1, "free")))
+	const amount = 10
+	const stripeCharge = "15.00" // amount x StripeUnitPrice, what the Checkout Session charges
+	wantQuota := amount * int(common.QuotaPerUnit)
+	request := func(handler gin.HandlerFunc, userId int, path string) string {
+		recorder := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(recorder)
+		ctx.Set("id", userId)
+		ctx.Request = httptest.NewRequest(http.MethodPost, path,
+			strings.NewReader(fmt.Sprintf(`{"amount":%d,"payment_method":"stripe"}`, amount)))
+		ctx.Request.Header.Set("Content-Type", "application/json")
+		handler(ctx)
+		require.Equal(t, http.StatusOK, recorder.Code)
+		return recorder.Body.String()
+	}
+	settle := func(tradeNo string, amountTotal int) {
+		object := stripeTestEventObject("cs_"+tradeNo, tradeNo, "cus_"+tradeNo, map[string]string{stripeOrderMetadataKey: tradeNo})
+		object["amount_total"] = amountTotal
+		require.Equal(t, http.StatusOK, postStripeEvent(t, stripe.EventTypeCheckoutSessionCompleted, object))
+	}
+
+	for _, tc := range []struct {
+		group string
+		ratio float64
+	}{
+		{group: "premium", ratio: 2},
+		{group: "discounted", ratio: 0.5},
+	} {
+		t.Run(tc.group, func(t *testing.T) {
+			user := model.User{Username: "stripe-" + tc.group, Status: common.UserStatusEnabled, AffCode: "stripe-aff-" + tc.group, Group: tc.group}
+			require.NoError(t, db.Create(&user).Error)
+
+			assert.JSONEq(t, `{"message":"success","data":"`+stripeCharge+`"}`,
+				request(RequestStripeAmount, user.Id, "/api/user/stripe/amount"))
+
+			checkout = nil
+			assert.Contains(t, request(RequestStripePay, user.Id, "/api/user/stripe/pay"), "https://checkout.stripe.test/cs_ratio")
+			assert.Equal(t, setting.StripePriceId, checkout.Get("line_items[0][price]"))
+			assert.Equal(t, strconv.Itoa(amount), checkout.Get("line_items[0][quantity]"))
+			assert.Empty(t, checkout.Get("line_items[0][price_data][unit_amount]"))
+
+			var order model.TopUp
+			require.NoError(t, db.Where("user_id = ?", user.Id).First(&order).Error)
+			assert.Equal(t, int64(amount), order.Amount)
+			assert.Equal(t, stripeCharge, strconv.FormatFloat(order.Money, 'f', 2, 64))
+
+			settle(order.TradeNo, 1500)
+			require.NoError(t, db.First(&user, user.Id).Error)
+			assert.Equal(t, wantQuota, user.Quota)
+
+			// An order created while the credit still followed the group ratio stored Money = amount x ratio.
+			legacy := model.TopUp{UserId: user.Id, Amount: amount, Money: amount * tc.ratio, TradeNo: "ref_legacy_" + tc.group,
+				PaymentMethod: model.PaymentMethodStripe, PaymentProvider: model.PaymentProviderStripe,
+				Status: common.TopUpStatusPending, CreateTime: common.GetTimestamp()}
+			require.NoError(t, db.Create(&legacy).Error)
+			settle(legacy.TradeNo, 1000)
+			require.NoError(t, db.First(&user, user.Id).Error)
+			assert.Equal(t, 2*wantQuota, user.Quota)
+		})
+	}
 }

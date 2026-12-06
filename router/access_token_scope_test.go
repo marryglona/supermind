@@ -9,9 +9,11 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/SuperMind/supermind/common"
+	"github.com/SuperMind/supermind/constant"
 	"github.com/SuperMind/supermind/middleware"
 	"github.com/SuperMind/supermind/model"
 	"github.com/SuperMind/supermind/service"
@@ -331,6 +333,71 @@ func TestSensitiveChannelEditsFollowAccessTokenScope(t *testing.T) {
 				assert.Contains(t, recorder.Body.String(), `"success":false`)
 				assert.NotEqual(t, tc.baseURL, *stored.BaseURL)
 			}
+		})
+	}
+}
+
+// Price sync from an OpenRouter-style /v1/models sends a stored channel key. It goes only
+// to the channel's own base URL, never to the submitted one, and only for a caller that may
+// view channel secrets.
+func TestRatioSyncChannelKeyFollowsChannelAndAccessTokenScope(t *testing.T) {
+	setupRelayRouterTestDB(t)
+	require.NoError(t, model.DB.AutoMigrate(&model.UserAccessToken{}, &model.AuditLog{}, &model.Channel{}, &model.Option{}))
+	engine := gin.New()
+	SetApiRouter(engine)
+	root := model.User{Username: "ratio-root", AffCode: "ratio-root", Role: common.RoleRootUser, Group: "default", Status: common.UserStatusEnabled}
+	require.NoError(t, model.DB.Create(&root).Error)
+
+	var mu sync.Mutex
+	received := map[string][]string{}
+	recordingServer := func(name string) *httptest.Server {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			mu.Lock()
+			received[name] = append(received[name], r.URL.Path+" "+r.Header.Get("Authorization"))
+			mu.Unlock()
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"data":[{"id":"ratio-model","pricing":{"prompt":"0.000001","completion":"0.000002"}}]}`))
+		}))
+		t.Cleanup(server.Close)
+		return server
+	}
+	upstream := recordingServer("upstream")
+	attacker := recordingServer("attacker")
+	baseURL := upstream.URL + "/"
+	channel := model.Channel{Type: constant.ChannelTypeOpenRouter, Status: common.ChannelStatusEnabled, Name: "ratio-channel", Models: "ratio-model", Group: "default", Key: "sk-ratio-secret", BaseURL: &baseURL}
+	require.NoError(t, model.DB.Create(&channel).Error)
+	secretScope := service.AccessTokenScopeOf(authz.ChannelSecretView)
+
+	for _, tc := range []struct {
+		name         string
+		scopes       []string
+		wantUpstream []string
+	}{
+		{"option write only", []string{"option:write"}, nil},
+		{"option write and secret view", []string{"option:write", secretScope}, []string{"/v1/models Bearer sk-ratio-secret"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mu.Lock()
+			clear(received)
+			mu.Unlock()
+			suffix, err := common.GenerateRandomCharsKey(43)
+			require.NoError(t, err)
+			raw := model.AccessTokenPrefix + suffix
+			token := model.UserAccessToken{Name: tc.name, TokenHash: model.AccessTokenFingerprint(raw), TokenHint: model.AccessTokenHint(raw)}
+			require.NoError(t, token.SetScopes(tc.scopes))
+			require.NoError(t, model.CreateUserAccessToken(root.Id, &token, service.AccessTokenMaxPerUser))
+			body := `{"upstreams":[{"id":` + strconv.Itoa(channel.Id) + `,"name":"x","base_url":"` + attacker.URL + `","endpoint":"openrouter"}]}`
+			req := httptest.NewRequest(http.MethodPost, "/api/ratio_sync/fetch", strings.NewReader(body))
+			req.Header.Set("Authorization", "Bearer "+raw)
+			req.Header.Set("Content-Type", "application/json")
+			recorder := httptest.NewRecorder()
+			engine.ServeHTTP(recorder, req)
+			require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+
+			mu.Lock()
+			defer mu.Unlock()
+			assert.Empty(t, received["attacker"], "the stored channel key must not reach the submitted base URL")
+			assert.Equal(t, tc.wantUpstream, received["upstream"])
 		})
 	}
 }

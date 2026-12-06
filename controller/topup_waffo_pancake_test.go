@@ -2,11 +2,16 @@ package controller
 
 import (
 	"maps"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/setting"
 	"github.com/SuperMind/supermind/setting/operation_setting"
+	"github.com/gin-gonic/gin"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -92,6 +97,52 @@ func TestGetWaffoPancakePayMoney(t *testing.T) {
 			operation_setting.GetGeneralSetting().QuotaDisplayType = tc.quotaDisplayType
 			actual := getWaffoPancakePayMoney(tc.amount, tc.group)
 			require.InDelta(t, tc.expected, actual, 0.000001)
+		})
+	}
+}
+
+// The catalog probe must take the merchant private key only from the JSON
+// body; a key in the query string ends up in access and proxy logs.
+func TestListWaffoPancakeCatalogTakesCredentialsFromBodyOnly(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	originalMerchantID, originalPrivateKey := setting.WaffoPancakeMerchantID, setting.WaffoPancakePrivateKey
+	t.Cleanup(func() {
+		setting.WaffoPancakeMerchantID, setting.WaffoPancakePrivateKey = originalMerchantID, originalPrivateKey
+	})
+	setting.WaffoPancakeMerchantID, setting.WaffoPancakePrivateKey = "", ""
+
+	testCases := []struct {
+		name     string
+		target   string
+		body     string
+		expected string
+	}{
+		{
+			name:     "query credentials are ignored",
+			target:   "/api/option/waffo-pancake/catalog?merchant_id=MER_1&private_key=not-a-key",
+			expected: "Waffo Pancake credentials are not configured",
+		},
+		{
+			name:     "body credentials are used",
+			target:   "/api/option/waffo-pancake/catalog",
+			body:     `{"merchant_id":"MER_1","private_key":"not-a-key"}`,
+			expected: "Failed to fetch the catalog",
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			recorder := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(recorder)
+			c.Request = httptest.NewRequest(http.MethodPost, tc.target, strings.NewReader(tc.body))
+			c.Request.Header.Set("Content-Type", "application/json")
+
+			ListWaffoPancakeCatalog(c)
+
+			require.Equal(t, http.StatusOK, recorder.Code)
+			var body map[string]any
+			require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &body))
+			assert.Equal(t, "error", body["message"])
+			assert.Equal(t, tc.expected, body["data"])
 		})
 	}
 }
