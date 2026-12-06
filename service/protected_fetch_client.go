@@ -116,9 +116,13 @@ func newProtectedFetchHTTPClientWithProxy(resolver ssrfResolver, dialContext fun
 		resolver = net.DefaultResolver
 	}
 	if dialContext == nil {
+		// Refuse metadata and link-local addresses at connect time, as channel connections do.
+		// The fetch settings can let them through: AllowPrivateIp admits link-local literals, and
+		// with IP filtering for domains off the dialer connects to whatever a hostname resolves to.
 		netDialer := &net.Dialer{
 			Timeout:   30 * time.Second,
 			KeepAlive: 30 * time.Second,
+			Control:   refuseMetadataAddress,
 		}
 		dialContext = netDialer.DialContext
 	}

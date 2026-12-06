@@ -264,8 +264,10 @@ func Recharge(referenceId string, customerId string, callerIp string) (err error
 			return err
 		}
 
+		// Stripe charged Amount units of the fixed StripePriceId, so the credit is exactly Amount units.
+		// Money is not used: orders created before this rule stored Money = Amount * top-up group ratio.
 		quota, err = common.WalletQuotaFromDecimalStrict(
-			decimal.NewFromFloat(topUp.Money).Mul(decimal.NewFromFloat(common.QuotaPerUnit)),
+			decimal.NewFromInt(topUp.Amount).Mul(decimal.NewFromFloat(common.QuotaPerUnit)),
 		)
 		if err != nil || quota <= 0 {
 			return ErrInvalidTopUpQuota
@@ -479,16 +481,12 @@ func ManualCompleteTopUp(tradeNo string, callerIp string) error {
 			return common.NewMessage("Order is not pending payment and cannot be completed")
 		}
 
-		// Convert the order value to quota using QuotaPerUnit:
-		// Stripe stores the group-adjusted USD amount in Money.
+		// Convert the order value to quota as the provider's own settlement does:
 		// Creem stores the integer quota credit directly in Amount, as RechargeCreem credits it.
-		// Other providers, such as Epay, store the USD amount in Amount.
+		// Other providers, such as Epay and Stripe, store the purchased units in Amount; Money is
+		// the charge, never the credit (older Stripe orders stored Amount * top-up group ratio there).
 		var quotaErr error
 		switch topUp.PaymentProvider {
-		case PaymentProviderStripe:
-			quotaToAdd, quotaErr = common.WalletQuotaFromDecimalStrict(
-				decimal.NewFromFloat(topUp.Money).Mul(decimal.NewFromFloat(common.QuotaPerUnit)),
-			)
 		case PaymentProviderCreem:
 			quotaToAdd, quotaErr = common.WalletQuotaFromDecimalStrict(decimal.NewFromInt(topUp.Amount))
 		default:

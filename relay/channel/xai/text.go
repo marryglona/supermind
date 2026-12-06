@@ -104,5 +104,13 @@ func xAIHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Response
 
 	service.IOCopyBytesGracefully(c, resp, encodeJson)
 
+	if xaiResponse.Usage == nil {
+		var responseText strings.Builder
+		for _, choice := range xaiResponse.Choices {
+			responseText.WriteString(choice.StringContent())
+			responseText.WriteString(choice.GetReasoningContent())
+		}
+		return service.ResponseText2Usage(c, responseText.String(), info.UpstreamModelName, info.GetEstimatePromptTokens()), nil
+	}
 	return xaiResponse.Usage, nil
 }

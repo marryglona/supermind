@@ -57,26 +57,26 @@ func GetPageQuery(c *gin.Context) *PageInfo {
 		}
 	}
 
-	if pageInfo.PageSize == 0 {
+	// A page size below 1 must not reach the model layer: GORM drops LIMIT for a negative value and
+	// returns every row.
+	if pageInfo.PageSize < 1 {
 		// Support the legacy parameter name.
 		pageSize, _ := strconv.Atoi(c.Query("ps"))
-		if pageSize != 0 {
+		if pageSize > 0 {
 			pageInfo.PageSize = pageSize
 		}
-		if pageInfo.PageSize == 0 {
+		if pageInfo.PageSize < 1 {
 			pageSize, _ = strconv.Atoi(c.Query("size")) // token page
-			if pageSize != 0 {
+			if pageSize > 0 {
 				pageInfo.PageSize = pageSize
 			}
 		}
-		if pageInfo.PageSize == 0 {
+		if pageInfo.PageSize < 1 {
 			pageInfo.PageSize = ItemsPerPage
 		}
 	}
 
-	if pageInfo.PageSize > 100 {
-		pageInfo.PageSize = 100
-	}
+	pageInfo.PageSize = min(pageInfo.PageSize, 100)
 
 	return pageInfo
 }

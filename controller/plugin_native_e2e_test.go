@@ -643,3 +643,132 @@ export function ingress(ctx, req) {
 	assert.Equal(t, "task: mail [email] a lighthouse", gjson.Get(sent, "prompt").Str, sent)
 	assert.Equal(t, "kling-v3", gjson.Get(sent, "model_name").Str)
 }
+
+// The vendor's acceptance, not the client connection, is the billing barrier
+// of a native task submission: a client that leaves while the vendor handles
+// the submit, or once it answered, neither aborts the upstream call nor gets
+// the reservation back. The accepted task is stored, so polling settles it.
+func TestNativeTaskSubmissionClientDisconnectAfterUpstreamAcceptanceStaysCharged(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	service.InitHttpClient()
+	require.NoError(t, i18n.Init())
+
+	previousDB, previousLogDB := model.DB, model.LOG_DB
+	previousMemoryCache, previousBatchUpdate, previousLogConsume, previousRedis := common.MemoryCacheEnabled, common.BatchUpdateEnabled, common.LogConsumeEnabled, common.RedisEnabled
+	database, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, database.AutoMigrate(&model.User{}, &model.Channel{}, &model.Task{}, &model.Log{}))
+	model.DB, model.LOG_DB = database, database
+	common.MemoryCacheEnabled, common.BatchUpdateEnabled, common.LogConsumeEnabled, common.RedisEnabled = false, false, false, false
+	withTieredBillingConfig(t, map[string]string{"dc-video-1": "tiered_expr"}, map[string]string{"dc-video-1": `tier("flat", 1)`})
+	t.Cleanup(func() {
+		model.DB, model.LOG_DB = previousDB, previousLogDB
+		common.MemoryCacheEnabled, common.BatchUpdateEnabled, common.LogConsumeEnabled, common.RedisEnabled = previousMemoryCache, previousBatchUpdate, previousLogConsume, previousRedis
+	})
+	require.NoError(t, config.GlobalConfig.LoadFromDB(map[string]string{request_plugin_setting.InstancesOption: "[]"}))
+	require.NoError(t, database.Create(&model.User{Id: 7, Username: "disconnect-user", Group: "default", Quota: 5_000_000}).Error)
+
+	// onSubmit runs once the vendor holds the whole submission; it reports
+	// whether the gateway aborted the upstream call.
+	var onSubmit atomic.Value
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.ReadAll(r.Body)
+		if hook, ok := onSubmit.Load().(func(*http.Request) bool); ok && hook != nil && !hook(r) {
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"id":"vendor-job-1"}`)
+	}))
+	defer upstream.Close()
+
+	plugin, err := pluginruntime.DefaultRegistry.Register(`export const meta = {apiVersion: 1, key: "dc-video", name: "Video", version: "1.0.0", author: {name: "Test"}, models: ["dc-video-1"], fetchMode: "per_task"};
+export function buildSubmitRequest(ctx) { return {url: ctx.baseUrl + "/submit", method: "POST", body: {model: ctx.requestBody.model, prompt: ctx.requestBody.prompt}}; }
+export function parseSubmitResponse(ctx) { return {taskId: "vendor-job-1", taskData: {prompt: ctx.requestBody.prompt}}; }
+export function buildQueryRequest(ctx) { return {url: ctx.baseUrl + "/query"}; }
+export function parseTaskResult() { return {status: "SUCCESS"}; }`, pluginruntime.Options{})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = pluginruntime.DefaultRegistry.Unregister(plugin.Meta.Key) })
+	channel := model.Channel{Type: constant.ChannelTypeTaskPlugin, Name: "dc-video", Key: "sk-test", BaseURL: &upstream.URL, Status: common.ChannelStatusEnabled, Models: "dc-video-1", Group: "default"}
+	channel.SetSetting(dto.ChannelSettings{TaskPluginKey: "dc-video"})
+	require.NoError(t, database.Create(&channel).Error)
+
+	quota := func() int {
+		var user model.User
+		require.NoError(t, database.First(&user, 7).Error)
+		return user.Quota
+	}
+	// The connected client's charge is what a client that leaves must pay.
+	connectedCharge := 0
+	for _, tc := range []struct {
+		name       string
+		taskID     string
+		disconnect string
+	}{
+		{name: "connected client", taskID: "task_dc_connected"},
+		{name: "while the vendor handles the submit", taskID: "task_dc_during", disconnect: "during"},
+		{name: "after the vendor answered", taskID: "task_dc_after", disconnect: "after"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			recorder := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(recorder)
+			request := httptest.NewRequest(http.MethodPost, "/v1/tasks/dc-video", strings.NewReader(`{"model":"dc-video-1","prompt":"a cat"}`))
+			clientContext, cancelClient := context.WithCancel(request.Context())
+			t.Cleanup(cancelClient)
+			c.Request = request.WithContext(clientContext)
+			c.Request.Header.Set("Content-Type", "application/json")
+			c.Params = gin.Params{{Key: "key", Value: "dc-video"}}
+			common.SetContextKey(c, constant.ContextKeyUserId, 7)
+			common.SetContextKey(c, constant.ContextKeyUserGroup, "default")
+			common.SetContextKey(c, constant.ContextKeyUsingGroup, "default")
+			common.SetContextKey(c, constant.ContextKeyTokenGroup, "default")
+			common.SetContextKey(c, constant.ContextKeyUserQuota, 5_000_000)
+			middleware.PrepareTaskPluginSubmit()(c)
+			require.False(t, c.IsAborted(), recorder.Body.String())
+			require.Nil(t, middleware.SetupContextForSelectedChannel(c, &channel, "dc-video-1"))
+			billing := &reservingBilling{nativeRouteBilling{userID: 7}}
+			relayInfo := &relaycommon.RelayInfo{
+				UserId: 7, UserGroup: "default", UsingGroup: "default", UserQuota: 5_000_000, TokenGroup: "default",
+				OriginModelName: "dc-video-1", Billing: billing,
+				TaskRelayInfo: &relaycommon.TaskRelayInfo{PublicTaskID: tc.taskID, LockedChannel: &channel},
+			}
+			onSubmit.Store(func(r *http.Request) bool {
+				if tc.disconnect != "during" {
+					return true
+				}
+				cancelClient()
+				select {
+				case <-r.Context().Done():
+					return false
+				case <-time.After(200 * time.Millisecond):
+					return true
+				}
+			})
+			before := quota()
+
+			outcome, taskErr := executeTaskSubmissionWith(c, relayInfo, func(c *gin.Context, info *relaycommon.RelayInfo) (*relay.TaskSubmitResult, *taskdto.TaskError) {
+				result, submitErr := relay.RelayTaskSubmit(c, info)
+				if tc.disconnect == "after" {
+					cancelClient()
+				}
+				return result, submitErr
+			})
+
+			require.Equal(t, tc.disconnect != "", c.Request.Context().Err() != nil, "the client has gone")
+			require.Nil(t, taskErr)
+			// Answering a client that has gone is harmless.
+			require.NotPanics(t, func() { presentTaskSubmission(c, outcome) })
+			assert.NotContains(t, billing.events, "refund")
+			assert.Contains(t, billing.events, "settle")
+			var task model.Task
+			require.NoError(t, database.Where("task_id = ?", tc.taskID).First(&task).Error)
+			assert.Equal(t, "vendor-job-1", task.PrivateData.UpstreamTaskID)
+			assert.Positive(t, task.Quota, "polling settles the stored task by its real outcome")
+			if tc.disconnect == "" {
+				connectedCharge = before - quota()
+				require.Positive(t, connectedCharge)
+				return
+			}
+			assert.Equal(t, connectedCharge, before-quota(), "the accepted task stays charged")
+		})
+	}
+}

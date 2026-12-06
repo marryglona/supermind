@@ -51,7 +51,7 @@ func TestBillingAdjustmentsDatabaseMatrix(t *testing.T) {
 			oldDB, oldType := DB, common.MainDatabaseType()
 			DB = db
 			common.SetMainDatabaseType(common.DatabaseType(dialect))
-			tables := []any{&UserSubscription{}, &SubscriptionPreConsumeRecord{}, &User{}, &Token{}}
+			tables := []any{&UserSubscription{}, &SubscriptionPreConsumeRecord{}, &SubscriptionPlan{}, &User{}, &Token{}}
 			t.Cleanup(func() {
 				DB = oldDB
 				common.SetMainDatabaseType(oldType)
@@ -68,6 +68,7 @@ func TestBillingAdjustmentsDatabaseMatrix(t *testing.T) {
 			t.Logf("database version: %s", version)
 			t.Run("refund_rollback_and_retry", testSubscriptionRefundRollback)
 			t.Run("quota_rows", testQuotaAdjustmentRows)
+			t.Run("subscription_settle_overuse", testSubscriptionSettleOveruse)
 			for _, mode := range []string{"direct", "batch"} {
 				t.Run(mode, func(t *testing.T) {
 					resetBatchUpdateTestState(t)
@@ -207,6 +208,60 @@ func testQuotaAdjustmentRows(t *testing.T) {
 	assert.ErrorIs(t, DecreaseUserQuota(user.Id, 1, true), gorm.ErrRecordNotFound)
 	assert.ErrorIs(t, IncreaseTokenQuota(token.Id, token.Key, 1), gorm.ErrRecordNotFound)
 	assert.ErrorIs(t, DecreaseTokenQuota(token.Id, token.Key, 1), gorm.ErrRecordNotFound)
+}
+
+// Settlement past a subscription's total is never dropped: a wallet-overflow
+// subscription takes what the wallet balance covers, the rest is overuse, and
+// both reset paths keep overuse beyond the allowances of the passed periods.
+func testSubscriptionSettleOveruse(t *testing.T) {
+	plan := SubscriptionPlan{Id: 9701, Title: "overuse", TotalAmount: 100, QuotaResetPeriod: SubscriptionResetCustom, QuotaResetCustomSeconds: 3600}
+	require.NoError(t, DB.Create(&plan).Error)
+	now := GetDBTimestamp()
+
+	// Wallet overflow: the part past the plan total is charged to the wallet in full, into debt if needed.
+	user := createReserveTestUser(t, 30)
+	sub := UserSubscription{UserId: user.Id, PlanId: plan.Id, AmountTotal: 100, AmountUsed: 90, AllowWalletOverflow: true, Status: "active", StartTime: now - 60, EndTime: now + 86400}
+	require.NoError(t, DB.Create(&sub).Error)
+	assert.Error(t, ReserveUserSubscriptionDelta(sub.Id, 20))
+	charged, err := PostConsumeUserSubscriptionDelta(sub.Id, 50)
+	require.NoError(t, err)
+	assert.EqualValues(t, 40, charged)
+	assert.Equal(t, -10, getUserQuotaFromDB(t, user.Id))
+	require.NoError(t, DB.First(&sub, sub.Id).Error)
+	assert.EqualValues(t, 100, sub.AmountUsed)
+	// A refund on a full subscription is never refused.
+	charged, err = PostConsumeUserSubscriptionDelta(sub.Id, -5)
+	require.NoError(t, err)
+	assert.Zero(t, charged)
+	require.NoError(t, DB.First(&sub, sub.Id).Error)
+	assert.EqualValues(t, 95, sub.AmountUsed)
+
+	// Without wallet overflow the excess stays on the subscription, and a reset carries it over.
+	strictUser := createReserveTestUser(t, 30)
+	strict := UserSubscription{UserId: strictUser.Id, PlanId: plan.Id, AmountTotal: 100, AmountUsed: 90, Status: "active", StartTime: now - 60, EndTime: now + 86400}
+	require.NoError(t, DB.Create(&strict).Error)
+	charged, err = PostConsumeUserSubscriptionDelta(strict.Id, 20)
+	require.NoError(t, err)
+	assert.Zero(t, charged)
+	assert.Equal(t, 30, getUserQuotaFromDB(t, strictUser.Id))
+	require.NoError(t, DB.First(&strict, strict.Id).Error)
+	assert.EqualValues(t, 110, strict.AmountUsed)
+	_, err = AdminResetUserSubscriptionsByPlan(strictUser.Id, plan.Id, false)
+	require.NoError(t, err)
+	require.NoError(t, DB.First(&strict, strict.Id).Error)
+	assert.EqualValues(t, 10, strict.AmountUsed)
+
+	// Three reset boundaries have passed: 350 used leaves 50 owed in the new period.
+	other := createReserveTestUser(t, 0)
+	lagging := UserSubscription{UserId: other.Id, PlanId: plan.Id, AmountTotal: 100, AmountUsed: 350, Status: "active", StartTime: now - 4*3600, EndTime: now + 86400,
+		LastResetTime: now - 3*3600 - 10, NextResetTime: now - 2*3600 - 10}
+	require.NoError(t, DB.Create(&lagging).Error)
+	_, err = PreConsumeUserSubscription("overuse-carry-1", other.Id, "m", 0, 51)
+	require.Error(t, err)
+	res, err := PreConsumeUserSubscription("overuse-carry-2", other.Id, "m", 0, 50)
+	require.NoError(t, err)
+	assert.EqualValues(t, 50, res.AmountUsedBefore)
+	assert.EqualValues(t, 100, res.AmountUsedAfter)
 }
 
 func createReserveTestUser(t *testing.T, quota int) User {
@@ -557,6 +612,7 @@ func TestConcurrentBillingWritesDatabaseMatrix(t *testing.T) {
 			t.Run("one task status update wins", testConcurrentTaskStatusUpdate)
 			t.Run("an order is credited once", testConcurrentRecharge)
 			t.Run("subscription reservations stop at the total", testConcurrentSubscriptionPreConsume)
+			t.Run("overflow settlement releases the subscription before the wallet", testSubscriptionOverflowSettleLockOrder)
 		})
 	}
 }
@@ -641,4 +697,59 @@ func testConcurrentSubscriptionPreConsume(t *testing.T) {
 	var records int64
 	require.NoError(t, DB.Model(&SubscriptionPreConsumeRecord{}).Where("user_subscription_id = ? AND status = ?", sub.Id, "consumed").Count(&records).Error)
 	assert.EqualValues(t, total/charge, records)
+}
+
+// Purchases lock the user row and then insert a subscription, while pre-consume range-locks the
+// user's subscriptions. Settlement that waited for the user row while holding a subscription row
+// would close a lock cycle with them, and MySQL rolls the settlement back. Overflow settlement must
+// commit and release the subscription row before it charges the wallet.
+func testSubscriptionOverflowSettleLockOrder(t *testing.T) {
+	plan := SubscriptionPlan{Title: "overflow-lock-order", TotalAmount: 100, QuotaResetPeriod: SubscriptionResetNever}
+	require.NoError(t, DB.Create(&plan).Error)
+	user := createReserveTestUser(t, 1000)
+	sub := UserSubscription{UserId: user.Id, PlanId: plan.Id, AmountTotal: 100, AmountUsed: 90, AllowWalletOverflow: true, Status: "active",
+		StartTime: time.Now().Unix(), EndTime: time.Now().Add(time.Hour).Unix()}
+	require.NoError(t, DB.Create(&sub).Error)
+
+	// Hold the user row as a purchase does.
+	tx := DB.Begin()
+	require.NoError(t, tx.Error)
+	committed := false
+	t.Cleanup(func() {
+		if !committed {
+			tx.Rollback()
+		}
+	})
+	var locked User
+	require.NoError(t, lockForUpdate(tx).Where("id = ?", user.Id).First(&locked).Error)
+
+	type settled struct {
+		charged int64
+		err     error
+	}
+	done := make(chan settled, 1)
+	go func() {
+		charged, err := PostConsumeUserSubscriptionDelta(sub.Id, 30)
+		done <- settled{charged, err}
+	}()
+
+	// The capped subscription usage is committed while the wallet charge still waits for the user row.
+	require.Eventually(t, func() bool {
+		var probe UserSubscription
+		return DB.Select("amount_used").First(&probe, sub.Id).Error == nil && probe.AmountUsed == 100
+	}, 5*time.Second, 20*time.Millisecond, "settlement kept the subscription row until it could lock the user row")
+	// The purchase side can take the subscription row next without a deadlock.
+	var relocked UserSubscription
+	require.NoError(t, lockForUpdate(tx).Where("id = ?", sub.Id).First(&relocked).Error)
+	require.NoError(t, tx.Commit().Error)
+	committed = true
+
+	select {
+	case result := <-done:
+		require.NoError(t, result.err)
+		assert.EqualValues(t, 20, result.charged)
+	case <-time.After(10 * time.Second):
+		t.Fatal("settlement did not finish after the user row was released")
+	}
+	assert.Equal(t, 980, getUserQuotaFromDB(t, user.Id))
 }

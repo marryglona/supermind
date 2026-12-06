@@ -108,20 +108,24 @@ type taskResult struct {
 
 var taskArtifactKeyPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$`)
 
-// gatewayCredentialHeaders carry the client's gateway credentials. Driver
-// hooks receive every other request header.
-var gatewayCredentialHeaders = []string{"Authorization", "Proxy-Authorization", "Cookie", "X-Api-Key", "X-Goog-Api-Key", "Mj-Api-Secret"}
+// gatewayCredentialHeaders carry the client's gateway credentials, in canonical
+// form. TokenAuth also reads the key from Sec-WebSocket-Protocol on any request.
+// Driver hooks receive every other request header.
+var gatewayCredentialHeaders = []string{"Authorization", "Proxy-Authorization", "Cookie", "X-Api-Key", "X-Goog-Api-Key", "Mj-Api-Secret", "Sec-Websocket-Protocol"}
 
 // ClientRequestHeaders is the client's request headers as decoders and driver
-// hooks receive them: the first value of each under its canonical name,
-// without the headers that carry gateway credentials, and with Content-Type
-// and Accept always present.
+// hooks receive them, under canonical names, without the headers that carry
+// gateway credentials, and with Content-Type and Accept always present. A
+// header sent on several lines arrives as one comma-separated value, as the
+// relay folds it before billing and forwarding (see snapshotRequestHeaders in
+// relay/common), so decoders, which run before that fold, and drivers see the
+// same value. Content-Type keeps its first value, by which the body was decoded.
 func ClientRequestHeaders(header http.Header) map[string]string {
 	headers := make(map[string]string, len(header)+2)
 	for name, values := range header {
 		name = http.CanonicalHeaderKey(name)
 		if len(values) > 0 && !slices.Contains(gatewayCredentialHeaders, name) {
-			headers[name] = values[0]
+			headers[name] = strings.Join(values, ",")
 		}
 	}
 	headers["Content-Type"] = header.Get("Content-Type")

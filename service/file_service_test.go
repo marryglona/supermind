@@ -96,6 +96,51 @@ func TestCountRequestTokenCapsRemoteMediaDownloadsPerRequest(t *testing.T) {
 	assert.EqualValues(t, maxRemoteMediaURLsPerRequest, downloads.Load())
 }
 
+// The remote media of one relay request may total at most MAX_FILE_DOWNLOAD_MB: files that
+// each fit the per-file limit but together exceed it fail with a 400 that is not retried.
+func TestLoadFileSourceCapsRemoteMediaBytesPerRequest(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	fetchSetting := system_setting.GetFetchSetting()
+	originalFetchSetting := *fetchSetting
+	originalMaxFileDownloadMB := constant.MaxFileDownloadMB
+	t.Cleanup(func() {
+		*fetchSetting = originalFetchSetting
+		constant.MaxFileDownloadMB = originalMaxFileDownloadMB
+		InitHttpClient()
+	})
+	fetchSetting.EnableSSRFProtection = false
+	constant.MaxFileDownloadMB = 1
+	InitHttpClient()
+
+	payload := make([]byte, 600*1024)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/pdf")
+		_, _ = w.Write(payload)
+	}))
+	t.Cleanup(server.Close)
+
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", nil)
+	t.Cleanup(func() { CleanupFileSources(c) })
+
+	first, err := LoadFileSource(c, types.NewURLFileSource(server.URL+"/a.pdf"))
+	require.NoError(t, err)
+	assert.EqualValues(t, len(payload), first.Size)
+
+	_, err = LoadFileSource(c, types.NewURLFileSource(server.URL+"/b.pdf"))
+	require.Error(t, err)
+	var apiErr *types.SuperMindError
+	require.True(t, errors.As(err, &apiErr), "budget error must stay a SuperMindError: %v", err)
+	assert.Equal(t, http.StatusBadRequest, apiErr.StatusCode)
+	assert.Equal(t, types.ErrorCodeInvalidRequest, apiErr.GetErrorCode())
+	assert.True(t, types.IsSkipRetryError(apiErr))
+
+	// The first file stays usable: loading it again reuses the request's copy.
+	again, err := LoadFileSource(c, types.NewURLFileSource(server.URL+"/a.pdf"))
+	require.NoError(t, err)
+	assert.Same(t, first, again)
+}
+
 // heifBox encodes one ISOBMFF box with a 32-bit size header.
 func heifBox(boxType string, payload []byte) []byte {
 	box := binary.BigEndian.AppendUint32(nil, uint32(8+len(payload)))

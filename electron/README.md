@@ -76,6 +76,9 @@ const PORT = 3000; // Change to desired port
 ### Server Address and OAuth Sign-in
 OAuth providers (Telegram, and plugin logins that redirect) return the browser to the **Server Address** system setting, and the sign-in binding and session cookies only reach the host name that set them. After the backend starts, the window opens on the host name of the Server Address when it is `http://localhost:<PORT>` (the default, `http://localhost:3000`) or `http://127.0.0.1:<PORT>`; any other value keeps the window on `http://127.0.0.1:<PORT>`. Register the provider callback with that same address (for example `http://localhost:3000/oauth/telegram`). If the Server Address names another host, the backend refuses to start an OAuth flow from the window and names the address to open instead. A changed Server Address applies to the window after the app restarts. Sessions and browser storage belong to the window's host name, so changing it signs the window out once.
 
+### Links and External Pages
+App windows show only the gateway's own pages: the window's origin and the backend port on the same host name. An OAuth sign-in whose `redirect_uri` returns to the gateway, and the provider's own pages on that https site, also stay in the window so the sign-in cookies reach the callback. Every other web page, including payment checkouts and links in model output, opens in the system browser; `mailto:` and `ccswitch:` links go to their apps, and other schemes are refused. Origins other than the gateway are denied permission requests such as notifications or geolocation.
+
 ### Database Location
 - **Development**: determined by the separately started backend (PostgreSQL with `make dev-api`).
 - **Production**: `data/supermind.db` under Electron's per-user `userData` directory. Backend logs are written to Electron's per-user `logs` directory, outside the installed application. Typical data directories:

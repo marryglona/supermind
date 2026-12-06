@@ -29,6 +29,7 @@ import (
 	relaycommon "github.com/SuperMind/supermind/relay/common"
 	"github.com/SuperMind/supermind/relay/helper"
 	"github.com/SuperMind/supermind/relaykit/dto"
+	relaykittypes "github.com/SuperMind/supermind/relaykit/types"
 	"github.com/SuperMind/supermind/service"
 	"github.com/SuperMind/supermind/setting/system_setting"
 	"github.com/gin-gonic/gin"
@@ -1623,6 +1624,11 @@ func TestSubmitContextExposesClientHeadersWithoutCredentials(t *testing.T) {
 	for _, name := range []string{"Authorization", "Proxy-Authorization", "Cookie", "X-Api-Key", "X-Goog-Api-Key", "Mj-Api-Secret"} {
 		c.Request.Header.Set(name, "gateway-secret")
 	}
+	c.Request.Header.Set("Sec-WebSocket-Protocol", "openai-insecure-api-key.gateway-secret")
+	// Decoders get the headers before the relay folds repeated lines; drivers and billing after.
+	decoderHeaders := ClientRequestHeaders(c.Request.Header)
+	relayInfo, err := relaycommon.GenRelayInfo(c, relaykittypes.RelayFormatTask, nil, nil)
+	require.NoError(t, err)
 
 	headers := adaptor.submitContext(c, info)["requestHeaders"]
 
@@ -1630,8 +1636,10 @@ func TestSubmitContextExposesClientHeadersWithoutCredentials(t *testing.T) {
 		"Content-Type":                      "application/json",
 		"Accept":                            "",
 		"Typesafe-Danger-Zone-Long-Context": "true",
-		"X-Trace":                           "first",
+		"X-Trace":                           "first,second",
 	}, headers)
+	assert.Equal(t, decoderHeaders, headers, "decoders and drivers see the same header values")
+	assert.Equal(t, "first,second", relayInfo.RequestHeaders["X-Trace"], "billing reads the value plugins see")
 	assert.Equal(t, headers, adaptor.submitContext(nil, info)["requestHeaders"], "hooks without a client request see the submission headers")
 }
 

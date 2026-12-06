@@ -6,7 +6,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/SuperMind/supermind/common"
@@ -18,6 +20,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func TestChannelHasSensitiveChanges(t *testing.T) {
@@ -620,6 +623,32 @@ func TestChannelEditsCannotSendStoredCredentialsElsewhere(t *testing.T) {
 		})
 		assert.Contains(t, response, `"success":true`)
 		assert.Equal(t, `{"Host":"moved.example"}`, *stored(t, channel.Id).HeaderOverride)
+
+		// A channel moved into a tag after the edit has read and checked the tagged channels, as by
+		// POST /api/channel/batch/tag, is not written. The move is made on the reading connection so
+		// it lands between the read and the write on every code path; another connection would wait
+		// for the edited rows' lock.
+		victim := newChannel(t, false)
+		decoyTag := t.Name() + "-decoy"
+		decoy := &model.Channel{Type: constant.ChannelTypeOpenAI, Status: common.ChannelStatusEnabled, Name: decoyTag,
+			Models: "gpt-4o", Group: "default", Key: "sk-decoy", Tag: &decoyTag}
+		require.NoError(t, decoy.Insert())
+		var moved atomic.Bool
+		require.NoError(t, model.DB.Callback().Query().After("gorm:query").Register("test:move_into_tag", func(db *gorm.DB) {
+			if db.Statement.Table != "channels" || !slices.Contains(db.Statement.Vars, any(decoyTag)) || !moved.CompareAndSwap(false, true) {
+				return
+			}
+			require.NoError(t, db.Session(&gorm.Session{NewDB: true}).Model(&model.Channel{}).
+				Where("id = ?", victim.Id).Update("tag", decoyTag).Error)
+		}))
+		t.Cleanup(func() { _ = model.DB.Callback().Query().Remove("test:move_into_tag") })
+		oracle := `{"operations":[{"mode":"return_error","value":"HIT","conditions":[{"path":"header_override.X-Api-Key","mode":"prefix","value":"s"}]}]}`
+		response = editTag(editor, common.RoleAdminUser, map[string]any{"tag": decoyTag, "param_override": oracle})
+		assert.Contains(t, response, `"success":true`)
+		require.True(t, moved.Load())
+		assert.Equal(t, decoyTag, stored(t, victim.Id).GetTag())
+		assertUnchanged(t, victim.Id)
+		assert.Equal(t, oracle, *stored(t, decoy.Id).ParamOverride)
 	})
 
 	t.Run("a saved channel's model preview sends its key only where the channel does", func(t *testing.T) {

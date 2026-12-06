@@ -48,6 +48,31 @@ func TestSanitizeURLForLogMasksAWSAndSecretLikeQueryKeys(t *testing.T) {
 	assert.Equal(t, "gpt-test", query.Get("model"))
 }
 
+func TestSanitizeURLForLogMasksPrivateKeyAndCredentialLikeQueryKeys(t *testing.T) {
+	sensitiveKeys := []string{
+		"private_key", "privateKey", "merchant_private_key", "user_password", "client_credential",
+		"x-goog-api-key", "googleApiKey", "access_key", "subscription-key",
+	}
+	query := url.Values{"model": {"gpt-test"}, "alt": {"sse"}, "api-version": {"2024-02-01"}, "monkey": {"banana"}}
+	for _, key := range sensitiveKeys {
+		query.Set(key, "leaked-"+key)
+	}
+
+	got := SanitizeURLForLog("https://example.test/path?" + query.Encode())
+
+	parsedURL, err := url.Parse(got)
+	require.NoError(t, err)
+	maskedQuery := parsedURL.Query()
+	for _, key := range sensitiveKeys {
+		assert.NotContains(t, got, "leaked-"+key)
+		assert.Equal(t, "***masked***", maskedQuery.Get(key), key)
+	}
+	assert.Equal(t, "gpt-test", maskedQuery.Get("model"))
+	assert.Equal(t, "sse", maskedQuery.Get("alt"))
+	assert.Equal(t, "2024-02-01", maskedQuery.Get("api-version"))
+	assert.Equal(t, "banana", maskedQuery.Get("monkey"))
+}
+
 func TestSanitizeURLForLogKeepsURLWithoutSensitiveQuery(t *testing.T) {
 	rawURL := "https://example.test/v1/chat/completions?api-version=2024-02-01&alt=sse"
 

@@ -1,0 +1,211 @@
+package relay
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/SuperMind/supermind/common"
+	"github.com/SuperMind/supermind/constant"
+	"github.com/SuperMind/supermind/dto"
+	"github.com/SuperMind/supermind/i18n"
+	"github.com/SuperMind/supermind/model"
+	relaycommon "github.com/SuperMind/supermind/relay/common"
+	relayconstant "github.com/SuperMind/supermind/relay/constant"
+	"github.com/SuperMind/supermind/service"
+	"github.com/SuperMind/supermind/setting/config"
+	"github.com/gin-gonic/gin"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+const (
+	mjTestUserID   = 10
+	mjTestTokenID  = 20
+	mjTestTokenKey = "mj-billing-key"
+	// tier("request", fixed(0.1)) at group ratio 1.
+	mjTestPrice = 50000
+)
+
+// setupMidjourneyBilling prices mj_imagine and swap_face per request and seeds
+// one wallet, one token and the Midjourney channel.
+func setupMidjourneyBilling(t *testing.T, wallet, tokenQuota int) {
+	t.Helper()
+	require.NoError(t, i18n.Init())
+	gin.SetMode(gin.TestMode)
+	service.InitHttpClient()
+	database := setupRelayChannelDB(t)
+	require.NoError(t, database.AutoMigrate(&model.User{}, &model.Token{}, &model.Log{}, &model.Midjourney{}))
+	previousLogDB, previousRedis, previousBatch := model.LOG_DB, common.RedisEnabled, common.BatchUpdateEnabled
+	model.LOG_DB, common.RedisEnabled, common.BatchUpdateEnabled = database, false, false
+	t.Cleanup(func() {
+		model.LOG_DB, common.RedisEnabled, common.BatchUpdateEnabled = previousLogDB, previousRedis, previousBatch
+	})
+	saveBillingConfig(t)
+	require.NoError(t, config.GlobalConfig.LoadFromDB(map[string]string{
+		"billing_setting.billing_mode":    `{"mj_imagine":"tiered_expr","swap_face":"tiered_expr"}`,
+		"billing_setting.billing_expr":    `{"mj_imagine":"tier(\"request\", fixed(0.1))","swap_face":"tier(\"request\", fixed(0.1))"}`,
+		"group_ratio_setting.group_ratio": `{"default":1}`,
+	}))
+	require.NoError(t, database.Create(&model.Channel{Id: 1, Name: "mj", Key: "k", Status: common.ChannelStatusEnabled}).Error)
+	require.NoError(t, database.Create(&model.User{Id: mjTestUserID, Username: "mj-user", Quota: wallet, Status: common.UserStatusEnabled}).Error)
+	require.NoError(t, database.Create(&model.Token{Id: mjTestTokenID, UserId: mjTestUserID, Key: mjTestTokenKey, Name: "mj-token", Status: common.TokenStatusEnabled, RemainQuota: tokenQuota}).Error)
+}
+
+func newMidjourneySubmitContext(baseURL string, swapFace bool) (*gin.Context, *relaycommon.RelayInfo) {
+	path, body, modelName, relayMode := "/mj/submit/imagine", `{"prompt":"a cat"}`, "mj_imagine", relayconstant.RelayModeMidjourneyImagine
+	if swapFace {
+		path, body, modelName, relayMode = "/mj/insight-face/swap", `{"sourceBase64":"a","targetBase64":"b"}`, "swap_face", relayconstant.RelayModeSwapFace
+	}
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+	c.Request.Header.Set("Content-Type", "application/json")
+	c.Set("base_url", baseURL)
+	c.Set("channel_id", 1)
+	c.Set("group", "default")
+	common.SetContextKey(c, constant.ContextKeyChannelId, 1)
+	common.SetContextKey(c, constant.ContextKeyChannelBaseUrl, baseURL)
+	common.SetContextKey(c, constant.ContextKeyOriginalModel, modelName)
+	info := &relaycommon.RelayInfo{
+		UserId: mjTestUserID, TokenId: mjTestTokenID, TokenKey: mjTestTokenKey, OriginModelName: modelName,
+		UserGroup: "default", UsingGroup: "default", StartTime: time.Now(), RelayMode: relayMode,
+	}
+	return c, info
+}
+
+func mjBalances(t *testing.T) (wallet, tokenRemain, billedTasks int) {
+	t.Helper()
+	var user model.User
+	require.NoError(t, model.DB.First(&user, mjTestUserID).Error)
+	var token model.Token
+	require.NoError(t, model.DB.First(&token, mjTestTokenID).Error)
+	var billed int64
+	require.NoError(t, model.DB.Model(&model.Midjourney{}).Where("quota > 0").Count(&billed).Error)
+	return user.Quota, token.RemainQuota, int(billed)
+}
+
+// Concurrent submits must not all pass one balance check: the wallet holds one
+// call, so only one job reaches the upstream and the wallet never goes negative.
+func TestRelayMidjourneySubmitConcurrentSubmitsCannotOverdrawWallet(t *testing.T) {
+	const n = 5
+	setupMidjourneyBilling(t, mjTestPrice, 10*mjTestPrice)
+
+	// The upstream holds every job until each submit has either reached it or
+	// returned, so every balance check runs before any job is answered.
+	events := make(chan struct{}, 2*n)
+	release := make(chan struct{})
+	go func() {
+		for range n {
+			<-events
+		}
+		close(release)
+	}()
+	var upstreamCalls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		call := upstreamCalls.Add(1)
+		events <- struct{}{}
+		select {
+		case <-release:
+		case <-time.After(10 * time.Second):
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"code":1,"description":"ok","result":"job-` + strconv.Itoa(int(call)) + `"}`))
+	}))
+	defer server.Close()
+
+	results := make([]*dto.MidjourneyResponse, n)
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Go(func() {
+			c, info := newMidjourneySubmitContext(server.URL, false)
+			results[i] = RelayMidjourneySubmit(c, info)
+			events <- struct{}{}
+		})
+	}
+	wg.Wait()
+
+	wallet, tokenRemain, billed := mjBalances(t)
+	assert.Equal(t, int32(1), upstreamCalls.Load(), "only the affordable job may reach the upstream")
+	assert.Equal(t, 1, billed)
+	assert.Equal(t, 0, wallet)
+	assert.Equal(t, 9*mjTestPrice, tokenRemain)
+	rejected := 0
+	for _, result := range results {
+		if result != nil {
+			assert.Equal(t, "quota_not_enough", result.Description)
+			rejected++
+		}
+	}
+	assert.Equal(t, n-1, rejected)
+}
+
+func TestRelayMidjourneySubmitHoldsPriceBeforeUpstream(t *testing.T) {
+	for _, tc := range []struct {
+		name                  string
+		swapFace              bool
+		tokenQuota            int
+		upstreamCode          int
+		wantDescription       string
+		wantUpstreamCalls     int32
+		wantCharged, wantTask bool
+	}{
+		{name: "token below price never reaches upstream", tokenQuota: mjTestPrice - 1, wantDescription: "quota_not_enough"},
+		{name: "swap face token below price never reaches upstream", swapFace: true, tokenQuota: mjTestPrice - 1, wantDescription: "quota_not_enough"},
+		{name: "upstream rejection returns the held price", tokenQuota: 10 * mjTestPrice, upstreamCode: 24, wantUpstreamCalls: 1, wantTask: true},
+		{name: "swap face upstream rejection returns the held price", swapFace: true, tokenQuota: 10 * mjTestPrice, upstreamCode: 24, wantUpstreamCalls: 1, wantTask: true},
+		{name: "accepted job keeps the held price", tokenQuota: 10 * mjTestPrice, upstreamCode: 1, wantUpstreamCalls: 1, wantCharged: true, wantTask: true},
+		{name: "swap face accepted job keeps the held price", swapFace: true, tokenQuota: 10 * mjTestPrice, upstreamCode: 1, wantUpstreamCalls: 1, wantCharged: true, wantTask: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			const wallet = 3 * mjTestPrice
+			setupMidjourneyBilling(t, wallet, tc.tokenQuota)
+			var upstreamCalls atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				upstreamCalls.Add(1)
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{"code":` + strconv.Itoa(tc.upstreamCode) + `,"description":"upstream","result":"job-1"}`))
+			}))
+			defer server.Close()
+
+			c, info := newMidjourneySubmitContext(server.URL, tc.swapFace)
+			var result *dto.MidjourneyResponse
+			if tc.swapFace {
+				result = RelaySwapFace(c, info)
+			} else {
+				result = RelayMidjourneySubmit(c, info)
+			}
+
+			if tc.wantDescription != "" {
+				require.NotNil(t, result)
+				assert.Equal(t, tc.wantDescription, result.Description)
+			} else {
+				assert.Nil(t, result)
+			}
+			assert.Equal(t, tc.wantUpstreamCalls, upstreamCalls.Load())
+			gotWallet, gotTokenRemain, billed := mjBalances(t)
+			charged := 0
+			if tc.wantCharged {
+				charged = mjTestPrice
+			}
+			assert.Equal(t, wallet-charged, gotWallet)
+			assert.Equal(t, tc.tokenQuota-charged, gotTokenRemain)
+			var tasks []model.Midjourney
+			require.NoError(t, model.DB.Find(&tasks).Error)
+			if !tc.wantTask {
+				assert.Empty(t, tasks)
+				return
+			}
+			require.Len(t, tasks, 1)
+			assert.Equal(t, charged, tasks[0].Quota)
+			if tc.wantCharged {
+				assert.Equal(t, 1, billed)
+				assert.Equal(t, mjTestTokenID, tasks[0].TokenId, "the refund path must restore the token that paid")
+			}
+		})
+	}
+}

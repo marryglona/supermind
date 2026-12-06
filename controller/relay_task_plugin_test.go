@@ -330,9 +330,15 @@ func TestExecuteTaskSubmissionHonorsRouteRetainResult(t *testing.T) {
 	}
 }
 
-func TestExecuteTaskSubmissionRefundsCancellationBeforeDurableBarrier(t *testing.T) {
-	events := make([]string, 0, 2)
-	setupTaskSubmissionDatabase(t, true, &events)
+// The vendor's acceptance is the billing barrier: a client that leaves once
+// the upstream accepted the task does not get the reservation back, and the
+// task is stored so polling settles it by its real outcome.
+func TestExecuteTaskSubmissionPersistsAcceptedTaskAfterClientDisconnect(t *testing.T) {
+	events := make([]string, 0, 3)
+	database := setupTaskSubmissionDatabase(t, true, &events)
+	previousLogConsumeEnabled := common.LogConsumeEnabled
+	common.LogConsumeEnabled = false
+	t.Cleanup(func() { common.LogConsumeEnabled = previousLogConsumeEnabled })
 	billing := &taskSubmissionTestBilling{events: &events}
 	c := taskSubmissionTestContext()
 	requestContext, cancel := context.WithCancel(c.Request.Context())
@@ -347,11 +353,13 @@ func TestExecuteTaskSubmissionRefundsCancellationBeforeDurableBarrier(t *testing
 		}, nil
 	})
 
-	assert.Nil(t, outcome)
-	require.NotNil(t, taskErr)
-	assert.Equal(t, "request_cancelled", taskErr.Code)
-	assert.Equal(t, []string{"refund"}, events)
-	assert.Equal(t, 1, billing.refunds)
+	require.Nil(t, taskErr)
+	require.NotNil(t, outcome)
+	assert.Equal(t, []string{"reserve", "insert", "settle"}, events)
+	assert.Zero(t, billing.refunds)
+	var stored model.Task
+	require.NoError(t, database.Where("task_id = ?", "task_public").First(&stored).Error)
+	assert.Equal(t, "upstream_private", stored.PrivateData.UpstreamTaskID)
 	assert.False(t, c.Writer.Written())
 }
 
@@ -380,7 +388,10 @@ func TestExecuteTaskSubmissionDisconnectBeforeUpstreamAcceptanceSkipsSubmitAndRe
 	assert.False(t, c.Writer.Written())
 }
 
-func TestExecuteTaskSubmissionCallerCancellationDuringSubmitRefundsBeforeDurableBarrier(t *testing.T) {
+// A client that leaves while the upstream submit is in flight does not abort
+// it, since the vendor may already queue the job; the call keeps a bounded
+// deadline. A submission the vendor then rejects is refunded and not retried.
+func TestExecuteTaskSubmissionDisconnectDuringSubmitKeepsUpstreamCallAndRefundsRejection(t *testing.T) {
 	events := make([]string, 0, 1)
 	setupTaskSubmissionDatabase(t, true, &events)
 	billing := &taskSubmissionTestBilling{events: &events}
@@ -388,31 +399,21 @@ func TestExecuteTaskSubmissionCallerCancellationDuringSubmitRefundsBeforeDurable
 	requestContext, cancel := context.WithCancel(c.Request.Context())
 	c.Request = c.Request.WithContext(requestContext)
 	info := taskSubmissionRelayInfo(billing)
-	submitStarted := make(chan struct{})
-	done := make(chan struct{})
-	var outcome *taskSubmissionOutcome
-	var taskErr *dto.TaskError
+	attempts := 0
+	var submitErr error
+	submitHasDeadline := false
 
-	go func() {
-		defer close(done)
-		outcome, taskErr = executeTaskSubmissionWith(c, info, func(c *gin.Context, _ *relaycommon.RelayInfo) (*relay.TaskSubmitResult, *dto.TaskError) {
-			close(submitStarted)
-			<-c.Request.Context().Done()
-			return nil, service.TaskErrorWrapperLocal(c.Request.Context().Err(), "do_request_failed", http.StatusInternalServerError)
-		})
-	}()
-	select {
-	case <-submitStarted:
-	case <-time.After(2 * time.Second):
-		require.FailNow(t, "submission did not start")
-	}
-	cancel()
-	select {
-	case <-done:
-	case <-time.After(2 * time.Second):
-		require.FailNow(t, "submission did not stop after disconnect")
-	}
+	outcome, taskErr := executeTaskSubmissionWith(c, info, func(c *gin.Context, _ *relaycommon.RelayInfo) (*relay.TaskSubmitResult, *dto.TaskError) {
+		attempts++
+		cancel()
+		submitErr = c.Request.Context().Err()
+		_, submitHasDeadline = c.Request.Context().Deadline()
+		return nil, &dto.TaskError{Code: "upstream_error", Message: "rejected", StatusCode: http.StatusBadGateway}
+	})
 
+	assert.NoError(t, submitErr, "the upstream call outlives the client")
+	assert.True(t, submitHasDeadline, "the upstream call is bounded")
+	assert.Equal(t, 1, attempts)
 	assert.Nil(t, outcome)
 	require.NotNil(t, taskErr)
 	assert.Equal(t, "request_cancelled", taskErr.Code)

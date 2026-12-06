@@ -15,6 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen } from '@testing-library/react'
 import { createInstance } from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
@@ -26,6 +27,7 @@ import ru from '@/i18n/locales/ru.json'
 import { api } from '@/lib/api'
 
 import { RechargeFormCard } from '../components/recharge-form-card'
+import { SubscriptionPlansCard } from '../components/subscription-plans-card'
 
 const i18n = createInstance()
 
@@ -124,3 +126,51 @@ it.each([
     expect(screen.getByPlaceholderText('Minimum 1')).toBeVisible()
   }
 )
+
+it('names the billing preference select and the refresh button in the current language', async () => {
+  vi.spyOn(api, 'get').mockImplementation(async (url: string) => ({
+    data:
+      url === '/api/subscription/plans'
+        ? {
+            success: true,
+            data: [
+              {
+                plan: {
+                  id: 1,
+                  title: 'Pro',
+                  price_amount: 9.99,
+                  currency: 'USD',
+                  duration_unit: 'month',
+                  duration_value: 1,
+                  total_amount: 1000,
+                  enabled: true,
+                },
+              },
+            ],
+          }
+        : {
+            success: true,
+            data: {
+              billing_preference: 'wallet_first',
+              subscriptions: [],
+              all_subscriptions: [],
+            },
+          },
+  }))
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <I18nextProvider i18n={i18n}>
+        <SubscriptionPlansCard topupInfo={null} />
+      </I18nextProvider>
+    </QueryClientProvider>
+  )
+  expect(
+    await screen.findByRole('combobox', { name: 'Приоритет списания' })
+  ).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Обновить' })).toBeVisible()
+  await act(() => i18n.changeLanguage('en'))
+  expect(
+    screen.getByRole('combobox', { name: 'Billing preference' })
+  ).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Refresh' })).toBeVisible()
+})

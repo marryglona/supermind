@@ -173,6 +173,12 @@ func TestConvertClaudeRequestForwardsThinkingBlockBinding(t *testing.T) {
 			wantThinking: `{"type":"adaptive","display":"summarized","block_binding":{"prefix_mismatch_behavior":"drop_block"},"future_field":{"a":1}}`,
 		},
 		{
+			name:         "known field in other letter case is forwarded once",
+			model:        "claude-opus-5-5",
+			thinking:     `{"type":"adaptive","Display":"summarized","BUDGET_TOKENS":2048,"future_field":{"a":1}}`,
+			wantThinking: `{"type":"adaptive","display":"summarized","budget_tokens":2048,"future_field":{"a":1}}`,
+		},
+		{
 			name:         "effort suffix re-renders adaptive and keeps block_binding",
 			model:        "claude-opus-5-5-high",
 			thinking:     `{"type":"adaptive","block_binding":{"prefix_mismatch_behavior":"drop_block"}}`,

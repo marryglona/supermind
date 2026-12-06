@@ -334,7 +334,10 @@ export function SubscriptionPlansCard({
                 value={billingPreference}
                 onValueChange={(v) => v !== null && handlePreferenceChange(v)}
               >
-                <SelectTrigger className='h-8 flex-1 text-xs sm:w-[140px] sm:flex-none'>
+                <SelectTrigger
+                  aria-label={t('Billing preference')}
+                  className='h-8 flex-1 text-xs sm:w-[140px] sm:flex-none'
+                >
                   <SelectValue>
                     {getBillingPreferenceLabel(billingPreference, t)}
                   </SelectValue>
@@ -370,8 +373,10 @@ export function SubscriptionPlansCard({
                 className='h-8 w-8'
                 onClick={handleRefresh}
                 disabled={refreshing}
+                aria-label={t('Refresh')}
               >
                 <RefreshCw
+                  aria-hidden='true'
                   className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`}
                 />
               </Button>

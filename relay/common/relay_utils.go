@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -93,9 +94,14 @@ func isSensitiveURLQueryKey(key string) bool {
 		"x-amz-signature":
 		return true
 	}
-	return strings.Contains(normalized, "token") ||
-		strings.Contains(normalized, "secret") ||
-		strings.Contains(normalized, "signature")
+	if strings.HasSuffix(normalized, "_key") || strings.HasSuffix(normalized, "-key") {
+		return true
+	}
+	return slices.ContainsFunc([]string{
+		"token", "secret", "signature", "private", "password", "passwd", "credential", "apikey",
+	}, func(fragment string) bool {
+		return strings.Contains(normalized, fragment)
+	})
 }
 
 func GetAPIVersion(c *gin.Context) string {

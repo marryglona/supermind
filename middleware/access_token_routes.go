@@ -142,7 +142,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"POST /api/option/model_pricing/preview":                     accessTokenScopeRule("option:read"),
 	"GET /api/option/channel_affinity_cache":                     accessTokenScopeRule("option:read"),
 	"DELETE /api/option/channel_affinity_cache":                  accessTokenScopeRule("option:write"),
-	"GET /api/option/waffo-pancake/catalog":                      accessTokenScopeRule("option:read"),
+	"POST /api/option/waffo-pancake/catalog":                     accessTokenScopeRule("option:read"),
 	"POST /api/option/waffo-pancake/pair":                        accessTokenScopeRule("option:write"),
 	"POST /api/option/waffo-pancake/save":                        accessTokenScopeRule("option:write"),
 	"POST /api/option/waffo-pancake/subscription-product":        accessTokenScopeRule("option:write"),

@@ -314,13 +314,14 @@ func TestManualCompleteTopUpCreditsSameQuotaAsProviderCallback(t *testing.T) {
 	common.QuotaPerUnit = 500000
 	t.Cleanup(func() { common.QuotaPerUnit = oldQuotaPerUnit })
 
-	// The stored order has Amount 2 and Money 10.
+	// The stored order has Amount 2 and Money 10. For Stripe that is an order created while Money held
+	// Amount x top-up group ratio; Stripe charged Amount units, so only Amount is credited.
 	testCases := []struct {
 		provider  string
 		wantQuota int
 	}{
 		{provider: PaymentProviderEpay, wantQuota: 2 * 500000},
-		{provider: PaymentProviderStripe, wantQuota: 10 * 500000},
+		{provider: PaymentProviderStripe, wantQuota: 2 * 500000},
 		{provider: PaymentProviderCreem, wantQuota: 2},
 	}
 

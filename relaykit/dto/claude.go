@@ -547,8 +547,15 @@ func (c *Thinking) UnmarshalJSON(data []byte) error {
 	if err := kitutil.Unmarshal(data, &all); err != nil {
 		return err
 	}
-	for _, known := range []string{"type", "budget_tokens", "display", "block_binding"} {
-		delete(all, known)
+	// The decoder matches field names ignoring case, so a member it took for a
+	// known field, in any spelling, must not also come back through Extra.
+	for name := range all {
+		for _, known := range []string{"type", "budget_tokens", "display", "block_binding"} {
+			if strings.EqualFold(name, known) {
+				delete(all, name)
+				break
+			}
+		}
 	}
 	*c = Thinking(fields)
 	if len(all) > 0 {

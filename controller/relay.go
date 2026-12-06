@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -603,9 +604,12 @@ func taskReportError(taskErr *taskdto.TaskError) *types.SuperMindError {
 
 // executeTaskSubmission owns the retry, billing, and persistence lifecycle.
 // It deliberately performs no client response writes so JSON and protocol
-// presenters share the same durable task barrier. Its cancellation semantics
-// come from c.Request.Context: native task endpoints use the client context,
-// while the Responses bridge supplies an independently bounded context.
+// presenters share the same durable task barrier. A cancelled
+// c.Request.Context stops the submission only until the upstream request is
+// sent: the vendor's acceptance, not the client connection, is the billing
+// barrier, so the upstream call outlives the client within a bounded deadline
+// and an accepted task is persisted and settled even if the client has gone.
+// The Responses bridge supplies an independently bounded context.
 func executeTaskSubmission(c *gin.Context, relayInfo *relaycommon.RelayInfo) (*taskSubmissionOutcome, *taskdto.TaskError) {
 	return executeTaskSubmissionWith(c, relayInfo, relay.RelayTaskSubmit)
 }
@@ -724,8 +728,29 @@ func executeTaskSubmissionWith(
 		c.Request.Body = io.NopCloser(bodyStorage)
 
 		stage = "submit"
+		// Once sent, the vendor may queue the job whatever the client does, so
+		// a disconnect must not abort the upstream call. It is bounded by the
+		// host protocols' submission deadline (TASK_PLUGIN_PROTOCOL_TIMEOUT_SECONDS)
+		// or an earlier deadline of the caller's context.
+		clientRequest := c.Request
+		submitTimeout := time.Duration(constant.TaskPluginProtocolTimeoutSeconds) * time.Second
+		if submitTimeout <= 0 {
+			submitTimeout = 10 * time.Minute
+		}
+		submitDeadline := time.Now().Add(submitTimeout)
+		if deadline, ok := clientRequest.Context().Deadline(); ok && deadline.Before(submitDeadline) {
+			submitDeadline = deadline
+		}
+		submitContext, cancelSubmit := context.WithDeadline(context.WithoutCancel(clientRequest.Context()), submitDeadline)
+		c.Request = clientRequest.WithContext(submitContext)
 		result, taskErr = submit(c, relayInfo)
-		if requestErr := c.Request.Context().Err(); requestErr != nil {
+		c.Request = clientRequest
+		cancelSubmit()
+		// An accepted task is billed by its real outcome, and a relayed event
+		// stream by its own rules; only a submission the vendor did not accept
+		// ends here for a client that has gone.
+		accepted := taskErr == nil && result != nil
+		if requestErr := c.Request.Context().Err(); requestErr != nil && !accepted && !c.Writer.Written() {
 			diagnostics.cancelled("after_submit", retryParam.GetRetry()+1)
 			taskErr = service.TaskErrorWrapperLocal(requestErr, "request_cancelled", http.StatusRequestTimeout)
 			break
@@ -773,11 +798,6 @@ func executeTaskSubmissionWith(
 		diagnostics.failed("submit", "missing_result", taskErr, false)
 		return nil, taskErr
 	}
-	if requestErr := c.Request.Context().Err(); requestErr != nil {
-		diagnostics.cancelled("before_reserve", retryParam.GetRetry()+1)
-		return nil, service.TaskErrorWrapperLocal(requestErr, "request_cancelled", http.StatusRequestTimeout)
-	}
-
 	// Reserve any submit-time upward billing adjustment before persistence.
 	// This keeps insertion failures fully refundable while ensuring settlement
 	// after the barrier normally has a zero positive delta. A relayed event
@@ -797,11 +817,6 @@ func executeTaskSubmissionWith(
 			diagnostics.reserve("reserve_complete", result.Quota)
 		}
 	}
-	if requestErr := c.Request.Context().Err(); requestErr != nil {
-		diagnostics.cancelled("before_insert", retryParam.GetRetry()+1)
-		return nil, service.TaskErrorWrapperLocal(requestErr, "request_cancelled", http.StatusRequestTimeout)
-	}
-
 	stage = "insert"
 	task := model.InitTask(result.Platform, relayInfo)
 	task.PrivateData.Execution = service.TaskExecutionSnapshotFromContext(c)
@@ -867,7 +882,7 @@ func executeTaskSubmissionWith(
 		}
 	}
 	diagnostics.insertStart(task)
-	if insertErr := task.InsertWithContext(c.Request.Context(), insertOmits...); insertErr != nil {
+	if insertErr := task.InsertWithContext(context.WithoutCancel(c.Request.Context()), insertOmits...); insertErr != nil {
 		common.SysError(common.LogText("insert task error: %s", insertErr.Error()))
 		taskErr = service.TaskErrorWrapperLocal(errors.New("failed to persist task"), "task_insert_failed", http.StatusInternalServerError)
 		diagnostics.failed("insert", "database_error", taskErr, false)

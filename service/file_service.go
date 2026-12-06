@@ -53,6 +53,23 @@ func reserveRemoteMediaFetch(c *gin.Context) error {
 	return nil
 }
 
+// reserveRemoteMediaBytes counts one downloaded file against the request's total remote
+// media budget. The budget equals the per-file limit (MAX_FILE_DOWNLOAD_MB), so all the
+// remote media of one request together cannot hold more memory than one maximum-size file.
+func reserveRemoteMediaBytes(c *gin.Context, size int) error {
+	remoteMediaFetchMu.Lock()
+	defer remoteMediaFetchMu.Unlock()
+	total := c.GetInt(string(constant.ContextKeyRemoteMediaBytes)) + size
+	if total > constant.MaxFileDownloadMB*1024*1024 {
+		return types.NewErrorWithStatusCode(
+			errors.New(i18n.T(c, i18n.MsgRelayRemoteMediaTooLarge, map[string]any{"MaxMB": constant.MaxFileDownloadMB})),
+			types.ErrorCodeInvalidRequest, http.StatusBadRequest, types.ErrOptionWithSkipRetry(),
+		)
+	}
+	c.Set(string(constant.ContextKeyRemoteMediaBytes), total)
+	return nil
+}
+
 // getContextCacheKey returns the request-context cache key for a URL.
 func getContextCacheKey(url string) string {
 	return fmt.Sprintf("file_cache_%s", common.GenerateHMAC(url))
@@ -207,12 +224,23 @@ func loadFromURL(c *gin.Context, url string, reason ...string) (*types.CachedFil
 	if common.DebugEnabled {
 		logger.LogDebug(c, "loadFromURL: reading response body")
 	}
-	fileBytes, err := io.ReadAll(io.LimitReader(resp.Body, int64(maxFileSize+1)))
+	// Within a request, stop reading once the file passes what is left of the request's
+	// total remote media budget (see reserveRemoteMediaBytes).
+	readLimit := maxFileSize
+	if c != nil {
+		readLimit -= c.GetInt(string(constant.ContextKeyRemoteMediaBytes))
+	}
+	fileBytes, err := io.ReadAll(io.LimitReader(resp.Body, int64(max(readLimit, 0)+1)))
 	if err != nil {
 		return nil, fmt.Errorf("failed to read file content: %w", err)
 	}
 	if len(fileBytes) > maxFileSize {
 		return nil, fmt.Errorf("file size exceeds maximum allowed size: %dMB", constant.MaxFileDownloadMB)
+	}
+	if c != nil {
+		if err := reserveRemoteMediaBytes(c, len(fileBytes)); err != nil {
+			return nil, err
+		}
 	}
 
 	// Encode the content as base64.

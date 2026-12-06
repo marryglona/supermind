@@ -478,9 +478,14 @@ func SearchChannels(c *gin.Context) {
 	if pageSize <= 0 {
 		pageSize = 20
 	}
+	pageSize = min(pageSize, 100)
 
 	total := len(channelData)
-	startIdx := min((page-1)*pageSize, total)
+	// Compare the page with the page count before multiplying: (page-1)*pageSize overflows for a huge page.
+	startIdx := total
+	if page-1 <= total/pageSize {
+		startIdx = min((page-1)*pageSize, total)
+	}
 	endIdx := min(startIdx+pageSize, total)
 
 	pagedData := channelData[startIdx:endIdx]
@@ -1156,22 +1161,21 @@ func EditTagChannels(c *gin.Context) {
 		}
 		channelTag.HeaderOverride = common.GetPointer[string](trimmed)
 	}
+	// The edit writes only the tagged channels this check saw, read and locked in the same transaction.
+	var checkTagged func(tagged []*model.Channel) error
 	if channelTag.ParamOverride != nil || channelTag.HeaderOverride != nil {
-		tagged, err := model.GetChannelsByTag(channelTag.Tag, false, true)
-		if err != nil {
-			common.ApiError(c, err)
-			return
-		}
 		edit := &model.Channel{ParamOverride: channelTag.ParamOverride, HeaderOverride: channelTag.HeaderOverride}
-		for _, stored := range tagged {
-			if err := checkChannelCredentialRoute(c, channelAfterEdit(edit, stored), stored, stored.Key != "",
-				channelTag.HeaderOverride, channelTag.ParamOverride); err != nil {
-				common.ApiError(c, err)
-				return
+		checkTagged = func(tagged []*model.Channel) error {
+			for _, stored := range tagged {
+				if err := checkChannelCredentialRoute(c, channelAfterEdit(edit, stored), stored, stored.Key != "",
+					channelTag.HeaderOverride, channelTag.ParamOverride); err != nil {
+					return err
+				}
 			}
+			return nil
 		}
 	}
-	err = model.EditChannelByTag(channelTag.Tag, channelTag.NewTag, channelTag.ModelMapping, channelTag.Models, channelTag.Groups, channelTag.Priority, channelTag.Weight, channelTag.ParamOverride, channelTag.HeaderOverride)
+	err = model.EditChannelByTag(channelTag.Tag, checkTagged, channelTag.NewTag, channelTag.ModelMapping, channelTag.Models, channelTag.Groups, channelTag.Priority, channelTag.Weight, channelTag.ParamOverride, channelTag.HeaderOverride)
 	if err != nil {
 		common.ApiError(c, err)
 		return
