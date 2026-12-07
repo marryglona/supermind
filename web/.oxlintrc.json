@@ -2,7 +2,7 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "unicorn", "oxc", "react", "import", "promise"],
   "jsPlugins": [
-    { "name": "project", "specifier": "./scripts/oxlint/intl-locale.mjs" }
+    { "name": "project", "specifier": "./scripts/oxlint/project.mjs" }
   ],
   "categories": {
     "correctness": "error"
@@ -76,6 +76,7 @@
     "prefer-object-spread": "warn",
     "prefer-template": "warn",
     "project/intl-locale": "error",
+    "project/no-raw-palette": "error",
     "promise/catch-or-return": "error",
     "promise/no-callback-in-promise": "error",
     "promise/no-new-statics": "error",
