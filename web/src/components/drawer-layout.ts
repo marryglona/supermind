@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import { createElement, type ReactNode } from 'react'
 
-import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
+import { IconBadge } from '@/components/ui/icon-badge'
 import { cn } from '@/lib/utils'
 
 export const sideDrawerContentClassName = (className?: string) =>
@@ -62,18 +62,13 @@ export function SideDrawerSectionHeader(props: {
   title: ReactNode
   description?: ReactNode
   icon?: ReactNode
-  iconTone?: IconBadgeTone
   className?: string
 }) {
   return createElement(
     'div',
     { className: cn('flex items-start gap-3', props.className) },
     props.icon
-      ? createElement(
-          IconBadge,
-          { tone: props.iconTone, size: 'md' },
-          props.icon
-        )
+      ? createElement(IconBadge, { tone: 'neutral', size: 'md' }, props.icon)
       : null,
     createElement(
       'div',

@@ -49,29 +49,47 @@ function Fixture(props: { toolbar?: React.ReactNode }) {
   )
 }
 
+// A filter bar directly above the table frame shares its outline.
+const JOINED_FRAME =
+  '[data-slot=data-table-toolbar] + [data-slot=data-table-frame]'
+
+function tableFrame() {
+  return screen
+    .getByRole('table')
+    .closest('[data-slot=data-table-frame]') as HTMLElement
+}
+
 describe('data table frame', () => {
   test('the filter bar and the table read as one frame', () => {
     render(<Fixture />)
 
     const toolbar = screen.getByRole('group', { name: 'Filters' })
-    const frame = screen
-      .getByRole('table')
-      .closest('[data-slot=data-table-frame]')
+    const frame = tableFrame()
 
-    expect(toolbar).toHaveAttribute('data-slot', 'data-table-toolbar')
-    expect(frame).not.toBeNull()
-    expect(toolbar.parentElement).toBe(frame?.parentElement)
-    expect(toolbar.parentElement).toHaveAttribute('data-joined', 'true')
+    expect(toolbar.nextElementSibling).toBe(frame)
+    expect(frame.matches(JOINED_FRAME)).toBe(true)
+    expect(frame.parentElement).toHaveClass(
+      '[&>[data-slot=data-table-toolbar]+[data-slot=data-table-frame]]:rounded-t-none',
+      '[&>[data-slot=data-table-toolbar]:has(+[data-slot=data-table-frame])]:border-b-0'
+    )
   })
 
-  test('a custom toolbar keeps its own frame', () => {
+  test('a custom filter bar that carries the toolbar slot joins the frame too', () => {
+    render(
+      <Fixture
+        toolbar={<div data-slot='data-table-toolbar'>Custom filters</div>}
+      />
+    )
+
+    expect(tableFrame().matches(JOINED_FRAME)).toBe(true)
+  })
+
+  test('a custom toolbar without the slot keeps its own frame', () => {
     render(<Fixture toolbar={<div>Custom filters</div>} />)
 
-    const frame = screen
-      .getByRole('table')
-      .closest('[data-slot=data-table-frame]')
-
-    expect(frame?.parentElement).not.toHaveAttribute('data-joined')
+    const frame = tableFrame()
+    expect(frame.matches(JOINED_FRAME)).toBe(false)
+    expect(frame.parentElement).not.toHaveAttribute('data-joined')
   })
 
   test('a pinned cell matches the row it sits in and is edged by a hairline', () => {

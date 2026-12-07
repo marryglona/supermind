@@ -37,7 +37,6 @@ export function ChannelBasicSection(props: ChannelBasicSectionProps) {
         title={t('Basic Information')}
         description={t('Name, provider type, and availability.')}
         icon={<Server className='h-4 w-4' aria-hidden='true' />}
-        iconTone='info'
       />
       {props.children}
     </SideDrawerSection>

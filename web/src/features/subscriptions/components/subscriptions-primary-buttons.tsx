@@ -27,7 +27,7 @@ export function SubscriptionsPrimaryButtons() {
   const { setOpen } = useSubscriptions()
   return (
     <div className='flex gap-2'>
-      <Button size='sm' onClick={() => setOpen('create')}>
+      <Button onClick={() => setOpen('create')}>
         <Plus className='h-4 w-4' />
         {t('Create Plan')}
       </Button>
