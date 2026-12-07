@@ -40,7 +40,7 @@ export function FAQPanel() {
     <PanelWrapper
       title={
         <span className='flex items-center gap-2'>
-          <IconBadge tone='chart-4' size='sm'>
+          <IconBadge tone='chart-8' size='sm'>
             <HelpCircle />
           </IconBadge>
           {t('FAQ')}

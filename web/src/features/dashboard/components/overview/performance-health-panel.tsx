@@ -63,7 +63,7 @@ export function PerformanceHealthPanel() {
   return (
     <section
       aria-busy={loading}
-      className='shadow-panel bg-card border-border/70 h-full overflow-hidden rounded-xl border'
+      className='bg-card border-border/70 h-full overflow-hidden rounded-xl border'
     >
       <div className='border-border/60 flex flex-wrap items-center gap-2 border-b px-4 py-3 sm:px-5'>
         <IconBadge tone='primary' size='sm'>

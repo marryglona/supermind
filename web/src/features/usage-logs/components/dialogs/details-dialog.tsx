@@ -1028,7 +1028,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
         {hasAudioTokens && other && (
           <DetailSection
             icon={<Headphones className='size-3.5' aria-hidden='true' />}
-            iconTone='chart-4'
+            iconTone='chart-8'
             label={t('Audio Tokens')}
           >
             {other.audio_input != null && other.audio_input > 0 && (
@@ -1267,7 +1267,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
         {other?.request_plugins?.length ? (
           <DetailSection
             icon={<Workflow className='size-3.5' aria-hidden='true' />}
-            iconTone='chart-3'
+            iconTone='chart-2'
             label={t('Request processing')}
           >
             <RequestPluginRecord
@@ -1281,7 +1281,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
         {other?.po && Array.isArray(other.po) && other.po.length > 0 && (
           <DetailSection
             icon={<Settings2 className='size-3.5' aria-hidden='true' />}
-            iconTone='chart-3'
+            iconTone='chart-2'
             label={`${t('Param Override')} (${other.po.length})`}
           >
             {other.po.filter(Boolean).map((line) => {

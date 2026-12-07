@@ -32,10 +32,10 @@ const iconBadgeVariants = cva(
         info: 'bg-info/10 text-info',
         destructive: 'bg-destructive/10 text-destructive',
         'chart-1': 'bg-chart-1/10 text-chart-1',
-        'chart-2': 'bg-chart-2/10 text-chart-2',
         'chart-3': 'bg-chart-3/10 text-chart-3',
+        'chart-2': 'bg-chart-2/10 text-chart-2',
+        'chart-8': 'bg-chart-8/10 text-chart-8',
         'chart-4': 'bg-chart-4/10 text-chart-4',
-        'chart-5': 'bg-chart-5/10 text-chart-5',
       },
       size: {
         xs: 'size-5 rounded-md [&>svg]:size-3',

@@ -2104,7 +2104,7 @@ export function ChannelMutateDrawer({
         title={t('Internal Notes')}
         status={configuration.blocks.internalNotes}
         icon={<FileText className='h-3.5 w-3.5' />}
-        iconTone='chart-3'
+        iconTone='chart-2'
       />
       <div className='grid gap-4 sm:grid-cols-2'>
         <FormField
@@ -2747,7 +2747,7 @@ export function ChannelMutateDrawer({
         title={t('Override Rules')}
         status={configuration.blocks.overrideRules}
         icon={<Code className='h-3.5 w-3.5' />}
-        iconTone='chart-4'
+        iconTone='chart-8'
       />
 
       <FormField
@@ -3014,7 +3014,7 @@ export function ChannelMutateDrawer({
         title={t('Field passthrough controls')}
         status={configuration.blocks.fieldPassthrough}
         icon={<SlidersHorizontal className='h-4 w-4' />}
-        iconTone='chart-4'
+        iconTone='chart-8'
       />
       <fieldset disabled={sensitiveLocked} className='disabled:opacity-60'>
         <div className='divide-border space-y-0 divide-y border-y'>

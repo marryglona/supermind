@@ -19,6 +19,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 
+@import './fonts.css';
 @import './theme.css';
 
 @layer base {
@@ -71,11 +72,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   }
 
   .json-code-editor-highlight .yace-tok--str {
-    color: var(--chart-5);
+    color: var(--chart-4);
   }
 
   .json-code-editor-highlight .yace-tok--num {
-    color: var(--chart-4);
+    color: var(--chart-8);
   }
 
   .json-code-editor-highlight .yace-tok--kw {
@@ -113,7 +114,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     text-wrap: pretty;
   }
   body {
-    @apply bg-background text-foreground has-[div[data-variant='inset']]:bg-sidebar min-h-svh w-full;
+    @apply bg-background text-foreground min-h-svh w-full;
     /* Font family comes from `--font-body` in theme.css. */
     font-family: var(--font-body);
   }
@@ -133,6 +134,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   button,
   [role='button'] {
     touch-action: manipulation;
+  }
+
+  /* One stroke weight for every interface icon. */
+  .lucide {
+    stroke-width: 1.75;
   }
 
   /* Prevent focus zoom on mobile devices */
@@ -168,25 +174,27 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   }
 }
 
-/* Override auto-skeleton-react inline styles with Vercel shimmer */
-.auto-skeleton-fade [class^='skeleton-'] {
-  background: linear-gradient(
-    90deg,
-    var(--skeleton-base) 0%,
-    var(--skeleton-base) 33%,
-    var(--skeleton-highlight) 50%,
-    var(--skeleton-base) 67%,
-    var(--skeleton-base) 100%
-  ) !important;
-  background-size: 300% 100% !important;
-  animation: skeleton-shimmer 1.8s ease-in-out infinite !important;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .skeleton-shimmer,
-  .auto-skeleton-fade [class^='skeleton-'] {
+  .skeleton-shimmer {
     animation: none !important;
     background: var(--skeleton-base) !important;
+  }
+}
+
+/* Focus: a ring outside actions, an inset line on fields. Every primitive
+ * uses one of these two so keyboard focus looks the same everywhere. */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@utility focus-field {
+  &:focus-visible {
+    outline: none;
+    border-color: var(--ring);
+    box-shadow: inset 0 0 0 1px var(--ring);
   }
 }
 
@@ -315,12 +323,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  button:not(:disabled):active,
-  [role='button']:not(:disabled):active {
-    transform: scale(0.98);
-    transition: transform 100ms ease-out;
-  }
-
   [data-slot='table'] tr {
     transition: background-color var(--motion-feedback) ease;
   }
@@ -363,8 +365,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     from var(--auto-group-flow-angle),
     transparent 0deg,
     transparent 240deg,
-    color-mix(in oklch, var(--primary) 45%, transparent) 300deg,
-    var(--primary) 342deg,
+    color-mix(in oklch, var(--brand) 45%, transparent) 300deg,
+    var(--brand) 342deg,
     transparent 360deg
   );
   mask:
@@ -383,8 +385,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   background: conic-gradient(
     from var(--auto-group-flow-angle),
     transparent 0deg 300deg,
-    color-mix(in oklch, var(--primary) 30%, transparent) 318deg,
-    var(--primary) 348deg,
+    color-mix(in oklch, var(--brand) 30%, transparent) 318deg,
+    var(--brand) 348deg,
     transparent 360deg
   );
   animation-duration: 3s;

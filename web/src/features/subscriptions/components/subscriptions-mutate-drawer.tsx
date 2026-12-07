@@ -554,7 +554,7 @@ export function SubscriptionsMutateDrawer({
             {/* Duration Settings */}
             <SideDrawerSection>
               <h3 className='flex items-center gap-2 text-sm font-medium'>
-                <IconBadge tone='chart-4' size='xs'>
+                <IconBadge tone='chart-8' size='xs'>
                   <CalendarClock />
                 </IconBadge>
                 {t('Duration Settings')}
