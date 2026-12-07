@@ -3,6 +3,7 @@ package controller
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -814,9 +815,10 @@ func TestChannelSettingsSecretsAreRedactedWithoutSecretView(t *testing.T) {
 		assert.Equal(t, storedSettings, stored(channel.Id).OtherSettings)
 		assert.Equal(t, "gpt-4o,gpt-4o-mini", stored(channel.Id).Models)
 
-		// Routes can be renamed, reordered and removed around a redacted route secret: it stays
-		// with the route that sends it to the same upstream path and header. A route to a new
-		// destination would send the stored key there, so it still needs the key entered again.
+		// Other routes can be renamed, reordered and removed around a redacted route secret: it stays
+		// with its route. A route to a new destination, however its JSON spells it, would send the
+		// stored key there, so it still needs the key entered again, and a renamed secret route needs
+		// its secret entered again.
 		var routes struct {
 			AdvancedCustom struct {
 				Routes []map[string]any `json:"advanced_routes"`
@@ -824,27 +826,57 @@ func TestChannelSettingsSecretsAreRedactedWithoutSecretView(t *testing.T) {
 		}
 		require.NoError(t, common.UnmarshalJsonStr(redacted, &routes))
 		secretRoute, templateRoute := routes.AdvancedCustom.Routes[0], routes.AdvancedCustom.Routes[1]
-		secretRoute["incoming_path"] = "/v1/chat/renamed"
+		templateRoute["incoming_path"] = "/v1/embeddings-renamed"
 		routeEdit := func(list ...any) string {
 			edited, err := common.Marshal(map[string]any{"advanced_custom": map[string]any{"advanced_routes": list}})
 			require.NoError(t, err)
 			return string(edited)
 		}
+		renamedSecretRoute := maps.Clone(secretRoute)
+		renamedSecretRoute["incoming_path"] = "/v1/chat/renamed"
 		added := map[string]any{"incoming_path": "/v1/rerank", "upstream_path": "/rerank", "converter": "none"}
-		assert.Contains(t, update(map[string]any{"id": channel.Id, "settings": routeEdit(secretRoute, templateRoute, added)}),
-			"Changing where a channel sends its stored credentials requires permission to view channel secrets")
-		assert.Equal(t, storedSettings, stored(channel.Id).OtherSettings)
-		for name, list := range map[string][]any{
-			"renamed and moved after the other": {templateRoute, secretRoute},
-			"other route removed":               {secretRoute},
+		for name, test := range map[string]struct{ settings, refusal string }{
+			"route to a new destination": {routeEdit(secretRoute, templateRoute, added),
+				"Changing where a channel sends its stored credentials requires permission to view channel secrets"},
+			// Settings decode with keys matched in any letter case and the last one winning, so this
+			// route has no auth of its own and sends the channel key instead.
+			"auth cleared by a key in another case": {strings.Replace(redacted, `"value":"__redacted__"}`, `"value":"__redacted__"},"Auth":null`, 1),
+				"Changing where a channel sends its stored credentials requires permission to view channel secrets"},
+			"secret route renamed": {routeEdit(renamedSecretRoute, templateRoute), "Redacted channel secrets cannot be saved"},
 		} {
+			assert.Contains(t, update(map[string]any{"id": channel.Id, "settings": test.settings}), test.refusal, name)
+			assert.Equal(t, storedSettings, stored(channel.Id).OtherSettings, name)
+		}
+		for name, list := range map[string][]any{
+			"other route renamed and moved first": {templateRoute, secretRoute},
+			"other route removed":                 {secretRoute},
+		} {
+			require.NoError(t, model.DB.Model(&model.Channel{}).Where("id = ?", channel.Id).Update("settings", storedSettings).Error)
 			assert.Contains(t, update(map[string]any{"id": channel.Id, "settings": routeEdit(list...)}), `"success":true`, name)
 			saved := stored(channel.Id).OtherSettings
-			assert.Contains(t, saved, `"incoming_path":"/v1/chat/renamed"`, name)
 			assert.Contains(t, saved, "Bearer route-secret", name)
 			assert.NotContains(t, saved, "__redacted__", name)
+			assert.Equal(t, len(list) == 2, strings.Contains(saved, "/v1/embeddings-renamed"), name)
 		}
 		require.NoError(t, model.DB.Model(&model.Channel{}).Where("id = ?", channel.Id).Update("settings", storedSettings).Error)
+
+		// Two routes that send their own secrets to the same upstream header keep them apart when one
+		// is removed.
+		const pairedSettings = `{"advanced_custom":{"advanced_routes":[` +
+			`{"incoming_path":"/v1/chat/completions","upstream_path":"/up","converter":"none","auth":{"type":"header","name":"X-Key","value":"secret-one"}},` +
+			`{"incoming_path":"/v1/embeddings","upstream_path":"/up","converter":"none","auth":{"type":"header","name":"X-Key","value":"secret-two"}}]}}`
+		paired := &model.Channel{Type: constant.ChannelTypeAdvancedCustom, Status: common.ChannelStatusEnabled, Name: "route-pair",
+			Models: "gpt-4o", Group: "default", Key: "sk-pair", BaseURL: &baseURL, OtherSettings: pairedSettings}
+		require.NoError(t, paired.Insert())
+		var pairedRoutes struct {
+			AdvancedCustom struct {
+				Routes []map[string]any `json:"advanced_routes"`
+			} `json:"advanced_custom"`
+		}
+		require.NoError(t, common.UnmarshalJsonStr(getChannel(editor, common.RoleAdminUser, paired.Id).OtherSettings, &pairedRoutes))
+		assert.Contains(t, update(map[string]any{"id": paired.Id, "settings": routeEdit(pairedRoutes.AdvancedCustom.Routes[1])}), `"success":true`)
+		assert.Contains(t, stored(paired.Id).OtherSettings, `"value":"secret-two"`)
+		assert.NotContains(t, stored(paired.Id).OtherSettings, "secret-one")
 
 		moved := strings.Replace(redacted, `"upstream_path":"/chat"`, `"upstream_path":"/embed-copy"`, 1)
 		assert.Contains(t, update(map[string]any{"id": channel.Id, "settings": moved}), "Redacted channel secrets cannot be saved")

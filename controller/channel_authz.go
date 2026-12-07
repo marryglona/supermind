@@ -13,6 +13,7 @@ import (
 	"github.com/SuperMind/supermind/model"
 	"github.com/SuperMind/supermind/pkg/jsplugin"
 	relaycommon "github.com/SuperMind/supermind/relay/common"
+	"github.com/SuperMind/supermind/relaykit/dto"
 	"github.com/SuperMind/supermind/service"
 	"github.com/SuperMind/supermind/service/authz"
 	"github.com/gin-gonic/gin"
@@ -537,15 +538,26 @@ func credentialRouteSettings(raw string, behaviour map[string]struct{}) any {
 }
 
 // sameCredentialRouteOtherSettings reports whether the other settings next and stored send the
-// channel's credentials to the same places. Advanced custom routes compare by where they send
-// them: an edit may rename a route's incoming path, reorder routes or remove them, but every
+// channel's credentials to the same places. Both are compared as the relay reads them, decoded into
+// dto.ChannelOtherSettings, so JSON spellings that decode alike, such as a key in another letter
+// case or a null that clears a field, cannot hide a change; fields outside the advanced custom
+// routes must also match as written. Advanced custom routes compare by where they send the
+// credentials: an edit may rename a route's incoming path, reorder routes or remove them, but every
 // route it leaves must match a stored one in all but its incoming path.
 func sameCredentialRouteOtherSettings(next string, stored string) bool {
 	nextFields := credentialRouteSettings(next, channelBehaviourOtherSettings)
 	storedFields := credentialRouteSettings(stored, channelBehaviourOtherSettings)
-	nextRoutes, nextOK := takeAdvancedRouteDestinations(nextFields)
-	storedRoutes, storedOK := takeAdvancedRouteDestinations(storedFields)
-	if !nextOK || !storedOK || !reflect.DeepEqual(nextFields, storedFields) {
+	for _, fields := range []any{nextFields, storedFields} {
+		if object, ok := fields.(map[string]any); ok {
+			delete(object, "advanced_custom")
+		}
+	}
+	if !reflect.DeepEqual(nextFields, storedFields) {
+		return false
+	}
+	nextSettings, nextRoutes, nextOK := decodeCredentialRouteOtherSettings(next)
+	storedSettings, storedRoutes, storedOK := decodeCredentialRouteOtherSettings(stored)
+	if !nextOK || !storedOK || !reflect.DeepEqual(nextSettings, storedSettings) {
 		return false
 	}
 	for destination := range nextRoutes {
@@ -556,78 +568,34 @@ func sameCredentialRouteOtherSettings(next string, stored string) bool {
 	return true
 }
 
-// takeAdvancedRouteDestinations removes the advanced custom routes from fields, the credential
-// route fields of other settings, and returns where each route sends the channel's credentials:
-// the route without its incoming path and its zero fields, as JSON. ok is false when the routes
-// are not a list of objects.
-func takeAdvancedRouteDestinations(fields any) (destinations map[string]struct{}, ok bool) {
-	destinations = map[string]struct{}{}
-	object, isObject := fields.(map[string]any)
-	if !isObject {
-		return destinations, true
-	}
-	custom, isCustom := object["advanced_custom"].(map[string]any)
-	if !isCustom {
-		return destinations, true
-	}
-	if routes, present := custom["advanced_routes"]; present {
-		list, isList := routes.([]any)
-		if !isList {
-			return nil, false
+// decodeCredentialRouteOtherSettings decodes other settings as the relay does and returns their
+// credential route fields without the advanced custom routes, and where each route sends the
+// channel's credentials: the route without its incoming path, as JSON. ok is false when the
+// settings do not decode.
+func decodeCredentialRouteOtherSettings(raw string) (fields any, destinations map[string]struct{}, ok bool) {
+	var settings dto.ChannelOtherSettings
+	if strings.TrimSpace(raw) != "" {
+		if err := common.UnmarshalJsonStr(raw, &settings); err != nil {
+			return nil, nil, false
 		}
-		for _, item := range list {
-			route, isRoute := item.(map[string]any)
-			if !isRoute {
-				return nil, false
-			}
-			destination := maps.Clone(route)
-			delete(destination, "incoming_path")
-			data, err := common.Marshal(withoutZeroFields(destination))
+	}
+	destinations = map[string]struct{}{}
+	if settings.AdvancedCustom != nil {
+		for _, route := range settings.AdvancedCustom.Routes {
+			route.IncomingPath = ""
+			data, err := common.Marshal(route)
 			if err != nil {
-				return nil, false
+				return nil, nil, false
 			}
 			destinations[string(data)] = struct{}{}
 		}
+		settings.AdvancedCustom = nil
 	}
-	rest := maps.Clone(custom)
-	delete(rest, "advanced_routes")
-	if len(rest) == 0 {
-		delete(object, "advanced_custom")
-	} else {
-		object["advanced_custom"] = rest
+	data, err := common.Marshal(settings)
+	if err != nil {
+		return nil, nil, false
 	}
-	return destinations, true
-}
-
-// withoutZeroFields returns value with the null, zero, empty list and empty object members of its
-// objects left out, at any depth, as the settings decode them.
-func withoutZeroFields(value any) any {
-	switch typed := value.(type) {
-	case map[string]any:
-		kept := make(map[string]any, len(typed))
-		for name, member := range typed {
-			member = withoutZeroFields(member)
-			if member == nil || reflect.ValueOf(member).IsZero() {
-				continue
-			}
-			if nested, ok := member.(map[string]any); ok && len(nested) == 0 {
-				continue
-			}
-			if list, ok := member.([]any); ok && len(list) == 0 {
-				continue
-			}
-			kept[name] = member
-		}
-		return kept
-	case []any:
-		items := make([]any, len(typed))
-		for i, item := range typed {
-			items[i] = withoutZeroFields(item)
-		}
-		return items
-	default:
-		return value
-	}
+	return credentialRouteSettings(string(data), channelBehaviourOtherSettings), destinations, true
 }
 
 // overrideCanSetHost reports whether a header or parameter override may write the Host header,

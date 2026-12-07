@@ -969,6 +969,28 @@ func buildSubscriptionSummaries(subs []UserSubscription) []SubscriptionSummary {
 	return result
 }
 
+// lockUserSubscriptionWithOwnerTx locks a user subscription and its owner's user row, the user row
+// first, the order purchases, order completion and expiry take them in. Taking the user row while
+// holding the subscription, as a group downgrade does, would deadlock with them.
+func lockUserSubscriptionWithOwnerTx(tx *gorm.DB, userSubscriptionId int) (UserSubscription, error) {
+	var sub UserSubscription
+	if err := tx.Select("user_id").Where("id = ?", userSubscriptionId).First(&sub).Error; err != nil {
+		return sub, err
+	}
+	ownerId := sub.UserId
+	var userRow User
+	if err := lockForUpdate(tx).Select("id").Where("id = ?", ownerId).Find(&userRow).Error; err != nil {
+		return sub, err
+	}
+	if err := lockForUpdate(tx).Where("id = ?", userSubscriptionId).First(&sub).Error; err != nil {
+		return sub, err
+	}
+	if sub.UserId != ownerId {
+		return sub, errors.New("user subscription changed owner while it was being locked")
+	}
+	return sub, nil
+}
+
 // AdminInvalidateUserSubscription marks a user subscription as cancelled and ends it immediately.
 func AdminInvalidateUserSubscription(userSubscriptionId int) (*common.Message, error) {
 	if userSubscriptionId <= 0 {
@@ -979,9 +1001,8 @@ func AdminInvalidateUserSubscription(userSubscriptionId int) (*common.Message, e
 	downgradeGroup := ""
 	var userId int
 	err := DB.Transaction(func(tx *gorm.DB) error {
-		var sub UserSubscription
-		if err := lockForUpdate(tx).
-			Where("id = ?", userSubscriptionId).First(&sub).Error; err != nil {
+		sub, err := lockUserSubscriptionWithOwnerTx(tx, userSubscriptionId)
+		if err != nil {
 			return err
 		}
 		userId = sub.UserId
@@ -1024,9 +1045,8 @@ func AdminDeleteUserSubscription(userSubscriptionId int) (*common.Message, error
 	downgradeGroup := ""
 	var userId int
 	err := DB.Transaction(func(tx *gorm.DB) error {
-		var sub UserSubscription
-		if err := lockForUpdate(tx).
-			Where("id = ?", userSubscriptionId).First(&sub).Error; err != nil {
+		sub, err := lockUserSubscriptionWithOwnerTx(tx, userSubscriptionId)
+		if err != nil {
 			return err
 		}
 		userId = sub.UserId

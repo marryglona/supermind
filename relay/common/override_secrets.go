@@ -262,8 +262,8 @@ func appendValueSecrets(secrets []OverrideSecret, path string, slot []string, va
 
 // ChannelSettingsSecrets returns the credentials a channel's other settings carry:
 //   - the auth value of each advanced custom route, unless it only places the channel key (see
-//     isAPIKeyAuthTemplate), in the slot of the upstream path, auth type and auth name it is sent
-//     with;
+//     isAPIKeyAuthTemplate), in the slot of the route's incoming path, upstream path and auth
+//     type and name;
 //   - the plugin config values at the paths pluginSecretPaths returns for the plugin config, the
 //     fields the channel's plugin declares with format password.
 //
@@ -274,20 +274,28 @@ func ChannelSettingsSecrets(raw string, pluginSecretPaths func(config string) []
 		return nil, err
 	}
 	var secrets []OverrideSecret
-	// A route secret's slot is where the route sends it: the upstream path and the auth type and
-	// name, and the place among the routes that send theirs to the same spot. The route's position
-	// and incoming path are not part of it, so routes can be added, removed, reordered or matched
-	// to other requests without the secrets of the others.
-	destinations := make(map[string]int)
-	for index, route := range root.Get("advanced_custom.advanced_routes").Array() {
+	// A route secret's slot is the route it belongs to: its incoming path, upstream path and auth
+	// type and name. The route's position is not part of it, so other routes can be added,
+	// removed or reordered around it; only routes that agree on all four are told apart by
+	// position, and moving one of them needs its secret entered again.
+	routes := root.Get("advanced_custom.advanced_routes").Array()
+	routeSlot := func(route ojson.Result) string {
+		return overrideSecretSlot("advanced_route", route.Get("incoming_path").String(), route.Get("upstream_path").String(),
+			route.Get("auth.type").String(), route.Get("auth.name").String())
+	}
+	slotRoutes := make(map[string]int, len(routes))
+	for _, route := range routes {
+		slotRoutes[routeSlot(route)]++
+	}
+	for index, route := range routes {
 		value := route.Get("auth.value")
 		if value.Type != ojson.String || value.Str == "" || isAPIKeyAuthTemplate(value.Str) {
 			continue
 		}
-		destination := overrideSecretSlot(route.Get("upstream_path").String(), route.Get("auth.type").String(), route.Get("auth.name").String())
-		occurrence := destinations[destination]
-		destinations[destination] = occurrence + 1
-		slot := overrideSecretSlot("advanced_route", destination, strconv.Itoa(occurrence))
+		slot := routeSlot(route)
+		if slotRoutes[slot] > 1 {
+			slot = overrideSecretSlot(slot, strconv.Itoa(index))
+		}
 		path := "advanced_custom.advanced_routes." + strconv.Itoa(index) + ".auth.value"
 		secrets = append(secrets, OverrideSecret{Path: path, Slot: slot, Value: value})
 	}
