@@ -208,10 +208,10 @@ export function UserCharts(props: UserChartsProps) {
           return (
             <div
               key={chart.value}
-              className='bg-card min-w-0 overflow-hidden rounded-xl border'
+              className='bg-card min-w-0 overflow-hidden rounded-lg border'
             >
               <div className='flex w-full items-center gap-2 border-b px-3 py-2 sm:px-5 sm:py-3'>
-                <IconBadge tone='primary' size='sm'>
+                <IconBadge tone='neutral' size='sm'>
                   <Users />
                 </IconBadge>
                 <h3 className='text-sm font-semibold'>{t(chart.labelKey)}</h3>

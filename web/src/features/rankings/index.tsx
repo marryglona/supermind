@@ -62,12 +62,12 @@ export function Rankings() {
           <RankingsHero period={period} onPeriodChange={handlePeriodChange} />
 
           {rankingsQuery.isLoading && (
-            <div role='status' className='bg-card rounded-xl border'>
+            <div role='status' className='bg-card rounded-lg border'>
               <LoadingState />
             </div>
           )}
           {!rankingsQuery.isLoading && !snapshot && (
-            <div role='alert' className='bg-card rounded-xl border'>
+            <div role='alert' className='bg-card rounded-lg border'>
               <ErrorState
                 title={t('Unable to load rankings')}
                 onRetry={() => void rankingsQuery.refetch()}

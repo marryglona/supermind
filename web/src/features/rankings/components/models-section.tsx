@@ -164,12 +164,15 @@ export function ModelsSection(props: ModelsSectionProps) {
   }, [chartGridColor, chartTextColor, orderedPoints, t])
 
   return (
-    <section className='bg-card min-w-0 overflow-hidden rounded-xl border'>
+    <section className='bg-card min-w-0 overflow-hidden rounded-lg border'>
       {/* Chart block ----------------------------------------------------- */}
-      <header className='from-primary/6 via-card to-card flex flex-wrap items-center justify-between gap-4 border-b bg-linear-to-r p-4 sm:px-6 sm:py-5'>
+      <header className='flex flex-wrap items-center justify-between gap-4 border-b px-5 py-4'>
         <div className='min-w-0 flex-1'>
-          <h2 className='text-foreground inline-flex items-center gap-2 text-xl font-semibold tracking-tight'>
-            <BarChart3 aria-hidden='true' className='text-primary size-5' />
+          <h2 className='text-foreground inline-flex items-center gap-2 text-base font-semibold'>
+            <BarChart3
+              aria-hidden='true'
+              className='text-muted-foreground size-4'
+            />
             {t('Top Models')}
           </h2>
           <p className='text-muted-foreground mt-1 text-sm'>
@@ -177,10 +180,10 @@ export function ModelsSection(props: ModelsSectionProps) {
           </p>
         </div>
         <div className='shrink-0 text-right'>
-          <div className='text-foreground font-mono text-3xl font-semibold tracking-tighter tabular-nums'>
+          <div className='text-foreground font-mono text-3xl font-semibold tracking-tight tabular-nums'>
             {formatTokens(totalTokens)}
           </div>
-          <div className='text-muted-foreground text-[10px] font-medium tracking-widest uppercase'>
+          <div className='text-subtle-foreground text-2xs font-mono font-medium tracking-[0.08em] uppercase'>
             {t('tokens')}
           </div>
         </div>
@@ -210,7 +213,10 @@ export function ModelsSection(props: ModelsSectionProps) {
       <div className='border-t'>
         <header className='px-5 pt-4 pb-2'>
           <h3 className='text-foreground inline-flex items-center gap-2 text-sm font-semibold'>
-            <Trophy aria-hidden='true' className='text-primary size-3.5' />
+            <Trophy
+              aria-hidden='true'
+              className='text-muted-foreground size-3.5'
+            />
             {t('LLM Leaderboard')}
           </h3>
           <p className='text-muted-foreground mt-0.5 text-xs'>

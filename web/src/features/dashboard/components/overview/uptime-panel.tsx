@@ -101,7 +101,7 @@ export function UptimePanel() {
         <div>
           {groups.map((group, groupIdx) => (
             <div key={group.categoryName}>
-              <div className='bg-muted/30 border-border/60 border-b px-3 py-2 sm:px-5'>
+              <div className='bg-muted/30 border-b px-3 py-2 sm:px-5'>
                 <div className='flex items-center gap-2'>
                   <h3 className='text-muted-foreground text-xs font-semibold tracking-wider uppercase'>
                     {group.categoryName}
@@ -119,10 +119,10 @@ export function UptimePanel() {
                     className={cn(
                       'flex items-center justify-between gap-3 px-3 py-2.5 sm:px-5',
                       monitorIdx < (group.monitors?.length || 0) - 1 &&
-                        'border-border/40 border-b',
+                        'border-b',
                       groupIdx < groups.length - 1 &&
                         monitorIdx === (group.monitors?.length || 0) - 1 &&
-                        'border-border/60 border-b'
+                        'border-b'
                     )}
                   >
                     <div className='min-w-0 space-y-1'>

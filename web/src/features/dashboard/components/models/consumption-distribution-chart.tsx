@@ -90,10 +90,10 @@ export function ConsumptionDistributionChart(
   ].join('-')
 
   return (
-    <section className='bg-card min-w-0 overflow-hidden rounded-xl border'>
+    <section className='bg-card min-w-0 overflow-hidden rounded-lg border'>
       <header className='flex flex-wrap items-center justify-between gap-3 border-b p-4 sm:px-5'>
         <div className='flex items-center gap-2'>
-          <IconBadge tone='primary' size='sm'>
+          <IconBadge tone='neutral' size='sm'>
             <WalletCards />
           </IconBadge>
           <div>

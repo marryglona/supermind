@@ -678,10 +678,10 @@ export function FlowCharts(props: FlowChartsProps) {
         </div>
       </div>
 
-      <div className='bg-card overflow-hidden rounded-xl border'>
+      <div className='bg-card overflow-hidden rounded-lg border'>
         <div className='bg-muted/20 flex w-full flex-col gap-2 border-b px-4 py-3 sm:px-5 lg:flex-row lg:items-center lg:justify-between'>
           <div className='flex min-w-0 items-center gap-2'>
-            <IconBadge tone='primary' size='sm'>
+            <IconBadge tone='neutral' size='sm'>
               <GitBranch />
             </IconBadge>
             <h3 className='text-sm font-semibold'>{chartTitle}</h3>

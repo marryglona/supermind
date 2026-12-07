@@ -209,12 +209,15 @@ export function MarketShareSection(props: MarketShareSectionProps) {
   const visible = props.rows.slice(0, MAX_VENDORS_IN_LIST)
 
   return (
-    <section className='bg-card min-w-0 overflow-hidden rounded-xl border xl:grid xl:grid-cols-[minmax(0,1.5fr)_minmax(18rem,1fr)]'>
+    <section className='bg-card min-w-0 overflow-hidden rounded-lg border xl:grid xl:grid-cols-[minmax(0,1.5fr)_minmax(18rem,1fr)]'>
       <div className='min-w-0'>
         {/* Chart block ----------------------------------------------------- */}
         <header className='px-5 py-4'>
           <h2 className='text-foreground inline-flex items-center gap-2 text-base font-semibold'>
-            <PieChart aria-hidden='true' className='text-primary size-4' />
+            <PieChart
+              aria-hidden='true'
+              className='text-muted-foreground size-4'
+            />
             {t('Market Share')}
           </h2>
           <p className='text-muted-foreground mt-1 text-sm'>
@@ -295,7 +298,7 @@ function VendorList(props: {
             <div className='text-foreground font-mono text-sm font-semibold tabular-nums'>
               {formatTokens(vendor.total_tokens)}
             </div>
-            <div className='text-muted-foreground font-mono text-[11px] tabular-nums'>
+            <div className='text-muted-foreground text-2xs font-mono tabular-nums'>
               {formatShare(vendor.share)}
             </div>
           </div>
