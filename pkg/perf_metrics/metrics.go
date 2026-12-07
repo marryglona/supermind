@@ -34,6 +34,13 @@ func Init() {
 	go flushLoop()
 }
 
+// DiscardHotBuckets drops every sample not yet flushed to the database. Tests
+// that read metrics from a fresh database call it so samples other tests in
+// the same process recorded through real relays do not appear in their reads.
+func DiscardHotBuckets() {
+	hotBuckets.Clear()
+}
+
 // RecordRelayResult samples one finished relay exactly once, at the request
 // boundary, regardless of how many channel attempts it took.
 func RecordRelayResult(ctx context.Context, info *relaycommon.RelayInfo, apiErr *types.SuperMindError) {

@@ -164,6 +164,12 @@ describe('searchable single selection', () => {
     )
     const user = userEvent.setup()
     expect(screen.getByRole('combobox', { name: 'Provider' })).toBeDisabled()
+    // The trigger is a native button: it is disabled natively and carries no
+    // redundant button role or aria-disabled.
+    const trigger = screen.getByRole('button', { name: 'Provider' })
+    expect(trigger).toBeDisabled()
+    expect(trigger).not.toHaveAttribute('role')
+    expect(trigger).not.toHaveAttribute('aria-disabled')
     view.rerender(
       <Combobox
         options={options}

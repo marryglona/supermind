@@ -38,6 +38,11 @@ func setupChannelCreateTest(t *testing.T) int {
 	model.LOG_DB = database
 	common.SetLogDatabaseType(common.MainDatabaseType())
 	require.NoError(t, database.AutoMigrate(&model.Channel{}, &model.Ability{}, &model.User{}, &model.Log{}, &model.AuditLog{}))
+	// TEST_CHANNEL_SQL_DSN names an isolated database shared by the tests of a run: start each
+	// test without the channels earlier tests left, as a fresh SQLite file does.
+	for _, table := range []any{&model.Ability{}, &model.Channel{}} {
+		require.NoError(t, database.Session(&gorm.Session{AllowGlobalUpdate: true}).Unscoped().Delete(table).Error)
+	}
 	root := &model.User{Username: "channel-create-review-root", Role: common.RoleRootUser, Status: common.UserStatusEnabled}
 	require.NoError(t, database.Create(root).Error)
 	t.Cleanup(func() { require.NoError(t, database.Unscoped().Delete(root).Error) })

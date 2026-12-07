@@ -543,3 +543,28 @@ func TestAutoDisableOfAScheduledPluginKeyBumpsChannelsOnFollowers(t *testing.T) 
 		})
 	}
 }
+
+// The cache reads channels and abilities in separate queries, so a channel can
+// name a group whose last ability another node deleted in between (the channel
+// was deleted or moved to another group). The periodic sync must not panic on
+// it: that would stop the whole process. The group is not routable, as the
+// abilities read says.
+func TestInitChannelCacheSkipsGroupsWithoutAbilities(t *testing.T) {
+	setupChannelStatusTest(t)
+	common.MemoryCacheEnabled = true
+	t.Cleanup(InitChannelCache)
+	routed := Channel{Name: "routed", Key: "key-a", Status: common.ChannelStatusEnabled, Models: "cache-model", Group: "default"}
+	require.NoError(t, routed.Insert())
+	// Written without abilities, as the channels read sees it mid-delete.
+	orphan := Channel{Name: "orphan", Key: "key-b", Status: common.ChannelStatusEnabled, Models: "cache-model", Group: "default,orphan-group"}
+	require.NoError(t, DB.Create(&orphan).Error)
+
+	require.NotPanics(t, InitChannelCache)
+
+	selected, err := GetRandomSatisfiedChannel("orphan-group", "cache-model", 0, nil)
+	require.NoError(t, err)
+	assert.Nil(t, selected)
+	selected, err = GetRandomSatisfiedChannel("default", "cache-model", 0, nil)
+	require.NoError(t, err)
+	require.NotNil(t, selected)
+}

@@ -1,20 +1,27 @@
 name: Verify
 
-on: [push, pull_request]
+# Push runs check the same commit a pull request shows, so pull_request events
+# would only test every head a second time.
+on:
+  push:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: verify-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # A newer push supersedes a branch run; every commit on main keeps its run.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  GOWORK: 'off'
 
 jobs:
-  gateway:
+  # Fast static checks report first, before the long test jobs finish.
+  checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    env:
-      GOWORK: 'off'
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -26,14 +33,27 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version-file: web/package.json
-      - run: make build-web
-      - run: bun run typecheck && bun run lint && bun run format:check && bun run test
-        working-directory: web
+      - name: Check Go formatting
+        run: |
+          unformatted=$(gofmt -l $(git ls-files '*.go'))
+          if [ -n "$unformatted" ]; then
+            echo "These files need gofmt:"
+            echo "$unformatted"
+            exit 1
+          fi
       - run: node --test electron/test/*.test.js
-      - name: Check all Go modules independently
+      - run: bun install --frozen-lockfile
+        working-directory: web
+      - run: bun run typecheck && bun run lint && bun run format:check && bun run copyright:check
+        working-directory: web
+      - run: bun run lint:plugins && bun run format:plugins:check
+        working-directory: web
+      - run: bun run build
+        working-directory: web
+      - name: Lint Go modules
         run: |
           for module in . relaykit tokenkit; do
-            (cd "$module" && go mod verify && go mod tidy -diff && go vet ./... && go build ./... && go test -race -timeout=20m ./...)
+            (cd "$module" && go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...)
           done
       - name: Scan Go modules for called vulnerabilities
         run: |
@@ -41,13 +61,53 @@ jobs:
             (cd "$module" && go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...)
           done
 
+  web-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Files run one at a time inside a shard (see vitest.config.ts); shards
+        # run side by side on separate runners.
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: web/package.json
+      - run: bun install --frozen-lockfile
+        working-directory: web
+      - run: bun run test --shard=${{ matrix.shard }}/3
+        working-directory: web
+
+  go:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: '1.26.11'
+          cache-dependency-path: '**/go.sum'
+      # main.go embeds web/dist; the checks job builds the real console.
+      - run: mkdir -p web/dist && echo '<!doctype html>' > web/dist/index.html
+      - name: Check all Go modules independently
+        run: |
+          for module in . relaykit tokenkit; do
+            (cd "$module" && go mod verify && go mod tidy -diff && go vet ./... && go build ./... && go test -race -shuffle=on -timeout=20m ./...)
+          done
+
   database:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    env:
-      GOWORK: 'off'
-      TEST_MYSQL_DSN: 'root:ci@tcp(127.0.0.1:3306)/ci?parseTime=true'
-      TEST_POSTGRES_DSN: 'postgres://postgres:ci@127.0.0.1:5432/ci?sslmode=disable'
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        dialect: [mysql, postgres]
     services:
       mysql:
         image: mysql:8.0
@@ -75,5 +135,36 @@ jobs:
         with:
           go-version: '1.26.11'
           cache-dependency-path: '**/go.sum'
+      # Each leg runs every database test on one engine. Tests that compare
+      # dialects read TEST_<ENGINE>_DSN (and a few older per-suite names);
+      # tests that run on one selected dialect read the *_DIALECT and
+      # *_SQL_DSN selectors.
+      - name: Select the test database
+        run: |
+          if [ '${{ matrix.dialect }}' = mysql ]; then
+            docker exec ${{ job.services.mysql.id }} mysql -uroot -pci -e 'CREATE DATABASE ci_log'
+            main='root:ci@tcp(127.0.0.1:3306)/ci?parseTime=true'
+            log='root:ci@tcp(127.0.0.1:3306)/ci_log?parseTime=true'
+            engine=MYSQL
+          else
+            docker exec ${{ job.services.postgres.id }} psql -U postgres -c 'CREATE DATABASE ci_log'
+            main='postgres://postgres:ci@127.0.0.1:5432/ci?sslmode=disable'
+            log='postgres://postgres:ci@127.0.0.1:5432/ci_log?sslmode=disable'
+            engine=POSTGRES
+          fi
+          {
+            echo "TEST_${engine}_DSN=$main"
+            echo "TEST_FIXED_${engine}_DSN=$main"
+            echo "TEST_FIXED_${engine}_LOG_DSN=$log"
+            echo "TEST_PERF_${engine}_DSN=$main"
+            echo "AUDIT_${engine}_DSN=$main"
+            echo "TEST_TASK_DB_DIALECT=${{ matrix.dialect }}"
+            echo "TEST_SECURITY_DIALECT=${{ matrix.dialect }}"
+            echo "TEST_MANAGE_USER_DIALECT=${{ matrix.dialect }}"
+            echo "TEST_MANAGE_USER_SEPARATE_LOG_DB=1"
+            echo "TEST_CHANNEL_SQL_DSN=$main"
+            echo "TEST_RESPONSES_SQL_DSN=$main"
+            echo "TEST_RESPONSES_LOG_SQL_DSN=$log"
+          } >> "$GITHUB_ENV"
       # Packages share one database per engine, so run them one at a time.
-      - run: go test -p 1 -timeout=30m ./model/... ./controller/... ./middleware/... ./service/...
+      - run: go test -p 1 -shuffle=on -timeout=30m ./model/... ./controller/... ./middleware/... ./service/... ./pkg/...
