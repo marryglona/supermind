@@ -128,7 +128,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 :root {
   --radius: 0.5rem;
-  --app-header-height: 3.5rem;
+  --app-header-height: 3rem;
   --motion-feedback: 160ms;
   --motion-enter: 220ms;
   --elevation-overlay:
@@ -237,23 +237,23 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   --skeleton-highlight: oklch(0.985 0.002 270);
   /* Tables sit in a card frame; every table surface is mixed from the row. */
   --table-row: var(--card);
-  --table-row-hover: color-mix(in oklch, var(--muted) 60%, var(--table-row));
-  --table-header: color-mix(in oklch, var(--foreground) 2.5%, var(--table-row));
+  --table-row-hover: color-mix(in oklab, var(--muted) 60%, var(--table-row));
+  --table-header: color-mix(in oklab, var(--foreground) 2.5%, var(--table-row));
   --table-header-hover: color-mix(
-    in oklch,
+    in oklab,
     var(--foreground) 4.5%,
     var(--table-row)
   );
   /* Disabled rows: kept subtle so they read as "quiet", not as a colored
      alert state. */
-  --table-disabled: color-mix(in oklch, var(--foreground) 3%, var(--table-row));
+  --table-disabled: color-mix(in oklab, var(--foreground) 3%, var(--table-row));
   --table-disabled-hover: color-mix(
-    in oklch,
+    in oklab,
     var(--foreground) 4.5%,
     var(--table-row)
   );
   --table-disabled-border: color-mix(
-    in oklch,
+    in oklab,
     var(--foreground) 16%,
     var(--table-row)
   );
@@ -338,20 +338,20 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   --sidebar-border: oklch(1 0 0 / 8%);
   --skeleton-base: oklch(0.235 0.008 270);
   --skeleton-highlight: oklch(0.3 0.009 270);
-  --table-header: color-mix(in oklch, var(--foreground) 3%, var(--table-row));
+  --table-header: color-mix(in oklab, var(--foreground) 3%, var(--table-row));
   --table-header-hover: color-mix(
-    in oklch,
+    in oklab,
     var(--foreground) 6%,
     var(--table-row)
   );
-  --table-disabled: color-mix(in oklch, var(--foreground) 4%, var(--table-row));
+  --table-disabled: color-mix(in oklab, var(--foreground) 4%, var(--table-row));
   --table-disabled-hover: color-mix(
-    in oklch,
+    in oklab,
     var(--foreground) 6.5%,
     var(--table-row)
   );
   --table-disabled-border: color-mix(
-    in oklch,
+    in oklab,
     var(--foreground) 20%,
     var(--table-row)
   );

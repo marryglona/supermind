@@ -308,7 +308,7 @@ export function NotificationPopover({
           <Button
             variant='ghost'
             size='icon'
-            className={cn('relative size-9', className)}
+            className={cn('relative', className)}
             aria-label={t('Notifications')}
           />
         }

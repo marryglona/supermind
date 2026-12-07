@@ -28,6 +28,11 @@ import { useStatus } from '@/hooks/use-status'
 import { useSystemConfig } from '@/hooks/use-system-config'
 import { cn } from '@/lib/utils'
 
+// An administrator's logo may be drawn for either theme; the tile gives it a
+// surface and an edge on both.
+const LOGO_TILE =
+  'bg-card flex shrink-0 items-center justify-center overflow-hidden border'
+
 type SystemBrandProps = {
   defaultName?: string
   /**
@@ -58,16 +63,12 @@ export function SystemBrand(props: SystemBrandProps) {
         to='/'
         aria-label={t('{{name}}, go to home', { name })}
         className={cn(
-          'text-foreground inline-flex h-7 min-w-0 items-center gap-1.5 rounded-md px-1.5 text-sm font-medium transition-colors outline-none select-none',
-          'hover:bg-accent focus-visible:ring-ring/40 focus-visible:ring-2'
+          'text-foreground focus-ring inline-flex h-7 min-w-0 items-center gap-1.5 rounded-md px-1.5 text-sm font-medium transition-colors select-none',
+          'hover:bg-accent'
         )}
       >
-        <div className='flex size-5 shrink-0 items-center justify-center overflow-hidden rounded-md'>
-          <img
-            src={logo}
-            alt={t('Logo')}
-            className='size-full rounded-md object-cover'
-          />
+        <div className={cn(LOGO_TILE, 'size-5 rounded-sm')}>
+          <img src={logo} alt={t('Logo')} className='size-full object-cover' />
         </div>
         <span className='max-w-[12rem] truncate'>{name}</span>
       </Link>
@@ -86,16 +87,13 @@ function SidebarBrand(props: { name: string; logo: string }) {
         <SidebarMenuButton
           size='lg'
           aria-label={t('{{name}}, go to home', { name: props.name })}
+          className='text-foreground h-8 p-1 group-data-[collapsible=icon]:justify-center'
           render={<Link to='/' onClick={() => setOpenMobile(false)} />}
         >
-          <div className='flex aspect-square size-8 items-center justify-center overflow-hidden rounded-lg'>
-            <img
-              src={props.logo}
-              alt=''
-              className='size-full rounded-lg object-cover'
-            />
+          <div className={cn(LOGO_TILE, 'size-6 rounded-md')}>
+            <img src={props.logo} alt='' className='size-full object-cover' />
           </div>
-          <span className='min-w-0 truncate text-sm font-semibold group-data-[collapsible=icon]:hidden'>
+          <span className='min-w-0 truncate text-sm font-semibold tracking-tight group-data-[collapsible=icon]:hidden'>
             {props.name}
           </span>
         </SidebarMenuButton>

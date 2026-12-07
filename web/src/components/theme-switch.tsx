@@ -34,9 +34,7 @@ export function ThemeSwitch() {
 
   return (
     <DropdownMenu modal={false}>
-      <DropdownMenuTrigger
-        render={<Button variant='ghost' size='icon' className='h-9 w-9' />}
-      >
+      <DropdownMenuTrigger render={<Button variant='ghost' size='icon' />}>
         <Sun aria-hidden='true' className='size-[1.2rem] dark:hidden' />
         <Moon aria-hidden='true' className='hidden size-[1.2rem] dark:block' />
         <span className='sr-only'>{t('Toggle theme')}</span>
