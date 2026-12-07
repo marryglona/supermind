@@ -693,15 +693,16 @@ func overrideSecretValues(raw *string, secretsOf overrideSecretsFunc) (values ma
 
 // secretsCarried reports whether next keeps a stored credential the edit did not enter itself:
 // a value of stored that next still holds and entered does not. Credentials that cannot be told
-// in stored or next count as carried.
+// in next count as carried. When stored cannot be read, every value of next the edit did not
+// enter counts as carried, so settings the edit replaces entirely are not.
 func secretsCarried(entered map[string]struct{}, stored map[string]struct{}, storedOK bool, next map[string]struct{}, nextOK bool) bool {
-	if !storedOK || !nextOK {
+	if !nextOK {
 		return true
 	}
 	for value := range next {
 		_, wasStored := stored[value]
 		_, wasEntered := entered[value]
-		if wasStored && !wasEntered {
+		if (wasStored || !storedOK) && !wasEntered {
 			return true
 		}
 	}

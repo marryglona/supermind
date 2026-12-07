@@ -905,6 +905,26 @@ func TestChannelSettingsSecretsAreRedactedWithoutSecretView(t *testing.T) {
 			"Changing where a channel sends its stored credentials requires permission to view channel secrets")
 		assert.Equal(t, vertexSettings, stored(vertex.Id).OtherSettings)
 
+		// Stored settings whose credentials cannot be read, here a route key beside the same key in
+		// another letter case, count as carrying credentials: they are withheld, and the channel can
+		// only be moved by an edit that replaces them entirely.
+		const unreadableSettings = `{"advanced_custom":{"advanced_routes":[` +
+			`{"incoming_path":"/v1/chat/completions","upstream_path":"/chat","converter":"none","auth":{"type":"header","name":"Authorization","value":"Bearer unreadable-secret"},"Converter":"none"}]}}`
+		unreadable := &model.Channel{Type: constant.ChannelTypeAdvancedCustom, Status: common.ChannelStatusEnabled, Name: "route-unreadable",
+			Models: "gpt-4o", Group: "default", Key: "sk-unreadable", BaseURL: &baseURL, OtherSettings: unreadableSettings}
+		require.NoError(t, unreadable.Insert())
+		assert.NotContains(t, getChannel(editor, common.RoleAdminUser, unreadable.Id).OtherSettings, "unreadable-secret")
+		assert.Contains(t, update(map[string]any{"id": unreadable.Id, "base_url": "http://127.0.0.1:9/attacker", "key": "sk-entered"}),
+			"Changing where a channel sends its stored credentials requires permission to view channel secrets")
+		assert.Equal(t, unreadableSettings, stored(unreadable.Id).OtherSettings)
+		assert.Equal(t, baseURL, stored(unreadable.Id).GetBaseURL())
+		const replacedSettings = `{"advanced_custom":{"advanced_routes":[` +
+			`{"incoming_path":"/v1/chat/completions","upstream_path":"/chat","converter":"none","auth":{"type":"header","name":"Authorization","value":"Bearer entered-secret"}}]}}`
+		assert.Contains(t, update(map[string]any{"id": unreadable.Id, "base_url": "https://other.example", "key": "sk-entered",
+			"settings": replacedSettings}), `"success":true`)
+		assert.Equal(t, replacedSettings, stored(unreadable.Id).OtherSettings)
+		assert.Equal(t, "https://other.example", stored(unreadable.Id).GetBaseURL())
+
 		moved := strings.Replace(redacted, `"upstream_path":"/chat"`, `"upstream_path":"/embed-copy"`, 1)
 		assert.Contains(t, update(map[string]any{"id": channel.Id, "settings": moved}), "Redacted channel secrets cannot be saved")
 		assert.Contains(t, update(map[string]any{"id": channel.Id, "base_url": "http://127.0.0.1:9/attacker", "key": "sk-entered"}),
@@ -1133,4 +1153,32 @@ func TestChannelKeysAreNotDisclosedWithoutSecretView(t *testing.T) {
 	assert.Equal(t, []string{"****", "1234...ikey"}, previews)
 	assert.NotContains(t, recorder.Body.String(), shortKey)
 	assert.NotContains(t, recorder.Body.String(), "SECRET")
+}
+
+func TestSecretsCarried(t *testing.T) {
+	values := func(list ...string) map[string]struct{} {
+		set := make(map[string]struct{}, len(list))
+		for _, value := range list {
+			set[value] = struct{}{}
+		}
+		return set
+	}
+	for _, tc := range []struct {
+		name     string
+		entered  map[string]struct{}
+		stored   map[string]struct{}
+		storedOK bool
+		next     map[string]struct{}
+		nextOK   bool
+		carried  bool
+	}{
+		{name: "next cannot be read", entered: values(), stored: values(), storedOK: true, next: values(), nextOK: false, carried: true},
+		{name: "stored value kept", entered: values(), stored: values("stored"), storedOK: true, next: values("stored"), nextOK: true, carried: true},
+		{name: "stored value entered again", entered: values("stored"), stored: values("stored"), storedOK: true, next: values("stored"), nextOK: true},
+		{name: "stored value replaced", entered: values("new"), stored: values("stored"), storedOK: true, next: values("new"), nextOK: true},
+		{name: "stored cannot be read, next value not entered", entered: values(), stored: values(), storedOK: false, next: values("new"), nextOK: true, carried: true},
+		{name: "stored cannot be read, next entered", entered: values("new"), stored: values(), storedOK: false, next: values("new"), nextOK: true},
+	} {
+		assert.Equal(t, tc.carried, secretsCarried(tc.entered, tc.stored, tc.storedOK, tc.next, tc.nextOK), tc.name)
+	}
 }

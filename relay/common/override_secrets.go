@@ -317,7 +317,7 @@ func ChannelSettingsSecrets(raw string, pluginSecretPaths func(config string) []
 					found = true
 					return false
 				}
-				found = !(top && key.Str == "plugin_config") && caseVariant(member, false)
+				found = (!top || key.Str != "plugin_config") && caseVariant(member, false)
 				return !found
 			})
 		case value.IsArray():
@@ -368,7 +368,7 @@ func ChannelSettingsSecrets(raw string, pluginSecretPaths func(config string) []
 		if index < len(decoded) && decoded[index].Auth != nil {
 			decodedValue = decoded[index].Auth.Value
 		}
-		if !(value.Type == ojson.String && isSecret(value.Str)) && !isSecret(decodedValue) {
+		if (value.Type != ojson.String || !isSecret(value.Str)) && !isSecret(decodedValue) {
 			continue
 		}
 		if len(routes) != len(decoded) || value.Type != ojson.String || value.Str != decodedValue {
