@@ -23,7 +23,7 @@ import { ModelCharts } from '../model-charts'
 
 vi.mock('@visactor/react-vchart', () => ({ VChart: () => <canvas /> }))
 vi.mock('@visactor/vchart', () => ({
-  ThemeManager: { setCurrentTheme: vi.fn() },
+  ThemeManager: { registerTheme: vi.fn(), setCurrentTheme: vi.fn() },
 }))
 
 it.each([ModelCharts, ConsumptionDistributionChart])(

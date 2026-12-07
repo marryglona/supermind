@@ -68,6 +68,15 @@ Object.defineProperty(window, 'matchMedia', {
   }),
 })
 
+// jsdom has no canvas: getContext() only logs "not implemented". Code that
+// reads pixels (resolving theme colors for charts) handles a missing context,
+// so return none quietly; tests that need pixels replace getContext themselves.
+Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+  configurable: true,
+  writable: true,
+  value: () => null,
+})
+
 // jsdom does not implement Range geometry. CodeMirror measures text through
 // these browser APIs; actual wrapping and scrolling are checked in browser QA.
 if (!Range.prototype.getClientRects) {

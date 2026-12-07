@@ -30,7 +30,7 @@ import { UserCharts } from '../user-charts'
 
 vi.mock('@visactor/react-vchart', () => ({ VChart: () => <canvas /> }))
 vi.mock('@visactor/vchart', () => ({
-  ThemeManager: { setCurrentTheme: vi.fn() },
+  ThemeManager: { registerTheme: vi.fn(), setCurrentTheme: vi.fn() },
 }))
 
 it('keeps both charts loading while the first request is paused and shows empty results after reconnect', async () => {

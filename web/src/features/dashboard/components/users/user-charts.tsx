@@ -70,7 +70,7 @@ interface UserChartsProps {
 
 export function UserCharts(props: UserChartsProps) {
   const { t } = useTranslation()
-  const { resolvedTheme, themeReady } = useChartTheme()
+  const { resolvedTheme, themeName, themeReady, colors } = useChartTheme()
 
   // The selection is owned by the dashboard parent so it persists across
   // sub-section switches; the rolling window is derived from the chosen range.
@@ -127,8 +127,14 @@ export function UserCharts(props: UserChartsProps) {
 
   const chartData = useMemo(
     () =>
-      processUserChartData(userData ?? [], timeGranularity, t, topUserLimit),
-    [userData, timeGranularity, t, topUserLimit]
+      processUserChartData(
+        userData ?? [],
+        timeGranularity,
+        t,
+        topUserLimit,
+        colors
+      ),
+    [userData, timeGranularity, t, topUserLimit, colors]
   )
 
   return (
@@ -228,7 +234,7 @@ export function UserCharts(props: UserChartsProps) {
                     key={`user-${chart.value}-${topUserLimit}-${resolvedTheme}`}
                     spec={{
                       ...spec,
-                      theme: resolvedTheme === 'dark' ? 'dark' : 'light',
+                      theme: themeName,
                       background: 'transparent',
                     }}
                     option={VCHART_OPTION}

@@ -87,9 +87,8 @@ import type {
 import { formatQuota } from '@/lib/format'
 import { ROLE } from '@/lib/roles'
 import { requireServerSuccess } from '@/lib/server-error-message'
-import { useThemeColor } from '@/lib/theme-color'
 import { computeTimeRange } from '@/lib/time'
-import { useChartTheme } from '@/lib/use-chart-theme'
+import { chartSeriesColors, useChartTheme } from '@/lib/use-chart-theme'
 import { cn } from '@/lib/utils'
 import { VCHART_OPTION } from '@/lib/vchart'
 import { useAuthStore } from '@/stores/auth-store'
@@ -256,8 +255,7 @@ function formatFlowMetricNumber(value: number): string {
 
 export function FlowCharts(props: FlowChartsProps) {
   const { t } = useTranslation()
-  const { resolvedTheme, themeReady } = useChartTheme()
-  const textColor = useThemeColor('--foreground')
+  const { resolvedTheme, themeName, themeReady, colors } = useChartTheme()
   const chartInstanceRef = useRef<IVChart | null>(null)
   const user = useAuthStore((state) => state.auth.user)
   const isRoot = Boolean(user?.role && user.role >= ROLE.SUPER_ADMIN)
@@ -347,6 +345,10 @@ export function FlowCharts(props: FlowChartsProps) {
   })
 
   const maskSensitive = props.sensitiveVisible === false
+  const flowPalette = useMemo(
+    () => chartSeriesColors(colors.series, colors.series.length * 2),
+    [colors]
+  )
   const flowData = useMemo(
     () =>
       buildDashboardFlowData(isLoading ? [] : (flowRows ?? []), metric, {
@@ -361,8 +363,10 @@ export function FlowCharts(props: FlowChartsProps) {
         maskSensitive,
         deletedTokenLabel: (tokenId) => t('Deleted ({{id}})', { id: tokenId }),
         otherNodeLabel: (kind) => t(FLOW_OTHER_NODE_LABEL_KEYS[kind]),
+        colorPalette: flowPalette,
       }),
     [
+      flowPalette,
       flowRole,
       flowRows,
       isLoading,
@@ -468,11 +472,11 @@ export function FlowCharts(props: FlowChartsProps) {
           requests: t('Requests'),
           share: t('Share'),
         },
-        textColor
+        colors.text,
+        colors.grid
       ),
-    [chartTitle, flowData.flow, t, textColor]
+    [chartTitle, flowData.flow, t, colors]
   )
-  const chartTheme = resolvedTheme === 'dark' ? 'dark' : 'light'
   const chartKey = [
     metric,
     topNodeLimit,
@@ -493,7 +497,7 @@ export function FlowCharts(props: FlowChartsProps) {
     isLoading,
     isError,
     linkCount: flowData.flow.links.length,
-    themeReady: themeReady && textColor !== undefined,
+    themeReady,
   })
   const flowErrorMessage =
     flowError instanceof Error
@@ -504,7 +508,7 @@ export function FlowCharts(props: FlowChartsProps) {
       key={`flow-${chartKey}`}
       spec={{
         ...flowSpec,
-        theme: chartTheme,
+        theme: themeName,
         background: 'transparent',
       }}
       option={VCHART_OPTION}
