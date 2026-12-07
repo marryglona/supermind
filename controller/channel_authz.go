@@ -672,42 +672,56 @@ func sameOverride(a *string, b *string) bool {
 }
 
 // overrideSecretValues returns the raw JSON of each credential value in a header or parameter
-// override, without the redaction placeholder.
-func overrideSecretValues(raw *string, secretsOf overrideSecretsFunc) map[string]struct{} {
-	values := map[string]struct{}{}
+// override or in other settings, without the redaction placeholder. ok is false when the text's
+// credentials cannot be told, so callers must assume it carries some.
+func overrideSecretValues(raw *string, secretsOf overrideSecretsFunc) (values map[string]struct{}, ok bool) {
+	values = map[string]struct{}{}
 	if raw == nil || strings.TrimSpace(*raw) == "" {
-		return values
+		return values, true
 	}
 	secrets, err := secretsOf(*raw)
 	if err != nil {
-		return values
+		return values, false
 	}
 	for _, secret := range secrets {
 		if !strings.Contains(secret.Value.Raw, channelSecretPlaceholder) {
 			values[secret.Value.Raw] = struct{}{}
 		}
 	}
-	return values
+	return values, true
 }
 
-// overrideSecretsCarried reports whether next keeps a credential value of the stored header or
-// parameter overrides that the edit did not enter itself: through a placeholder, or by leaving
-// the override out. submittedHeader and submittedParam are the overrides as the edit sent them.
-func overrideSecretsCarried(next *model.Channel, stored *model.Channel, submittedHeader *string, submittedParam *string) bool {
-	entered := overrideSecretValues(submittedHeader, relaycommon.HeaderOverrideSecrets)
-	maps.Copy(entered, overrideSecretValues(submittedParam, relaycommon.ParamOverrideSecrets))
-	storedValues := overrideSecretValues(stored.HeaderOverride, relaycommon.HeaderOverrideSecrets)
-	maps.Copy(storedValues, overrideSecretValues(stored.ParamOverride, relaycommon.ParamOverrideSecrets))
-	kept := overrideSecretValues(next.HeaderOverride, relaycommon.HeaderOverrideSecrets)
-	maps.Copy(kept, overrideSecretValues(next.ParamOverride, relaycommon.ParamOverrideSecrets))
-	for value := range kept {
-		_, wasStored := storedValues[value]
+// secretsCarried reports whether next keeps a stored credential the edit did not enter itself:
+// a value of stored that next still holds and entered does not. Credentials that cannot be told
+// in stored or next count as carried.
+func secretsCarried(entered map[string]struct{}, stored map[string]struct{}, storedOK bool, next map[string]struct{}, nextOK bool) bool {
+	if !storedOK || !nextOK {
+		return true
+	}
+	for value := range next {
+		_, wasStored := stored[value]
 		_, wasEntered := entered[value]
 		if wasStored && !wasEntered {
 			return true
 		}
 	}
 	return false
+}
+
+// overrideSecretsCarried reports whether next keeps a credential value of the stored header or
+// parameter overrides that the edit did not enter itself: through a placeholder, or by leaving
+// the override out. submittedHeader and submittedParam are the overrides as the edit sent them.
+func overrideSecretsCarried(next *model.Channel, stored *model.Channel, submittedHeader *string, submittedParam *string) bool {
+	enteredHeader, _ := overrideSecretValues(submittedHeader, relaycommon.HeaderOverrideSecrets)
+	enteredParam, _ := overrideSecretValues(submittedParam, relaycommon.ParamOverrideSecrets)
+	maps.Copy(enteredHeader, enteredParam)
+	storedHeader, storedHeaderOK := overrideSecretValues(stored.HeaderOverride, relaycommon.HeaderOverrideSecrets)
+	storedParam, storedParamOK := overrideSecretValues(stored.ParamOverride, relaycommon.ParamOverrideSecrets)
+	maps.Copy(storedHeader, storedParam)
+	nextHeader, nextHeaderOK := overrideSecretValues(next.HeaderOverride, relaycommon.HeaderOverrideSecrets)
+	nextParam, nextParamOK := overrideSecretValues(next.ParamOverride, relaycommon.ParamOverrideSecrets)
+	maps.Copy(nextHeader, nextParam)
+	return secretsCarried(enteredHeader, storedHeader, storedHeaderOK && storedParamOK, nextHeader, nextHeaderOK && nextParamOK)
 }
 
 // settingsSecretsCarried reports whether next keeps a credential of the stored other settings that
@@ -715,16 +729,10 @@ func overrideSecretsCarried(next *model.Channel, stored *model.Channel, submitte
 // submittedSettings is the other settings as the edit sent them.
 func settingsSecretsCarried(next *model.Channel, stored *model.Channel, submittedSettings string) bool {
 	secretsOf := channelSettingsSecretsOf(stored)
-	entered := overrideSecretValues(&submittedSettings, secretsOf)
-	storedValues := overrideSecretValues(&stored.OtherSettings, secretsOf)
-	for value := range overrideSecretValues(&next.OtherSettings, secretsOf) {
-		_, wasStored := storedValues[value]
-		_, wasEntered := entered[value]
-		if wasStored && !wasEntered {
-			return true
-		}
-	}
-	return false
+	entered, _ := overrideSecretValues(&submittedSettings, secretsOf)
+	storedValues, storedOK := overrideSecretValues(&stored.OtherSettings, secretsOf)
+	nextValues, nextOK := overrideSecretValues(&next.OtherSettings, secretsOf)
+	return secretsCarried(entered, storedValues, storedOK, nextValues, nextOK)
 }
 
 // checkChannelCredentialRoute applies the rule that keeps stored channel credentials from a caller

@@ -843,8 +843,7 @@ func TestChannelSettingsSecretsAreRedactedWithoutSecretView(t *testing.T) {
 			"auth cleared by a key in another case": {strings.Replace(redacted, `"value":"__redacted__"}`, `"value":"__redacted__"},"Auth":null`, 1),
 				"Redacted channel secrets cannot be saved"},
 			"template route auth cleared by a key in another case": {strings.Replace(redacted, `"value":"Bearer {api_key}"}`,
-				`"value":"Bearer {api_key}"},"Auth":null`, 1),
-				"Changing where a channel sends its stored credentials requires permission to view channel secrets"},
+				`"value":"Bearer {api_key}"},"Auth":null`, 1), "Redacted channel secrets cannot be saved"},
 			"secret route renamed": {routeEdit(renamedSecretRoute, templateRoute), "Redacted channel secrets cannot be saved"},
 			"secret route renamed by a key in another case": {strings.Replace(redacted, `"value":"__redacted__"}`,
 				`"value":"__redacted__"},"Incoming_Path":"/v1/chat/renamed"`, 1), "Redacted channel secrets cannot be saved"},
@@ -882,6 +881,29 @@ func TestChannelSettingsSecretsAreRedactedWithoutSecretView(t *testing.T) {
 		assert.Contains(t, update(map[string]any{"id": paired.Id, "settings": routeEdit(pairedRoutes.AdvancedCustom.Routes[1])}), `"success":true`)
 		assert.Contains(t, stored(paired.Id).OtherSettings, `"value":"secret-two"`)
 		assert.NotContains(t, stored(paired.Id).OtherSettings, "secret-one")
+
+		// With no redacted secret in the edit, the credential route check still reads routes as the
+		// relay decodes them: this route would send the channel key to a third party.
+		const thirdPartySettings = `{"advanced_custom":{"advanced_routes":[` +
+			`{"incoming_path":"/v1/chat/completions","upstream_path":"https://third.example/chat","converter":"none","auth":{"type":"none"}}]}}`
+		thirdParty := &model.Channel{Type: constant.ChannelTypeAdvancedCustom, Status: common.ChannelStatusEnabled, Name: "route-third-party",
+			Models: "gpt-4o", Group: "default", Key: "sk-third", BaseURL: &baseURL, OtherSettings: thirdPartySettings}
+		require.NoError(t, thirdParty.Insert())
+		authCleared := strings.Replace(thirdPartySettings, `"auth":{"type":"none"}`, `"auth":{"type":"none"},"Auth":null`, 1)
+		assert.Contains(t, update(map[string]any{"id": thirdParty.Id, "settings": authCleared}),
+			"Changing where a channel sends its stored credentials requires permission to view channel secrets")
+		assert.Equal(t, thirdPartySettings, stored(thirdParty.Id).OtherSettings)
+
+		// Other settings outside the routes are read as the relay decodes them too: a key in another
+		// letter case set to an empty value clears the project the channel key is sent for.
+		const vertexSettings = `{"vertex_key_type":"api_key","vertex_project_id":"proj-a"}`
+		vertex := &model.Channel{Type: constant.ChannelTypeVertexAi, Status: common.ChannelStatusEnabled, Name: "vertex-project",
+			Models: "gemini-2.5-pro", Group: "default", Key: "vertex-api-key", OtherSettings: vertexSettings}
+		require.NoError(t, vertex.Insert())
+		projectCleared := strings.Replace(vertexSettings, `}`, `,"Vertex_Project_ID":""}`, 1)
+		assert.Contains(t, update(map[string]any{"id": vertex.Id, "settings": projectCleared}),
+			"Changing where a channel sends its stored credentials requires permission to view channel secrets")
+		assert.Equal(t, vertexSettings, stored(vertex.Id).OtherSettings)
 
 		moved := strings.Replace(redacted, `"upstream_path":"/chat"`, `"upstream_path":"/embed-copy"`, 1)
 		assert.Contains(t, update(map[string]any{"id": channel.Id, "settings": moved}), "Redacted channel secrets cannot be saved")
