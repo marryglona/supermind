@@ -17,7 +17,7 @@ These conventions apply to developers and AI assistants working on the frontend.
 | Tables and lists     | @tanstack/react-table, @tanstack/react-virtual                    |
 | Internationalization | i18next, react-i18next, i18next-browser-languagedetector          |
 | Dates                | Day.js                                                            |
-| UI and styling       | Base UI, Hugeicons, Tailwind CSS, clsx / class-variance-authority |
+| UI and styling       | Base UI, Lucide, Tailwind CSS, clsx / class-variance-authority    |
 | Forms                | React Hook Form, Zod                                              |
 | Charts               | @visactor/vchart, @visactor/react-vchart                          |
 | Utilities            | qrcode.react, oxfmt, oxlint, vitest (optional)                    |
@@ -112,6 +112,10 @@ Common starting points (not an exhaustive inventory):
 | Empty, loading, and error states                                     | `@/components/empty-state`, `@/components/loading-state`, `@/components/error-state` |
 | Tables, pagination, toolbars, list layouts                           | `@/components/data-table`; read its `README.md` and public exports                   |
 | Buttons, inputs, selectors, tooltips, and other primitives           | `@/components/ui/`; consult `components.json` and local implementations              |
+| Status, label, and count pills                                       | `@/components/status-badge`, `Badge` with `tone` and `appearance`                    |
+| Panels and settings sections                                         | `Card`, `SettingsSection`; no card inside a card                                     |
+| Callouts                                                             | `Alert` with `tone` (`neutral`, `info`, `success`, `warning`, `danger`)              |
+| Charts                                                               | `@/lib/use-chart-theme` for the VChart theme name and series colors                  |
 
 - Use function components and hooks with a single responsibility. Explicitly type component props using interfaces or type aliases.
 - Avoid destructuring props unless needed. Prefer `props.xxx` for clarity (see [3.2 Code style and types](#32-code-style-and-types)).
@@ -158,7 +162,18 @@ Common starting points (not an exhaustive inventory):
 ### 3.10 Styling
 
 - Prefer Tailwind utilities. Use `cn()` for dynamic class names and avoid inline styles for static cases.
-- Use mobile-first responsive layouts (`sm:`, `md:`, `lg:`, etc.), CSS variables and `dark:` for themes, and `src/styles/` for common styles. Limit inline styles in components.
+- Use mobile-first responsive layouts (`sm:`, `md:`, `lg:`, etc.) and `src/styles/` for common styles. Limit inline styles in components.
+- **Colors come from the theme tokens in `src/styles/theme.css`.** Both themes are equal, so a token already has its light and dark value: do not write `dark:` color overrides, raw palette classes (`text-emerald-600`; the `project/no-raw-palette` lint rule rejects them), hex values, or new tokens for one screen.
+  - Surfaces, lowest to highest: `background` (canvas, sidebar), `card` (panel), `muted` / `secondary` (raised fill), `accent` (hover, active), `popover` (overlay). Lines: `border` (hairline), `border-strong` (overlays, outline buttons), `input` (control boundary).
+  - Text: `foreground`, `muted-foreground`, `subtle-foreground`.
+  - Status: `success`, `warning` (`warning-text` for text), `destructive`, `info`, each with a `-subtle` fill and a `-border`.
+  - Brand: `brand` marks the brand, the active navigation item, and selected or checked state; `signal` is its readable text form for links and focus (`ring`). `primary` is the neutral fill of the main button, not an accent.
+  - Labels and charts: `chart-1` to `chart-8` (`chart-N-text` for text); code: `--syntax-*`.
+- Controls are 32 px high by default (`h-8`), with `sm` 28, `xs` 24, and `lg` 40. Use the size prop of the primitive instead of height classes.
+- Focus uses two utilities: `focus-ring` for buttons, tabs, and menu items, `focus-field` for fields. Do not add `ring-*` focus styles.
+- Radius: `rounded-md` for controls, `rounded-lg` for panels, `rounded-xl` for overlays. Shadows belong to floating layers only. No backdrop blur or decorative gradients.
+- Type: `text-2xs` (11 px) is the smallest size; numbers, keys, IDs, and eyebrow labels use `font-mono`, data columns `tabular-nums`.
+- Icons are Lucide, sized with `size-*`. Provider logos (`@lobehub/icons`) and admin-configured icons (`react-icon-by-name`) are the only other sources.
 
 ### 3.11 File organization
 
@@ -230,3 +245,4 @@ Common starting points (not an exhaustive inventory):
 - **2026-01-31:** Added the section 3.2 requirement to type-check TS/TSX changes and fix all errors.
 - **2026-06-21:** Added the section 3.2 lint requirement to fix errors in affected files before finishing changes.
 - **2026-09-06:** Clarified mandatory component searches, priority of business components, when new implementations are appropriate, where to look, and review requirements.
+- **2026-12-07:** Redesign: Lucide replaces Hugeicons, section 3.10 documents the theme tokens, control heights, focus utilities, and the raw palette lint rule, and the reuse table lists badges, panels, callouts, and charts.
