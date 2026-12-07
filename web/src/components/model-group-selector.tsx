@@ -221,7 +221,7 @@ export const ModelGroupSelector: React.FC<ModelGroupSelectorProps> = ({
               className={cn(
                 'flex min-w-0 items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-[12px] leading-4 transition-colors',
                 isSelected
-                  ? 'bg-primary/10 text-foreground'
+                  ? 'bg-brand-subtle text-foreground'
                   : 'text-muted-foreground hover:bg-accent hover:text-foreground'
               )}
               disabled={disabled}

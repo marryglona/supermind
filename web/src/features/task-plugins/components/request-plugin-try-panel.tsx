@@ -297,7 +297,7 @@ function TextChange(props: {
               'rounded px-0.5',
               kind === 'removed'
                 ? 'bg-warning/15 decoration-warning text-foreground underline decoration-dotted underline-offset-4'
-                : 'bg-primary/10 text-primary'
+                : 'bg-brand-subtle text-signal'
             )}
           >
             {part.text}
@@ -351,7 +351,7 @@ function EffortChange(props: { before: string; after: string }) {
           aria-hidden='true'
           className='text-muted-foreground size-3.5'
         />
-        <span className='text-primary font-medium'>{title(props.after)}</span>
+        <span className='font-medium'>{title(props.after)}</span>
       </span>
     </div>
   )
@@ -667,7 +667,10 @@ export function RequestPluginTryPanel(props: RequestPluginTryPanelProps) {
     >
       <div className='flex items-center justify-between gap-2'>
         <h3 className='flex items-center gap-1.5 text-sm font-semibold'>
-          <Sparkles aria-hidden='true' className='text-primary size-4' />
+          <Sparkles
+            aria-hidden='true'
+            className='text-muted-foreground size-4'
+          />
           {t('Try it')}
         </h3>
         <Button
@@ -765,7 +768,7 @@ export function RequestPluginTryPanel(props: RequestPluginTryPanelProps) {
                   key={item.id}
                   value={item.id}
                   size='sm'
-                  className='bg-background data-pressed:border-primary/40 data-pressed:bg-primary/10 data-pressed:text-primary rounded-full px-3'
+                  className='bg-background data-pressed:border-brand/40 data-pressed:bg-brand-subtle data-pressed:text-signal rounded-full px-3'
                 >
                   {item.name}
                 </ToggleGroupItem>

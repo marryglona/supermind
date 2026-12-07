@@ -91,7 +91,7 @@ export function ChannelPriorityDemo(props: {
         className={cn(
           'mb-3 grid gap-1.5 rounded-lg border p-3',
           same
-            ? 'border-primary/30 bg-primary/5'
+            ? 'border-brand/30 bg-brand-subtle'
             : 'border-warning-border bg-warning-subtle'
         )}
       >
@@ -179,11 +179,11 @@ export function ChannelPriorityDemo(props: {
               className={cn(
                 'bg-background absolute top-3 left-3 flex min-w-0 rounded-lg border',
                 layout,
-                peer && 'border-primary bg-primary/5',
-                target && same && 'border-primary',
+                peer && 'border-brand bg-brand-subtle',
+                target && same && 'border-brand',
                 target && !same && 'border-warning',
                 lifted && 'bg-background z-10 shadow-lg',
-                lifted && same && 'border-primary',
+                lifted && same && 'border-brand',
                 name === 'C' && !same && (lifted || reached) && 'border-warning'
               )}
             >
@@ -193,7 +193,7 @@ export function ChannelPriorityDemo(props: {
                   className={cn(
                     'pointer-events-none absolute',
                     same
-                      ? 'border-primary/60 bg-primary/10'
+                      ? 'border-brand/60 bg-brand-subtle'
                       : 'border-warning-border bg-warning-subtle',
                     card &&
                       same &&
@@ -216,7 +216,7 @@ export function ChannelPriorityDemo(props: {
                   aria-hidden
                 >
                   <GripVertical
-                    className={cn('size-4', lifted && 'text-primary')}
+                    className={cn('size-4', lifted && 'text-signal')}
                   />
                 </span>
                 <span className='min-w-0 truncate text-sm font-medium'>
@@ -228,7 +228,7 @@ export function ChannelPriorityDemo(props: {
                 className={cn(
                   'relative shrink-0 tabular-nums',
                   !card && 'ml-auto',
-                  peer && 'border-primary/30 text-primary'
+                  peer && 'border-brand/30 text-signal'
                 )}
               >
                 {t('Priority')} {formatNumber(priority, locale)}

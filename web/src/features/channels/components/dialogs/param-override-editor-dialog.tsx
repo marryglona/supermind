@@ -1963,15 +1963,15 @@ export function ParamOverrideEditorDialog(
                             className={cn(
                               'cursor-pointer rounded-lg border p-2.5 transition-colors',
                               isActive
-                                ? 'border-primary bg-primary/5'
+                                ? 'border-brand bg-brand-subtle'
                                 : 'hover:bg-muted/50',
                               isDragging && 'opacity-50',
                               isDropTarget &&
                                 dragOverPosition === 'before' &&
-                                'border-t-primary border-t-2',
+                                'border-t-brand border-t-2',
                               isDropTarget &&
                                 dragOverPosition === 'after' &&
-                                'border-b-primary border-b-2'
+                                'border-b-brand border-b-2'
                             )}
                           >
                             <div className='flex items-start gap-2'>

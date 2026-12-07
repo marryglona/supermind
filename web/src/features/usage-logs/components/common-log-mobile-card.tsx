@@ -321,7 +321,7 @@ export function CommonLogMobileCard<TData>(props: {
           )}
           <ChevronRight
             aria-hidden='true'
-            className='text-primary pointer-events-none absolute top-4 right-0 size-4'
+            className='text-muted-foreground pointer-events-none absolute top-4 right-0 size-4'
           />
         </div>
       )}

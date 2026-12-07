@@ -246,7 +246,7 @@ function TaskBillingPreview(props: TaskBillingPreviewProps) {
         </div>
       ) : null}
       {result ? (
-        <div className='border-primary/50 bg-primary/10 flex flex-col gap-2 rounded-md border p-3 text-sm'>
+        <div className='border-brand/50 bg-brand-subtle flex flex-col gap-2 rounded-md border p-3 text-sm'>
           <Badge appearance='outline' className='text-xs'>
             {t('Current pricing conditions')}:{' '}
             {taskPricingConditions(

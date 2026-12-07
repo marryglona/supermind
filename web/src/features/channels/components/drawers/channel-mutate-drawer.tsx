@@ -386,7 +386,7 @@ function channelConfigurationBlockClassName(
 ) {
   return cn(
     'border-border/60 rounded-lg border p-4 transition-colors',
-    status === 'configured' && 'border-primary/35 ring-primary/20 ring-1',
+    status === 'configured' && 'border-brand/35 ring-brand/20 ring-1',
     status === 'error' && 'border-destructive/50 ring-destructive/20 ring-1',
     className
   )
@@ -3989,7 +3989,7 @@ export function ChannelMutateDrawer({
                     href='https://cloud.siliconflow.cn/i/hij0YNTZ'
                     target='_blank'
                     rel='noopener noreferrer'
-                    className='text-primary underline'
+                    className='text-signal underline'
                   >
                     {t('https://cloud.siliconflow.cn/i/hij0YNTZ')}
                   </a>

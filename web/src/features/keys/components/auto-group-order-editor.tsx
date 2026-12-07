@@ -167,7 +167,7 @@ export function AutoGroupOrderEditor(props: AutoGroupOrderEditorProps) {
                 <span
                   data-slot='global-auto-order-index'
                   aria-hidden='true'
-                  className='bg-primary/10 text-primary flex size-4 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold tabular-nums'
+                  className='bg-brand-subtle text-signal flex size-4 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold tabular-nums'
                 >
                   {index + 1}
                 </span>

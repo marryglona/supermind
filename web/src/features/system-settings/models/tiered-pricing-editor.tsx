@@ -926,7 +926,7 @@ function CostEstimator({
           'rounded-md border p-3 text-sm',
           result.error
             ? 'border-destructive/50 bg-destructive/10 text-destructive'
-            : 'border-primary/50 bg-primary/10'
+            : 'border-brand/50 bg-brand-subtle'
         )}
       >
         {result.error ? (

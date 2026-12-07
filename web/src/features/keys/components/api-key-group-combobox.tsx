@@ -108,7 +108,7 @@ export function ApiKeyGroupCombobox({
               isAutoSelected &&
                 cn(
                   AUTO_GROUP_FRAME_CLASS_NAME,
-                  'hover:border-primary/55 data-popup-open:border-primary/55 data-popup-open:ring-primary/20'
+                  'hover:border-brand/55 data-popup-open:border-brand/55 data-popup-open:ring-brand/20'
                 )
             )}
           />
@@ -170,7 +170,7 @@ export function ApiKeyGroupCombobox({
                       isAutoOption &&
                         cn(
                           AUTO_GROUP_FRAME_CLASS_NAME,
-                          'border-primary/35 data-[selected=true]:border-primary/55'
+                          'border-brand/35 data-[selected=true]:border-brand/55'
                         )
                     )}
                   >

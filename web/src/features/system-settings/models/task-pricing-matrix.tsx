@@ -281,7 +281,7 @@ function TaskMatrixTable(props: TaskMatrixTableProps) {
               key={`${rowLabel}:${entry.index}`}
               className={cn(
                 props.matchedRowIndex === entry.index &&
-                  'bg-primary/5 border-l-primary border-l-2'
+                  'bg-brand-subtle border-l-brand border-l-2'
               )}
             >
               {visibleEnumFields.map(([field]) => (
