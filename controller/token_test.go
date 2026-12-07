@@ -136,6 +136,12 @@ func openTokenControllerExternalDB(t *testing.T, dialect string, dsn string) *go
 	// The migration test needs a schema without a tokens table. Other tests sharing the
 	// server's database create one, so run in a fresh database dropped after the test.
 	db, _ := newAuditTestDatabase(t, dialect, dsn)
+	previousDB, previousLogDB := model.DB, model.LOG_DB
+	previousMain, previousLog := common.MainDatabaseType(), common.LogDatabaseType()
+	t.Cleanup(func() {
+		model.DB, model.LOG_DB = previousDB, previousLogDB
+		common.SetDatabaseTypes(previousMain, previousLog)
+	})
 	common.SetDatabaseTypes(dbType, dbType)
 
 	model.DB = db

@@ -26,6 +26,10 @@ func setupTaskPluginBindChannelTest(t *testing.T) {
 	previousRedisEnabled := common.RedisEnabled
 	common.RedisEnabled = false
 	originalDB, originalLogDB := model.DB, model.LOG_DB
+	// Declare the dialect: a test that ran before may have left another one, and
+	// SQLite has no GET_LOCK.
+	previousMain, previousLog := common.MainDatabaseType(), common.LogDatabaseType()
+	common.SetDatabaseTypes(common.DatabaseTypeSQLite, common.DatabaseTypeSQLite)
 	database, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
 	sqlDB, err := database.DB()
@@ -40,6 +44,7 @@ func setupTaskPluginBindChannelTest(t *testing.T) {
 		common.RedisEnabled = previousRedisEnabled
 		model.DB = originalDB
 		model.LOG_DB = originalLogDB
+		common.SetDatabaseTypes(previousMain, previousLog)
 	})
 }
 
