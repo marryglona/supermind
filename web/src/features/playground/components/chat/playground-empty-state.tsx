@@ -19,7 +19,6 @@ import {
   BarChartIcon,
   CodeSquareIcon,
   GraduationCapIcon,
-  MessageSquarePlusIcon,
   NotepadTextIcon,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -48,14 +47,10 @@ export function PlaygroundEmptyState({
       className='flex min-h-[min(520px,calc(100svh-18rem))] items-center justify-center px-1 py-8 md:py-12'
     >
       <div className='grid w-full max-w-2xl gap-5'>
-        <div className='bg-primary/10 text-primary flex size-11 items-center justify-center rounded-xl'>
-          <MessageSquarePlusIcon className='size-5' aria-hidden='true' />
-        </div>
-
         <div className='grid gap-2'>
           <h2
             id='playground-empty-title'
-            className='text-xl font-semibold tracking-tight text-balance md:text-3xl'
+            className='text-xl font-semibold tracking-tight text-balance md:text-2xl'
           >
             {t('Start a new chat')}
           </h2>

@@ -32,7 +32,7 @@ export type SourcesProps = ComponentProps<'div'>
 
 export const Sources = ({ className, ...props }: SourcesProps) => (
   <Collapsible
-    className={cn('not-prose text-primary mb-4 text-xs', className)}
+    className={cn('not-prose text-signal mb-4 text-xs', className)}
     {...props}
   />
 )

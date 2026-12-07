@@ -70,7 +70,7 @@ export function renderLink(
 
   return (
     <a
-      className='text-primary underline-offset-4 hover:underline'
+      className='text-signal underline-offset-4 hover:underline'
       href={node.href}
       key={key}
       rel={rel}

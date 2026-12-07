@@ -215,7 +215,7 @@ function renderNode(
 
   if (node.type === 'footnote_reference' && 'id' in node) {
     return (
-      <sup className='text-primary mx-0.5 text-xs' key={key}>
+      <sup className='text-signal mx-0.5 text-xs' key={key}>
         <a
           className='underline-offset-2 hover:underline'
           href={`#footnote-${String(node.id)}`}

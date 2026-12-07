@@ -61,10 +61,10 @@ export function MessageError({
         : errorState.content
 
     return (
-      <Alert className={className}>
-        <AlertTriangle className='text-orange-500' />
+      <Alert tone='warning' className={className}>
+        <AlertTriangle />
         <AlertTitle>{t('Model Price Not Configured')}</AlertTitle>
-        <AlertDescription className='space-y-2'>
+        <AlertDescription className='flex flex-col items-start gap-2'>
           <p>{content}</p>
           {errorState.showSettingsLink && (
             <Button
@@ -72,7 +72,7 @@ export function MessageError({
               size='sm'
               onClick={() => window.open(MODEL_PRICING_SETTINGS_PATH, '_blank')}
             >
-              <Settings className='mr-1 h-3.5 w-3.5' />
+              <Settings />
               {t('Go to Settings')}
             </Button>
           )}
@@ -86,7 +86,7 @@ export function MessageError({
     <Alert tone='danger' className={className}>
       <AlertCircle />
       <AlertTitle>{t('Error')}</AlertTitle>
-      <AlertDescription className='space-y-2'>
+      <AlertDescription className='flex flex-col items-start gap-2'>
         <p>
           {errorState.content === FALLBACK_ERROR_CONTENT
             ? t(FALLBACK_ERROR_CONTENT)
