@@ -29,7 +29,10 @@ function Spinner({
     <LoaderCircle
       role='status'
       aria-label={t('Loading')}
-      className={cn('size-4 animate-spin', className)}
+      className={cn(
+        'size-4 animate-spin motion-reduce:animate-[spin_3s_linear_infinite]',
+        className
+      )}
       {...props}
     />
   )

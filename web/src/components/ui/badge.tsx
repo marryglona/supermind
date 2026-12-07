@@ -64,6 +64,13 @@ const APPEARANCE_CLASSES: Record<BadgeAppearance, Record<BadgeTone, string>> = {
   },
 }
 
+function badgeClassName(
+  tone: BadgeTone = 'neutral',
+  appearance: BadgeAppearance = 'subtle'
+) {
+  return cn(BADGE_BASE, TONE_TEXT[tone], APPEARANCE_CLASSES[appearance][tone])
+}
+
 type BadgeProps = useRender.ComponentProps<'span'> & {
   tone?: BadgeTone
   appearance?: BadgeAppearance
@@ -80,12 +87,7 @@ function Badge({
     defaultTagName: 'span',
     props: mergeProps<'span'>(
       {
-        className: cn(
-          BADGE_BASE,
-          TONE_TEXT[tone],
-          APPEARANCE_CLASSES[appearance][tone],
-          className
-        ),
+        className: cn(badgeClassName(tone, appearance), className),
       },
       props
     ),
@@ -98,5 +100,5 @@ function Badge({
   })
 }
 
-export { Badge }
+export { Badge, badgeClassName }
 export type { BadgeAppearance, BadgeTone }

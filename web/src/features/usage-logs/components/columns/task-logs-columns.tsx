@@ -244,7 +244,6 @@ export function useTaskLogsColumns(
               variant={taskStatusMapper.getVariant(status)}
               size='sm'
               copyable={false}
-              className='-ml-1.5'
             />
           )
         },

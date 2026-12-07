@@ -59,8 +59,9 @@ export function DataTableView<TData>(props: DataTableViewProps<TData>) {
 
   return (
     <div
+      data-slot='data-table-frame'
       className={cn(
-        'bg-card min-w-0 max-w-full overflow-hidden rounded-xl border',
+        'bg-card min-w-0 max-w-full overflow-hidden rounded-lg border',
         props.containerClassName
       )}
       {...props.containerProps}

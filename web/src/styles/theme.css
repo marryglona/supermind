@@ -103,6 +103,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   --color-chart-7-text: var(--chart-7-text);
   --color-chart-8-text: var(--chart-8-text);
   --color-table-row: var(--table-row);
+  --color-table-row-hover: var(--table-row-hover);
   --color-table-header: var(--table-header);
   --color-table-header-hover: var(--table-header-hover);
   --color-sidebar: var(--sidebar);
@@ -234,33 +235,27 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   --sidebar-ring: var(--ring);
   --skeleton-base: oklch(0.955 0.003 270);
   --skeleton-highlight: oklch(0.985 0.002 270);
-  --table-row: var(--background);
-  --table-header: color-mix(
-    in oklch,
-    var(--foreground) 2.5%,
-    var(--background)
-  );
+  /* Tables sit in a card frame; every table surface is mixed from the row. */
+  --table-row: var(--card);
+  --table-row-hover: color-mix(in oklch, var(--muted) 60%, var(--table-row));
+  --table-header: color-mix(in oklch, var(--foreground) 2.5%, var(--table-row));
   --table-header-hover: color-mix(
     in oklch,
     var(--foreground) 4.5%,
-    var(--background)
+    var(--table-row)
   );
   /* Disabled rows: kept subtle so they read as "quiet", not as a colored
      alert state. */
-  --table-disabled: color-mix(
-    in oklch,
-    var(--foreground) 3%,
-    var(--background)
-  );
+  --table-disabled: color-mix(in oklch, var(--foreground) 3%, var(--table-row));
   --table-disabled-hover: color-mix(
     in oklch,
     var(--foreground) 4.5%,
-    var(--background)
+    var(--table-row)
   );
   --table-disabled-border: color-mix(
     in oklch,
     var(--foreground) 16%,
-    var(--background)
+    var(--table-row)
   );
 }
 
@@ -343,25 +338,21 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   --sidebar-border: oklch(1 0 0 / 8%);
   --skeleton-base: oklch(0.235 0.008 270);
   --skeleton-highlight: oklch(0.3 0.009 270);
-  --table-header: color-mix(in oklch, var(--foreground) 4%, var(--background));
+  --table-header: color-mix(in oklch, var(--foreground) 3%, var(--table-row));
   --table-header-hover: color-mix(
     in oklch,
-    var(--foreground) 7%,
-    var(--background)
+    var(--foreground) 6%,
+    var(--table-row)
   );
-  --table-disabled: color-mix(
-    in oklch,
-    var(--foreground) 5%,
-    var(--background)
-  );
+  --table-disabled: color-mix(in oklch, var(--foreground) 4%, var(--table-row));
   --table-disabled-hover: color-mix(
     in oklch,
-    var(--foreground) 7.5%,
-    var(--background)
+    var(--foreground) 6.5%,
+    var(--table-row)
   );
   --table-disabled-border: color-mix(
     in oklch,
     var(--foreground) 20%,
-    var(--background)
+    var(--table-row)
   );
 }
