@@ -97,25 +97,18 @@ describe('API key group table cell', () => {
   })
 
   test.each([
-    [0.8, 'bg-info/10', 'text-info', 'border-info/30'],
-    [1, 'bg-muted', 'text-muted-foreground', 'border-muted-foreground/30'],
-    [3, 'bg-warning/10', 'text-warning', 'border-warning/30'],
+    [0.8, 'info'],
+    [1, 'neutral'],
+    [3, 'warning'],
   ])(
-    'preserves the original %s multiplier color in the compact layout',
-    (ratio, background, color, border) => {
+    'tones the %s multiplier by how it compares with the base price',
+    (ratio, tone) => {
       const { container } = render(
         <CellHarness group='default' ratio={ratio} />
       )
       const multiplier = screen.getByText(`${ratio}x`).parentElement
-      expect(multiplier).toHaveClass(
-        background,
-        color,
-        border,
-        'rounded-full',
-        'tabular-nums',
-        'h-5',
-        'min-w-12'
-      )
+      expect(multiplier).toHaveAttribute('data-tone', tone)
+      expect(multiplier).toHaveClass('tabular-nums', 'h-5', 'min-w-12')
       expect(
         container.querySelector('[data-auto-group-flow-border]')
       ).toBeNull()
@@ -126,9 +119,9 @@ describe('API key group table cell', () => {
     render(<CellHarness group='' />)
     expect(screen.getByText('User Group')).toBeInTheDocument()
     expect(screen.getByText('Inherited')).toBeInTheDocument()
-    expect(screen.getByText('Inherited').parentElement).toHaveClass(
-      'border-muted-foreground/30',
-      'rounded-full'
+    expect(screen.getByText('Inherited').parentElement).toHaveAttribute(
+      'data-tone',
+      'neutral'
     )
     expect(screen.queryByText('1x')).not.toBeInTheDocument()
     await userEvent.tab()

@@ -161,13 +161,8 @@ describe('API key group combobox Auto effect', () => {
     const defaultRatio = within(defaultOption)
       .getByText('1x')
       .closest('[data-slot="badge"]')
-    expect(defaultRatio).toHaveClass(
-      'h-5',
-      'min-w-12',
-      'rounded-full',
-      'tabular-nums',
-      'border-muted-foreground/30'
-    )
+    expect(defaultRatio).toHaveAttribute('data-tone', 'neutral')
+    expect(defaultRatio).toHaveClass('h-5', 'min-w-12', 'tabular-nums')
     expect(defaultRatio).not.toHaveTextContent('Ratio')
     expect(
       defaultOption.querySelector('[data-auto-group-effect="ratio"]')
