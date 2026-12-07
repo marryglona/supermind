@@ -182,29 +182,40 @@ const codeMirrorTheme = EditorView.theme({
   },
   '.cm-selectionBackground': {
     background:
-      'color-mix(in oklch, var(--primary) 28%, transparent) !important',
+      'color-mix(in oklch, var(--foreground) 16%, transparent) !important',
   },
 })
 
 const codeMirrorHighlightStyle = syntaxHighlighting(
   HighlightStyle.define([
-    { tag: highlightTags.heading, color: '#e06c75', fontWeight: '600' },
-    { tag: [highlightTags.strong, highlightTags.emphasis], color: '#d19a66' },
-    { tag: [highlightTags.link, highlightTags.url], color: '#61afef' },
+    { tag: highlightTags.heading, fontWeight: '600' },
+    { tag: highlightTags.strong, fontWeight: '600' },
+    { tag: highlightTags.emphasis, fontStyle: 'italic' },
     {
-      tag: [highlightTags.monospace, highlightTags.contentSeparator],
-      color: '#98c379',
+      tag: [highlightTags.link, highlightTags.url],
+      color: 'var(--syntax-link)',
     },
     {
       tag: [highlightTags.keyword, highlightTags.processingInstruction],
-      color: '#c678dd',
+      color: 'var(--syntax-keyword)',
     },
     {
       tag: [highlightTags.atom, highlightTags.bool, highlightTags.number],
-      color: '#d19a66',
+      color: 'var(--syntax-number)',
     },
-    { tag: [highlightTags.string, highlightTags.inserted], color: '#98c379' },
-    { tag: [highlightTags.deleted, highlightTags.invalid], color: '#e06c75' },
+    {
+      tag: [
+        highlightTags.string,
+        highlightTags.inserted,
+        highlightTags.monospace,
+        highlightTags.contentSeparator,
+      ],
+      color: 'var(--syntax-string)',
+    },
+    {
+      tag: [highlightTags.deleted, highlightTags.invalid],
+      color: 'var(--syntax-invalid)',
+    },
     {
       tag: [highlightTags.meta, highlightTags.comment],
       color: 'var(--muted-foreground)',
@@ -433,7 +444,7 @@ export const CodeBlockFrame = ({
 }: CodeBlockFrameProps) => (
   <div
     className={cn(
-      'group/code-block bg-muted/20 text-foreground my-3 w-full max-w-full overflow-hidden rounded-lg border shadow-xs',
+      'group/code-block bg-muted/20 text-foreground my-3 w-full max-w-full overflow-hidden rounded-lg border',
       className
     )}
     {...props}
@@ -441,7 +452,7 @@ export const CodeBlockFrame = ({
     {showToolbar && (
       <div className='bg-muted/35 border-border/70 flex min-h-10 items-center gap-2 border-b px-2 py-1.5'>
         <div className='min-w-0 flex-1'>
-          <div className='text-muted-foreground truncate font-mono text-[11px] font-medium tracking-wide uppercase'>
+          <div className='text-subtle-foreground text-2xs truncate font-mono font-medium tracking-[0.08em] uppercase'>
             {title}
           </div>
         </div>

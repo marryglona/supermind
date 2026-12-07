@@ -37,22 +37,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   }
 }
 
-/* Shiki dual themes: token colors follow dark theme (pre background stays `bg-background` on the block) */
 @layer components {
-  .shiki span {
-    color: var(--shiki-light) !important;
-    font-style: var(--shiki-light-font-style) !important;
-    font-weight: var(--shiki-light-font-weight) !important;
-    text-decoration: var(--shiki-light-text-decoration) !important;
-  }
-
-  .dark .shiki span {
-    color: var(--shiki-dark) !important;
-    font-style: var(--shiki-dark-font-style) !important;
-    font-weight: var(--shiki-dark-font-weight) !important;
-    text-decoration: var(--shiki-dark-text-decoration) !important;
-  }
-
   .json-code-editor-textarea {
     overflow: auto !important;
     scrollbar-gutter: stable;
@@ -72,15 +57,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   }
 
   .json-code-editor-highlight .yace-tok--str {
-    color: var(--chart-4);
+    color: var(--syntax-string);
   }
 
   .json-code-editor-highlight .yace-tok--num {
-    color: var(--chart-8);
+    color: var(--syntax-number);
   }
 
   .json-code-editor-highlight .yace-tok--kw {
-    color: var(--chart-1);
+    color: var(--syntax-keyword);
   }
 
   .json-code-editor-highlight .yace-tok--punc {

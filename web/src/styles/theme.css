@@ -223,6 +223,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   --chart-8-text: oklch(0.49 0.14 145);
   --chart-grid: var(--border);
   --chart-axis: var(--subtle-foreground);
+  --syntax-keyword: var(--chart-4-text);
+  --syntax-string: var(--success);
+  --syntax-number: var(--warning-text);
+  --syntax-link: var(--info);
+  --syntax-invalid: var(--destructive);
 
   /* Sidebar shares the canvas: navigation is structure, not a separate world. */
   --sidebar: #f9fafb;

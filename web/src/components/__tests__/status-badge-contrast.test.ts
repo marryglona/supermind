@@ -162,6 +162,16 @@ describe('theme token contrast', () => {
     ['--muted-foreground', '--success-subtle', 4.5],
     ['--muted-foreground', '--warning-subtle', 4.5],
     ['--muted-foreground', '--destructive-subtle', 4.5],
+    // Code sits on the canvas, a panel, or the raised fill of a block.
+    ...['--background', '--card', '--muted'].flatMap(
+      (surface): [string, string, number][] => [
+        ['--syntax-keyword', surface, 4.5],
+        ['--syntax-string', surface, 4.5],
+        ['--syntax-number', surface, 4.5],
+        ['--syntax-link', surface, 4.5],
+        ['--syntax-invalid', surface, 4.5],
+      ]
+    ),
   ]
 
   for (const [theme, scopes] of Object.entries(themes)) {
