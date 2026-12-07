@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import { useTranslation } from 'react-i18next'
 
-import { Card, CardContent } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatNumber } from '@/lib/format'
 
@@ -39,9 +39,9 @@ export function CreemProductsSection({
 
   if (loading) {
     return (
-      <div className='grid grid-cols-2 gap-2 sm:grid-cols-2 sm:gap-3 md:grid-cols-3'>
+      <div className='grid grid-cols-2 gap-2 @lg/funds:grid-cols-3'>
         {Array.from({ length: 3 }, (_, i) => (
-          <Skeleton key={i} className='h-24 rounded-lg' />
+          <Skeleton key={i} className='h-20' />
         ))}
       </div>
     )
@@ -52,24 +52,22 @@ export function CreemProductsSection({
   }
 
   return (
-    <div className='grid grid-cols-2 gap-2 sm:grid-cols-2 sm:gap-3 md:grid-cols-3'>
+    <div className='grid grid-cols-2 gap-2 @lg/funds:grid-cols-3'>
       {products.map((product) => (
-        <Card
+        <Button
           key={product.productId}
-          data-card-hover='false'
-          className='cursor-pointer'
+          variant='outline'
+          className='flex h-auto min-h-16 flex-col items-start gap-1 px-3 py-2.5 text-left whitespace-normal'
           onClick={() => onProductSelect(product)}
         >
-          <CardContent className='p-3 text-center sm:p-4'>
-            <div className='mb-2 text-lg font-medium'>{product.name}</div>
-            <div className='text-muted-foreground mb-2 text-sm'>
-              {t('Quota')}: {formatNumber(product.quota)}
-            </div>
-            <div className='text-primary text-lg font-semibold'>
-              {formatCreemPrice(product.price, product.currency)}
-            </div>
-          </CardContent>
-        </Card>
+          <span className='font-medium'>{product.name}</span>
+          <span className='text-muted-foreground text-xs font-normal'>
+            {t('Quota')}: {formatNumber(product.quota)}
+          </span>
+          <span className='font-mono text-sm font-semibold tabular-nums'>
+            {formatCreemPrice(product.price, product.currency)}
+          </span>
+        </Button>
       ))}
     </div>
   )
