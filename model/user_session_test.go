@@ -60,6 +60,8 @@ func setupUserSessionTest(t *testing.T) {
 		common.UserSessionIssuanceLimit = oldIssuanceLimit
 		common.UserSessionIssuanceWindowSeconds = oldIssuanceWindow
 		common.UserSessionRevokedRetentionDays = oldRevokedRetention
+		// The package shares one database: leave no session for a later test.
+		require.NoError(t, DB.Exec("DELETE FROM user_sessions").Error)
 	})
 }
 

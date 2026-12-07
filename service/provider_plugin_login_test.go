@@ -191,6 +191,32 @@ func TestPluginLoginDevice(t *testing.T) {
 	assert.Equal(t, "Bearer access-1", storedCredential(t, f.channel.Id, 0).Headers["Authorization"])
 }
 
+// The interval counts from the moment the step was issued. Counted in whole
+// seconds, a step issued late in a second let a poll through as soon as the
+// next second began.
+func TestPluginLoginDeviceIntervalIgnoresSecondBoundary(t *testing.T) {
+	f := newLoginFixture(t, "login-device-boundary", "device")
+	f.server.devicePend.Store(1)
+	// Issue the step in the second half of a second, so the polls below cross
+	// a second boundary well inside the one-second interval.
+	if elapsed := time.Since(time.Now().Truncate(time.Second)); elapsed < 400*time.Millisecond {
+		time.Sleep(400*time.Millisecond - elapsed)
+	} else if elapsed > 500*time.Millisecond {
+		time.Sleep(1400*time.Millisecond - elapsed)
+	}
+	begin := time.Now()
+	started := f.start(t)
+	require.Equal(t, 1, started.Step.Interval)
+
+	for time.Since(begin) < 700*time.Millisecond {
+		early, err := ContinuePluginLogin(context.Background(), loginAdmin, f.channel.Id, started.Flow, PluginLoginInput{Poll: true})
+		require.NoError(t, err)
+		require.Equal(t, "pending", early.Step.Type)
+		require.Zero(t, f.server.devicePolls.Load(), "a poll %s after the step was requested reached the plugin", time.Since(begin))
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
 func TestPluginLoginDeviceExpires(t *testing.T) {
 	f := newLoginFixture(t, "login-device-end", "shortdevice")
 	started := f.start(t)
