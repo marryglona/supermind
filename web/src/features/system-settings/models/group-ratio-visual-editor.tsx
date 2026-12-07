@@ -118,7 +118,7 @@ type RegistryEntry = {
   ratio: number
 }
 
-const sectionCardClassName = 'min-w-0 shadow-none'
+const sectionCardClassName = 'min-w-0'
 const sectionHeaderClassName = 'gap-2 border-b'
 
 let groupPricingIdCounter = 0

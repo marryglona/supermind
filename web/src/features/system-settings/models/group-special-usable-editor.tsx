@@ -51,7 +51,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 
-const sectionCardClassName = 'min-w-0 shadow-none'
+const sectionCardClassName = 'min-w-0'
 const sectionHeaderClassName = 'gap-2 border-b'
 
 type Rule = {

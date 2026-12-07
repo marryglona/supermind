@@ -157,7 +157,7 @@ export function SettingsControlGroup({
     <div
       data-settings-form-span='full'
       className={cn(
-        'bg-muted/20 min-w-0 space-y-3 rounded-xl border px-3 py-2.5',
+        'bg-muted/20 min-w-0 space-y-3 rounded-lg border px-3 py-2.5',
         className
       )}
       {...props}
@@ -170,10 +170,7 @@ export function SettingsControlChildren({
   ...props
 }: SettingsControlChildrenProps) {
   return (
-    <div
-      className={cn('border-border/70 ml-2 min-w-0 border-l pl-3', className)}
-      {...props}
-    />
+    <div className={cn('ml-2 min-w-0 border-l pl-3', className)} {...props} />
   )
 }
 
@@ -186,7 +183,7 @@ export function SettingsForm({
     <form
       className={cn(
         settingsGridClassName,
-        'bg-card rounded-xl border p-4 @3xl/settings:p-6 [&>*:not([data-slot=form-item])]:col-span-full',
+        'bg-card rounded-lg border p-4 @3xl/settings:p-6 [&>*:not([data-slot=form-item])]:col-span-full',
         className
       )}
       // A failed save has already shown its error toast.
