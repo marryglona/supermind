@@ -25,13 +25,28 @@ import {
   RouterProvider,
 } from '@tanstack/react-router'
 import { act, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  expect,
+  test,
+  vi,
+  type MockInstance,
+} from 'vitest'
 
 import { GeneralError } from '../general-error'
 
 const reload = vi.fn()
+// The routes below fail on purpose. React logs each caught render error and
+// the router warns about the failed match; anything else logged is unexpected.
+const routeErrors = new Set<unknown>()
+let consoleError: MockInstance<typeof console.error>
+let consoleWarn: MockInstance<typeof console.warn>
 
 beforeEach(() => {
+  routeErrors.clear()
+  consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+  consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {})
   sessionStorage.clear()
   const realWindow = window
   vi.stubGlobal(
@@ -46,11 +61,18 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  for (const args of consoleError.mock.calls) {
+    expect(args.some((arg) => routeErrors.has(arg))).toBe(true)
+  }
+  for (const args of consoleWarn.mock.calls) {
+    expect(String(args[0])).toMatch(/^Warning: Error in route match/)
+  }
   sessionStorage.clear()
   vi.unstubAllGlobals()
 })
 
 function createTestRouter(error: Error | { response: { status: number } }) {
+  routeErrors.add(error)
   const root = createRootRoute({
     component: Outlet,
     errorComponent: GeneralError,

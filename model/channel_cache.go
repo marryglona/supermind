@@ -74,12 +74,14 @@ func InitChannelCache() {
 		}
 		groups := strings.SplitSeq(channel.Group, ",")
 		for group := range groups {
-			models := channel.GetModels()
-			for _, model := range models {
-				if _, ok := newGroup2model2channels[group][model]; !ok {
-					newGroup2model2channels[group][model] = make([]int, 0)
-				}
-				newGroup2model2channels[group][model] = append(newGroup2model2channels[group][model], channel.Id)
+			model2channels, ok := newGroup2model2channels[group]
+			if !ok {
+				// The abilities were read after the channels: the channel was deleted
+				// or left this group in between, so the group routes nothing.
+				continue
+			}
+			for _, model := range channel.GetModels() {
+				model2channels[model] = append(model2channels[model], channel.Id)
 			}
 		}
 	}

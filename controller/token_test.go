@@ -24,8 +24,6 @@ import (
 	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/driver/mysql"
-	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
@@ -120,52 +118,30 @@ func setupTokenControllerTestDB(t *testing.T) *gorm.DB {
 	return db
 }
 
-func openTokenControllerExternalDB(t *testing.T, dialect string, dsn string) (*gorm.DB, *bool) {
+func openTokenControllerExternalDB(t *testing.T, dialect string, dsn string) *gorm.DB {
 	t.Helper()
 
 	gin.SetMode(gin.TestMode)
 	common.RedisEnabled = false
 
-	var (
-		db     *gorm.DB
-		dbType common.DatabaseType
-		err    error
-	)
+	var dbType common.DatabaseType
 	switch dialect {
 	case "mysql":
 		dbType = common.DatabaseTypeMySQL
-		db, err = gorm.Open(mysql.Open(dsn), &gorm.Config{})
 	case "postgres":
 		dbType = common.DatabaseTypePostgreSQL
-		db, err = gorm.Open(postgres.Open(dsn), &gorm.Config{})
 	default:
 		t.Fatalf("unsupported dialect %q", dialect)
 	}
+	// The migration test needs a schema without a tokens table. Other tests sharing the
+	// server's database create one, so run in a fresh database dropped after the test.
+	db, _ := newAuditTestDatabase(t, dialect, dsn)
 	common.SetDatabaseTypes(dbType, dbType)
-	if err != nil {
-		t.Fatalf("failed to open %s db: %v", dialect, err)
-	}
 
 	model.DB = db
 	model.LOG_DB = db
 
-	if db.Migrator().HasTable("tokens") {
-		t.Skipf("refusing to run %s migration compatibility test against external database because tokens table already exists", dialect)
-	}
-
-	managedTokensTable := new(bool)
-
-	t.Cleanup(func() {
-		if *managedTokensTable && db.Migrator().HasTable("tokens") {
-			_ = db.Migrator().DropTable("tokens")
-		}
-		sqlDB, err := db.DB()
-		if err == nil {
-			_ = sqlDB.Close()
-		}
-	})
-
-	return db, managedTokensTable
+	return db
 }
 
 func seedToken(t *testing.T, db *gorm.DB, userID int, name string, rawKey string) *model.Token {
@@ -309,7 +285,7 @@ func getTokenAutoGroupsColumnType(t *testing.T, db *gorm.DB, dialect string) str
 	}
 }
 
-func runTokenMigrationCompatibilityTest(t *testing.T, db *gorm.DB, dialect string, managedTokensTable *bool) {
+func runTokenMigrationCompatibilityTest(t *testing.T, db *gorm.DB, dialect string) {
 	t.Helper()
 
 	legacyKey := strings.Repeat("a", 48)
@@ -317,9 +293,6 @@ func runTokenMigrationCompatibilityTest(t *testing.T, db *gorm.DB, dialect strin
 
 	if err := db.AutoMigrate(&legacyToken{}); err != nil {
 		t.Fatalf("failed to create legacy token schema: %v", err)
-	}
-	if managedTokensTable != nil {
-		*managedTokensTable = true
 	}
 	if err := db.Create(&legacyToken{
 		UserId:             7,
@@ -416,7 +389,7 @@ func TestTokenAutoMigrateUsesVarchar128KeyColumn(t *testing.T) {
 
 func TestTokenMigrationFromChar48ToVarchar128(t *testing.T) {
 	db := openTokenControllerTestDB(t)
-	runTokenMigrationCompatibilityTest(t, db, "sqlite", nil)
+	runTokenMigrationCompatibilityTest(t, db, "sqlite")
 }
 
 func TestTokenMigrationFromChar48ToVarchar128MySQL(t *testing.T) {
@@ -425,8 +398,8 @@ func TestTokenMigrationFromChar48ToVarchar128MySQL(t *testing.T) {
 		t.Skip("set TEST_MYSQL_DSN to run mysql migration compatibility test")
 	}
 
-	db, managedTokensTable := openTokenControllerExternalDB(t, "mysql", dsn)
-	runTokenMigrationCompatibilityTest(t, db, "mysql", managedTokensTable)
+	db := openTokenControllerExternalDB(t, "mysql", dsn)
+	runTokenMigrationCompatibilityTest(t, db, "mysql")
 }
 
 func TestTokenMigrationFromChar48ToVarchar128Postgres(t *testing.T) {
@@ -435,8 +408,8 @@ func TestTokenMigrationFromChar48ToVarchar128Postgres(t *testing.T) {
 		t.Skip("set TEST_POSTGRES_DSN to run postgres migration compatibility test")
 	}
 
-	db, managedTokensTable := openTokenControllerExternalDB(t, "postgres", dsn)
-	runTokenMigrationCompatibilityTest(t, db, "postgres", managedTokensTable)
+	db := openTokenControllerExternalDB(t, "postgres", dsn)
+	runTokenMigrationCompatibilityTest(t, db, "postgres")
 }
 
 func TestGetAllTokensMasksKeyInResponse(t *testing.T) {
