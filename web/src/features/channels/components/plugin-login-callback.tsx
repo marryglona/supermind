@@ -124,7 +124,7 @@ export function PluginLoginCallback(props: { pluginKey: string }) {
   } else if (result.status === 'failed') {
     content = (
       <>
-        <Alert variant='destructive'>
+        <Alert tone='danger'>
           <AlertCircle />
           <AlertTitle>{t('Login failed')}</AlertTitle>
           <AlertDescription>

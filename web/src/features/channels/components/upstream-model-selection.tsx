@@ -131,7 +131,7 @@ function ModelCategory(props: ModelCategoryProps) {
               </Label>
               {props.aliases?.[model] && (
                 <Badge
-                  variant='outline'
+                  appearance='outline'
                   aria-label={t('Published as {{model}}', {
                     model: props.aliases[model],
                   })}

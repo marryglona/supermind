@@ -151,18 +151,28 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   }
 }
 
-/* Vercel Geist-style skeleton shimmer */
-.skeleton-shimmer {
-  background: linear-gradient(
-    90deg,
-    var(--skeleton-base) 0%,
-    var(--skeleton-base) 33%,
-    var(--skeleton-highlight) 50%,
-    var(--skeleton-base) 67%,
-    var(--skeleton-base) 100%
-  );
-  background-size: 300% 100%;
-  animation: skeleton-shimmer 1.8s ease-in-out infinite;
+/* Loading placeholder: one shimmer for every Skeleton. It sits in the
+ * components layer so a utility on the element can still restyle it. */
+@layer components {
+  [data-slot='skeleton'] {
+    background: linear-gradient(
+      90deg,
+      var(--skeleton-base) 0%,
+      var(--skeleton-base) 33%,
+      var(--skeleton-highlight) 50%,
+      var(--skeleton-base) 67%,
+      var(--skeleton-base) 100%
+    );
+    background-size: 300% 100%;
+    animation: skeleton-shimmer 1.8s ease-in-out infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-slot='skeleton'] {
+      animation: none;
+      background: var(--skeleton-base);
+    }
+  }
 }
 
 @keyframes skeleton-shimmer {
@@ -171,13 +181,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   }
   100% {
     background-position: -100% 50%;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .skeleton-shimmer {
-    animation: none !important;
-    background: var(--skeleton-base) !important;
   }
 }
 

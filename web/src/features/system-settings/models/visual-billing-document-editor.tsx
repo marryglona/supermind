@@ -80,7 +80,7 @@ function PricingTierFields(
     <div className='min-w-0 space-y-3'>
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <div className='flex min-w-0 items-center gap-2'>
-          <Badge variant='secondary'>{t('Tier')}</Badge>
+          <Badge>{t('Tier')}</Badge>
           <Input
             aria-label={t('Tier name')}
             value={node.label}
@@ -251,14 +251,12 @@ function PricingRuleCard(
           aria-label={t('Edit pricing rule {{name}}', { name })}
           className='flex min-w-0 flex-1 items-start gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2'
         >
-          <Badge variant='secondary' className='mt-0.5 shrink-0 tabular-nums'>
-            {props.number}
-          </Badge>
+          <Badge className='mt-0.5 shrink-0 tabular-nums'>{props.number}</Badge>
           <span className='min-w-0 flex-1 space-y-2'>
             <span className='flex flex-wrap items-center gap-2 font-medium'>
               <span className='break-all'>{name}</span>
               {props.fallback && (
-                <Badge variant='outline'>{t('Fallback tier')}</Badge>
+                <Badge appearance='outline'>{t('Fallback tier')}</Badge>
               )}
             </span>
             <span className='text-muted-foreground block text-sm break-words'>

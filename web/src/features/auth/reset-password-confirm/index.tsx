@@ -125,7 +125,7 @@ export function ResetPasswordConfirm({
 
         <div className='space-y-4'>
           {!isValidResetLink && (
-            <Alert variant='destructive'>
+            <Alert tone='danger'>
               <AlertDescription>
                 {t('Invalid reset link, please request a new password reset.')}
               </AlertDescription>

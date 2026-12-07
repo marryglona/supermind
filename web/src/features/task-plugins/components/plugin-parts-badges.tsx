@@ -33,11 +33,11 @@ export function PluginPartsBadges(props: {
   const { t } = useTranslation()
   return (
     <>
-      {props.task && <Badge variant='outline'>{t('Task')}</Badge>}
-      {props.provider && <Badge variant='outline'>{t('Channel')}</Badge>}
-      {props.login && <Badge variant='outline'>{t('Account login')}</Badge>}
+      {props.task && <Badge appearance='outline'>{t('Task')}</Badge>}
+      {props.provider && <Badge appearance='outline'>{t('Channel')}</Badge>}
+      {props.login && <Badge appearance='outline'>{t('Account login')}</Badge>}
       {props.transform && (
-        <Badge variant='outline'>{t('Request processing')}</Badge>
+        <Badge appearance='outline'>{t('Request processing')}</Badge>
       )}
     </>
   )

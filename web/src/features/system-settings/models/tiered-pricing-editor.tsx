@@ -588,7 +588,7 @@ function RuleGroupCard({
   return (
     <div className='bg-muted/30 space-y-3 rounded-md border p-3'>
       <div className='flex items-center justify-between gap-2'>
-        <Badge variant='outline'>
+        <Badge appearance='outline'>
           {t('Rule group')} #{index + 1}
         </Badge>
         <Button
@@ -693,7 +693,7 @@ function PresetSection({ applyPreset }: PresetSectionProps) {
             key={presetGroup.group}
             className='flex flex-wrap items-center gap-2'
           >
-            <Badge variant='secondary' className='min-w-[60px] justify-center'>
+            <Badge className='min-w-[60px] justify-center'>
               {t(presetGroup.group)}
             </Badge>
             {presetGroup.presets.map((preset) => (
@@ -941,7 +941,7 @@ function CostEstimator({
               {result.billingUnit === 'request' && `/${t('request')}`}
             </span>
             {result.matchedTier && (
-              <Badge variant='outline' className='text-xs'>
+              <Badge appearance='outline' className='text-xs'>
                 {t('Hit tier')}: {result.matchedTier}
               </Badge>
             )}

@@ -233,7 +233,7 @@ export function PluginsTable(props: PluginsTableProps) {
         header: t('Source'),
         cell: ({ row }) => {
           if (row.original.source === 'factory') {
-            return <Badge variant='secondary'>{t('Built-in')}</Badge>
+            return <Badge>{t('Built-in')}</Badge>
           }
           if (row.original.source === 'override_over_factory') {
             const factoryVersion = row.original.factory_meta?.version
@@ -323,28 +323,28 @@ export function PluginsTable(props: PluginsTableProps) {
         cell: ({ row }) => {
           const status = row.original.runtime_status
           if (status === 'registered') {
-            return <Badge variant='outline'>{t('Registered')}</Badge>
+            return <Badge appearance='outline'>{t('Registered')}</Badge>
           }
           if (status === 'compile_failed') {
             return (
-              <Badge variant='destructive' title={row.original.runtime_error}>
+              <Badge tone='danger' title={row.original.runtime_error}>
                 {t('Compilation failed')}
               </Badge>
             )
           }
           if (status === 'disabled') {
-            return <Badge variant='secondary'>{t('Disabled')}</Badge>
+            return <Badge>{t('Disabled')}</Badge>
           }
           if (status === 'disabled_fallback') {
             return (
-              <Badge variant='secondary'>
+              <Badge>
                 {row.original.factory_meta
                   ? t('Disabled; using built-in')
                   : t('Disabled; platform unavailable')}
               </Badge>
             )
           }
-          return <Badge variant='secondary'>{t('Not registered')}</Badge>
+          return <Badge>{t('Not registered')}</Badge>
         },
       },
       {

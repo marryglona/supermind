@@ -66,7 +66,7 @@ export function PluginIntegrityCheck(props: PluginIntegrityCheckProps) {
         <h3 className='text-sm font-medium'>{t('File verification')}</h3>
       )}
       <Alert
-        variant={status === 'failed' ? 'destructive' : 'default'}
+        tone={status === 'failed' ? 'danger' : 'neutral'}
         className={props.compact ? 'py-2' : undefined}
       >
         {status === 'pending' && <Spinner />}

@@ -271,10 +271,7 @@ function SyncCell(props: SyncCellProps) {
     <TooltipProvider delay={100}>
       <Tooltip>
         <TooltipTrigger className='inline-flex shrink-0 rounded-full focus-visible:ring-2 focus-visible:outline-none'>
-          <Badge
-            variant='secondary'
-            className={cn('gap-1.5', SYNC_BADGE_CLASS_NAME[state])}
-          >
+          <Badge className={cn('gap-1.5', SYNC_BADGE_CLASS_NAME[state])}>
             {state === 'updating' ? (
               <Spinner aria-hidden='true' />
             ) : (
@@ -396,7 +393,7 @@ function SystemInstancesList(props: SystemInstancesTableProps) {
                             aria-label={t('Configure NODE_NAME')}
                           >
                             <Badge
-                              variant='outline'
+                              appearance='outline'
                               className='border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300'
                             >
                               <AlertTriangle
@@ -443,7 +440,6 @@ function SystemInstancesList(props: SystemInstancesTableProps) {
               </TableCell>
               <TableCell className='py-2.5 align-middle'>
                 <Badge
-                  variant='secondary'
                   className={cn('gap-1.5', STATUS_CLASS_NAME[instance.status])}
                 >
                   <span
@@ -463,7 +459,7 @@ function SystemInstancesList(props: SystemInstancesTableProps) {
                       className='inline-flex shrink-0 rounded-full focus-visible:ring-2 focus-visible:outline-none'
                       aria-label={t('Node role')}
                     >
-                      <Badge variant='outline'>{roleLabel(instance)}</Badge>
+                      <Badge appearance='outline'>{roleLabel(instance)}</Badge>
                     </TooltipTrigger>
                     <TooltipContent>
                       {t(roleDescriptionKey(instance))}

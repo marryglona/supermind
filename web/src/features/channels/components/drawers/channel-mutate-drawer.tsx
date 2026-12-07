@@ -2593,7 +2593,7 @@ export function ChannelMutateDrawer({
               />
             </FormControl>
             {modelMappingGuardrail.invalidJson && (
-              <Alert variant='destructive'>
+              <Alert tone='danger'>
                 <AlertDescription>
                   {t('Model Mapping must be a JSON object like')}{' '}
                   <code className='font-mono'>{'{"gpt-4":"Azure-GPT4"}'}</code>
@@ -4391,13 +4391,13 @@ export function ChannelMutateDrawer({
                       <div className='space-y-2'>
                         <FormLabel>{t('Custom Routes')}</FormLabel>
                         <div className='flex flex-wrap gap-2'>
-                          <Badge variant='secondary'>
+                          <Badge>
                             {t('Routes')}: {advancedCustomStats.routeCount}
                           </Badge>
                           {advancedCustomRouteTypeLabels.map((label) => (
                             <Badge
                               key={label}
-                              variant='outline'
+                              appearance='outline'
                               className='max-w-[12rem]'
                               title={label}
                             >
@@ -4406,16 +4406,14 @@ export function ChannelMutateDrawer({
                           ))}
                           {hiddenAdvancedCustomRouteTypeCount > 0 && (
                             <Badge
-                              variant='outline'
+                              appearance='outline'
                               title={advancedCustomRouteTypeTitle}
                             >
                               +{hiddenAdvancedCustomRouteTypeCount}
                             </Badge>
                           )}
                           {!advancedCustomStats.valid && (
-                            <Badge variant='destructive'>
-                              {t('Incomplete')}
-                            </Badge>
+                            <Badge tone='danger'>{t('Incomplete')}</Badge>
                           )}
                         </div>
                       </div>
@@ -5071,7 +5069,7 @@ export function ChannelMutateDrawer({
               <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
                 <div className='flex min-w-0 flex-wrap items-center gap-2 sm:flex-1'>
                   {isEditing && channelData?.data && (
-                    <Badge variant='secondary' className='shrink-0'>
+                    <Badge className='shrink-0'>
                       {t(
                         CHANNEL_STATUS_LABELS[
                           currentStatus as keyof typeof CHANNEL_STATUS_LABELS

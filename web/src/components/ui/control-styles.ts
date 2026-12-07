@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-export {
-  DirectionProvider,
-  useDirection,
-} from '@base-ui/react/direction-provider'
+// The surface every text field, select trigger and input group shares, so
+// controls on one row match in height, border and focus.
+export const FIELD_SURFACE =
+  'rounded-md border border-input bg-control transition-[border-color,box-shadow] duration-(--motion-feedback) placeholder:text-subtle-foreground focus-field disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-50 aria-invalid:border-destructive aria-invalid:shadow-[inset_0_0_0_1px_var(--destructive)]'

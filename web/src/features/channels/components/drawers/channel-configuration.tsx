@@ -134,7 +134,6 @@ export function ChannelConfiguration(props: ChannelConfigurationProps) {
                 {section.label}
                 {showBadge && badge && (
                   <Badge
-                    variant='secondary'
                     aria-label={badge.label}
                     className='h-4 min-w-4 px-1 text-[10px] tabular-nums'
                   >

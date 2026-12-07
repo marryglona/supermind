@@ -135,10 +135,10 @@ export function MarketplaceSourcesDialog(props: MarketplaceSourcesDialogProps) {
             </Label>
             <div className='flex items-center gap-2'>
               {marketplaceSourceKind(row.index_url) === 'official' && (
-                <Badge variant='secondary'>{t('Official')}</Badge>
+                <Badge>{t('Official')}</Badge>
               )}
               {marketplaceSourceKind(row.index_url) === 'community' && (
-                <Badge variant='secondary'>{t('Community')}</Badge>
+                <Badge>{t('Community')}</Badge>
               )}
               <Button
                 variant='ghost'

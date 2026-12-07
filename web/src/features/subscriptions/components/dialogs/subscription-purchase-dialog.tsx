@@ -290,7 +290,7 @@ export function SubscriptionPurchaseDialog(props: Props) {
         </div>
 
         {limitReached && (
-          <Alert variant='destructive'>
+          <Alert tone='danger'>
             <AlertDescription>
               {t('Purchase limit reached')} ({props.purchaseCount}/
               {props.purchaseLimit})
@@ -308,14 +308,14 @@ export function SubscriptionPurchaseDialog(props: Props) {
             <span>{formatQuota(userQuota)}</span>
           </div>
           {!allowBalancePay ? (
-            <Alert variant='destructive'>
+            <Alert tone='danger'>
               <AlertDescription>
                 {t('This plan does not allow balance redemption')}
               </AlertDescription>
             </Alert>
           ) : (
             insufficientBalance && (
-              <Alert variant='destructive'>
+              <Alert tone='danger'>
                 <AlertDescription>{t('Insufficient balance')}</AlertDescription>
               </Alert>
             )

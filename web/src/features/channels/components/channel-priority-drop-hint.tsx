@@ -65,7 +65,7 @@ export function ChannelPriorityDropHint(props: {
       )}
     >
       <Badge
-        variant={joining ? 'default' : 'warning'}
+        tone={joining ? 'brand' : 'warning'}
         className='h-auto min-h-7 w-full justify-start gap-2 rounded-lg px-2.5 py-1.5 text-sm leading-snug whitespace-normal'
       >
         {joining ? (

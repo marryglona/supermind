@@ -151,6 +151,17 @@ describe('theme token contrast', () => {
     ['--signal', '--brand-subtle', 4.5],
     ['--input', '--background', 3],
     ['--input', '--card', 3],
+    // Dialogs, side panels and menus sit on --popover.
+    ['--foreground', '--popover', 4.5],
+    ['--muted-foreground', '--popover', 4.5],
+    ['--subtle-foreground', '--popover', 4.5],
+    ['--input', '--popover', 3],
+    // Alerts put body text on the tinted surface of their tone.
+    ['--foreground', '--info-subtle', 4.5],
+    ['--muted-foreground', '--info-subtle', 4.5],
+    ['--muted-foreground', '--success-subtle', 4.5],
+    ['--muted-foreground', '--warning-subtle', 4.5],
+    ['--muted-foreground', '--destructive-subtle', 4.5],
   ]
 
   for (const [theme, scopes] of Object.entries(themes)) {

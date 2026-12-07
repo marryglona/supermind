@@ -148,14 +148,14 @@ export function AuditLogViewer(props: {
               }}
             />
             {invalidRange && (
-              <Alert variant='destructive'>
+              <Alert tone='danger'>
                 <AlertDescription>
                   {t('End time must be after start time')}
                 </AlertDescription>
               </Alert>
             )}
             {query.isError && (
-              <Alert variant='destructive'>
+              <Alert tone='danger'>
                 <AlertDescription className='flex items-center justify-between gap-2'>
                   <span>{t('Failed to load audit records')}</span>
                   <Button

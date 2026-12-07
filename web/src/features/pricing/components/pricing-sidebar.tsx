@@ -280,9 +280,7 @@ export const PricingSidebar = memo(function PricingSidebar(
       </div>
 
       {props.hasActiveFilters && (
-        <Badge variant='secondary' className='mb-3'>
-          {t('Filters active')}
-        </Badge>
+        <Badge className='mb-3'>{t('Filters active')}</Badge>
       )}
 
       <div className='space-y-1'>

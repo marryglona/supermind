@@ -373,7 +373,7 @@ export function VisualConditionTree(props: ConditionProps) {
     >
       <div className='billing-condition-header flex flex-wrap items-center gap-2 px-3 py-2'>
         {node.kind === 'not' ? (
-          <Badge className='billing-condition-label' variant='outline'>
+          <Badge className='billing-condition-label' appearance='outline'>
             {t('Negated group')}
           </Badge>
         ) : (

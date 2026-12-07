@@ -124,7 +124,7 @@ function PlaygroundParameterContent({
                   </label>
                   <Badge
                     className='h-5 max-w-24 shrink-0 px-1.5 font-mono text-[11px]'
-                    variant='outline'
+                    appearance='outline'
                   >
                     {t(getParameterControlValueText(control.key, value))}
                   </Badge>

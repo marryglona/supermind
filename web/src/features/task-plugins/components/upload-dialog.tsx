@@ -236,7 +236,7 @@ export function UploadDialog(props: UploadDialogProps) {
           </div>
         ) : null}
         {activateMutation.error && (
-          <Alert variant='destructive'>
+          <Alert tone='danger'>
             <AlertTriangle aria-hidden='true' />
             <AlertTitle>{t('Plugin activation failed')}</AlertTitle>
             <AlertDescription className='break-words whitespace-pre-wrap'>
@@ -286,7 +286,7 @@ export function UploadDialog(props: UploadDialogProps) {
         </>
       }
     >
-      <Alert variant='destructive'>
+      <Alert tone='danger'>
         <AlertTriangle />
         <AlertTitle>{t('Third-party plugin risk')}</AlertTitle>
         <AlertDescription>
@@ -386,7 +386,7 @@ export function UploadDialog(props: UploadDialogProps) {
       </FieldGroup>
 
       {mutation.error ? (
-        <Alert variant='destructive'>
+        <Alert tone='danger'>
           <AlertTriangle />
           <AlertTitle>{t('The gateway rejected this plugin')}</AlertTitle>
           {/* Verbatim: preflight rejections name the conflicting plugin. */}

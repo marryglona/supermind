@@ -53,7 +53,7 @@ function PreviewFact(props: {
       {props.children}
       {props.field.state === 'value' && props.field.origin === 'index' && (
         <Badge
-          variant='outline'
+          appearance='outline'
           className='text-muted-foreground text-[11px] font-normal'
         >
           {t('From the marketplace source')}

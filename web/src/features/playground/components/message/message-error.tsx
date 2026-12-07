@@ -61,7 +61,7 @@ export function MessageError({
         : errorState.content
 
     return (
-      <Alert variant='default' className={className}>
+      <Alert className={className}>
         <AlertTriangle className='text-orange-500' />
         <AlertTitle>{t('Model Price Not Configured')}</AlertTitle>
         <AlertDescription className='space-y-2'>
@@ -83,7 +83,7 @@ export function MessageError({
   }
 
   return (
-    <Alert variant='destructive' className={className}>
+    <Alert tone='danger' className={className}>
       <AlertCircle />
       <AlertTitle>{t('Error')}</AlertTitle>
       <AlertDescription className='space-y-2'>

@@ -887,7 +887,7 @@ function ResetCreditsPanel(props: {
       ) : null}
 
       {props.resetErrorMessage ? (
-        <Alert variant='destructive'>
+        <Alert tone='danger'>
           <AlertTriangle />
           <AlertTitle>{t('Reset failed')}</AlertTitle>
           <AlertDescription>{props.resetErrorMessage}</AlertDescription>

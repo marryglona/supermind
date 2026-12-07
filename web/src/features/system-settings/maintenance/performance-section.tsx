@@ -408,7 +408,7 @@ export function PerformanceSection(props: Props) {
           </div>
 
           {lowDiskSpace && (
-            <Alert variant='destructive'>
+            <Alert tone='danger'>
               <AlertDescription>
                 {`${t('Warning')}: ${t('Available disk space')} (${formatBytes(stats?.disk_space_info?.free ?? 0)}) ${t('is less than the configured maximum cache size')} (${maxCacheSizeMb} MB). ${t('This may cause cache failures.')}`}
               </AlertDescription>

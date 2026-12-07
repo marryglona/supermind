@@ -589,10 +589,7 @@ export function ModelMutateDrawer(props: {
               )}
               <SheetFooter className={sideDrawerFooterClassName('flex-wrap')}>
                 {form.formState.errors.root?.server?.message && (
-                  <Alert
-                    variant='destructive'
-                    className='col-span-2 basis-full'
-                  >
+                  <Alert tone='danger' className='col-span-2 basis-full'>
                     <AlertDescription className='break-words'>
                       {form.formState.errors.root.server.message}
                     </AlertDescription>

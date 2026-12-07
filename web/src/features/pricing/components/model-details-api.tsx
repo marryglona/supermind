@@ -581,7 +581,7 @@ function SupportedParametersSection(props: { model: PricingModel }) {
                 <code className='font-mono text-sm font-medium'>{p.name}</code>
                 {p.required && (
                   <Badge
-                    variant='outline'
+                    appearance='outline'
                     className='h-6 border-rose-500/40 px-2 text-sm text-rose-600 dark:text-rose-400'
                   >
                     {t('required')}
@@ -596,10 +596,7 @@ function SupportedParametersSection(props: { model: PricingModel }) {
             className: 'h-9 w-24',
             cellClassName: tableStyles.topCell,
             cell: (p) => (
-              <Badge
-                variant='secondary'
-                className='h-7 rounded-full px-2.5 font-mono text-sm font-normal'
-              >
+              <Badge className='h-7 rounded-full px-2.5 font-mono text-sm font-normal'>
                 {p.type}
               </Badge>
             ),

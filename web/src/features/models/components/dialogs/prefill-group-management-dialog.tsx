@@ -436,7 +436,7 @@ export function PrefillGroupManagementDialog({
 
         <div className='flex flex-col gap-3'>
           {error && (
-            <Alert variant='destructive'>
+            <Alert tone='danger'>
               <AlertTitle>{t('Unable to load groups')}</AlertTitle>
               <AlertDescription>
                 {(error as Error).message ||

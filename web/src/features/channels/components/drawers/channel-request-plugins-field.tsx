@@ -140,12 +140,12 @@ export function ChannelRequestPluginsField(
                 }
               >
                 {deleted && (
-                  <Badge variant='destructive'>
+                  <Badge tone='danger'>
                     {t('Deleted', { context: 'instance' })}
                   </Badge>
                 )}
                 {instance && !instance.enabled && (
-                  <Badge variant='secondary'>{t('Disabled')}</Badge>
+                  <Badge>{t('Disabled')}</Badge>
                 )}
               </AutoGroupOrderItem>
             )

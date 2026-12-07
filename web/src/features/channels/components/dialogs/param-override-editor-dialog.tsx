@@ -1882,7 +1882,7 @@ export function ParamOverrideEditorDialog(
                 <div className='flex items-center justify-between border-b px-3 py-2'>
                   <div className='flex items-center gap-2'>
                     <span className='text-sm font-medium'>{t('Rules')}</span>
-                    <Badge variant='secondary'>
+                    <Badge>
                       {operationCount}/{operations.length}
                     </Badge>
                   </div>
@@ -1989,7 +1989,7 @@ export function ParamOverrideEditorDialog(
                                     #{index + 1}
                                   </span>
                                   <Badge
-                                    variant='outline'
+                                    appearance='outline'
                                     className='text-[10px]'
                                   >
                                     {operation.conditions.length}
@@ -2169,7 +2169,7 @@ function RuleEditor(ruleEditorProps: RuleEditorProps) {
         {/* Header */}
         <div className='flex items-center justify-between'>
           <div className='flex items-center gap-2'>
-            <Badge variant='outline'>
+            <Badge appearance='outline'>
               #{ruleEditorProps.operationIndex + 1}
             </Badge>
             <span className='text-muted-foreground line-clamp-1 text-xs'>
@@ -2527,7 +2527,7 @@ function ConditionEditor(conditionEditorProps: ConditionEditorProps) {
       <div className='rounded-md border'>
         <CollapsibleTrigger className='hover:bg-muted/50 flex w-full items-center justify-between px-3 py-2'>
           <div className='flex items-center gap-2'>
-            <Badge variant='outline' className='text-[10px]'>
+            <Badge appearance='outline' className='text-[10px]'>
               C{conditionEditorProps.conditionIndex + 1}
             </Badge>
             <span className='text-muted-foreground text-xs'>
@@ -3053,7 +3053,7 @@ function PruneObjectsEditor(pruneObjectsEditorProps: PruneObjectsEditorProps) {
                     className='bg-background rounded-md border p-2'
                   >
                     <div className='mb-1 flex items-center justify-between'>
-                      <Badge variant='outline' className='text-[10px]'>
+                      <Badge appearance='outline' className='text-[10px]'>
                         R{ruleIndex + 1}
                       </Badge>
                       <Button

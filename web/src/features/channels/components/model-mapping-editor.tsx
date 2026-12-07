@@ -417,7 +417,7 @@ export function ModelMappingEditor(props: ModelMappingEditorProps) {
         </div>
 
         {jsonError && (
-          <Alert variant='destructive'>
+          <Alert tone='danger'>
             <AlertDescription>{jsonError}</AlertDescription>
           </Alert>
         )}

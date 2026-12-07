@@ -243,11 +243,11 @@ export function MarketplaceAuthorLine(props: { plugin: MarketplacePlugin }) {
 function InstallStateBadge({ state }: { state: InstallState }) {
   const { t } = useTranslation()
   if (state.status === 'not_installed') {
-    return <Badge variant='outline'>{t('Not installed')}</Badge>
+    return <Badge appearance='outline'>{t('Not installed')}</Badge>
   }
   if (state.status === 'up_to_date') {
     return (
-      <Badge variant='secondary'>
+      <Badge>
         <CheckCircle2 aria-hidden='true' />
         {t('Up to date')}
       </Badge>
@@ -269,7 +269,7 @@ function InstallStateBadge({ state }: { state: InstallState }) {
     )
   }
   return (
-    <Badge variant='destructive'>
+    <Badge tone='danger'>
       {t('Installed v{{installed}} not listed', {
         installed: state.installedVersion,
       })}

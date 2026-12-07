@@ -215,7 +215,7 @@ export function RequestProcessing() {
                         : instance.plugin}
                     </span>
                     {!plugin && pluginsQuery.isSuccess && (
-                      <Badge variant='secondary'>{t('Plugin disabled')}</Badge>
+                      <Badge>{t('Plugin disabled')}</Badge>
                     )}
                   </div>
                 </TableCell>
@@ -235,7 +235,7 @@ export function RequestProcessing() {
                           disabled={busy}
                           onClick={() => openEditor(instance)}
                         >
-                          <Badge variant='warning'>
+                          <Badge tone='warning'>
                             {t('Plugin changed where it runs')}
                           </Badge>
                           {t('Review')}

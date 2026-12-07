@@ -191,7 +191,7 @@ function UpstreamUpdateSession(props: UpstreamUpdateDialogProps) {
               </AlertDescription>
             </Alert>
             {props.upstream.applyError && (
-              <Alert variant='destructive'>
+              <Alert tone='danger'>
                 <AlertTitle>
                   {t('Unable to confirm the update result')}
                 </AlertTitle>
@@ -244,7 +244,7 @@ function UpstreamUpdateSession(props: UpstreamUpdateDialogProps) {
                   />
                 </TabsContent>
                 <TabsContent value='remove' className='space-y-3'>
-                  <Alert variant='destructive'>
+                  <Alert tone='danger'>
                     <AlertDescription>
                       {t(
                         'Removed models will no longer be available through this channel. Select removals explicitly.'

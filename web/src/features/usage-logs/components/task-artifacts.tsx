@@ -182,7 +182,7 @@ function ArtifactMedia(props: {
 function MediaFailure(props: { onRetry: () => void }) {
   const { t } = useTranslation()
   return (
-    <Alert variant='destructive'>
+    <Alert tone='danger'>
       <HugeiconsIcon icon={Alert02Icon} strokeWidth={2} aria-hidden='true' />
       <AlertTitle>{t('Media preview failed. Please try again.')}</AlertTitle>
       <AlertDescription>{t('Preview unavailable')}</AlertDescription>
@@ -324,7 +324,7 @@ function TaskArtifacts(props: TaskArtifactsProps) {
 
   if (artifactsQuery.isError) {
     return (
-      <Alert variant='destructive'>
+      <Alert tone='danger'>
         <HugeiconsIcon icon={Alert02Icon} strokeWidth={2} aria-hidden='true' />
         <AlertTitle>{t('Failed to load artifacts')}</AlertTitle>
         <AlertDescription>{t('Preview unavailable')}</AlertDescription>

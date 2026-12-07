@@ -523,7 +523,7 @@ export function FlowCharts(props: FlowChartsProps) {
   } else if (displayState === 'error') {
     chartContent = (
       <div className='flex h-full items-center justify-center p-4'>
-        <Alert variant='destructive' className='max-w-md'>
+        <Alert tone='danger' className='max-w-md'>
           <CircleAlert />
           <AlertTitle>{t('Failed to load')}</AlertTitle>
           <AlertDescription>{flowErrorMessage}</AlertDescription>

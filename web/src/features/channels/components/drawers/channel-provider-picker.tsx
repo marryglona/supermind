@@ -314,10 +314,8 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
                   </span>
                   <span className='flex min-w-0 items-center gap-2'>
                     <Badge
-                      variant={
-                        option.id === currentProviderId
-                          ? 'default'
-                          : 'secondary'
+                      tone={
+                        option.id === currentProviderId ? 'brand' : 'neutral'
                       }
                       className='shrink-0 rounded-md px-1.5 py-0 text-[10px] font-normal'
                     >

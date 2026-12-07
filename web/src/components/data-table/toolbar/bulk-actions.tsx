@@ -220,7 +220,7 @@ export function DataTableBulkActions<TData>({
             id='bulk-actions-description'
           >
             <Badge
-              variant='default'
+              tone='brand'
               className='min-w-8 rounded-lg'
               aria-label={t('{{count}} selected', { count: selectedCount })}
             >

@@ -525,18 +525,12 @@ export function DynamicPricingBreakdown({
                 >
                   <div className='mb-1.5 flex flex-wrap items-center gap-1.5'>
                     {!usageSchema && (
-                      <Badge
-                        variant='secondary'
-                        className='bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300'
-                      >
+                      <Badge className='bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300'>
                         {tier.label || t('Default')}
                       </Badge>
                     )}
                     {isMatched && (
-                      <Badge
-                        variant='secondary'
-                        className='bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
-                      >
+                      <Badge className='bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'>
                         {t('Matched')}
                       </Badge>
                     )}
@@ -645,18 +639,12 @@ export function DynamicPricingBreakdown({
                     <>
                       <div className='flex flex-wrap items-center gap-1.5'>
                         {!usageSchema && (
-                          <Badge
-                            variant='secondary'
-                            className='bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300'
-                          >
+                          <Badge className='bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300'>
                             {tier.label || t('Default')}
                           </Badge>
                         )}
                         {isMatched && (
-                          <Badge
-                            variant='secondary'
-                            className='bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
-                          >
+                          <Badge className='bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'>
                             {t('Matched')}
                           </Badge>
                         )}
@@ -744,7 +732,6 @@ export function DynamicPricingBreakdown({
                     {describeGroup(group, t, i18n.language)}
                   </span>
                   <Badge
-                    variant='secondary'
                     className={cn(
                       'shrink-0 bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-300',
                       isMatched &&

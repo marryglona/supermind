@@ -227,7 +227,7 @@ export function ChannelPriorityDemo(props: {
                 </span>
               </div>
               <Badge
-                variant='outline'
+                appearance='outline'
                 className={cn(
                   'relative shrink-0 tabular-nums',
                   !card && 'ml-auto',

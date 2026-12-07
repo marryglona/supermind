@@ -108,7 +108,7 @@ export function PermissionMatrix(props: PermissionMatrixProps) {
                     aria-hidden='true'
                   />
                   {label}
-                  <Badge variant='secondary' className='tabular-nums'>
+                  <Badge className='tabular-nums'>
                     {t('Selected {{selected}} / {{total}}', {
                       selected,
                       total: cells.length,

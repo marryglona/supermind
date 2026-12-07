@@ -86,11 +86,11 @@ export function AccessTokenItem(props: AccessTokenItemProps) {
         </div>
         <div className='flex flex-wrap gap-1'>
           {labels.slice(0, VISIBLE_RESOURCE_BADGES).map((label) => (
-            <Badge key={label} variant='secondary'>
-              {label}
-            </Badge>
+            <Badge key={label}>{label}</Badge>
           ))}
-          {hiddenCount > 0 && <Badge variant='outline'>+{hiddenCount}</Badge>}
+          {hiddenCount > 0 && (
+            <Badge appearance='outline'>+{hiddenCount}</Badge>
+          )}
         </div>
         <p className='text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 text-xs'>
           <span>

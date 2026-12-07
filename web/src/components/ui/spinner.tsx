@@ -15,25 +15,20 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Loading03Icon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/react'
+import { LoaderCircle } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 
 import { cn } from '@/lib/utils'
 
-type SpinnerProps = Omit<
-  React.ComponentProps<typeof HugeiconsIcon>,
-  'icon' | 'strokeWidth'
-> & {
-  strokeWidth?: number
-}
-
-function Spinner({ className, strokeWidth = 2, ...props }: SpinnerProps) {
+function Spinner({
+  className,
+  ...props
+}: React.ComponentProps<typeof LoaderCircle>) {
+  const { t } = useTranslation()
   return (
-    <HugeiconsIcon
-      icon={Loading03Icon}
-      strokeWidth={strokeWidth}
+    <LoaderCircle
       role='status'
-      aria-label='Loading'
+      aria-label={t('Loading')}
       className={cn('size-4 animate-spin', className)}
       {...props}
     />
