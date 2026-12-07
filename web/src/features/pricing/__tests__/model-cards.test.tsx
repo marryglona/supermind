@@ -263,6 +263,14 @@ describe('model cards', () => {
     expect(within(idle).getByText('—t/s')).toBeVisible()
   })
 
+  it('rules the price off inside the card instead of boxing it', () => {
+    render(<ModelCard model={pricingModel()} onClick={vi.fn()} />)
+    const price = screen.getByRole('group', { name: 'Pricing' })
+    expect(price).toHaveClass('border-t')
+    expect(price).not.toHaveClass('rounded-lg')
+    expect(price.className).not.toMatch(/\bbg-/)
+  })
+
   it('keeps group, endpoint and tag overflow counts with their own metadata', () => {
     const groups = ['default-with-a-long-group-name', 'premium', 'internal']
     const endpoints = ['openai-response', 'openai', 'claude', 'gemini', 'jina']
