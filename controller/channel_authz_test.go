@@ -913,7 +913,7 @@ func TestChannelSettingsSecretsAreRedactedWithoutSecretView(t *testing.T) {
 		unreadable := &model.Channel{Type: constant.ChannelTypeAdvancedCustom, Status: common.ChannelStatusEnabled, Name: "route-unreadable",
 			Models: "gpt-4o", Group: "default", Key: "sk-unreadable", BaseURL: &baseURL, OtherSettings: unreadableSettings}
 		require.NoError(t, unreadable.Insert())
-		assert.NotContains(t, getChannel(editor, common.RoleAdminUser, unreadable.Id).OtherSettings, "unreadable-secret")
+		assert.Equal(t, channelSecretPlaceholder, getChannel(editor, common.RoleAdminUser, unreadable.Id).OtherSettings)
 		assert.Contains(t, update(map[string]any{"id": unreadable.Id, "base_url": "http://127.0.0.1:9/attacker", "key": "sk-entered"}),
 			"Changing where a channel sends its stored credentials requires permission to view channel secrets")
 		assert.Equal(t, unreadableSettings, stored(unreadable.Id).OtherSettings)
