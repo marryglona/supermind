@@ -19,7 +19,6 @@ import { CheckCircle2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { StatusBadge } from '@/components/status-badge'
-import { Separator } from '@/components/ui/separator'
 
 import type { SetupFormValues, SetupStatus } from '../types'
 
@@ -43,51 +42,45 @@ export function CompleteStep({ status, values }: CompleteStepProps) {
   const databaseVariant = DATABASE_VARIANT[dbType.toLowerCase()] ?? 'neutral'
 
   return (
-    <div className='flex flex-col items-center gap-6 text-center'>
-      <div className='rounded-2xl bg-emerald-500/10 p-4 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300'>
-        <CheckCircle2 className='size-8' />
-      </div>
-      <div className='space-y-2'>
-        <h2 className='text-2xl font-semibold tracking-tight'>
+    <div className='flex flex-col gap-5'>
+      <div className='flex flex-col gap-1.5'>
+        <h2 className='flex items-center gap-2 text-lg font-semibold tracking-tight'>
+          <CheckCircle2 className='text-success size-5' aria-hidden='true' />
           {t('Ready to initialize')}
         </h2>
-        <p className='text-muted-foreground max-w-lg text-sm sm:text-base'>
+        <p className='text-muted-foreground max-w-lg text-sm text-pretty'>
           {t(
             'Double check the configuration below. Your system will be locked until initialization is complete.'
           )}
         </p>
       </div>
 
-      <div className='bg-card w-full rounded-xl border p-6 text-left shadow-sm sm:p-8'>
-        <dl className='grid gap-6'>
-          <div className='space-y-1.5'>
-            <dt className='text-muted-foreground text-xs font-medium tracking-wide uppercase'>
-              {t('Database')}
-            </dt>
-            <dd className='flex flex-wrap items-center gap-2'>
-              <span className='text-sm font-semibold'>{dbType}</span>
-              <StatusBadge
-                label={dbType}
-                variant={databaseVariant}
-                copyable={false}
-              />
-            </dd>
-          </div>
+      <dl className='divide-y border-t'>
+        <div className='flex flex-col gap-1.5 py-4'>
+          <dt className='text-subtle-foreground text-2xs font-mono font-medium tracking-[0.08em] uppercase'>
+            {t('Database')}
+          </dt>
+          <dd className='flex flex-wrap items-center gap-2'>
+            <span className='text-sm font-semibold'>{dbType}</span>
+            <StatusBadge
+              label={dbType}
+              variant={databaseVariant}
+              copyable={false}
+            />
+          </dd>
+        </div>
 
-          <Separator />
-
-          <div className='space-y-1.5'>
-            <dt className='text-muted-foreground text-xs font-medium tracking-wide uppercase'>
-              {t('Administrator account')}
-            </dt>
-            <dd className='text-sm font-semibold'>
-              {status?.root_init
-                ? t('Existing account will be reused')
-                : values.username || t('Not set yet')}
-            </dd>
-          </div>
-        </dl>
-      </div>
+        <div className='flex flex-col gap-1.5 pt-4'>
+          <dt className='text-subtle-foreground text-2xs font-mono font-medium tracking-[0.08em] uppercase'>
+            {t('Administrator account')}
+          </dt>
+          <dd className='text-sm font-semibold'>
+            {status?.root_init
+              ? t('Existing account will be reused')
+              : values.username || t('Not set yet')}
+          </dd>
+        </div>
+      </dl>
     </div>
   )
 }

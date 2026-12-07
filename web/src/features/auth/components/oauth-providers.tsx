@@ -43,13 +43,13 @@ export function OAuthProviders({
   if (!status?.telegram_oauth) return null
 
   return (
-    <div className={cn('space-y-3', className)}>
+    <div className={cn('flex flex-col gap-3', className)}>
       <div className='relative'>
         <div className='absolute inset-0 flex items-center'>
           <span className='w-full border-t' />
         </div>
-        <div className='relative flex justify-center text-xs uppercase'>
-          <span className='bg-background text-muted-foreground px-2'>
+        <div className='text-2xs relative flex justify-center font-mono font-medium tracking-[0.08em] uppercase'>
+          <span className='bg-card text-subtle-foreground px-2'>
             {t('Or continue with')}
           </span>
         </div>
@@ -58,10 +58,11 @@ export function OAuthProviders({
       <div className='flex flex-col gap-2'>
         <Button
           variant='outline'
+          size='lg'
           type='button'
           disabled={disabled || isLoading}
           onClick={handleTelegramLogin}
-          className='h-11 w-full justify-center gap-2 rounded-lg'
+          className='w-full'
         >
           <IconTelegram data-icon='inline-start' />
           {t('Continue with Telegram')}

@@ -119,6 +119,7 @@ export function ForgotPasswordForm({
 
         <Button
           type='submit'
+          size='lg'
           className='mt-2'
           disabled={isLoading || isActive || !turnstileReady}
         >

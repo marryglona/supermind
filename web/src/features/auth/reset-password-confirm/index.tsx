@@ -111,19 +111,19 @@ export function ResetPasswordConfirm({
 
   return (
     <AuthLayout>
-      <div className='w-full space-y-8'>
-        <div className='space-y-2'>
+      <div className='flex w-full flex-col gap-6'>
+        <div className='flex flex-col gap-2'>
           <h1 className='text-2xl font-semibold tracking-tight'>
             {t('Reset password')}
           </h1>
-          <p className='text-muted-foreground text-left text-sm sm:text-base'>
+          <p className='text-muted-foreground text-sm'>
             {newPassword
               ? t('auth.resetPasswordConfirm.success')
               : t('auth.resetPasswordConfirm.description')}
           </p>
         </div>
 
-        <div className='space-y-4'>
+        <div className='flex flex-col gap-4'>
           {!isValidResetLink && (
             <Alert tone='danger'>
               <AlertDescription>
@@ -132,7 +132,7 @@ export function ResetPasswordConfirm({
             </Alert>
           )}
 
-          <div className='space-y-2'>
+          <div className='flex flex-col gap-2'>
             <Label htmlFor='email'>{t('Email')}</Label>
             <Input
               id='email'
@@ -144,7 +144,7 @@ export function ResetPasswordConfirm({
           </div>
 
           {newPassword && (
-            <div className='space-y-2'>
+            <div className='flex flex-col gap-2'>
               <Label htmlFor='password'>{t('New password')}</Label>
               <div className='flex gap-2'>
                 <Input
@@ -155,15 +155,11 @@ export function ResetPasswordConfirm({
                 />
                 <Button
                   type='button'
-                  size='icon'
+                  size='icon-lg'
                   variant='outline'
                   onClick={handleCopy}
                 >
-                  {copied ? (
-                    <CheckIcon className='h-4 w-4' />
-                  ) : (
-                    <CopyIcon className='h-4 w-4' />
-                  )}
+                  {copied ? <CheckIcon /> : <CopyIcon />}
                 </Button>
               </div>
               <p className='text-muted-foreground text-xs'>
@@ -173,6 +169,7 @@ export function ResetPasswordConfirm({
           )}
 
           <Button
+            size='lg'
             className='w-full'
             onClick={
               newPassword

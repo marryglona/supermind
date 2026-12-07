@@ -187,7 +187,7 @@ export function SignUpForm({
       seconds: secondsLeft,
     })
   } else if (isSendingCode) {
-    verificationCodeAction = <Loader2 className='h-4 w-4 animate-spin' />
+    verificationCodeAction = <Loader2 className='animate-spin' />
   }
 
   return (
@@ -308,6 +308,7 @@ export function SignUpForm({
               </div>
               <Button
                 variant='outline'
+                size='lg'
                 type='button'
                 disabled={
                   isLoading ||
@@ -345,14 +346,15 @@ export function SignUpForm({
         {/* Submit Button */}
         <Button
           type='submit'
-          className='mt-2 w-full justify-center gap-2'
+          size='lg'
+          className='mt-2 w-full'
           disabled={
             isLoading ||
             (requiresLegalConsent && !agreedToLegal) ||
             !turnstileReady
           }
         >
-          {isLoading ? <Loader2 className='h-4 w-4 animate-spin' /> : null}
+          {isLoading ? <Loader2 className='animate-spin' /> : null}
           {t('Create account')}
         </Button>
 

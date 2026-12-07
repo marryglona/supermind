@@ -70,6 +70,31 @@ it('keeps credentials in the main landmark and gateway context in a separate des
   expect(eyebrow).not.toHaveClass('text-primary')
 })
 
+it('holds the form in a plain panel, without an accent edge', async () => {
+  const router = createRouter({
+    routeTree: createRootRoute({
+      component: () => (
+        <AuthLayout>
+          <input aria-label='Username' />
+        </AuthLayout>
+      ),
+    }),
+    history: createMemoryHistory({ initialEntries: ['/'] }),
+  })
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ThemeProvider>
+        <RouterProvider router={router} />
+      </ThemeProvider>
+    </QueryClientProvider>
+  )
+  const field = await screen.findByRole('textbox', { name: 'Username' })
+  const panel = field.closest('[data-slot=card]')
+  expect(panel).toBeInTheDocument()
+  expect(panel).not.toHaveClass('border-t-primary')
+  expect(panel).not.toHaveClass('border-t-2')
+})
+
 it('names the home link with the gateway name it shows', async () => {
   const router = createRouter({
     routeTree: createRootRoute({
