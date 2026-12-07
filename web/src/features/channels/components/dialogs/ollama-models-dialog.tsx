@@ -409,12 +409,12 @@ export function OllamaModelsDialog({
                 >
                   {isPulling ? (
                     <>
-                      <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                      <Loader2 className='mr-2 size-4 animate-spin' />
                       {t('Pulling...')}
                     </>
                   ) : (
                     <>
-                      <Download className='mr-2 h-4 w-4' />
+                      <Download className='mr-2 size-4' />
                       {t('Pull')}
                     </>
                   )}
@@ -451,9 +451,9 @@ export function OllamaModelsDialog({
                 disabled={!channelId || isFetching}
               >
                 {isFetching ? (
-                  <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                  <Loader2 className='mr-2 size-4 animate-spin' />
                 ) : (
-                  <RefreshCw className='mr-2 h-4 w-4' />
+                  <RefreshCw className='mr-2 size-4' />
                 )}
                 {t('Refresh')}
               </Button>
@@ -471,7 +471,7 @@ export function OllamaModelsDialog({
                 </p>
               </div>
               <div className='relative sm:w-72'>
-                <Search className='text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2' />
+                <Search className='text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2' />
                 <Input
                   placeholder={t('Search models...')}
                   value={search}
@@ -553,7 +553,7 @@ export function OllamaModelsDialog({
                             }}
                             disabled={!channelId}
                           >
-                            <Trash2 className='h-4 w-4' />
+                            <Trash2 className='size-4' />
                           </Button>
                         </div>
                       )
@@ -595,7 +595,7 @@ export function OllamaModelsDialog({
               }}
             >
               {isDeleting ? (
-                <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                <Loader2 className='mr-2 size-4 animate-spin' />
               ) : null}
               {t('Delete')}
             </AlertDialogAction>

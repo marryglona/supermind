@@ -272,7 +272,7 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <div className='flex flex-wrap items-center gap-2'>
             <Button onClick={handleAdd} size='sm'>
-              <Plus className='mr-2 h-4 w-4' />
+              <Plus className='mr-2 size-4' />
               {t('Add API')}
             </Button>
             <Button
@@ -281,7 +281,7 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
               variant='destructive'
               disabled={selectedIds.length === 0}
             >
-              <Trash2 className='mr-2 h-4 w-4' />
+              <Trash2 className='mr-2 size-4' />
               {t('Delete (')}
               {selectedIds.length})
             </Button>
@@ -291,7 +291,7 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
               variant='secondary'
               disabled={!hasChanges || updateOption.isPending}
             >
-              <Save className='mr-2 h-4 w-4' />
+              <Save className='mr-2 size-4' />
               {updateOption.isPending ? t('Saving...') : t('Save Settings')}
             </Button>
           </div>
@@ -368,7 +368,7 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
               cell: (apiInfo) => (
                 <div className='flex items-center gap-2'>
                   <div
-                    className={`h-4 w-4 rounded-full ${getColorClass(apiInfo.color)}`}
+                    className={`size-4 rounded-full ${getColorClass(apiInfo.color)}`}
                   />
                   <span className='text-sm capitalize'>{apiInfo.color}</span>
                 </div>
@@ -478,7 +478,7 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
                       label: (
                         <div className='flex items-center gap-2'>
                           <div
-                            className={`h-4 w-4 rounded-full ${getBgColorClass(option.value)}`}
+                            className={`size-4 rounded-full ${getBgColorClass(option.value)}`}
                           />
                           {option.label}
                         </div>
@@ -498,7 +498,7 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
                           <SelectItem key={option.value} value={option.value}>
                             <div className='flex items-center gap-2'>
                               <div
-                                className={`h-4 w-4 rounded-full ${getBgColorClass(option.value)}`}
+                                className={`size-4 rounded-full ${getBgColorClass(option.value)}`}
                               />
                               {option.label}
                             </div>

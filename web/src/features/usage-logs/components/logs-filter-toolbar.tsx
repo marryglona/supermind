@@ -120,12 +120,12 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
         'text-muted-foreground hover:text-foreground gap-1 px-2',
         props.hasAdvancedActiveFilters &&
           !advancedOpen &&
-          'text-primary hover:text-primary'
+          'text-signal hover:text-signal'
       )}
     >
       {advancedOpen ? t('Collapse') : t('Expand')}
       {activeAdvancedCount > 0 && (
-        <Badge className='ml-0.5 size-5 justify-center p-0 text-[10px]'>
+        <Badge className='text-2xs ml-0.5 size-5 justify-center p-0'>
           {activeAdvancedCount}
         </Badge>
       )}
@@ -156,7 +156,7 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
                     'text-muted-foreground hover:text-foreground gap-1 px-2',
                     props.compactMobile && 'min-h-9 gap-1.5',
                     activeMobileFilterCount > 0 &&
-                      'text-primary hover:text-primary'
+                      'text-signal hover:text-signal'
                   )}
                 >
                   {t('Filter')}
@@ -164,7 +164,7 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
                     <Badge
                       className={cn(
                         !props.compactMobile &&
-                          'ml-0.5 size-5 justify-center p-0 text-[10px]'
+                          'ml-0.5 size-5 justify-center p-0 text-2xs'
                       )}
                     >
                       {activeMobileFilterCount}
@@ -243,10 +243,8 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
 
   return (
     <div
-      className={cn(
-        'bg-card min-w-0 rounded-xl border p-2.5 sm:p-3',
-        props.className
-      )}
+      data-slot='data-table-toolbar'
+      className={cn('bg-card min-w-0 rounded-lg border p-2', props.className)}
     >
       <div className='flex flex-wrap items-start gap-2'>
         <div className='grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]'>

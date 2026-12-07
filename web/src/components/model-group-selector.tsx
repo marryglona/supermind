@@ -189,7 +189,7 @@ export const ModelGroupSelector: React.FC<ModelGroupSelectorProps> = ({
       <span className='min-w-0 truncate text-xs'>
         {currentModel?.label || t('Model')}
       </span>
-      <span className='bg-muted text-muted-foreground hidden max-w-20 shrink-0 rounded px-1.5 py-0.5 text-[10px] sm:inline-flex'>
+      <span className='bg-muted text-muted-foreground text-2xs hidden max-w-20 shrink-0 rounded px-1.5 py-0.5 sm:inline-flex'>
         {currentGroup?.label || t('Group')}
       </span>
       <ChevronsUpDown className='text-muted-foreground ml-auto size-3.5 shrink-0 opacity-60' />
@@ -203,7 +203,7 @@ export const ModelGroupSelector: React.FC<ModelGroupSelectorProps> = ({
         !isMobile && modelGroupSelectorLayoutClasses.groupColumn
       )}
     >
-      <div className='text-muted-foreground px-1 text-[11px] leading-4 font-medium'>
+      <div className='text-muted-foreground text-2xs px-1 leading-4 font-medium'>
         {t('Model Group')}
       </div>
       <div
@@ -219,9 +219,9 @@ export const ModelGroupSelector: React.FC<ModelGroupSelectorProps> = ({
           return (
             <button
               className={cn(
-                'flex min-w-0 items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-[12px] leading-4 transition-colors',
+                'flex min-w-0 items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-xs leading-4 transition-colors',
                 isSelected
-                  ? 'bg-primary/10 text-foreground'
+                  ? 'bg-brand-subtle text-foreground'
                   : 'text-muted-foreground hover:bg-accent hover:text-foreground'
               )}
               disabled={disabled}
@@ -268,7 +268,7 @@ export const ModelGroupSelector: React.FC<ModelGroupSelectorProps> = ({
         }
       >
         {filteredModels.length === 0 ? (
-          <div className='text-muted-foreground px-3 py-8 text-center text-[12px] leading-5'>
+          <div className='text-muted-foreground px-3 py-8 text-center text-xs leading-5'>
             {t('No model found.')}
           </div>
         ) : (

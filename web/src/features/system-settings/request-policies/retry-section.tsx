@@ -18,6 +18,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { useFormContext } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   FormControl,
   FormDescription,
@@ -28,7 +29,6 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 
-import { SettingsCard } from '../components/settings-card'
 import { safeNumberFieldProps } from '../utils/numeric-field'
 import type { RoutingPolicyFormValues } from './routing-form'
 
@@ -36,8 +36,11 @@ export function RetrySection() {
   const { t } = useTranslation()
   const form = useFormContext<RoutingPolicyFormValues>()
   return (
-    <SettingsCard title={t('Retry budget')} className='shadow-none'>
-      <div className='space-y-4'>
+    <Card>
+      <CardHeader>
+        <CardTitle>{t('Retry budget')}</CardTitle>
+      </CardHeader>
+      <CardContent className='flex flex-col gap-4'>
         <FormField
           control={form.control}
           name='RetryTimes'
@@ -79,7 +82,7 @@ export function RetrySection() {
             </FormItem>
           )}
         />
-      </div>
-    </SettingsCard>
+      </CardContent>
+    </Card>
   )
 }

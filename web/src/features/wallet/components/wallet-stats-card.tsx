@@ -15,17 +15,15 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Activity, BarChart3, WalletCards } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatQuota } from '@/lib/format'
 
 import type { UserWalletData } from '../types'
 
 const statsGrid =
-  'grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3'
+  'grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-3'
 const statCell = 'min-w-0 bg-card px-4 py-4 sm:px-5'
 const balanceCell = 'col-span-2 sm:col-span-1'
 
@@ -57,29 +55,23 @@ export function WalletStatsCard(props: WalletStatsCardProps) {
     label: string
     value: string
     description: string
-    icon: typeof WalletCards
-    tone: IconBadgeTone
+    primary?: boolean
   }[] = [
     {
       label: t('Current Balance'),
       value: formatQuota(props.user?.quota ?? 0),
       description: t('Remaining quota'),
-      icon: WalletCards,
-      tone: 'primary',
+      primary: true,
     },
     {
       label: t('Total Usage'),
       value: formatQuota(props.user?.used_quota ?? 0),
       description: t('Total consumed quota'),
-      icon: BarChart3,
-      tone: 'neutral',
     },
     {
       label: t('API Requests'),
       value: (props.user?.request_count ?? 0).toLocaleString(),
       description: t('Total requests made'),
-      icon: Activity,
-      tone: 'neutral',
     },
   ]
 
@@ -88,15 +80,10 @@ export function WalletStatsCard(props: WalletStatsCardProps) {
       {stats.map((item) => (
         <div
           key={item.label}
-          className={`${statCell} ${item.tone === 'primary' ? balanceCell : ''}`}
+          className={`${statCell} ${item.primary ? balanceCell : ''}`}
         >
-          <dt className='flex items-center gap-2'>
-            <IconBadge tone={item.tone} size='stat'>
-              <item.icon />
-            </IconBadge>
-            <span className='text-muted-foreground text-xs font-medium'>
-              {item.label}
-            </span>
+          <dt className='text-subtle-foreground text-2xs font-mono font-medium tracking-[0.08em] uppercase'>
+            {item.label}
           </dt>
 
           <dd className='mt-2 font-mono text-xl font-semibold tracking-tight break-all tabular-nums sm:text-2xl'>

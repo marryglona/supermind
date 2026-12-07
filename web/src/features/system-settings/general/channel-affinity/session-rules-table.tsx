@@ -130,9 +130,7 @@ export function SessionRulesTable(props: SessionRulesTableProps) {
                   key={`${source.type}:${source.path || source.key}`}
                   className='flex min-w-0 items-center gap-2'
                 >
-                  <Badge variant='secondary' className='shrink-0'>
-                    {source.type}
-                  </Badge>
+                  <Badge className='shrink-0'>{source.type}</Badge>
                   <TruncatedCell
                     tabIndex={0}
                     tooltipContent={
@@ -218,7 +216,9 @@ export function SessionRulesTable(props: SessionRulesTableProps) {
                 items={items}
                 max={3}
                 className='flex-wrap gap-1.5'
-                renderItem={(item) => <Badge variant='outline'>{item}</Badge>}
+                renderItem={(item) => (
+                  <Badge appearance='outline'>{item}</Badge>
+                )}
               />
             )
           },

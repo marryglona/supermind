@@ -211,7 +211,7 @@ export function RouteModeBadges(props: { routes: AdvancedCustomRoute[] }) {
       {getRouteConverters(props.routes).map((item) => (
         <Badge
           key={item.converter}
-          variant={item.converter === 'none' ? 'secondary' : 'outline'}
+          appearance={item.converter === 'none' ? 'subtle' : 'outline'}
           className='max-w-full'
         >
           {item.converter === 'none' ? (
@@ -223,7 +223,7 @@ export function RouteModeBadges(props: { routes: AdvancedCustomRoute[] }) {
         </Badge>
       ))}
       {hasPassThrough ? (
-        <Badge variant='outline' className='max-w-full'>
+        <Badge appearance='outline' className='max-w-full'>
           <Send aria-hidden='true' />
           <span className='truncate'>{t('Pass-through')}</span>
         </Badge>
@@ -709,19 +709,19 @@ export function AdvancedCustomEditorDialog({
             <TabsTrigger value='forwarding'>
               <ListTree className='size-4' aria-hidden='true' />
               {t('Forwarding Routes')}
-              <Badge variant='outline'>{routeRows.length}</Badge>
+              <Badge appearance='outline'>{routeRows.length}</Badge>
             </TabsTrigger>
             <TabsTrigger value='models'>
               <ListTree className='size-4' aria-hidden='true' />
               {t('Model List')}
-              <Badge variant='outline'>
+              <Badge appearance='outline'>
                 {modelListRoute ? t('Configured') : t('Not configured')}
               </Badge>
             </TabsTrigger>
             <TabsTrigger value='balance'>
               <CircleDollarSign className='size-4' aria-hidden='true' />
               {t('Balance Query')}
-              <Badge variant='outline'>
+              <Badge appearance='outline'>
                 {balanceRoute ? t('Configured') : t('Not configured')}
               </Badge>
             </TabsTrigger>
@@ -794,7 +794,7 @@ export function AdvancedCustomEditorDialog({
           </div>
 
           {validationError ? (
-            <Alert variant='destructive'>
+            <Alert tone='danger'>
               <AlertDescription className='flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
                 <span>
                   {validationError.routeIndex !== undefined
@@ -835,7 +835,7 @@ export function AdvancedCustomEditorDialog({
                   render={
                     <button
                       type='button'
-                      className='hover:bg-muted/50 focus-visible:ring-ring/50 flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2 text-left outline-none focus-visible:ring-3'
+                      className='hover:bg-muted/50 focus-ring flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2 text-left'
                     />
                   }
                 >
@@ -867,7 +867,7 @@ export function AdvancedCustomEditorDialog({
                       {routeGroup.incomingPath}
                     </span>
                   </span>
-                  <Badge variant='outline'>
+                  <Badge appearance='outline'>
                     {routeGroup.routeRows.length} {t('Routes')}
                   </Badge>
                 </CollapsibleTrigger>
@@ -1174,22 +1174,20 @@ function RouteGroupEditor({
           <div className='flex min-w-0 flex-1 flex-col gap-2'>
             <div className='flex flex-wrap items-center gap-2'>
               <span className='text-sm font-medium'>{t('Route group')}</span>
-              <Badge variant='secondary'>
+              <Badge>
                 {group.routeRows.length} {t('Routes')}
               </Badge>
               {isModelListGroup ? (
-                <Badge variant='outline'>
+                <Badge appearance='outline'>
                   {ADVANCED_CUSTOM_MODEL_LIST_LABEL}
                 </Badge>
               ) : (
-                <Badge variant={hasCatchAll ? 'outline' : 'secondary'}>
+                <Badge appearance={hasCatchAll ? 'outline' : 'subtle'}>
                   {hasCatchAll ? t('Fallback route') : t('Model-scoped only')}
                 </Badge>
               )}
               {!isModelListGroup && !catchAllIsLast ? (
-                <Badge variant='destructive'>
-                  {t('Fallback must be last')}
-                </Badge>
+                <Badge tone='danger'>{t('Fallback must be last')}</Badge>
               ) : null}
             </div>
             <Combobox
@@ -1417,12 +1415,12 @@ function RouteEditor({
                 {t('Route')} {index + 1}
               </div>
               {isModelListRoute ? (
-                <Badge variant='outline'>
+                <Badge appearance='outline'>
                   {ADVANCED_CUSTOM_MODEL_LIST_LABEL}
                 </Badge>
               ) : null}
               {!isModelListRoute && isFallback ? (
-                <Badge variant='outline'>{t('Fallback')}</Badge>
+                <Badge appearance='outline'>{t('Fallback')}</Badge>
               ) : null}
               <RouteModeBadges routes={[route]} />
             </div>
@@ -1467,7 +1465,7 @@ function RouteEditor({
         >
           {isModelListRoute && parsedRouteModels.length === 0 ? (
             <div className='flex h-9 items-center'>
-              <Badge variant='outline'>
+              <Badge appearance='outline'>
                 {ADVANCED_CUSTOM_MODEL_LIST_LABEL}
               </Badge>
             </div>
@@ -1486,7 +1484,7 @@ function RouteEditor({
               />
               <div className='flex flex-wrap gap-1'>
                 {isFallback ? (
-                  <Badge variant='outline'>{t('Fallback')}</Badge>
+                  <Badge appearance='outline'>{t('Fallback')}</Badge>
                 ) : (
                   parsedRouteModels.map((model) => {
                     const ruleKind = getAdvancedCustomModelRuleKind(model)
@@ -1497,10 +1495,10 @@ function RouteEditor({
                     return (
                       <Badge
                         key={model}
-                        variant={ruleKind === 'regex' ? 'outline' : 'secondary'}
+                        appearance={ruleKind === 'regex' ? 'outline' : 'subtle'}
                         className='max-w-full gap-1.5 font-mono'
                       >
-                        <span className='font-sans text-[10px] font-semibold tracking-normal uppercase'>
+                        <span className='text-2xs font-sans font-semibold tracking-normal uppercase'>
                           {t(ruleKind === 'regex' ? 'Regex' : 'Exact')}
                         </span>
                         <span className='truncate'>{displayModel}</span>

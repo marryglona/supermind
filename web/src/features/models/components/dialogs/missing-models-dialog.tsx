@@ -159,7 +159,7 @@ export function MissingModelsDialog({
               {t('Showing')} {displayStart}-{displayEnd} {t('of')} {totalItems}
             </div>
             <div className='relative w-48'>
-              <Search className='text-muted-foreground pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2' />
+              <Search className='text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2' />
               <Input
                 value={searchTerm}
                 onChange={(event) => {
@@ -177,7 +177,7 @@ export function MissingModelsDialog({
             <Empty className='border'>
               <EmptyHeader>
                 <EmptyMedia variant='icon'>
-                  <Search className='h-5 w-5' />
+                  <Search className='size-5' />
                 </EmptyMedia>
                 <EmptyTitle>{t('No matches found')}</EmptyTitle>
                 <EmptyDescription>
@@ -205,7 +205,7 @@ export function MissingModelsDialog({
                       className='flex-shrink-0 gap-1'
                       onClick={() => handleConfigureModel(modelName)}
                     >
-                      <Plus className='h-4 w-4' />
+                      <Plus className='size-4' />
                       Configure
                     </Button>
                   </div>
@@ -224,26 +224,26 @@ export function MissingModelsDialog({
                     <Button
                       variant='outline'
                       size='icon'
-                      className='h-8 w-8'
+                      className='size-8'
                       onClick={() =>
                         setCurrentPage((prev) => Math.max(1, prev - 1))
                       }
                       disabled={currentPage === 1}
                       aria-label={t('Previous page')}
                     >
-                      <ChevronLeft className='h-4 w-4' />
+                      <ChevronLeft className='size-4' />
                     </Button>
                     <Button
                       variant='outline'
                       size='icon'
-                      className='h-8 w-8'
+                      className='size-8'
                       onClick={() =>
                         setCurrentPage((prev) => Math.min(totalPages, prev + 1))
                       }
                       disabled={currentPage === totalPages}
                       aria-label={t('Next page')}
                     >
-                      <ChevronRight className='h-4 w-4' />
+                      <ChevronRight className='size-4' />
                     </Button>
                   </div>
                 )}

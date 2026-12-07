@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { useQuery } from '@tanstack/react-query'
-import { ListChecks, RefreshCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { ErrorState } from '@/components/error-state'
@@ -55,22 +55,15 @@ export function SystemTasksPanel() {
   const hasActiveTasks = activeTasks.length > 0
 
   return (
-    <section className='bg-card overflow-hidden rounded-lg border shadow-xs'>
-      <div className='flex flex-col gap-3 border-b px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5'>
+    <section className='flex flex-col gap-4'>
+      <div className='flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between'>
         <div className='min-w-0'>
-          <div className='flex items-center gap-2'>
-            <span className='bg-muted text-muted-foreground inline-flex size-7 items-center justify-center rounded-md'>
-              <ListChecks className='size-4' aria-hidden='true' />
-            </span>
-            <div className='min-w-0'>
-              <h3 className='text-sm font-semibold'>{t('System Tasks')}</h3>
-              <p className='text-muted-foreground mt-0.5 text-xs'>
-                {t(
-                  'Recent maintenance tasks running across instances and their execution status.'
-                )}
-              </p>
-            </div>
-          </div>
+          <h2 className='text-base font-semibold'>{t('System Tasks')}</h2>
+          <p className='text-muted-foreground mt-0.5 text-sm'>
+            {t(
+              'Recent maintenance tasks running across instances and their execution status.'
+            )}
+          </p>
         </div>
         <div className='flex shrink-0 items-center gap-3'>
           <span
@@ -80,7 +73,7 @@ export function SystemTasksPanel() {
             <span
               className={cn(
                 'size-1.5 rounded-full',
-                hasActiveTasks ? 'bg-emerald-500' : 'bg-muted-foreground/40'
+                hasActiveTasks ? 'bg-success' : 'bg-muted-foreground/40'
               )}
               aria-hidden='true'
             />
@@ -110,7 +103,7 @@ export function SystemTasksPanel() {
 
       <div aria-busy={tasksQuery.isFetching}>
         {loading && (
-          <div className='space-y-2 p-4 sm:p-5'>
+          <div className='space-y-2'>
             <Skeleton className='h-9 w-full rounded-md' />
             <Skeleton className='h-9 w-full rounded-md' />
             <Skeleton className='h-9 w-full rounded-md' />
@@ -132,16 +125,16 @@ export function SystemTasksPanel() {
           />
         )}
         {!loading && !tasksQuery.isError && (
-          <div className='space-y-4 p-4 sm:p-5'>
+          <div className='space-y-4'>
             <div>
               <div className='mb-2 flex items-center justify-between gap-3'>
                 <div>
-                  <h4 className='text-sm font-medium'>{t('Active Tasks')}</h4>
+                  <h3 className='text-sm font-medium'>{t('Active Tasks')}</h3>
                   <p className='text-muted-foreground mt-0.5 text-xs'>
                     {t('Tasks currently pending or running.')}
                   </p>
                 </div>
-                <Badge variant='outline'>{activeTasks.length}</Badge>
+                <Badge appearance='outline'>{activeTasks.length}</Badge>
               </div>
               {activeTasks.length > 0 ? (
                 <SystemTasksTable tasks={activeTasks} />
@@ -154,9 +147,7 @@ export function SystemTasksPanel() {
           </div>
         )}
       </div>
-      <div className='p-4 pt-0 sm:p-5 sm:pt-0'>
-        <SystemTaskHistory activeRefreshAt={tasksQuery.dataUpdatedAt} />
-      </div>
+      <SystemTaskHistory activeRefreshAt={tasksQuery.dataUpdatedAt} />
     </section>
   )
 }

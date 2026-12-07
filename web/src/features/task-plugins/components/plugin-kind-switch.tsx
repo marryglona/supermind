@@ -33,11 +33,11 @@ type PluginKindSwitchProps = {
   onValueChange: (kind: PluginKind) => void
 }
 
-/** A segmented switch: the chosen item is raised on a muted track. */
+/** A segmented switch, drawn like the tab list: the chosen item is filled. */
 export const SEGMENTED_SWITCH_CLASS =
-  'bg-muted h-8 max-w-full shrink-0 overflow-x-auto rounded-lg p-[3px]'
+  'h-8 max-w-full shrink-0 overflow-x-auto rounded-md border p-[3px]'
 export const SEGMENTED_SWITCH_ITEM_CLASS =
-  'text-muted-foreground hover:text-foreground aria-pressed:bg-background aria-pressed:text-foreground dark:aria-pressed:bg-input/40 h-full gap-1.5 rounded-md px-2.5 hover:bg-transparent aria-pressed:shadow-sm'
+  'text-muted-foreground hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground h-full gap-1.5 rounded-md px-2.5 hover:bg-transparent'
 
 /** Task / Provider / Request processing, each with its plugin count. */
 export function PluginKindSwitch(props: PluginKindSwitchProps) {
@@ -63,7 +63,7 @@ export function PluginKindSwitch(props: PluginKindSwitchProps) {
           className={SEGMENTED_SWITCH_ITEM_CLASS}
         >
           {t(PLUGIN_KIND_LABELS[kind])}{' '}
-          <span className='bg-foreground/[0.06] group-aria-pressed/toggle:bg-primary/10 group-aria-pressed/toggle:text-primary min-w-5 rounded-full px-1.5 text-center text-xs tabular-nums'>
+          <span className='bg-foreground/[0.06] group-aria-pressed/toggle:bg-brand-subtle group-aria-pressed/toggle:text-signal min-w-5 rounded-full px-1.5 text-center text-xs tabular-nums'>
             {formatNumber(props.counts[kind], locale)}
           </span>
         </ToggleGroupItem>

@@ -15,9 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { ViewIcon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/react'
 import type { ColumnDef } from '@tanstack/react-table'
+import { Eye } from 'lucide-react'
 /* eslint-disable react-refresh/only-export-components */
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -57,16 +56,11 @@ function TaskDetailsCell(props: {
           className='text-foreground inline-flex items-center gap-1 text-xs font-medium hover:underline'
           onClick={() => setDialogOpen(true)}
         >
-          <HugeiconsIcon
-            icon={ViewIcon}
-            className='size-3'
-            strokeWidth={2}
-            aria-hidden='true'
-          />
+          <Eye className='size-3' aria-hidden='true' />
           {t('View details')}
         </button>
         {props.log.fail_reason ? (
-          <span className='max-w-full truncate text-xs text-red-600 dark:text-red-400'>
+          <span className='text-destructive max-w-full truncate text-xs'>
             {translateServerText(t, props.log.fail_reason)}
           </span>
         ) : null}
@@ -102,11 +96,11 @@ export function useTaskLogsColumns(
                 {formatTimestampToDate(submitTime, 'seconds')}
               </span>
               {log.finish_time ? (
-                <span className='text-muted-foreground/60 truncate font-mono text-[11px] tabular-nums'>
+                <span className='text-muted-foreground/60 text-2xs truncate font-mono tabular-nums'>
                   {formatTimestampToDate(log.finish_time, 'seconds')}
                 </span>
               ) : (
-                <span className='text-muted-foreground/50 text-[11px]'>-</span>
+                <span className='text-muted-foreground/50 text-2xs'>-</span>
               )}
             </div>
           )
@@ -144,7 +138,7 @@ export function useTaskLogsColumns(
                 <Avatar className='ring-border/60 size-6 ring-1 max-sm:hidden'>
                   <AvatarFallback
                     className={cn(
-                      'text-[11px] font-semibold',
+                      'text-2xs font-semibold',
                       !sensitiveVisible && 'bg-muted text-muted-foreground'
                     )}
                     style={
@@ -179,7 +173,7 @@ export function useTaskLogsColumns(
                 <span className='truncate text-xs font-medium'>
                   {plugin.name || plugin.key}
                 </span>
-                <span className='text-muted-foreground truncate font-mono text-[11px]'>
+                <span className='text-muted-foreground text-2xs truncate font-mono'>
                   {plugin.key}
                   {plugin.version ? ` @ ${plugin.version}` : ''}
                 </span>
@@ -187,7 +181,7 @@ export function useTaskLogsColumns(
                   <PluginAuthorLink
                     author={plugin.author}
                     showUrl
-                    className='text-muted-foreground text-[11px]'
+                    className='text-muted-foreground text-2xs'
                   />
                 ) : null}
               </div>
@@ -216,7 +210,7 @@ export function useTaskLogsColumns(
                 size='sm'
                 className='border-border/60 bg-muted/30 !text-foreground max-w-full truncate rounded-md border px-1.5 py-0.5 font-mono'
               />
-              <span className='text-muted-foreground/60 truncate text-[11px]'>
+              <span className='text-muted-foreground/60 text-2xs truncate'>
                 {t(log.platform)} · {t(taskActionMapper.getLabel(log.action))}
               </span>
             </div>
@@ -244,7 +238,6 @@ export function useTaskLogsColumns(
               variant={taskStatusMapper.getVariant(status)}
               size='sm'
               copyable={false}
-              className='-ml-1.5'
             />
           )
         },

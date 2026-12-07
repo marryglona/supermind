@@ -247,7 +247,7 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <div className='flex flex-wrap items-center gap-2'>
             <Button onClick={handleAdd} size='sm'>
-              <Plus className='mr-2 h-4 w-4' />
+              <Plus className='mr-2 size-4' />
               {t('Add Group')}
             </Button>
             <Button
@@ -256,7 +256,7 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
               variant='destructive'
               disabled={selectedIds.length === 0}
             >
-              <Trash2 className='mr-2 h-4 w-4' />
+              <Trash2 className='mr-2 size-4' />
               {t('Delete (')}
               {selectedIds.length})
             </Button>
@@ -266,7 +266,7 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
               variant='secondary'
               disabled={!hasChanges || updateOption.isPending}
             >
-              <Save className='mr-2 h-4 w-4' />
+              <Save className='mr-2 size-4' />
               {updateOption.isPending ? t('Saving...') : t('Save Settings')}
             </Button>
           </div>
@@ -314,7 +314,7 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
             {
               id: 'url',
               header: t('Uptime Kuma URL'),
-              cellClassName: 'text-primary max-w-xs truncate font-mono text-sm',
+              cellClassName: 'max-w-xs truncate font-mono text-sm',
               cell: (group) => group.url,
             },
             {

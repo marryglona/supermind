@@ -245,7 +245,7 @@ export function CommonLogMobileCard<TData>(props: {
                   {id === 'user' ? (
                     <Avatar className='ring-border/60 size-6 shrink-0 ring-1'>
                       <AvatarFallback
-                        className='text-[11px] font-semibold'
+                        className='text-2xs font-semibold'
                         style={
                           context.sensitiveVisible
                             ? getUserAvatarStyle(log.username)
@@ -321,7 +321,7 @@ export function CommonLogMobileCard<TData>(props: {
           )}
           <ChevronRight
             aria-hidden='true'
-            className='text-primary pointer-events-none absolute top-4 right-0 size-4'
+            className='text-muted-foreground pointer-events-none absolute top-4 right-0 size-4'
           />
         </div>
       )}

@@ -196,12 +196,12 @@ export function JsonEditor({
           >
             {mode === 'visual' ? (
               <>
-                <Code className='mr-2 h-4 w-4' />
+                <Code className='mr-2 size-4' />
                 {t('JSON Mode')}
               </>
             ) : (
               <>
-                <Table className='mr-2 h-4 w-4' />
+                <Table className='mr-2 size-4' />
                 {t('Visual Mode')}
               </>
             )}
@@ -258,9 +258,9 @@ export function JsonEditor({
                     aria-label='Delete row'
                     onClick={() => handleDeleteRow(row.id)}
                     disabled={disabled}
-                    className='h-10 w-10'
+                    className='size-10'
                   >
-                    <Trash2 className='h-4 w-4' aria-hidden='true' />
+                    <Trash2 className='size-4' aria-hidden='true' />
                   </Button>
                 </div>
               ))}
@@ -278,7 +278,7 @@ export function JsonEditor({
             disabled={disabled}
             className='w-full'
           >
-            <Plus className='mr-2 h-4 w-4' />
+            <Plus className='mr-2 size-4' />
             {t('Add Row')}
           </Button>
         </div>

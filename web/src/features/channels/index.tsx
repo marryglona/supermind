@@ -58,7 +58,7 @@ export function Channels() {
         <TooltipTrigger
           render={
             <Badge
-              variant='outline'
+              appearance='outline'
               className='shrink-0 cursor-pointer'
               aria-label={t('{{label}}, retry settings', { label: retryLabel })}
               render={
@@ -78,7 +78,7 @@ export function Channels() {
         </TooltipContent>
       </Tooltip>
     ) : (
-      <Badge variant='outline' className='shrink-0'>
+      <Badge appearance='outline' className='shrink-0'>
         {retryLabel}
       </Badge>
     )

@@ -26,6 +26,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Spinner } from '@/components/ui/spinner'
 
 import type { TwoFASetupData } from '../../api'
 
@@ -91,7 +92,7 @@ export function TwoFASetupDialog(props: TwoFASetupDialogProps) {
               disabled={props.initializing || props.loading || !code}
             >
               {props.loading && (
-                <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                <Loader2 className='mr-2 size-4 animate-spin' />
               )}
               {props.loading ? t('Enabling...') : t('Enable 2FA')}
             </Button>
@@ -107,7 +108,7 @@ export function TwoFASetupDialog(props: TwoFASetupDialogProps) {
         )}
         {props.initializing && (
           <div className='flex flex-col items-center justify-center gap-3 py-8'>
-            <div className='border-primary h-8 w-8 animate-spin rounded-full border-4 border-t-transparent' />
+            <Spinner className='size-6' />
             <div className='text-muted-foreground text-sm'>
               {t('Setting up 2FA...')}
             </div>

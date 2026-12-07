@@ -163,3 +163,61 @@ describe.each(cases)('dashboard $granularity chart chronology', (scenario) => {
     }
   })
 })
+
+describe('dashboard chart colours', () => {
+  const series = ['rgba(1, 1, 1, 1.00)', 'rgba(2, 2, 2, 1.00)']
+  const colors = {
+    series,
+    other: 'rgba(9, 9, 9, 1.00)',
+    text: 'rgba(0, 0, 0, 1.00)',
+  }
+  const usage = (
+    model: string,
+    user: string,
+    quota: number
+  ): QuotaDataItem => ({
+    created_at: new Date('2025-06-01T12:00:00').getTime() / 1000,
+    model_name: model,
+    username: user,
+    quota,
+    count: 1,
+  })
+  const data = [
+    usage('small', 'alice', 1000),
+    usage('large', 'bob', 9000),
+    usage('medium', 'carol', 5000),
+  ]
+
+  test('gives models the theme series colours by rank, repeats them at half strength, and keeps Other neutral', () => {
+    const result = processChartData(data, 'day', undefined, undefined, colors)
+
+    expect(result.spec_area.color).toEqual({
+      type: 'ordinal',
+      domain: ['large', 'medium', 'small'],
+      range: [series[0], series[1], 'rgba(1, 1, 1, 0.5)'],
+      specified: { Other: colors.other },
+    })
+    expect(result.spec_pie.color).toEqual(result.spec_area.color)
+  })
+
+  test('gives the top users the theme series colours in ranking order', () => {
+    const result = processUserChartData(data, 'day', undefined, 10, colors)
+
+    expect(result.spec_user_rank.color).toEqual({
+      specified: {
+        bob: series[0],
+        carol: series[1],
+        alice: 'rgba(1, 1, 1, 0.5)',
+      },
+    })
+  })
+
+  test('leaves the series colours to the chart theme when none are passed', () => {
+    const result = processChartData(data, 'day')
+
+    expect(result.spec_area.color).toEqual({
+      type: 'ordinal',
+      domain: ['large', 'medium', 'small'],
+    })
+  })
+})

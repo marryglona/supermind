@@ -83,7 +83,7 @@ function PluginCardComponent({
     return flexRender(cell.column.columnDef.cell, cell.getContext())
   }
 
-  const labelClass = 'text-muted-foreground text-[11px] font-medium select-none'
+  const labelClass = 'text-muted-foreground text-2xs font-medium select-none'
 
   return (
     <div className='flex h-full flex-col gap-2'>
@@ -118,7 +118,6 @@ function PluginCardComponent({
         {renderCell('source')}
         {renderCell('runtime')}
         <Badge
-          variant='secondary'
           className='font-mono font-normal'
           aria-label={`${t('Active version')} ${row.original.meta.version}`}
         >
@@ -144,7 +143,7 @@ function PluginCardComponent({
           <div className='flex flex-wrap gap-1'>
             {stages.length > 0 ? (
               stages.map((stage) => (
-                <Badge key={stage} variant='outline' className='font-normal'>
+                <Badge key={stage} appearance='outline' className='font-normal'>
                   {t(REQUEST_PLUGIN_STAGE_LABELS[stage] ?? stage)}
                 </Badge>
               ))
@@ -165,7 +164,7 @@ function PluginCardComponent({
             {models.slice(0, MAX_VISIBLE_MODELS).map((model) => (
               <Badge
                 key={model}
-                variant='outline'
+                appearance='outline'
                 className='max-w-full font-mono font-normal'
                 title={model}
               >
@@ -173,11 +172,7 @@ function PluginCardComponent({
               </Badge>
             ))}
             {hiddenModels.length > 0 ? (
-              <Badge
-                variant='secondary'
-                className='font-normal'
-                title={hiddenModels.join(', ')}
-              >
+              <Badge className='font-normal' title={hiddenModels.join(', ')}>
                 +{hiddenModels.length}
               </Badge>
             ) : null}

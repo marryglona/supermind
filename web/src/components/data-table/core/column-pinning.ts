@@ -57,10 +57,13 @@ function getPinnedColumnClassName(
   pinnedColumn: DataTablePinnedColumn,
   kind: 'header' | 'cell'
 ) {
+  // A hairline on the inner edge separates the pinned column from the
+  // cells scrolling under it. It is an inset shadow because a border on a
+  // sticky cell stays with the collapsed table grid and scrolls away.
   const edgeClassName =
     pinnedColumn.side === 'left'
-      ? 'shadow-[8px_0_10px_-10px_hsl(var(--foreground))]'
-      : 'shadow-[-8px_0_10px_-10px_hsl(var(--foreground))]'
+      ? 'shadow-[inset_-1px_0_0_var(--border)]'
+      : 'shadow-[inset_1px_0_0_var(--border)]'
 
   return cn(
     'sticky whitespace-nowrap',
@@ -68,7 +71,7 @@ function getPinnedColumnClassName(
     edgeClassName,
     kind === 'header'
       ? '[background-color:var(--table-header-bg,var(--table-header))] group-hover:[background-color:var(--table-header-hover)] z-30'
-      : 'bg-background z-10 group-hover:[background-color:color-mix(in_oklch,var(--muted)_50%,var(--background))] group-data-[state=selected]:bg-muted',
+      : 'bg-table-row group-hover:bg-table-row-hover group-data-[state=selected]:bg-muted z-10',
     pinnedColumn.className,
     kind === 'header'
       ? pinnedColumn.headerClassName

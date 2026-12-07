@@ -215,7 +215,7 @@ function TaskMatrixTable(props: TaskMatrixTableProps) {
                       i18n.language
                     )}
                   </span>
-                  <span className='text-muted-foreground text-[11px] font-normal'>
+                  <span className='text-muted-foreground text-2xs font-normal'>
                     {(props.currency ?? USD_PRICING_CURRENCY).symbol}/
                     {taskUsageUnitLabel(
                       definition,
@@ -242,7 +242,7 @@ function TaskMatrixTable(props: TaskMatrixTableProps) {
                     'Added to the usage cost. Set to 0 for no additional charge.'
                   )}
                 </span>
-                <span className='text-muted-foreground text-[11px] font-normal'>
+                <span className='text-muted-foreground text-2xs font-normal'>
                   {(props.currency ?? USD_PRICING_CURRENCY).symbol}/
                   {t('request')}
                 </span>
@@ -281,7 +281,7 @@ function TaskMatrixTable(props: TaskMatrixTableProps) {
               key={`${rowLabel}:${entry.index}`}
               className={cn(
                 props.matchedRowIndex === entry.index &&
-                  'bg-primary/5 border-l-primary border-l-2'
+                  'bg-brand-subtle border-l-brand border-l-2'
               )}
             >
               {visibleEnumFields.map(([field]) => (
@@ -362,7 +362,7 @@ function TaskMatrixTable(props: TaskMatrixTableProps) {
                     <TooltipTrigger
                       render={
                         <span
-                          className='inline-flex cursor-help text-amber-600 dark:text-amber-400'
+                          className='text-warning-text inline-flex cursor-help'
                           tabIndex={0}
                         />
                       }
@@ -427,7 +427,7 @@ function TaskMatrixGroup(props: TaskMatrixGroupProps) {
             {t('{{count}} combinations', { count: props.entries.length })}
           </span>
           {!props.allRowsFree && freeCount > 0 ? (
-            <span className='inline-flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400'>
+            <span className='text-warning-text inline-flex items-center gap-1 text-xs'>
               <AlertTriangle aria-hidden='true' />
               {freeCount}
               <span className='sr-only'>
@@ -509,7 +509,7 @@ export function TaskPricingMatrix(props: TaskPricingMatrixProps) {
     <TooltipProvider>
       <div ref={containerRef} className='flex flex-col gap-3'>
         {allRowsFree ? (
-          <Alert className='border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200'>
+          <Alert tone='warning'>
             <AlertTriangle aria-hidden='true' />
             <AlertDescription className='text-xs text-current'>
               {t(

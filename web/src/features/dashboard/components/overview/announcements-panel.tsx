@@ -60,7 +60,7 @@ export function AnnouncementsPanel() {
     <PanelWrapper
       title={
         <span className='flex items-center gap-2'>
-          <IconBadge tone='warning' size='sm'>
+          <IconBadge tone='neutral' size='sm'>
             <Megaphone />
           </IconBadge>
           {t('Announcements')}
@@ -84,7 +84,7 @@ export function AnnouncementsPanel() {
                 onClick={() => handleAnnouncementClick(item)}
                 className={cn(
                   'group hover:bg-muted/40 w-full px-3 py-3 text-left transition-colors sm:px-5 sm:py-3.5',
-                  idx < list.length - 1 && 'border-border/60 border-b'
+                  idx < list.length - 1 && 'border-b'
                 )}
               >
                 <div className='flex items-start gap-2.5'>

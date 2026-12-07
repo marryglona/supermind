@@ -126,3 +126,65 @@ describe('status badge text contrast', () => {
     }
   }
 })
+
+describe('theme token contrast', () => {
+  const light = themeVariables(':root')
+  const dark = themeVariables('.dark')
+  const themes = { light: [light], dark: [dark, light] }
+
+  // Foreground on the surface it is designed for. 4.5:1 for text, 3:1 for the
+  // boundary that identifies a form control.
+  const pairs: [string, string, number][] = [
+    ['--foreground', '--background', 4.5],
+    ['--foreground', '--card', 4.5],
+    ['--muted-foreground', '--background', 4.5],
+    ['--muted-foreground', '--card', 4.5],
+    ['--muted-foreground', '--muted', 4.5],
+    ['--subtle-foreground', '--background', 4.5],
+    ['--subtle-foreground', '--card', 4.5],
+    ['--primary-foreground', '--primary', 4.5],
+    ['--brand-foreground', '--brand', 4.5],
+    ['--success', '--success-subtle', 4.5],
+    ['--warning-text', '--warning-subtle', 4.5],
+    ['--destructive', '--destructive-subtle', 4.5],
+    ['--info', '--info-subtle', 4.5],
+    ['--signal', '--brand-subtle', 4.5],
+    ['--input', '--background', 3],
+    ['--input', '--card', 3],
+    // Dialogs, side panels and menus sit on --popover.
+    ['--foreground', '--popover', 4.5],
+    ['--muted-foreground', '--popover', 4.5],
+    ['--subtle-foreground', '--popover', 4.5],
+    ['--input', '--popover', 3],
+    // Alerts put body text on the tinted surface of their tone.
+    ['--foreground', '--info-subtle', 4.5],
+    ['--muted-foreground', '--info-subtle', 4.5],
+    ['--muted-foreground', '--success-subtle', 4.5],
+    ['--muted-foreground', '--warning-subtle', 4.5],
+    ['--muted-foreground', '--destructive-subtle', 4.5],
+    // Code sits on the canvas, a panel, or the raised fill of a block.
+    ...['--background', '--card', '--muted'].flatMap(
+      (surface): [string, string, number][] => [
+        ['--syntax-keyword', surface, 4.5],
+        ['--syntax-string', surface, 4.5],
+        ['--syntax-number', surface, 4.5],
+        ['--syntax-link', surface, 4.5],
+        ['--syntax-invalid', surface, 4.5],
+      ]
+    ),
+  ]
+
+  for (const [theme, scopes] of Object.entries(themes)) {
+    test.each(pairs)(
+      `%s on %s reaches %s:1 in the ${theme} theme`,
+      (foreground, background, minimum) => {
+        const ratio = contrast(
+          resolveVariable(foreground, scopes),
+          resolveVariable(background, scopes)
+        )
+
+        expect(ratio).toBeGreaterThanOrEqual(minimum)
+      }
+    )
+  }
+})

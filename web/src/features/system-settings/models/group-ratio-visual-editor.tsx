@@ -118,7 +118,7 @@ type RegistryEntry = {
   ratio: number
 }
 
-const sectionCardClassName = 'min-w-0 shadow-none'
+const sectionCardClassName = 'min-w-0'
 const sectionHeaderClassName = 'gap-2 border-b'
 
 let groupPricingIdCounter = 0
@@ -229,7 +229,7 @@ function UnknownGroupBadge() {
   const { t } = useTranslation()
   return (
     <StatusBadge variant='danger' copyable={false}>
-      <AlertTriangle className='mr-1 h-3 w-3' />
+      <AlertTriangle className='mr-1 size-3' />
       {t('Not in pricing table')}
     </StatusBadge>
   )
@@ -595,7 +595,7 @@ function GroupPricingTable({
             </CardDescription>
           </div>
           <Button onClick={addRow} size='sm' className='sm:self-start'>
-            <Plus className='mr-2 h-4 w-4' />
+            <Plus className='mr-2 size-4' />
             {t('Add group')}
           </Button>
         </div>
@@ -752,7 +752,7 @@ function GroupPricingTable({
                       disabled={!row.name.trim()}
                       aria-label={t('Details')}
                     >
-                      <Info className='h-4 w-4' />
+                      <Info className='size-4' />
                     </Button>
                     <Button
                       variant='ghost'
@@ -760,7 +760,7 @@ function GroupPricingTable({
                       onClick={() => removeRow(row._id)}
                       aria-label={t('Delete')}
                     >
-                      <Trash2 className='h-4 w-4' />
+                      <Trash2 className='size-4' />
                     </Button>
                   </div>
                 ),
@@ -921,7 +921,7 @@ function GroupOverrideRules({
             }}
             size='sm'
           >
-            <Plus className='mr-2 h-4 w-4' />
+            <Plus className='mr-2 size-4' />
             {t('Add user group')}
           </Button>
           {groupGroupRatioList.length === 0 && (
@@ -959,7 +959,7 @@ function GroupOverrideRules({
                         </span>
                         {!registryNames.includes(userGroupData.userGroup) && (
                           <AlertTriangle
-                            className='text-destructive h-4 w-4'
+                            className='text-destructive size-4'
                             aria-label={t('Not in pricing table')}
                           />
                         )}
@@ -978,7 +978,7 @@ function GroupOverrideRules({
                             handleOverrideAdd(userGroupData.userGroup)
                           }
                         >
-                          <Plus className='h-4 w-4' />
+                          <Plus className='size-4' />
                         </Button>
                         <Button
                           variant='ghost'
@@ -990,7 +990,7 @@ function GroupOverrideRules({
                             handleUserGroupDelete(userGroupData.userGroup)
                           }
                         >
-                          <Trash2 className='h-4 w-4' />
+                          <Trash2 className='size-4' />
                         </Button>
                       </div>
                     </div>
@@ -1018,7 +1018,7 @@ function GroupOverrideRules({
                                       override.targetGroup
                                     ) && (
                                       <AlertTriangle
-                                        className='text-destructive h-3.5 w-3.5'
+                                        className='text-destructive size-3.5'
                                         aria-label={t('Not in pricing table')}
                                       />
                                     )}

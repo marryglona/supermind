@@ -58,7 +58,7 @@ export function ConsumptionDistributionChart(
   props: ConsumptionDistributionChartProps
 ) {
   const { t } = useTranslation()
-  const { resolvedTheme, themeReady } = useChartTheme()
+  const { resolvedTheme, themeName, themeReady, colors } = useChartTheme()
   const chartRadius = useThemeRadiusPx('--radius-md')
   const [chartType, setChartType] = useState<ConsumptionDistributionChartType>(
     props.defaultChartType ?? 'bar'
@@ -75,9 +75,10 @@ export function ConsumptionDistributionChart(
         props.loading ? [] : props.data,
         timeGranularity,
         t,
-        chartRadius
+        chartRadius,
+        colors
       ),
-    [props.data, props.loading, timeGranularity, t, chartRadius]
+    [props.data, props.loading, timeGranularity, t, chartRadius, colors]
   )
   const spec = chartType === 'bar' ? chartData.spec_line : chartData.spec_area
   const specType = typeof spec?.type === 'string' ? spec.type : chartType
@@ -90,10 +91,10 @@ export function ConsumptionDistributionChart(
   ].join('-')
 
   return (
-    <section className='bg-card min-w-0 overflow-hidden rounded-xl border'>
+    <section className='bg-card min-w-0 overflow-hidden rounded-lg border'>
       <header className='flex flex-wrap items-center justify-between gap-3 border-b p-4 sm:px-5'>
         <div className='flex items-center gap-2'>
-          <IconBadge tone='primary' size='sm'>
+          <IconBadge tone='neutral' size='sm'>
             <WalletCards />
           </IconBadge>
           <div>
@@ -107,6 +108,7 @@ export function ConsumptionDistributionChart(
         </div>
 
         <Tabs
+          className='max-w-full'
           value={chartType}
           onValueChange={(value) =>
             setChartType(value as ConsumptionDistributionChartType)
@@ -114,7 +116,7 @@ export function ConsumptionDistributionChart(
         >
           <TabsList
             aria-label={t('Quota Distribution')}
-            className='group-data-horizontal/tabs:h-auto'
+            className='max-w-full flex-wrap group-data-horizontal/tabs:h-auto'
           >
             {CONSUMPTION_DISTRIBUTION_CHART_OPTIONS.map((item) => {
               const Icon = CHART_TYPE_ICONS[item.value]
@@ -144,7 +146,7 @@ export function ConsumptionDistributionChart(
             key={chartKey}
             spec={{
               ...spec,
-              theme: resolvedTheme === 'dark' ? 'dark' : 'light',
+              theme: themeName,
               background: 'transparent',
             }}
             option={VCHART_OPTION}

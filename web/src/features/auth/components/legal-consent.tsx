@@ -72,7 +72,7 @@ export function LegalConsent({
               href='/user-agreement'
               target='_blank'
               rel='noopener noreferrer'
-              className='text-primary hover:underline'
+              className='text-signal hover:underline'
             >
               {t('User Agreement')}
             </a>
@@ -83,7 +83,7 @@ export function LegalConsent({
               href='/privacy-policy'
               target='_blank'
               rel='noopener noreferrer'
-              className='text-primary hover:underline'
+              className='text-signal hover:underline'
             >
               {t('Privacy Policy')}
             </a>

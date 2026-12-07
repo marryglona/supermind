@@ -15,8 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { LaptopIcon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/react'
+import { Laptop } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@/components/ui/badge'
@@ -44,7 +43,7 @@ export function LoginSessionItem({ session, onRevoke }: LoginSessionItemProps) {
   return (
     <div className='flex flex-col gap-3 py-4 sm:flex-row sm:items-center'>
       <div className='bg-muted flex size-10 shrink-0 items-center justify-center rounded-lg'>
-        <HugeiconsIcon icon={LaptopIcon} className='size-5' strokeWidth={2} />
+        <Laptop className='size-5' />
       </div>
       <div className='min-w-0 flex-1'>
         <div className='flex flex-wrap items-center gap-2'>
@@ -56,7 +55,7 @@ export function LoginSessionItem({ session, onRevoke }: LoginSessionItemProps) {
               maxTouchPoints
             )}
           </p>
-          {session.current && <Badge variant='secondary'>{t('Current')}</Badge>}
+          {session.current && <Badge>{t('Current')}</Badge>}
         </div>
         <p className='text-muted-foreground mt-1 text-xs'>
           {t('IP: {{ip}} · Method: {{method}}', {

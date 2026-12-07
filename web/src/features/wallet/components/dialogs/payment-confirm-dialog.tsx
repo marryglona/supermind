@@ -115,7 +115,7 @@ export function PaymentConfirmDialog({
             <div className='bg-muted/50 rounded-lg p-3'>
               <div className='flex items-center justify-between text-sm'>
                 <span className='text-muted-foreground'>{t('You save')}</span>
-                <span className='font-semibold text-green-600'>
+                <span className='text-success font-semibold'>
                   {formatCurrency(discountAmount)}
                 </span>
               </div>
@@ -130,7 +130,7 @@ export function PaymentConfirmDialog({
               <div className='flex items-center gap-2'>
                 {getPaymentIcon(
                   paymentMethod?.type,
-                  'h-4 w-4',
+                  'size-4',
                   paymentMethod?.icon,
                   paymentMethod?.name
                 )}
@@ -145,7 +145,7 @@ export function PaymentConfirmDialog({
             {t('Cancel')}
           </AlertDialogCancel>
           <AlertDialogAction onClick={onConfirm} disabled={processing}>
-            {processing && <Loader2 className='mr-2 h-4 w-4 animate-spin' />}
+            {processing && <Loader2 className='mr-2 size-4 animate-spin' />}
             {t('Confirm Payment')}
           </AlertDialogAction>
         </AlertDialogFooter>

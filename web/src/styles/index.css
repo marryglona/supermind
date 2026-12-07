@@ -19,6 +19,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 
+@import './fonts.css';
 @import './theme.css';
 
 @layer base {
@@ -36,22 +37,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   }
 }
 
-/* Shiki dual themes: token colors follow dark theme (pre background stays `bg-background` on the block) */
 @layer components {
-  .shiki span {
-    color: var(--shiki-light) !important;
-    font-style: var(--shiki-light-font-style) !important;
-    font-weight: var(--shiki-light-font-weight) !important;
-    text-decoration: var(--shiki-light-text-decoration) !important;
-  }
-
-  .dark .shiki span {
-    color: var(--shiki-dark) !important;
-    font-style: var(--shiki-dark-font-style) !important;
-    font-weight: var(--shiki-dark-font-weight) !important;
-    text-decoration: var(--shiki-dark-text-decoration) !important;
-  }
-
   .json-code-editor-textarea {
     overflow: auto !important;
     scrollbar-gutter: stable;
@@ -71,15 +57,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   }
 
   .json-code-editor-highlight .yace-tok--str {
-    color: var(--chart-5);
+    color: var(--syntax-string);
   }
 
   .json-code-editor-highlight .yace-tok--num {
-    color: var(--chart-4);
+    color: var(--syntax-number);
   }
 
   .json-code-editor-highlight .yace-tok--kw {
-    color: var(--chart-1);
+    color: var(--syntax-keyword);
   }
 
   .json-code-editor-highlight .yace-tok--punc {
@@ -113,7 +99,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     text-wrap: pretty;
   }
   body {
-    @apply bg-background text-foreground has-[div[data-variant='inset']]:bg-sidebar min-h-svh w-full;
+    @apply bg-background text-foreground min-h-svh w-full;
     /* Font family comes from `--font-body` in theme.css. */
     font-family: var(--font-body);
   }
@@ -135,6 +121,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     touch-action: manipulation;
   }
 
+  /* One stroke weight for every interface icon. */
+  .lucide {
+    stroke-width: 1.75;
+  }
+
   /* Prevent focus zoom on mobile devices */
   @media screen and (max-width: 767px) {
     input,
@@ -145,18 +136,28 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   }
 }
 
-/* Vercel Geist-style skeleton shimmer */
-.skeleton-shimmer {
-  background: linear-gradient(
-    90deg,
-    var(--skeleton-base) 0%,
-    var(--skeleton-base) 33%,
-    var(--skeleton-highlight) 50%,
-    var(--skeleton-base) 67%,
-    var(--skeleton-base) 100%
-  );
-  background-size: 300% 100%;
-  animation: skeleton-shimmer 1.8s ease-in-out infinite;
+/* Loading placeholder: one shimmer for every Skeleton. It sits in the
+ * components layer so a utility on the element can still restyle it. */
+@layer components {
+  [data-slot='skeleton'] {
+    background: linear-gradient(
+      90deg,
+      var(--skeleton-base) 0%,
+      var(--skeleton-base) 33%,
+      var(--skeleton-highlight) 50%,
+      var(--skeleton-base) 67%,
+      var(--skeleton-base) 100%
+    );
+    background-size: 300% 100%;
+    animation: skeleton-shimmer 1.8s ease-in-out infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-slot='skeleton'] {
+      animation: none;
+      background: var(--skeleton-base);
+    }
+  }
 }
 
 @keyframes skeleton-shimmer {
@@ -168,25 +169,20 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   }
 }
 
-/* Override auto-skeleton-react inline styles with Vercel shimmer */
-.auto-skeleton-fade [class^='skeleton-'] {
-  background: linear-gradient(
-    90deg,
-    var(--skeleton-base) 0%,
-    var(--skeleton-base) 33%,
-    var(--skeleton-highlight) 50%,
-    var(--skeleton-base) 67%,
-    var(--skeleton-base) 100%
-  ) !important;
-  background-size: 300% 100% !important;
-  animation: skeleton-shimmer 1.8s ease-in-out infinite !important;
+/* Focus: a ring outside actions, an inset line on fields. Every primitive
+ * uses one of these two so keyboard focus looks the same everywhere. */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .skeleton-shimmer,
-  .auto-skeleton-fade [class^='skeleton-'] {
-    animation: none !important;
-    background: var(--skeleton-base) !important;
+@utility focus-field {
+  &:focus-visible {
+    outline: none;
+    border-color: var(--ring);
+    box-shadow: inset 0 0 0 1px var(--ring);
   }
 }
 
@@ -258,10 +254,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   }
 }
 
-@utility faded-bottom {
-  @apply after:pointer-events-none after:absolute after:start-0 after:bottom-0 after:hidden after:h-32 after:w-full after:rounded-b-2xl after:bg-[linear-gradient(180deg,_transparent_10%,_var(--background)_70%)] md:after:block;
-}
-
 .CollapsibleContent {
   overflow: hidden;
 }
@@ -315,12 +307,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  button:not(:disabled):active,
-  [role='button']:not(:disabled):active {
-    transform: scale(0.98);
-    transition: transform 100ms ease-out;
-  }
-
   [data-slot='table'] tr {
     transition: background-color var(--motion-feedback) ease;
   }
@@ -363,8 +349,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     from var(--auto-group-flow-angle),
     transparent 0deg,
     transparent 240deg,
-    color-mix(in oklch, var(--primary) 45%, transparent) 300deg,
-    var(--primary) 342deg,
+    color-mix(in oklch, var(--brand) 45%, transparent) 300deg,
+    var(--brand) 342deg,
     transparent 360deg
   );
   mask:
@@ -383,8 +369,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   background: conic-gradient(
     from var(--auto-group-flow-angle),
     transparent 0deg 300deg,
-    color-mix(in oklch, var(--primary) 30%, transparent) 318deg,
-    var(--primary) 348deg,
+    color-mix(in oklch, var(--brand) 30%, transparent) 318deg,
+    var(--brand) 348deg,
     transparent 360deg
   );
   animation-duration: 3s;

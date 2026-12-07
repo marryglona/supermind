@@ -226,11 +226,11 @@ export function CheckinCalendarCard({
 
   if (isLoading) {
     return (
-      <Card data-card-hover='false' className='gap-0 overflow-hidden py-0'>
+      <Card className='gap-0 overflow-hidden py-0'>
         <div className='p-6'>
           <div className='flex items-start justify-between gap-4'>
             <div className='flex items-center gap-3'>
-              <Skeleton className='h-10 w-10 rounded-xl' />
+              <Skeleton className='size-10 rounded-xl' />
               <div className='space-y-2'>
                 <Skeleton className='h-5 w-32' />
                 <Skeleton className='h-3 w-56' />
@@ -282,7 +282,7 @@ export function CheckinCalendarCard({
         </div>
       </Dialog>
 
-      <Card data-card-hover='false' className='gap-0 overflow-hidden py-0'>
+      <Card className='gap-0 overflow-hidden py-0'>
         {/* Header */}
         <div className='border-b p-4 sm:p-6'>
           <div className='flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4'>
@@ -293,7 +293,7 @@ export function CheckinCalendarCard({
             >
               <IconBadge tone='neutral' size='lg' className='sm:size-11'>
                 <CalendarDays
-                  className='h-4 w-4 sm:h-5 sm:w-5'
+                  className='size-4 sm:h-5 sm:w-5'
                   strokeWidth={2}
                 />
               </IconBadge>
@@ -303,16 +303,16 @@ export function CheckinCalendarCard({
                     {t('Daily Check-in')}
                   </h3>
                   {checkedToday && (
-                    <div className='inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-600 sm:gap-1.5 sm:px-2.5 sm:text-xs dark:text-emerald-400'>
-                      <Sparkles className='h-2.5 w-2.5 sm:h-3 sm:w-3' />
+                    <div className='bg-success-subtle text-success text-2xs inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-medium sm:gap-1.5 sm:px-2.5 sm:text-xs'>
+                      <Sparkles className='size-2.5 sm:h-3 sm:w-3' />
                       {t('Checked in')}
                     </div>
                   )}
                   <span className='text-muted-foreground inline-flex items-center'>
                     {collapsed ? (
-                      <ChevronDown className='h-4 w-4' />
+                      <ChevronDown className='size-4' />
                     ) : (
-                      <ChevronUp className='h-4 w-4' />
+                      <ChevronUp className='size-4' />
                     )}
                   </span>
                 </div>
@@ -342,7 +342,7 @@ export function CheckinCalendarCard({
                 <div className='text-xl font-semibold tracking-tight tabular-nums sm:text-2xl'>
                   {checkinData?.stats?.total_checkins || 0}
                 </div>
-                <div className='text-muted-foreground mt-0.5 text-[10px] font-medium sm:mt-1 sm:text-xs'>
+                <div className='text-muted-foreground text-2xs mt-0.5 font-medium sm:mt-1 sm:text-xs'>
                   {t('Total check-ins')}
                 </div>
               </div>
@@ -350,7 +350,7 @@ export function CheckinCalendarCard({
                 <div className='text-xl font-semibold tracking-tight tabular-nums sm:text-2xl'>
                   {formatQuotaWithCurrency(monthlyQuota, { digitsLarge: 0 })}
                 </div>
-                <div className='text-muted-foreground mt-0.5 text-[10px] font-medium sm:mt-1 sm:text-xs'>
+                <div className='text-muted-foreground text-2xs mt-0.5 font-medium sm:mt-1 sm:text-xs'>
                   {t('This month')}
                 </div>
               </div>
@@ -363,7 +363,7 @@ export function CheckinCalendarCard({
                     }
                   )}
                 </div>
-                <div className='text-muted-foreground mt-0.5 text-[10px] font-medium sm:mt-1 sm:text-xs'>
+                <div className='text-muted-foreground text-2xs mt-0.5 font-medium sm:mt-1 sm:text-xs'>
                   {t('Total earned')}
                 </div>
               </div>
@@ -381,18 +381,18 @@ export function CheckinCalendarCard({
                     <Button
                       variant='ghost'
                       size='icon'
-                      className='h-7 w-7 sm:h-8 sm:w-8'
+                      className='size-7 sm:h-8 sm:w-8'
                       onClick={handlePrevMonth}
                     >
-                      <ChevronLeft className='h-3.5 w-3.5 sm:h-4 sm:w-4' />
+                      <ChevronLeft className='size-3.5 sm:h-4 sm:w-4' />
                     </Button>
                     <Button
                       variant='ghost'
                       size='icon'
-                      className='h-7 w-7 sm:h-8 sm:w-8'
+                      className='size-7 sm:h-8 sm:w-8'
                       onClick={handleNextMonth}
                     >
-                      <ChevronRight className='h-3.5 w-3.5 sm:h-4 sm:w-4' />
+                      <ChevronRight className='size-3.5 sm:h-4 sm:w-4' />
                     </Button>
                   </div>
                 </div>
@@ -403,7 +403,7 @@ export function CheckinCalendarCard({
                   {weekDays.map((day) => (
                     <div
                       key={day}
-                      className='text-muted-foreground flex h-7 items-center justify-center text-[10px] font-medium sm:h-8 sm:text-xs'
+                      className='text-muted-foreground text-2xs flex h-7 items-center justify-center font-medium sm:h-8 sm:text-xs'
                     >
                       {day}
                     </div>
@@ -463,7 +463,7 @@ export function CheckinCalendarCard({
                 </div>
 
                 {/* Footer hint */}
-                <div className='text-muted-foreground border-t pt-3 text-center text-[11px] sm:pt-4 sm:text-xs'>
+                <div className='text-muted-foreground text-2xs border-t pt-3 text-center sm:pt-4 sm:text-xs'>
                   {t('You can only check in once per day')}
                 </div>
 

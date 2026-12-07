@@ -276,7 +276,7 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
                   }
                   disabled={props.disabled}
                   onSelect={() => props.onSelect(option.target)}
-                  className='data-selected:border-primary/50 data-selected:bg-primary/5 min-h-24 flex-col items-stretch justify-between gap-2.5 rounded-lg border p-3 md:min-h-32 [&>svg]:hidden'
+                  className='data-selected:border-brand/50 data-selected:bg-brand-subtle min-h-24 flex-col items-stretch justify-between gap-2.5 rounded-lg border p-3 md:min-h-32 [&>svg]:hidden'
                 >
                   <span className='flex min-w-0 items-start gap-2.5'>
                     <span className='shrink-0'>
@@ -314,12 +314,10 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
                   </span>
                   <span className='flex min-w-0 items-center gap-2'>
                     <Badge
-                      variant={
-                        option.id === currentProviderId
-                          ? 'default'
-                          : 'secondary'
+                      tone={
+                        option.id === currentProviderId ? 'brand' : 'neutral'
                       }
-                      className='shrink-0 rounded-md px-1.5 py-0 text-[10px] font-normal'
+                      className='text-2xs shrink-0 rounded-md px-1.5 py-0 font-normal'
                     >
                       {option.id === currentProviderId && t('Current')}
                       {option.id !== currentProviderId &&
@@ -346,12 +344,12 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
                       </span>
                     )}
                     {option.target.kind === 'builtin' && (
-                      <span className='text-muted-foreground ml-auto shrink-0 text-[11px] tabular-nums'>
+                      <span className='text-muted-foreground text-2xs ml-auto shrink-0 tabular-nums'>
                         #{option.target.type}
                       </span>
                     )}
                     {option.plugin && (
-                      <span className='text-muted-foreground ml-auto shrink-0 text-[11px]'>
+                      <span className='text-muted-foreground text-2xs ml-auto shrink-0'>
                         {t('{{count}} models', {
                           count: option.plugin.models.length,
                         })}
@@ -376,7 +374,7 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
                   onSelect={() =>
                     props.onSelect({ kind: 'builtin', type: customType })
                   }
-                  className='data-selected:border-primary/50 data-selected:bg-primary/5 min-h-24 gap-2.5 rounded-lg border p-3 md:min-h-32 [&>svg]:hidden'
+                  className='data-selected:border-brand/50 data-selected:bg-brand-subtle min-h-24 gap-2.5 rounded-lg border p-3 md:min-h-32 [&>svg]:hidden'
                 >
                   <span className='shrink-0'>
                     <ChannelTypeLogo type={customType} size={20} />

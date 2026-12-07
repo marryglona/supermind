@@ -62,6 +62,21 @@ function toolbarProps(): PricingToolbarProps {
 }
 
 describe('pricing controls', () => {
+  it('uses the shared field for model search and a plain rail for filters', () => {
+    render(
+      <>
+        <SearchBar value='' onChange={vi.fn()} onClear={vi.fn()} />
+        <PricingSidebar {...toolbarProps()} models={[]} />
+      </>
+    )
+    expect(
+      screen.getByRole('textbox', { name: 'Search models' })
+    ).toHaveAttribute('data-slot', 'input')
+    const rail = screen.getByRole('complementary')
+    expect(rail).not.toHaveClass('bg-card')
+    expect(rail).not.toHaveClass('rounded-xl')
+  })
+
   it('leaves browser shortcuts alone and releases model-search focus on Escape', async () => {
     render(<SearchBar value='' onChange={vi.fn()} onClear={vi.fn()} />)
     const field = screen.getByRole('textbox', { name: 'Search models' })

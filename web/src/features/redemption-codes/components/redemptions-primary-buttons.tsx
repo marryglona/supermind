@@ -60,15 +60,14 @@ export function RedemptionsPrimaryButtons() {
     <>
       <div className='flex flex-wrap gap-2'>
         <Button
-          size='sm'
           variant='outline'
           onClick={() => setShowDeleteInvalidConfirm(true)}
         >
-          <Trash2 className='text-destructive h-4 w-4' />
+          <Trash2 className='text-destructive size-4' />
           {t('Delete Invalid')}
         </Button>
-        <Button size='sm' onClick={() => setOpen('create')}>
-          <Plus className='h-4 w-4' />
+        <Button onClick={() => setOpen('create')}>
+          <Plus className='size-4' />
           {t('Create Code')}
         </Button>
       </div>

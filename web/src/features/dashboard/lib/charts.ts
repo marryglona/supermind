@@ -15,8 +15,6 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { dataScheme as vchartDefaultDataScheme } from '@visactor/vchart/esm/theme/color-scheme/builtin/default'
-
 import { MAX_CHART_TREND_POINTS } from '@/features/dashboard/constants'
 import type {
   QuotaDataItem,
@@ -25,6 +23,7 @@ import type {
 } from '@/features/dashboard/types'
 import { getCurrencyDisplay } from '@/lib/currency'
 import { formatChartTime, type TimeGranularity } from '@/lib/time'
+import { chartSeriesColors, type ChartColors } from '@/lib/use-chart-theme'
 
 type TFunction = (key: string) => string
 type TooltipLineItem = {
@@ -38,15 +37,14 @@ type TooltipLineItem = {
   shapeSize?: number
 }
 
-export function getDashboardChartColors(domainLength: number): string[] {
-  const scheme =
-    vchartDefaultDataScheme.find(
-      (item) => !item.maxDomainLength || domainLength <= item.maxDomainLength
-    ) ?? vchartDefaultDataScheme.at(-1)
+type DashboardChartColors = Pick<ChartColors, 'series' | 'other' | 'text'>
 
-  return (scheme?.scheme ?? []).filter(
-    (color): color is string => typeof color === 'string'
-  )
+// Without resolved theme colours the series fall to the registered chart
+// theme; these only cover marks a spec has to colour itself.
+const UNTHEMED_CHART_COLORS: DashboardChartColors = {
+  series: [],
+  other: 'gray',
+  text: 'gray',
 }
 
 function renderQuotaCompat(rawQuota: number, digits = 4): string {
@@ -70,7 +68,8 @@ export function processChartData(
   data: QuotaDataItem[],
   timeGranularity: TimeGranularity = 'day',
   t?: TFunction,
-  chartCornerRadius?: number
+  chartCornerRadius?: number,
+  colors: DashboardChartColors = UNTHEMED_CHART_COLORS
 ): ProcessedChartData {
   const tt: TFunction = t ?? ((x) => x)
   const otherLabel = tt('Other')
@@ -268,16 +267,27 @@ export function processChartData(
     .sort((a, b) => a[1] - b[1])
     .map(([time]) => time)
   const sortedModels = [...allModels].sort()
-  const modelColorDomain = [...new Set([...sortedModels, otherLabel])]
-  const modelColorRange = getDashboardChartColors(modelColorDomain.length)
-  const otherColor = modelColorRange[modelColorDomain.indexOf(otherLabel)]
-  const otherTooltipColor =
-    typeof otherColor === 'string' ? otherColor : '#FF8A00'
-  const modelColor = {
-    type: 'ordinal',
-    domain: modelColorDomain,
-    range: modelColorRange,
-  }
+  // The largest models take the distinct hues; the remainder stays neutral.
+  const modelColorDomain = [...modelTotalsMap.entries()]
+    .sort(
+      ([nameA, a], [nameB, b]) =>
+        b.quota - a.quota || nameA.localeCompare(nameB)
+    )
+    .map(([model]) => model)
+  const otherTooltipColor = colors.other
+  const modelColor =
+    colors.series.length > 0
+      ? {
+          type: 'ordinal',
+          domain: modelColorDomain,
+          range: chartSeriesColors(
+            colors.series,
+            modelColorDomain.length,
+            colors.other
+          ),
+          specified: { [otherLabel]: colors.other },
+        }
+      : { type: 'ordinal', domain: modelColorDomain }
 
   // Pad time points if too few (default 7 points)
   const MAX_TREND_POINTS = MAX_CHART_TREND_POINTS
@@ -468,8 +478,8 @@ export function processChartData(
         style:
           chartCornerRadius == null ? {} : { cornerRadius: chartCornerRadius },
         state: {
-          hover: { outerRadius: 0.85, stroke: '#000', lineWidth: 1 },
-          selected: { outerRadius: 0.85, stroke: '#000', lineWidth: 1 },
+          hover: { outerRadius: 0.85, stroke: colors.text, lineWidth: 1 },
+          selected: { outerRadius: 0.85, stroke: colors.text, lineWidth: 1 },
         },
       },
       title: {
@@ -504,7 +514,7 @@ export function processChartData(
       color: modelColor,
       bar: {
         state: {
-          hover: { stroke: '#000', lineWidth: 1 },
+          hover: { stroke: colors.text, lineWidth: 1 },
         },
       },
       tooltip: {
@@ -671,7 +681,7 @@ export function processChartData(
       },
       bar: {
         state: {
-          hover: { stroke: '#000', lineWidth: 1 },
+          hover: { stroke: colors.text, lineWidth: 1 },
         },
       },
       tooltip: {
@@ -693,24 +703,12 @@ export function processChartData(
   }
 }
 
-const USER_COLORS = [
-  '#5B8FF9',
-  '#5AD8A6',
-  '#F6BD16',
-  '#E8684A',
-  '#6DC8EC',
-  '#9270CA',
-  '#FF9D4D',
-  '#269A99',
-  '#FF99C3',
-  '#5D7092',
-]
-
 export function processUserChartData(
   data: QuotaDataItem[],
   timeGranularity: TimeGranularity = 'day',
   t?: TFunction,
-  limit = 10
+  limit = 10,
+  colors: DashboardChartColors = UNTHEMED_CHART_COLORS
 ): ProcessedUserChartData {
   const tt: TFunction = t ?? ((x) => x)
   const { config } = getCurrencyDisplay()
@@ -732,7 +730,6 @@ export function processUserChartData(
         subtext: tt('No data available'),
       },
       legends: { visible: false },
-      color: { type: 'ordinal', range: USER_COLORS },
       background: { fill: 'transparent' },
     },
     spec_user_trend: {
@@ -747,7 +744,6 @@ export function processUserChartData(
         subtext: tt('No data available'),
       },
       legends: { visible: true, selectMode: 'single' },
-      color: { type: 'ordinal', range: USER_COLORS },
       point: { visible: false },
       background: { fill: 'transparent' },
     },
@@ -773,13 +769,21 @@ export function processUserChartData(
     Usage: Number((quota / quotaPerUnit).toFixed(4)),
   }))
 
-  const userColorMap = topUsers.reduce<Record<string, string>>(
-    (acc, user, i) => {
-      acc[user] = USER_COLORS[i % USER_COLORS.length]
-      return acc
-    },
-    {}
+  const userColors = chartSeriesColors(
+    colors.series,
+    topUsers.length,
+    colors.other
   )
+  const userColor =
+    userColors.length > 0
+      ? {
+          color: {
+            specified: Object.fromEntries(
+              topUsers.map((user, index) => [user, userColors[index]])
+            ),
+          },
+        }
+      : {}
 
   const timeUserMap = new Map<string, Map<string, number>>()
   const timeTimestamps = new Map<string, number>()
@@ -835,7 +839,7 @@ export function processUserChartData(
       },
       legends: { visible: false },
       bar: {
-        state: { hover: { stroke: '#000', lineWidth: 1 } },
+        state: { hover: { stroke: colors.text, lineWidth: 1 } },
       },
       label: {
         visible: true,
@@ -873,7 +877,7 @@ export function processUserChartData(
           },
         },
       },
-      color: { specified: userColorMap },
+      ...userColor,
       background: { fill: 'transparent' },
       animation: true,
     },
@@ -954,7 +958,7 @@ export function processUserChartData(
         },
       },
       point: { visible: false },
-      color: { specified: userColorMap },
+      ...userColor,
       background: { fill: 'transparent' },
       animation: true,
     },

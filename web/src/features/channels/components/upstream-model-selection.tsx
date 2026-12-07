@@ -94,7 +94,7 @@ function ModelCategory(props: ModelCategoryProps) {
             <Button
               type='button'
               variant='ghost'
-              className='min-w-0 flex-1 justify-between px-0 hover:bg-transparent aria-expanded:bg-transparent dark:hover:bg-transparent'
+              className='min-w-0 flex-1 justify-between px-0 hover:bg-transparent aria-expanded:bg-transparent'
             />
           }
         >
@@ -131,7 +131,7 @@ function ModelCategory(props: ModelCategoryProps) {
               </Label>
               {props.aliases?.[model] && (
                 <Badge
-                  variant='outline'
+                  appearance='outline'
                   aria-label={t('Published as {{model}}', {
                     model: props.aliases[model],
                   })}
@@ -147,7 +147,7 @@ function ModelCategory(props: ModelCategoryProps) {
                 <Tooltip>
                   <TooltipTrigger
                     render={
-                      <Info className='size-3.5 shrink-0 text-amber-500' />
+                      <Info className='text-warning-text size-3.5 shrink-0' />
                     }
                   />
                   <TooltipContent>

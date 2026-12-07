@@ -132,7 +132,7 @@ export function PluginMetadataCard(props: PluginMetadataCardProps) {
         <section className='rounded-lg border p-4' aria-label={t('Models')}>
           <div className='mb-3 flex items-center gap-2'>
             <h3 className='text-sm font-semibold'>{t('Models')}</h3>
-            <Badge variant='secondary'>{models.length}</Badge>
+            <Badge>{models.length}</Badge>
             {models.length > 0 && (
               <CopyButton
                 value={models.join('\n')}

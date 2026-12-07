@@ -364,7 +364,7 @@ export function MultiKeyManageDialog({
                 onClick={() => loadKeyStatus()}
                 disabled={isLoading}
               >
-                <RefreshCw className='h-4 w-4' />
+                <RefreshCw className='size-4' />
               </Button>
 
               {manualDisabledCount + autoDisabledCount > 0 && (
@@ -373,7 +373,7 @@ export function MultiKeyManageDialog({
                   size='sm'
                   onClick={() => openConfirm({ type: 'enable-all' })}
                 >
-                  <Power className='mr-2 h-4 w-4' />
+                  <Power className='mr-2 size-4' />
                   {t('Enable All')}
                 </Button>
               )}
@@ -384,7 +384,7 @@ export function MultiKeyManageDialog({
                   size='sm'
                   onClick={() => openConfirm({ type: 'disable-all' })}
                 >
-                  <PowerOff className='mr-2 h-4 w-4' />
+                  <PowerOff className='mr-2 size-4' />
                   {t('Disable All')}
                 </Button>
               )}
@@ -404,7 +404,7 @@ export function MultiKeyManageDialog({
                       : t('No permission to perform this action')
                   }
                 >
-                  <Trash2 className='mr-2 h-4 w-4' />
+                  <Trash2 className='mr-2 size-4' />
                   {t('Delete Auto-Disabled')}
                 </Button>
               )}
@@ -420,7 +420,7 @@ export function MultiKeyManageDialog({
           <div className='min-h-0 flex-1 overflow-auto rounded-md border'>
             {isLoading && (
               <div className='flex items-center justify-center py-12'>
-                <Loader2 className='text-muted-foreground h-8 w-8 animate-spin' />
+                <Loader2 className='text-muted-foreground size-8 animate-spin' />
               </div>
             )}
             {!isLoading && keys.length === 0 && (

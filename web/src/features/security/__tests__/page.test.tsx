@@ -252,6 +252,21 @@ describe('security page migration', () => {
     expect(api.get).not.toHaveBeenCalledWith('/api/user/sessions')
   })
 
+  it('Profile has a page title, with the account and its settings as sections under it', async () => {
+    await renderPage('/profile')
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Profile' })
+    ).toBeVisible()
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Alice' })
+    ).toBeVisible()
+    const settings = screen.getByRole('region', { name: 'Settings' })
+    expect(
+      await within(settings).findByRole('button', { name: 'Save Settings' })
+    ).toBeVisible()
+    expect(settings.querySelector('[data-slot="card"]')).toBeNull()
+  })
+
   it.each([1, 10, 100])(
     'profile settings use the full row without a personal sidebar editor for role %i',
     async (role) => {

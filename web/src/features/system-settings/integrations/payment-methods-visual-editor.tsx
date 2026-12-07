@@ -161,7 +161,7 @@ export function PaymentMethodsVisualEditor({
     <div className='space-y-4'>
       <div className='flex flex-col gap-3 sm:flex-row sm:items-center'>
         <div className='relative flex-1'>
-          <Search className='text-muted-foreground absolute top-2.5 left-2.5 h-4 w-4' />
+          <Search className='text-muted-foreground absolute top-2.5 left-2.5 size-4' />
           <Input
             placeholder={t('Search payment methods...')}
             value={searchText}
@@ -179,7 +179,7 @@ export function PaymentMethodsVisualEditor({
             }}
             className='flex-1 sm:flex-none'
           >
-            <Plus className='h-4 w-4 sm:mr-2' />
+            <Plus className='size-4 sm:mr-2' />
             <span className='sm:inline'>{t('Add method')}</span>
           </Button>
         </div>
@@ -302,7 +302,7 @@ export function PaymentMethodsVisualEditor({
                           handleEdit(method)
                         }}
                       >
-                        <Pencil className='h-4 w-4' />
+                        <Pencil className='size-4' />
                       </Button>
                       <Button
                         type='button'
@@ -314,7 +314,7 @@ export function PaymentMethodsVisualEditor({
                           handleDelete(method)
                         }}
                       >
-                        <Trash2 className='h-4 w-4' />
+                        <Trash2 className='size-4' />
                       </Button>
                     </div>
                   </div>

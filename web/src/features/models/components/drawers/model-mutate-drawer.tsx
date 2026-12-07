@@ -328,7 +328,7 @@ export function ModelMutateDrawer(props: {
                               {isEditing &&
                                 form.watch('model_name') !==
                                   currentRow?.model_name && (
-                                  <span className='text-warning mt-1 block'>
+                                  <span className='text-warning-text mt-1 block'>
                                     {t(
                                       'Renaming metadata does not rename channel models or move pricing. Existing prices stay with the original model name.'
                                     )}
@@ -589,10 +589,7 @@ export function ModelMutateDrawer(props: {
               )}
               <SheetFooter className={sideDrawerFooterClassName('flex-wrap')}>
                 {form.formState.errors.root?.server?.message && (
-                  <Alert
-                    variant='destructive'
-                    className='col-span-2 basis-full'
-                  >
+                  <Alert tone='danger' className='col-span-2 basis-full'>
                     <AlertDescription className='break-words'>
                       {form.formState.errors.root.server.message}
                     </AlertDescription>

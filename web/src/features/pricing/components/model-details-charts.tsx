@@ -19,7 +19,7 @@ import { VChart } from '@visactor/react-vchart'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { getSuccessRateColor } from '@/features/performance-metrics/lib/format'
+import { getSuccessRateLevel } from '@/features/performance-metrics/lib/format'
 import { useThemeRadiusPx } from '@/lib/theme-radius'
 import { useChartTheme } from '@/lib/use-chart-theme'
 import { cn } from '@/lib/utils'
@@ -46,19 +46,6 @@ function formatDayLabel(date: string): string {
     month: 'short',
     day: 'numeric',
   })
-}
-
-function getChartThemeTokens(resolvedTheme: string) {
-  return {
-    textColor:
-      resolvedTheme === 'dark'
-        ? 'rgba(255, 255, 255, 0.68)'
-        : 'rgba(15, 23, 42, 0.58)',
-    gridColor:
-      resolvedTheme === 'dark'
-        ? 'rgba(255, 255, 255, 0.12)'
-        : 'rgba(15, 23, 42, 0.12)',
-  }
 }
 
 const UPTIME_AXIS_MAX = 100
@@ -96,8 +83,7 @@ export function LatencyTrendChart(props: {
   className?: string
 }) {
   const { t } = useTranslation()
-  const { resolvedTheme, themeReady } = useChartTheme()
-  const { textColor, gridColor } = getChartThemeTokens(resolvedTheme)
+  const { resolvedTheme, themeName, themeReady, colors } = useChartTheme()
 
   const spec = useMemo(() => {
     if (props.series.length === 0) return null
@@ -115,7 +101,7 @@ export function LatencyTrendChart(props: {
       smooth: true,
       point: {
         visible: true,
-        style: { size: 5, stroke: '#ffffff', lineWidth: 1.5 },
+        style: { size: 5, stroke: colors.surface, lineWidth: 1.5 },
       },
       line: {
         style: { lineWidth: 2 },
@@ -136,7 +122,7 @@ export function LatencyTrendChart(props: {
         {
           orient: 'bottom',
           label: {
-            style: { fill: textColor, fontSize: 10 },
+            style: { fontSize: 10 },
           },
           tick: { visible: false },
         },
@@ -144,16 +130,16 @@ export function LatencyTrendChart(props: {
           orient: 'left',
           label: {
             formatMethod: (val: number | string) => `${val} ms`,
-            style: { fill: textColor, fontSize: 10 },
+            style: { fontSize: 10 },
           },
           grid: {
             visible: true,
-            style: { lineDash: [3, 3], stroke: gridColor },
+            style: { lineDash: [3, 3] },
           },
         },
       ],
     }
-  }, [gridColor, props.series, t, textColor])
+  }, [colors, props.series, t])
 
   if (props.series.length === 0) {
     return (
@@ -175,7 +161,7 @@ export function LatencyTrendChart(props: {
           key={`latency-${resolvedTheme}`}
           spec={{
             ...spec,
-            theme: resolvedTheme === 'dark' ? 'dark' : 'light',
+            theme: themeName,
             background: 'transparent',
           }}
           option={VCHART_OPTION}
@@ -194,8 +180,7 @@ export function UptimeTrendChart(props: {
   className?: string
 }) {
   const { t } = useTranslation()
-  const { resolvedTheme, themeReady } = useChartTheme()
-  const { textColor, gridColor } = getChartThemeTokens(resolvedTheme)
+  const { resolvedTheme, themeName, themeReady, colors } = useChartTheme()
 
   const spec = useMemo(() => {
     if (props.series.length === 0) return null
@@ -222,16 +207,21 @@ export function UptimeTrendChart(props: {
       yField: 'uptime',
       smooth: true,
       line: {
-        style: { stroke: '#10b981', lineWidth: 2 },
+        style: { stroke: colors.success, lineWidth: 2 },
       },
       point: {
         visible: true,
         style: {
           size: 5,
-          stroke: '#ffffff',
+          stroke: colors.surface,
           lineWidth: 1.5,
-          fill: (datum: { uptime: number }) =>
-            getSuccessRateColor(datum.uptime),
+          fill: (datum: { uptime: number }) => {
+            const level = getSuccessRateLevel(datum.uptime)
+            if (level === 'critical') return colors.danger
+            if (level === 'warning') return colors.warning
+            if (level === 'unknown') return colors.other
+            return colors.success
+          },
         },
       },
       tooltip: {
@@ -261,7 +251,7 @@ export function UptimeTrendChart(props: {
           label: {
             formatMethod: (val: number | string) =>
               stripUptimePointSuffix(String(val)),
-            style: { fill: textColor, fontSize: 10 },
+            style: { fontSize: 10 },
             autoLimit: true,
           },
           tick: { visible: false },
@@ -272,16 +262,16 @@ export function UptimeTrendChart(props: {
           max: UPTIME_AXIS_MAX,
           label: {
             formatMethod: (val: number | string) => `${val}%`,
-            style: { fill: textColor, fontSize: 10 },
+            style: { fontSize: 10 },
           },
           grid: {
             visible: true,
-            style: { lineDash: [3, 3], stroke: gridColor },
+            style: { lineDash: [3, 3] },
           },
         },
       ],
     }
-  }, [gridColor, props.series, t, textColor])
+  }, [colors, props.series, t])
 
   if (props.series.length === 0) {
     return (
@@ -303,7 +293,7 @@ export function UptimeTrendChart(props: {
           key={`uptime-trend-${resolvedTheme}`}
           spec={{
             ...spec,
-            theme: resolvedTheme === 'dark' ? 'dark' : 'light',
+            theme: themeName,
             background: 'transparent',
           }}
           option={VCHART_OPTION}
@@ -322,8 +312,7 @@ export function ThroughputBarChart(props: {
   className?: string
 }) {
   const { t } = useTranslation()
-  const { resolvedTheme, themeReady } = useChartTheme()
-  const { textColor, gridColor } = getChartThemeTokens(resolvedTheme)
+  const { resolvedTheme, themeName, themeReady } = useChartTheme()
   const barRadius = useThemeRadiusPx('--radius-sm')
 
   const filtered = useMemo(
@@ -340,29 +329,26 @@ export function ThroughputBarChart(props: {
       xField: 'throughput_tps',
       yField: 'group',
       bar: {
-        style: {
-          fill: '#6366f1',
-          ...(barRadius == null ? {} : { cornerRadius: barRadius }),
-        },
+        style: barRadius == null ? {} : { cornerRadius: barRadius },
       },
       label: {
         visible: true,
         position: 'right',
-        style: { fontSize: 11, fill: textColor },
+        style: { fontSize: 11 },
         formatMethod: (text: string) => `${text} t/s`,
       },
       axes: [
         {
           orient: 'left',
-          label: { style: { fill: textColor, fontSize: 10 } },
+          label: { style: { fontSize: 10 } },
           tick: { visible: false },
         },
         {
           orient: 'bottom',
-          label: { style: { fill: textColor, fontSize: 10 } },
+          label: { style: { fontSize: 10 } },
           grid: {
             visible: true,
-            style: { lineDash: [3, 3], stroke: gridColor },
+            style: { lineDash: [3, 3] },
           },
         },
       ],
@@ -379,7 +365,7 @@ export function ThroughputBarChart(props: {
         },
       },
     }
-  }, [barRadius, filtered, gridColor, t, textColor])
+  }, [barRadius, filtered, t])
 
   if (filtered.length === 0) {
     return null
@@ -392,7 +378,7 @@ export function ThroughputBarChart(props: {
           key={`tput-${resolvedTheme}`}
           spec={{
             ...spec,
-            theme: resolvedTheme === 'dark' ? 'dark' : 'light',
+            theme: themeName,
             background: 'transparent',
           }}
           option={VCHART_OPTION}

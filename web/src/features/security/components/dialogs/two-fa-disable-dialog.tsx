@@ -81,7 +81,7 @@ export function TwoFADisableDialog(props: TwoFADisableDialogProps) {
         isLoading={security.pending}
         handleConfirm={handleDisable}
       >
-        <Alert variant='destructive'>
+        <Alert tone='danger'>
           <AlertTriangle className='size-4' />
           <AlertDescription>
             {t('Warning: Disabling 2FA will make your account less secure.')}

@@ -88,18 +88,12 @@ function DataTableFacetedFilterInner<TData, TValue>({
         {selectedValues?.size > 0 && (
           <>
             <Separator orientation='vertical' className='mx-2 h-4' />
-            <Badge
-              variant='secondary'
-              className='rounded-sm px-1 font-normal lg:hidden'
-            >
+            <Badge className='rounded-sm px-1 font-normal lg:hidden'>
               {selectedValues.size}
             </Badge>
             <div className='hidden space-x-1 lg:flex'>
               {selectedValues.size > 2 ? (
-                <Badge
-                  variant='secondary'
-                  className='rounded-sm px-1 font-normal'
-                >
+                <Badge className='rounded-sm px-1 font-normal'>
                   {selectedValues.size} {t('selected')}
                 </Badge>
               ) : (
@@ -107,7 +101,6 @@ function DataTableFacetedFilterInner<TData, TValue>({
                   .filter((option) => selectedValues.has(option.value))
                   .map((option) => (
                     <Badge
-                      variant='secondary'
                       key={option.value}
                       className='rounded-sm px-1 font-normal'
                     >
@@ -134,13 +127,13 @@ function DataTableFacetedFilterInner<TData, TValue>({
                   >
                     <div
                       className={cn(
-                        'border-primary flex size-4 items-center justify-center rounded-sm border',
+                        'flex size-4 items-center justify-center rounded-sm border',
                         isSelected
-                          ? 'bg-primary text-primary-foreground'
+                          ? 'border-brand bg-brand text-brand-foreground'
                           : 'opacity-50 [&_svg]:invisible'
                       )}
                     >
-                      <CheckIcon className={cn('text-background h-4 w-4')} />
+                      <CheckIcon className='size-3.5' />
                     </div>
                     {option.iconNode && (
                       <span className='text-muted-foreground flex size-4 items-center justify-center'>
@@ -163,7 +156,7 @@ function DataTableFacetedFilterInner<TData, TValue>({
                     )}
                     {typeof option.count !== 'number' &&
                     facets?.get(option.value) ? (
-                      <span className='ms-auto flex h-4 w-4 items-center justify-center font-mono text-xs'>
+                      <span className='ms-auto flex size-4 items-center justify-center font-mono text-xs'>
                         {facets.get(option.value)}
                       </span>
                     ) : null}

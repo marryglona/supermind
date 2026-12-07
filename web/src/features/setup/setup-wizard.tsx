@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
+import { Check } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -241,20 +242,20 @@ export function SetupWizard() {
   }
 
   return (
-    <div className='bg-muted/40 relative min-h-svh py-10'>
+    <div className='bg-background relative min-h-svh py-10'>
       <div className='absolute top-4 right-4 sm:top-6 sm:right-6'>
         <LanguageSwitcher />
       </div>
-      <div className='container mx-auto flex max-w-5xl flex-col gap-8 px-4 sm:px-6'>
+      <div className='mx-auto flex max-w-3xl flex-col gap-8 px-4 sm:px-6'>
         <div className='flex flex-col items-center gap-3'>
-          <div className='relative h-12 w-12'>
+          <div className='bg-card relative size-10 overflow-hidden rounded-md border'>
             {systemConfigLoading ? (
-              <Skeleton className='absolute inset-0 rounded-full' />
+              <Skeleton className='absolute inset-0 rounded-none' />
             ) : (
               <img
                 src={logo}
                 alt={t('System logo')}
-                className='h-12 w-12 rounded-full object-cover shadow-sm'
+                className='size-full object-cover'
               />
             )}
           </div>
@@ -265,25 +266,23 @@ export function SetupWizard() {
               {t('Initialize')} {systemName}
             </h1>
           )}
-          <p className='text-muted-foreground text-center text-sm sm:text-base'>
+          <p className='text-muted-foreground text-center text-sm text-pretty'>
             {t(
               'Follow the guided steps to prepare your workspace before the first login.'
             )}
           </p>
         </div>
 
-        <Card className='border-t-primary border-t-2'>
-          <CardHeader className='space-y-2'>
-            <CardTitle className='text-xl font-semibold'>
-              {t('System setup wizard')}
-            </CardTitle>
+        <Card>
+          <CardHeader className='border-b'>
+            <CardTitle>{t('System setup wizard')}</CardTitle>
             <CardDescription>
               {t('Complete these steps to finish the initial installation.')}
             </CardDescription>
           </CardHeader>
 
-          <CardContent className='space-y-6'>
-            <ol className='grid gap-3 sm:grid-cols-3'>
+          <CardContent className='flex flex-col gap-6'>
+            <ol className='grid gap-4 sm:grid-cols-3'>
               {STEPS.map((step, index) => {
                 const isActive = currentStep === index
                 const isCompleted = currentStep > index
@@ -291,33 +290,28 @@ export function SetupWizard() {
                   <li
                     key={step.titleKey}
                     aria-current={isActive ? 'step' : undefined}
-                    className={cn('rounded-xl border p-3', {
-                      'border-primary ring-primary/20 ring-2': isActive,
-                      'border-primary/40 bg-primary/5':
-                        !isActive && isCompleted,
-                      'border-muted bg-card': !isActive && !isCompleted,
-                    })}
+                    className={cn(
+                      'flex flex-col gap-1 border-t-2 pt-3',
+                      isActive && 'border-brand',
+                      !isActive && isCompleted && 'border-border-strong',
+                      !isActive && !isCompleted && 'text-muted-foreground'
+                    )}
                   >
-                    <div className='flex items-start gap-3'>
-                      <span
-                        className={cn(
-                          'flex size-6 shrink-0 items-center justify-center rounded-full border text-xs leading-none font-semibold tabular-nums',
-                          isActive || isCompleted
-                            ? 'border-primary bg-primary text-primary-foreground'
-                            : 'border-muted-foreground/40 text-muted-foreground'
-                        )}
-                      >
-                        {index + 1}
-                      </span>
-                      <div className='space-y-1'>
-                        <p className='text-sm font-semibold'>
-                          {t(step.titleKey)}
-                        </p>
-                        <p className='text-muted-foreground text-xs'>
-                          {t(step.descriptionKey)}
-                        </p>
-                      </div>
-                    </div>
+                    <span
+                      className={cn(
+                        'text-2xs flex items-center gap-1.5 font-mono font-medium tracking-[0.08em] tabular-nums',
+                        isActive ? 'text-signal' : 'text-subtle-foreground'
+                      )}
+                    >
+                      {String(index + 1).padStart(2, '0')}
+                      {isCompleted && (
+                        <Check className='size-3' aria-hidden='true' />
+                      )}
+                    </span>
+                    <p className='text-sm font-medium'>{t(step.titleKey)}</p>
+                    <p className='text-muted-foreground text-xs text-pretty'>
+                      {t(step.descriptionKey)}
+                    </p>
                   </li>
                 )
               })}
@@ -333,7 +327,7 @@ export function SetupWizard() {
             {!isLoading && !isError && (
               <Form {...form}>
                 <form
-                  className='space-y-6 [&_input:not([type=checkbox]):not([type=radio])]:h-11 [&_input:not([type=checkbox]):not([type=radio])]:text-sm'
+                  className='flex flex-col gap-6 [&_input:not([type=checkbox]):not([type=radio])]:h-10'
                   onSubmit={(event) => event.preventDefault()}
                 >
                   {currentStepComponent}

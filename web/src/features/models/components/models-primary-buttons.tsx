@@ -55,21 +55,17 @@ export function ModelsPrimaryButtons() {
 
   return (
     <div className='flex flex-wrap items-center gap-2'>
-      <Button onClick={handleSync} variant='outline' size='sm'>
+      <Button onClick={handleSync} variant='outline'>
         {t('Sync metadata')}
       </Button>
       {canPrice && (
-        <Button
-          onClick={() => setOpen('price-sync')}
-          variant='outline'
-          size='sm'
-        >
+        <Button onClick={() => setOpen('price-sync')} variant='outline'>
           {t('Sync pricing')}
         </Button>
       )}
       {/* Create Model */}
-      <Button onClick={handleCreateModel} size='sm'>
-        <Plus className='h-4 w-4' />
+      <Button onClick={handleCreateModel}>
+        <Plus className='size-4' />
         {t('Add Model')}
       </Button>
 
@@ -77,16 +73,16 @@ export function ModelsPrimaryButtons() {
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
-            <Button variant='outline' size='sm' aria-label={t('Open menu')} />
+            <Button variant='outline' size='icon' aria-label={t('Open menu')} />
           }
         >
-          <MoreHorizontal className='h-4 w-4' />
+          <MoreHorizontal className='size-4' />
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end' className='w-56'>
           <DropdownMenuItem onClick={handleMissingModels}>
             {t('Missing Models')}
             <DropdownMenuShortcut>
-              <AlertCircle className='h-4 w-4' />
+              <AlertCircle className='size-4' />
             </DropdownMenuShortcut>
           </DropdownMenuItem>
 
@@ -95,7 +91,7 @@ export function ModelsPrimaryButtons() {
           <DropdownMenuItem onClick={handlePrefillGroups}>
             {t('Prefill Groups')}
             <DropdownMenuShortcut>
-              <List className='h-4 w-4' />
+              <List className='size-4' />
             </DropdownMenuShortcut>
           </DropdownMenuItem>
         </DropdownMenuContent>

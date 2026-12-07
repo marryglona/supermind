@@ -179,14 +179,12 @@ export function ChannelAffinitySection(props: Props) {
     <>
       <section
         aria-label={t('Session rules')}
-        className='bg-card min-w-0 overflow-hidden rounded-xl border'
+        className='bg-card min-w-0 overflow-hidden rounded-lg border'
       >
         <div className='flex flex-col gap-1.5 px-4 pt-5 sm:px-5'>
           <div className='flex items-center gap-2'>
             <h3 className='text-base font-semibold'>{t('Session rules')}</h3>
-            <Badge variant='secondary' className='tabular-nums'>
-              {rules.length}
-            </Badge>
+            <Badge className='tabular-nums'>{rules.length}</Badge>
           </div>
           <p className='text-muted-foreground text-sm'>
             {t('How a session is identified and which channel it keeps.')}

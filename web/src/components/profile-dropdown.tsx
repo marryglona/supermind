@@ -61,13 +61,13 @@ export function ProfileDropdown() {
           render={
             <Button
               variant='ghost'
-              className='relative size-9 rounded-full p-0'
+              className='relative size-8 rounded-full p-0'
             />
           }
         >
           <Avatar className='size-7'>
             <AvatarFallback
-              className={`${avatarFallbackClassName} text-[11px]`}
+              className={`${avatarFallbackClassName} text-2xs`}
               style={avatarFallbackStyle}
             >
               {avatarFallback}

@@ -62,10 +62,8 @@ export function NavGroup({ title, items }: NavGroupProps) {
   const href = useLocation({ select: (location) => location.href })
 
   return (
-    <SidebarGroup className='px-2 pt-3 pb-1.5 first:pt-1'>
-      <SidebarGroupLabel className='text-muted-foreground mb-1 flex h-5 items-center px-2 font-mono text-[10px] font-medium tracking-[0.16em] uppercase'>
-        {title}
-      </SidebarGroupLabel>
+    <SidebarGroup className='px-2 pt-3 pb-1.5 first:pt-2'>
+      <SidebarGroupLabel className='mb-1 h-5'>{title}</SidebarGroupLabel>
       <SidebarMenu className='gap-0.5'>
         {items.map((item) => {
           const key = `${item.title}-${item.url || item.type}`
@@ -240,7 +238,7 @@ function SidebarMenuCollapsedDropdown({
                 render={
                   <Link
                     to={sub.url}
-                    className={`${checkIsActive(href, sub) ? 'bg-secondary' : ''}`}
+                    className={checkIsActive(href, sub) ? 'bg-accent' : ''}
                   />
                 }
               >

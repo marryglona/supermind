@@ -66,15 +66,12 @@ export function PluginIntegrityCheck(props: PluginIntegrityCheckProps) {
         <h3 className='text-sm font-medium'>{t('File verification')}</h3>
       )}
       <Alert
-        variant={status === 'failed' ? 'destructive' : 'default'}
+        tone={status === 'failed' ? 'danger' : 'neutral'}
         className={props.compact ? 'py-2' : undefined}
       >
         {status === 'pending' && <Spinner />}
         {status === 'verified' && (
-          <CheckCircle2
-            className='text-green-700 dark:text-green-400'
-            aria-hidden='true'
-          />
+          <CheckCircle2 className='text-success' aria-hidden='true' />
         )}
         {status === 'failed' && <AlertTriangle aria-hidden='true' />}
         {(status === 'unavailable' || status === 'missing') && (

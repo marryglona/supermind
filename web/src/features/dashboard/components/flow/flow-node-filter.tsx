@@ -115,9 +115,7 @@ export function FlowNodeFilterControl(props: FlowNodeFilterControlProps) {
             <Filter data-icon='inline-start' aria-hidden='true' />
             {selectedCount > 0 ? t('Selected nodes') : t('All nodes')}
             {selectedCount > 0 && (
-              <Badge variant='secondary' className='rounded-sm px-1'>
-                {selectedCount}
-              </Badge>
+              <Badge className='rounded-sm px-1'>{selectedCount}</Badge>
             )}
           </PopoverTrigger>
           <PopoverContent
@@ -199,7 +197,6 @@ export function FlowNodeFilterControl(props: FlowNodeFilterControlProps) {
         {selectedOptions.map((option) => (
           <Badge
             key={flowNodeFilterKey(option)}
-            variant='secondary'
             className='max-w-[14rem] rounded-sm pr-1'
           >
             <span className='truncate'>

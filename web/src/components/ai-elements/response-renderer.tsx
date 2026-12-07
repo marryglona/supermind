@@ -188,7 +188,7 @@ function renderNode(
     return (
       <input
         checked={Boolean(node.checked)}
-        className='accent-primary mr-2 size-4 align-[-0.15em]'
+        className='accent-brand mr-2 size-4 align-[-0.15em]'
         disabled
         key={key}
         readOnly
@@ -215,7 +215,7 @@ function renderNode(
 
   if (node.type === 'footnote_reference' && 'id' in node) {
     return (
-      <sup className='text-primary mx-0.5 text-xs' key={key}>
+      <sup className='text-signal mx-0.5 text-xs' key={key}>
         <a
           className='underline-offset-2 hover:underline'
           href={`#footnote-${String(node.id)}`}

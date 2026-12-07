@@ -124,7 +124,7 @@ export function PluginLoginDialog(props: PluginLoginDialogProps) {
   let problem: ReactNode = null
   if (login.expired && !ended) {
     problem = (
-      <Alert variant='destructive'>
+      <Alert tone='danger'>
         <AlertCircle />
         <AlertTitle>{t('The code has expired')}</AlertTitle>
         <AlertAction>
@@ -136,7 +136,7 @@ export function PluginLoginDialog(props: PluginLoginDialogProps) {
     )
   } else if (failed) {
     problem = (
-      <Alert variant='destructive'>
+      <Alert tone='danger'>
         <AlertCircle />
         <AlertTitle>{t('Login failed')}</AlertTitle>
         <AlertDescription>

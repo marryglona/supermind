@@ -246,8 +246,8 @@ function TaskBillingPreview(props: TaskBillingPreviewProps) {
         </div>
       ) : null}
       {result ? (
-        <div className='border-primary/50 bg-primary/10 flex flex-col gap-2 rounded-md border p-3 text-sm'>
-          <Badge variant='outline' className='text-xs'>
+        <div className='border-brand/50 bg-brand-subtle flex flex-col gap-2 rounded-md border p-3 text-sm'>
+          <Badge appearance='outline' className='text-xs'>
             {t('Current pricing conditions')}:{' '}
             {taskPricingConditions(
               enumFields.map(([field]) => ({
@@ -495,7 +495,7 @@ export const TaskUsagePricingEditor = memo(function TaskUsagePricingEditor(
             ) : (
               <>
                 {allRowsFree ? (
-                  <Alert className='border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200'>
+                  <Alert tone='warning'>
                     <AlertTriangle aria-hidden='true' />
                     <AlertDescription className='text-xs text-current'>
                       {t(

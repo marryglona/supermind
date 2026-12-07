@@ -238,7 +238,7 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <div className='flex flex-wrap items-center gap-2'>
             <Button onClick={handleAdd} size='sm'>
-              <Plus className='mr-2 h-4 w-4' />
+              <Plus className='mr-2 size-4' />
               {t('Add FAQ')}
             </Button>
             <Button
@@ -247,7 +247,7 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
               variant='destructive'
               disabled={selectedIds.length === 0}
             >
-              <Trash2 className='mr-2 h-4 w-4' />
+              <Trash2 className='mr-2 size-4' />
               {t('Delete (')}
               {selectedIds.length})
             </Button>
@@ -257,7 +257,7 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
               variant='secondary'
               disabled={!hasChanges || updateOption.isPending}
             >
-              <Save className='mr-2 h-4 w-4' />
+              <Save className='mr-2 size-4' />
               {updateOption.isPending ? t('Saving...') : t('Save Settings')}
             </Button>
           </div>

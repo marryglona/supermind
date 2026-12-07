@@ -36,8 +36,7 @@ export function ChannelApiAccessSection(props: ChannelApiAccessSectionProps) {
       <SideDrawerSectionHeader
         title={t('Credentials')}
         description={t('Authentication')}
-        icon={<KeyRound className='h-4 w-4' aria-hidden='true' />}
-        iconTone='success'
+        icon={<KeyRound className='size-4' aria-hidden='true' />}
       />
       {props.children}
     </SideDrawerSection>

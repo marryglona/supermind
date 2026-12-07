@@ -58,6 +58,29 @@ describe('CodeBlockEditor', () => {
     expect(gutters).toHaveStyle({ paddingTop: '0px', paddingBottom: '0px' })
   })
 
+  test('colours syntax from the theme tokens, so it follows the active theme', () => {
+    render(
+      <CodeBlockEditor
+        ariaLabel='Plugin source'
+        autoFocus={false}
+        language='javascript'
+        onChange={() => undefined}
+        value="const answer = 'yes'"
+      />
+    )
+
+    // CodeMirror mounts its generated rules as style elements in jsdom.
+    const sheets = [...document.querySelectorAll('style')]
+      .map((style) => style.textContent ?? '')
+      .join('\n')
+
+    expect(sheets).toContain('var(--syntax-keyword)')
+    expect(sheets).toContain('var(--syntax-string)')
+    // Token rules are a lone generated class; a literal colour there would
+    // stay the same in both themes.
+    expect(sheets).not.toMatch(/^\.ͼ\w+ \{color: #/m)
+  })
+
   test('keeps the same editor instance when value and onKeyDown change on rerender', () => {
     const { rerender } = render(editorTree('h'))
 

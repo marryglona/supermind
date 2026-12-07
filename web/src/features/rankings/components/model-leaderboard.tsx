@@ -82,7 +82,7 @@ function ModelList(props: {
           <span
             className={cn(
               'inline-grid size-7 shrink-0 place-items-center rounded-md border font-mono text-xs tabular-nums text-muted-foreground',
-              row.rank === 1 && 'border-primary/30 bg-primary/10 text-primary'
+              row.rank === 1 && 'border-border-strong bg-muted text-foreground'
             )}
           >
             {row.rank}
@@ -104,7 +104,7 @@ function ModelList(props: {
             <p
               className={
                 compact
-                  ? 'text-muted-foreground truncate text-[11px]'
+                  ? 'text-muted-foreground text-2xs truncate'
                   : 'text-muted-foreground truncate text-xs'
               }
             >
@@ -133,7 +133,7 @@ function ModelList(props: {
             </div>
             <GrowthText
               value={row.growth_pct}
-              className={compact ? 'text-[10px]' : 'text-[11px]'}
+              className={compact ? 'text-2xs' : 'text-2xs'}
             />
           </div>
         </li>

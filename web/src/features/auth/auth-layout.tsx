@@ -39,11 +39,11 @@ export function AuthLayout({ children }: AuthLayoutProps) {
         <Link
           to='/'
           aria-label={t('{{name}}, go to home', { name: systemName })}
-          className='focus-visible:ring-ring inline-flex min-w-0 items-center gap-2.5 rounded-md transition-opacity hover:opacity-80 focus-visible:ring-2'
+          className='focus-ring inline-flex min-w-0 items-center gap-2.5 rounded-md transition-opacity hover:opacity-80'
         >
-          <div className='bg-card relative size-9 shrink-0 overflow-hidden rounded-lg border'>
+          <div className='bg-card relative size-8 shrink-0 overflow-hidden rounded-md border'>
             {loading ? (
-              <Skeleton className='absolute inset-0 rounded-xl' />
+              <Skeleton className='absolute inset-0 rounded-none' />
             ) : (
               <img src={logo} alt='' className='size-full object-cover' />
             )}
@@ -64,25 +64,27 @@ export function AuthLayout({ children }: AuthLayoutProps) {
       </header>
 
       <main className='mx-auto grid w-full max-w-md flex-1 items-center gap-8 px-4 py-8 lg:max-w-5xl lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:gap-16 lg:px-8'>
-        <aside className='hidden space-y-5 lg:block'>
-          <p className='text-signal flex items-center gap-3 font-mono text-xs tracking-widest uppercase before:h-px before:w-8 before:bg-current'>
-            {t('API gateway')}
-          </p>
-          <p className='max-w-sm text-5xl leading-tight font-semibold tracking-tight text-balance'>
-            {t('One key. Every model.')}
-          </p>
-          <p className='text-muted-foreground text-sm leading-relaxed text-pretty'>
-            {t(
-              'Every provider behind a single endpoint, with usage tracked down to the request.'
-            )}
-          </p>
+        <aside className='hidden lg:block'>
+          <div className='flex flex-col gap-5'>
+            <p className='text-signal text-2xs flex items-center gap-3 font-mono font-medium tracking-[0.08em] uppercase before:h-px before:w-8 before:bg-current'>
+              {t('API gateway')}
+            </p>
+            <p className='max-w-sm text-5xl leading-[1.1] font-semibold tracking-tight text-balance'>
+              {t('One key. Every model.')}
+            </p>
+            <p className='text-muted-foreground max-w-sm text-sm leading-relaxed text-pretty'>
+              {t(
+                'Every provider behind a single endpoint, with usage tracked down to the request.'
+              )}
+            </p>
+          </div>
         </aside>
 
-        {/* Auth forms get roomier controls than the dense console: the OAuth
-              and social buttons are already h-11, so bare h-8 inputs looked
-              shrunken. FormControl overwrites data-slot="input", hence the
+        {/* Entry forms use the large control step (40px) instead of the dense
+              console's 32px. Buttons take size='lg'; text fields have no size
+              prop, and FormControl overwrites data-slot="input", hence the
               element-level selector. */}
-        <Card className='border-t-primary min-w-0 gap-0 overflow-visible border-t-2 p-5 sm:p-8 [&_button[type=submit]]:h-11 [&_input:not([type=checkbox]):not([type=radio])]:h-11 [&_input:not([type=checkbox]):not([type=radio])]:text-base'>
+        <Card className='min-w-0 gap-0 overflow-visible p-5 sm:p-8 [&_input:not([type=checkbox]):not([type=radio])]:h-10'>
           {children}
         </Card>
       </main>

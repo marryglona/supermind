@@ -57,7 +57,7 @@ export function ChannelConfigurationStatusIndicator(props: {
   if (props.status === 'idle' && !props.required) return null
   let label = t('Incomplete')
   let StatusIcon = CircleDashed
-  let iconColor = 'text-warning'
+  let iconColor = 'text-warning-text'
   if (props.status === 'error') {
     label = t('Error')
     StatusIcon = CircleAlert
@@ -134,9 +134,8 @@ export function ChannelConfiguration(props: ChannelConfigurationProps) {
                 {section.label}
                 {showBadge && badge && (
                   <Badge
-                    variant='secondary'
                     aria-label={badge.label}
-                    className='h-4 min-w-4 px-1 text-[10px] tabular-nums'
+                    className='text-2xs h-4 min-w-4 px-1 tabular-nums'
                   >
                     {badge.count}
                   </Badge>

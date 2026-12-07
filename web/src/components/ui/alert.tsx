@@ -20,32 +20,38 @@ import * as React from 'react'
 
 import { cn } from '@/lib/utils'
 
+type AlertTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger'
+
 const alertVariants = cva(
-  "group/alert relative grid w-full gap-0.5 rounded-lg border px-2.5 py-2 text-left text-sm has-data-[slot=alert-action]:relative has-data-[slot=alert-action]:pr-18 has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-2 *:[svg]:row-span-2 *:[svg]:translate-y-0.5 *:[svg]:text-current *:[svg:not([class*='size-'])]:size-4",
+  "group/alert relative grid w-full gap-0.5 rounded-lg border px-3 py-2.5 text-left text-sm text-foreground has-data-[slot=alert-action]:relative has-data-[slot=alert-action]:pr-18 has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-2 *:[svg]:row-span-2 *:[svg]:translate-y-0.5 *:[svg:not([class*='size-'])]:size-4",
   {
     variants: {
-      variant: {
-        default: 'bg-muted/40 border-border/70 text-card-foreground',
-        destructive:
-          'bg-card text-destructive *:data-[slot=alert-description]:text-destructive/90 *:[svg]:text-current',
-      },
+      tone: {
+        neutral: 'border-border bg-muted/50 *:[svg]:text-muted-foreground',
+        info: 'border-info-border bg-info-subtle *:[svg]:text-info',
+        success: 'border-success-border bg-success-subtle *:[svg]:text-success',
+        warning:
+          'border-warning-border bg-warning-subtle *:[svg]:text-warning-text',
+        danger:
+          'border-destructive-border bg-destructive-subtle *:[svg]:text-destructive *:data-[slot=alert-title]:text-destructive',
+      } satisfies Record<AlertTone, string>,
     },
     defaultVariants: {
-      variant: 'default',
+      tone: 'neutral',
     },
   }
 )
 
 function Alert({
   className,
-  variant,
+  tone,
   ...props
 }: React.ComponentProps<'div'> & VariantProps<typeof alertVariants>) {
   return (
     <div
       data-slot='alert'
       role='alert'
-      className={cn(alertVariants({ variant }), className)}
+      className={cn(alertVariants({ tone }), className)}
       {...props}
     />
   )
@@ -91,3 +97,4 @@ function AlertAction({ className, ...props }: React.ComponentProps<'div'>) {
 }
 
 export { Alert, AlertTitle, AlertDescription, AlertAction }
+export type { AlertTone }

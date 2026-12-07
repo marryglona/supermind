@@ -176,3 +176,23 @@ test('a subscription charged past its plan total shows the overage explicitly', 
     '100'
   )
 })
+
+test('plans are rows of one list inside a single panel, next to the add-funds column', async () => {
+  renderWallet(['Starter', 'Standard'])
+  const title = await screen.findByRole('heading', {
+    name: 'Starter',
+    level: 3,
+  })
+  const panel = title.closest('[data-slot="card"]')
+  expect(panel).not.toBeNull()
+  expect(panel?.querySelector('[data-slot="card"]')).toBeNull()
+  const list = screen.getByRole('list', { name: 'Subscription Plans' })
+  expect(list.querySelectorAll(':scope > li')).toHaveLength(2)
+  expect(title.closest('li')?.parentElement).toBe(list)
+
+  // The funding column gives up its half only while a plans panel sits beside it.
+  const funds = document.querySelector('#wallet-add-funds')?.parentElement
+  expect(funds).toHaveClass('xl:only:col-span-2')
+  expect(funds?.parentElement).toHaveClass('xl:grid-cols-2')
+  expect(funds?.nextElementSibling).toBe(panel)
+})

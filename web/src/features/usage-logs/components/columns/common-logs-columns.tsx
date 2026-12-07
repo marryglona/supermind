@@ -328,7 +328,7 @@ export function useCommonLogsColumns(
                 variant={config.color as StatusBadgeProps['variant']}
                 size='sm'
                 copyable={false}
-                className='-ml-1.5 !text-xs [&_span]:!text-xs'
+                className='!text-xs [&_span]:!text-xs'
               />
             </div>
           )
@@ -414,14 +414,14 @@ export function useCommonLogsColumns(
                             render={
                               <button
                                 type='button'
-                                className='text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex size-5 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:ring-2 focus-visible:outline-none'
+                                className='text-muted-foreground hover:text-foreground focus-ring inline-flex size-5 shrink-0 items-center justify-center rounded-full transition-colors'
                                 aria-label={t('Retry Chain')}
                                 onClick={(e) => e.stopPropagation()}
                               />
                             }
                           >
                             <GitBranch
-                              className='size-3.5 text-amber-500'
+                              className='text-warning-text size-3.5'
                               aria-hidden='true'
                             />
                           </PopoverTrigger>
@@ -442,7 +442,7 @@ export function useCommonLogsColumns(
                       {affinity && (
                         <button
                           type='button'
-                          className='absolute -top-1 -right-1 leading-none text-amber-500'
+                          className='text-warning-text absolute -top-1 -right-1 leading-none'
                           onClick={(e) => {
                             e.stopPropagation()
                             setAffinityTarget({
@@ -532,7 +532,7 @@ export function useCommonLogsColumns(
                 <Avatar className='ring-border/60 size-6 ring-1 max-sm:hidden'>
                   <AvatarFallback
                     className={cn(
-                      'text-[11px] font-semibold',
+                      'text-2xs font-semibold',
                       !sensitiveVisible && 'bg-muted text-muted-foreground'
                     )}
                     style={
@@ -711,7 +711,7 @@ export function useCommonLogsColumns(
                 {completionTokens.toLocaleString()}
               </span>
               {(cacheReadTokens > 0 || cacheWriteTokens > 0) && (
-                <div className='flex items-center gap-1 text-[11px]'>
+                <div className='text-2xs flex items-center gap-1'>
                   {cacheReadTokens > 0 && (
                     <span className='text-muted-foreground/60'>
                       {t('Cache')}↓ {cacheReadTokens.toLocaleString()}
@@ -802,7 +802,7 @@ export function useCommonLogsColumns(
           if (primary?.muted) {
             primaryTextClass = 'text-muted-foreground/60'
           } else if (primary?.danger) {
-            primaryTextClass = 'text-red-600 dark:text-red-400'
+            primaryTextClass = 'text-destructive'
           }
           let detailPreview = (
             <span className='text-muted-foreground/40'>—</span>

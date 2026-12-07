@@ -25,10 +25,6 @@ import { SearchProvider } from '@/context/search-provider'
 
 import { AppSidebar } from '../app-sidebar'
 
-vi.mock('@/context/layout-provider', () => ({
-  useLayout: () => ({ collapsible: 'icon', variant: 'inset' }),
-}))
-
 vi.mock('@/hooks/use-sidebar-view', () => ({
   useSidebarView: () => ({ key: '__root', view: null, navGroups: [] }),
 }))

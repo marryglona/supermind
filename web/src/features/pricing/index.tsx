@@ -154,13 +154,13 @@ export function Pricing() {
           <LoadingSkeleton viewMode={viewMode} />
         ) : (
           <div className='flex flex-col gap-4'>
-            <div className='border-primary/40 max-w-3xl border-l-2 pl-4'>
+            <div className='max-w-3xl'>
               <p className='text-foreground text-sm font-medium'>
                 {t('This site currently has {{count}} models enabled', {
                   count: models?.length || 0,
                 })}
               </p>
-              <p className='text-muted-foreground mt-1 text-xs leading-relaxed sm:text-sm'>
+              <p className='text-muted-foreground mt-1 text-sm'>
                 {t(
                   'Discover curated AI models, compare pricing and capabilities, and choose the right model for every scenario.'
                 )}
@@ -174,10 +174,10 @@ export function Pricing() {
               placeholder={t(
                 'Search model name, provider, endpoint, or tag...'
               )}
-              className='max-w-2xl'
+              className='max-w-xl'
             />
 
-            <div className='grid gap-4 xl:grid-cols-[280px_minmax(0,1fr)]'>
+            <div className='grid gap-6 xl:grid-cols-[260px_minmax(0,1fr)]'>
               <PricingSidebar
                 quotaTypeFilter={quotaTypeFilter}
                 endpointTypeFilter={endpointTypeFilter}
@@ -196,10 +196,10 @@ export function Pricing() {
                 models={models || []}
                 hasActiveFilters={hasActiveFilters}
                 onClearFilters={clearFilters}
-                className='hover-scrollbar sticky top-0 hidden max-h-[calc(100dvh-6rem)] self-start overflow-y-auto xl:block'
+                className='hover-scrollbar sticky top-0 hidden max-h-[calc(100dvh-6rem)] self-start overflow-y-auto border-e pe-6 xl:block'
               />
 
-              <div className='min-w-0 space-y-4'>
+              <div className='flex min-w-0 flex-col gap-4'>
                 <PricingToolbar
                   filteredCount={filteredModels.length}
                   totalCount={models?.length}

@@ -42,8 +42,8 @@ export function StepNavigation({
   const isLastStep = currentStep === totalSteps - 1
 
   return (
-    <div className='flex w-full flex-col gap-3 sm:flex-row sm:items-center'>
-      <div className='flex justify-end gap-2 sm:justify-start'>
+    <div className='flex w-full items-center gap-2'>
+      <div className='flex gap-2'>
         {!isFirstStep && (
           <Button type='button' variant='outline' onClick={onBack}>
             {t('Back')}
@@ -62,12 +62,12 @@ export function StepNavigation({
           <Button type='button' onClick={onSubmit} disabled={isSubmitting}>
             {isSubmitting ? (
               <>
-                <Loader2 className='mr-2 size-4 animate-spin' />
+                <Loader2 className='animate-spin' />
                 {t('Initializing…')}
               </>
             ) : (
               <>
-                <CheckCircle2 className='mr-2 size-4' />
+                <CheckCircle2 />
                 {t('Initialize system')}
               </>
             )}

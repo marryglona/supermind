@@ -63,7 +63,7 @@ function normalizeHttpIconUrl(raw: string | undefined | null): string | null {
  */
 export function getPaymentIcon(
   paymentType: string | undefined,
-  className: string = 'h-4 w-4',
+  className: string = 'size-4',
   icon?: string,
   altName?: string
 ): ReactNode {
@@ -144,12 +144,12 @@ export function getPaymentIcon(
           <img
             src='/waffo-logo-light.svg'
             alt={i18next.t('Waffo')}
-            className='block h-full w-full object-contain dark:hidden'
+            className='block size-full object-contain dark:hidden'
           />
           <img
             src='/waffo-logo-dark.svg'
             alt={i18next.t('Waffo')}
-            className='hidden h-full w-full object-contain dark:block'
+            className='hidden size-full object-contain dark:block'
           />
         </span>
       )

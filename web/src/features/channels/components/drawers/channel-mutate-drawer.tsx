@@ -81,7 +81,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
+import { IconBadge } from '@/components/ui/icon-badge'
 import { Input } from '@/components/ui/input'
 import { PopoverDescription, PopoverTitle } from '@/components/ui/popover'
 import {
@@ -386,7 +386,7 @@ function channelConfigurationBlockClassName(
 ) {
   return cn(
     'border-border/60 rounded-lg border p-4 transition-colors',
-    status === 'configured' && 'border-primary/35 ring-primary/20 ring-1',
+    status === 'configured' && 'border-brand/35 ring-brand/20 ring-1',
     status === 'error' && 'border-destructive/50 ring-destructive/20 ring-1',
     className
   )
@@ -395,13 +395,12 @@ function channelConfigurationBlockClassName(
 function CardHeading(props: {
   title: string
   icon?: ReactNode
-  iconTone?: IconBadgeTone
   status?: ChannelConfigurationStatus
 }) {
   return (
     <div className='flex items-center gap-3'>
       {props.icon && (
-        <IconBadge tone={props.iconTone} size='md'>
+        <IconBadge tone='neutral' size='md'>
           {props.icon}
         </IconBadge>
       )}
@@ -418,13 +417,12 @@ function CardHeading(props: {
 function SubHeading(props: {
   title: string
   icon?: ReactNode
-  iconTone?: IconBadgeTone
   status?: ChannelConfigurationStatus
 }) {
   return (
     <div className='flex items-center gap-2'>
       {props.icon && (
-        <IconBadge tone={props.iconTone} size='xs'>
+        <IconBadge tone='neutral' size='xs'>
           {props.icon}
         </IconBadge>
       )}
@@ -2103,8 +2101,7 @@ export function ChannelMutateDrawer({
       <SubHeading
         title={t('Internal Notes')}
         status={configuration.blocks.internalNotes}
-        icon={<FileText className='h-3.5 w-3.5' />}
-        iconTone='chart-3'
+        icon={<FileText className='size-3.5' />}
       />
       <div className='grid gap-4 sm:grid-cols-2'>
         <FormField
@@ -2288,8 +2285,7 @@ export function ChannelMutateDrawer({
       <SubHeading
         title={t('Routing Strategy')}
         status={configuration.blocks.routingStrategy}
-        icon={<Route className='h-3.5 w-3.5' />}
-        iconTone='info'
+        icon={<Route className='size-3.5' />}
       />
       <div className='grid gap-4 sm:grid-cols-2'>
         <FormField
@@ -2388,8 +2384,7 @@ export function ChannelMutateDrawer({
       <CardHeading
         title={t('Upstream Model Detection Settings')}
         status={configuration.blocks.upstreamModelDetection}
-        icon={<RefreshCw className='h-4 w-4' />}
-        iconTone='info'
+        icon={<RefreshCw className='size-4' />}
       />
       <fieldset
         disabled={sensitiveLocked}
@@ -2593,7 +2588,7 @@ export function ChannelMutateDrawer({
               />
             </FormControl>
             {modelMappingGuardrail.invalidJson && (
-              <Alert variant='destructive'>
+              <Alert tone='danger'>
                 <AlertDescription>
                   {t('Model Mapping must be a JSON object like')}{' '}
                   <code className='font-mono'>{'{"gpt-4":"Azure-GPT4"}'}</code>
@@ -2602,7 +2597,7 @@ export function ChannelMutateDrawer({
               </Alert>
             )}
             {modelMappingGuardrail.missingSourceModels.length > 0 && (
-              <Alert className='border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-50'>
+              <Alert tone='warning'>
                 <AlertDescription className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
                   <span>
                     {t('Add')}{' '}
@@ -2746,8 +2741,7 @@ export function ChannelMutateDrawer({
       <SubHeading
         title={t('Override Rules')}
         status={configuration.blocks.overrideRules}
-        icon={<Code className='h-3.5 w-3.5' />}
-        iconTone='chart-4'
+        icon={<Code className='size-3.5' />}
       />
 
       <FormField
@@ -2810,7 +2804,7 @@ export function ChannelMutateDrawer({
                     size='sm'
                     onClick={() => setParamOverrideEditorOpen(true)}
                   >
-                    <Wand2 className='mr-2 h-4 w-4' />
+                    <Wand2 className='mr-2 size-4' />
                     {t('Visual edit')}
                   </Button>
                   <Button
@@ -2843,7 +2837,7 @@ export function ChannelMutateDrawer({
                       )
                     }}
                   >
-                    <Code className='mr-2 h-4 w-4' />
+                    <Code className='mr-2 size-4' />
                     {t('New Format Template')}
                   </Button>
                   <Button
@@ -3013,8 +3007,7 @@ export function ChannelMutateDrawer({
       <CardHeading
         title={t('Field passthrough controls')}
         status={configuration.blocks.fieldPassthrough}
-        icon={<SlidersHorizontal className='h-4 w-4' />}
-        iconTone='chart-4'
+        icon={<SlidersHorizontal className='size-4' />}
       />
       <fieldset disabled={sensitiveLocked} className='disabled:opacity-60'>
         <div className='divide-border space-y-0 divide-y border-y'>
@@ -3301,7 +3294,7 @@ export function ChannelMutateDrawer({
                         )
                       }
                     >
-                      <Settings className='mr-2 h-4 w-4' aria-hidden='true' />
+                      <Settings className='mr-2 size-4' aria-hidden='true' />
                       {t('Configure Models')}
                     </Button>
                   </div>
@@ -3367,7 +3360,7 @@ export function ChannelMutateDrawer({
                       </>
                     )}
                   {modelMappingGuardrail.exposedTargetModels.length > 0 && (
-                    <Alert className='border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-50'>
+                    <Alert tone='warning'>
                       <AlertDescription className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
                         <span>
                           {t('The mapped upstream model(s)')}{' '}
@@ -3570,7 +3563,7 @@ export function ChannelMutateDrawer({
                         !canDiscoverModels || discovery.status === 'loading'
                       }
                     >
-                      <Sparkles className='mr-2 h-4 w-4' aria-hidden='true' />
+                      <Sparkles className='mr-2 size-4' aria-hidden='true' />
                       {t('Fetch from Upstream')}
                     </Button>
                     {!canDiscoverModels && (
@@ -3587,7 +3580,7 @@ export function ChannelMutateDrawer({
                   onClick={handleCopyModels}
                   disabled={currentModelsArray.length === 0}
                 >
-                  <Copy className='mr-2 h-4 w-4' aria-hidden='true' />
+                  <Copy className='mr-2 size-4' aria-hidden='true' />
                   {t('Copy All')}
                 </Button>
                 <Button
@@ -3597,7 +3590,7 @@ export function ChannelMutateDrawer({
                   onClick={handleClearModels}
                   disabled={currentModelsArray.length === 0}
                 >
-                  <Eraser className='mr-2 h-4 w-4' aria-hidden='true' />
+                  <Eraser className='mr-2 size-4' aria-hidden='true' />
                   {t('Clear All')}
                 </Button>
               </div>
@@ -3668,7 +3661,7 @@ export function ChannelMutateDrawer({
         )}
 
         {sensitiveLocked && (
-          <Alert className='border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-50'>
+          <Alert tone='warning'>
             <AlertDescription>
               {t('No permission to perform this action')}
             </AlertDescription>
@@ -3996,7 +3989,7 @@ export function ChannelMutateDrawer({
                     href='https://cloud.siliconflow.cn/i/hij0YNTZ'
                     target='_blank'
                     rel='noopener noreferrer'
-                    className='text-primary underline'
+                    className='text-signal underline'
                   >
                     {t('https://cloud.siliconflow.cn/i/hij0YNTZ')}
                   </a>
@@ -4391,13 +4384,13 @@ export function ChannelMutateDrawer({
                       <div className='space-y-2'>
                         <FormLabel>{t('Custom Routes')}</FormLabel>
                         <div className='flex flex-wrap gap-2'>
-                          <Badge variant='secondary'>
+                          <Badge>
                             {t('Routes')}: {advancedCustomStats.routeCount}
                           </Badge>
                           {advancedCustomRouteTypeLabels.map((label) => (
                             <Badge
                               key={label}
-                              variant='outline'
+                              appearance='outline'
                               className='max-w-[12rem]'
                               title={label}
                             >
@@ -4406,16 +4399,14 @@ export function ChannelMutateDrawer({
                           ))}
                           {hiddenAdvancedCustomRouteTypeCount > 0 && (
                             <Badge
-                              variant='outline'
+                              appearance='outline'
                               title={advancedCustomRouteTypeTitle}
                             >
                               +{hiddenAdvancedCustomRouteTypeCount}
                             </Badge>
                           )}
                           {!advancedCustomStats.valid && (
-                            <Badge variant='destructive'>
-                              {t('Incomplete')}
-                            </Badge>
+                            <Badge tone='danger'>{t('Incomplete')}</Badge>
                           )}
                         </div>
                       </div>
@@ -4425,7 +4416,7 @@ export function ChannelMutateDrawer({
                         size='sm'
                         onClick={() => setAdvancedCustomEditorOpen(true)}
                       >
-                        <Route className='mr-2 h-4 w-4' />
+                        <Route className='mr-2 size-4' />
                         {t('Configure routes')}
                       </Button>
                     </div>
@@ -4551,7 +4542,7 @@ export function ChannelMutateDrawer({
                             'Enter new key to update, or leave empty to keep current key'
                           )}
                           {isMultiKeyChannel && (
-                            <span className='text-warning mt-1 block'>
+                            <span className='text-warning-text mt-1 block'>
                               {keyModeDescription}
                             </span>
                           )}
@@ -4591,7 +4582,7 @@ export function ChannelMutateDrawer({
                                 onClick={handleDeduplicateKeys}
                                 className='w-fit'
                               >
-                                <Trash2 className='mr-2 h-4 w-4' />
+                                <Trash2 className='mr-2 size-4' />
                                 {t('Remove Duplicates')}
                               </Button>
                             )}
@@ -4622,9 +4613,9 @@ export function ChannelMutateDrawer({
                                 >
                                   {isChannelKeyLoading ||
                                   verification.isActive ? (
-                                    <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                                    <Loader2 className='mr-2 size-4 animate-spin' />
                                   ) : (
-                                    <Eye className='mr-2 h-4 w-4' />
+                                    <Eye className='mr-2 size-4' />
                                   )}
                                   {t('Reveal key')}
                                 </Button>
@@ -4639,7 +4630,7 @@ export function ChannelMutateDrawer({
                                   }}
                                   disabled={!channelKey}
                                 >
-                                  <Copy className='mr-2 h-4 w-4' />
+                                  <Copy className='mr-2 size-4' />
                                   {t('Copy')}
                                 </Button>
                               </div>
@@ -4679,9 +4670,9 @@ export function ChannelMutateDrawer({
                           }
                         >
                           {isCodexCredentialRefreshing ? (
-                            <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                            <Loader2 className='mr-2 size-4 animate-spin' />
                           ) : (
-                            <RefreshCw className='mr-2 h-4 w-4' />
+                            <RefreshCw className='mr-2 size-4' />
                           )}
                           {isCodexCredentialRefreshing
                             ? t('Refreshing...')
@@ -4690,7 +4681,7 @@ export function ChannelMutateDrawer({
                       )}
                     </div>
                   </div>
-                  <Alert className='border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-50'>
+                  <Alert tone='warning'>
                     <AlertDescription>
                       {t(
                         "Disclaimer: Personal use only. Do not distribute or share any credentials. This channel has prerequisites and requires prior setup; use it only if you understand the flow and risks, and comply with OpenAI's terms and policies. Credentials and configuration are for Codex CLI integration only, and are not intended for any other client, platform, or channel."
@@ -4794,7 +4785,7 @@ export function ChannelMutateDrawer({
                       </Select>
                       <FormDescription>
                         {multiKeyType === 'polling' ? (
-                          <span className='text-warning'>
+                          <span className='text-warning-text'>
                             {t(
                               'Polling mode requires Redis and memory cache, otherwise performance will be significantly degraded'
                             )}
@@ -4820,11 +4811,7 @@ export function ChannelMutateDrawer({
             aria-label={t('Plugin settings')}
             className='space-y-3'
           >
-            <SubHeading
-              title={t('Plugin settings')}
-              icon={<Puzzle />}
-              iconTone='info'
-            />
+            <SubHeading title={t('Plugin settings')} icon={<Puzzle />} />
             <fieldset
               disabled={sensitiveLocked}
               className='min-w-0 disabled:opacity-60'
@@ -4998,7 +4985,7 @@ export function ChannelMutateDrawer({
               <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
                 <div className='flex min-w-0 items-center gap-2 sm:gap-3'>
                   <SheetTitle className='flex shrink-0 items-center gap-2 sm:gap-3'>
-                    <IconBadge tone='info' size='title'>
+                    <IconBadge tone='neutral' size='title'>
                       <Server className='size-5' />
                     </IconBadge>
                     <span>
@@ -5071,7 +5058,7 @@ export function ChannelMutateDrawer({
               <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
                 <div className='flex min-w-0 flex-wrap items-center gap-2 sm:flex-1'>
                   {isEditing && channelData?.data && (
-                    <Badge variant='secondary' className='shrink-0'>
+                    <Badge className='shrink-0'>
                       {t(
                         CHANNEL_STATUS_LABELS[
                           currentStatus as keyof typeof CHANNEL_STATUS_LABELS
@@ -5129,7 +5116,7 @@ export function ChannelMutateDrawer({
           )}
 
           {sensitiveLocked && (
-            <Alert className='border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-50'>
+            <Alert tone='warning'>
               <AlertDescription>
                 {t(
                   'Sensitive channel settings are read-only for your account.'
@@ -5214,7 +5201,7 @@ export function ChannelMutateDrawer({
                 }
               >
                 {isSubmitting && (
-                  <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                  <Loader2 className='mr-2 size-4 animate-spin' />
                 )}
                 {submitLabel}
               </Button>

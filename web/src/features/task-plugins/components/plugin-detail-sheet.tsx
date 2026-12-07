@@ -230,10 +230,7 @@ function PluginDetailContent(props: { plugin: TaskPluginListItem }) {
             iconClassName='size-3.5'
             aria-label={t('Copy plugin key')}
           />
-          <Badge
-            variant='secondary'
-            className='ml-auto h-auto max-w-[35%] shrink-0 font-mono break-all whitespace-normal'
-          >
+          <Badge className='ml-auto h-auto max-w-[35%] shrink-0 font-mono break-all whitespace-normal'>
             {detail?.meta.version ?? props.plugin.meta.version}
           </Badge>
         </div>

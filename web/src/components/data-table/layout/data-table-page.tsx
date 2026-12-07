@@ -360,7 +360,6 @@ export function DataTablePage<TData>(props: DataTablePageProps<TData>) {
     ? null
     : renderDesktop(props, showMobile, cardViewActive, viewMode)
   const paginationNode = renderPagination(props)
-
   return (
     <>
       <div
@@ -368,6 +367,10 @@ export function DataTablePage<TData>(props: DataTablePageProps<TData>) {
           props.fixedHeight !== false
             ? 'flex h-full min-h-0 min-w-0 flex-col gap-3'
             : 'flex min-w-0 flex-col gap-3',
+          // A filter bar directly above the table shares its frame. The card
+          // grid, the mobile list and a toolbar without the slot keep their own.
+          '[&>[data-slot=data-table-toolbar]:has(+[data-slot=data-table-frame])]:rounded-b-none [&>[data-slot=data-table-toolbar]:has(+[data-slot=data-table-frame])]:border-b-0',
+          '[&>[data-slot=data-table-toolbar]+[data-slot=data-table-frame]]:-mt-3 [&>[data-slot=data-table-toolbar]+[data-slot=data-table-frame]]:rounded-t-none',
           props.className
         )}
       >

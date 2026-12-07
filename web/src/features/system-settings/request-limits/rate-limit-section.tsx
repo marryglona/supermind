@@ -246,12 +246,12 @@ export function RateLimitSection({ defaultValues }: RateLimitSectionProps) {
                   >
                     {useVisualEditor ? (
                       <>
-                        <Code2 className='mr-2 h-4 w-4' />
+                        <Code2 className='mr-2 size-4' />
                         {t('JSON Mode')}
                       </>
                     ) : (
                       <>
-                        <Palette className='mr-2 h-4 w-4' />
+                        <Palette className='mr-2 size-4' />
                         {t('Visual Mode')}
                       </>
                     )}

@@ -77,3 +77,30 @@ it('moves the current-step announcement to the administrator step after Next', a
     'Review & initialize'
   )
 })
+
+it('rules the steps off with a hairline and marks only the current one with the brand rule', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: {
+      success: true,
+      data: { status: false, root_init: false, database_type: 'sqlite' },
+    },
+  })
+  const router = createRouter({
+    routeTree: createRootRoute({ component: SetupWizard }),
+    history: createMemoryHistory({ initialEntries: ['/'] }),
+  })
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  )
+  await screen.findByRole('button', { name: 'Next' })
+  const steps = screen.getAllByRole('listitem')
+  expect(steps).toHaveLength(3)
+  expect(steps[0]).toHaveAttribute('aria-current', 'step')
+  expect(steps[0]).toHaveClass('border-t-2', 'border-brand')
+  for (const step of steps.slice(1)) {
+    expect(step).toHaveClass('border-t-2')
+    expect(step).not.toHaveClass('border-brand')
+  }
+})

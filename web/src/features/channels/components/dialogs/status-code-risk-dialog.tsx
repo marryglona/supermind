@@ -88,7 +88,7 @@ export function StatusCodeRiskDialog({
       onOpenChange={onOpenChange}
       title={
         <>
-          <AlertTriangle className='h-5 w-5' />
+          <AlertTriangle className='size-5' />
           {t('High-risk operation confirmation')}
         </>
       }
@@ -122,7 +122,7 @@ export function StatusCodeRiskDialog({
                 />
               }
             >
-              <Markdown className='[&_h3]:text-warning text-sm [&_h3]:text-base'>
+              <Markdown className='[&_h3]:text-warning-text text-sm [&_h3]:text-base'>
                 {t('High-risk status code retry risk disclaimer')}
               </Markdown>
             </Suspense>

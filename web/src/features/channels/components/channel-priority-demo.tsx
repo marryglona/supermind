@@ -91,8 +91,8 @@ export function ChannelPriorityDemo(props: {
         className={cn(
           'mb-3 grid gap-1.5 rounded-lg border p-3',
           same
-            ? 'border-primary/30 bg-primary/5'
-            : 'border-amber-500/40 bg-amber-500/5'
+            ? 'border-brand/30 bg-brand-subtle'
+            : 'border-warning-border bg-warning-subtle'
         )}
       >
         <p className='text-sm font-medium'>
@@ -135,7 +135,7 @@ export function ChannelPriorityDemo(props: {
             aria-hidden
             role='presentation'
             className={cn(
-              'absolute z-20 rounded-full bg-amber-500',
+              'absolute z-20 rounded-full bg-warning',
               card
                 ? 'top-3 left-1/2 h-24 w-0.5'
                 : 'inset-x-3 top-[4.5rem] h-0.5'
@@ -179,15 +179,12 @@ export function ChannelPriorityDemo(props: {
               className={cn(
                 'bg-background absolute top-3 left-3 flex min-w-0 rounded-lg border',
                 layout,
-                peer && 'border-primary bg-primary/5',
-                target && same && 'border-primary',
-                target && !same && 'border-amber-500',
+                peer && 'border-brand bg-brand-subtle',
+                target && same && 'border-brand',
+                target && !same && 'border-warning',
                 lifted && 'bg-background z-10 shadow-lg',
-                lifted && same && 'border-primary',
-                name === 'C' &&
-                  !same &&
-                  (lifted || reached) &&
-                  'border-amber-500'
+                lifted && same && 'border-brand',
+                name === 'C' && !same && (lifted || reached) && 'border-warning'
               )}
             >
               {target && (
@@ -196,8 +193,8 @@ export function ChannelPriorityDemo(props: {
                   className={cn(
                     'pointer-events-none absolute',
                     same
-                      ? 'border-primary/60 bg-primary/10'
-                      : 'border-amber-500/60 bg-amber-500/10',
+                      ? 'border-brand/60 bg-brand-subtle'
+                      : 'border-warning-border bg-warning-subtle',
                     card &&
                       same &&
                       'inset-y-0 inset-x-6 border-x border-dashed',
@@ -219,7 +216,7 @@ export function ChannelPriorityDemo(props: {
                   aria-hidden
                 >
                   <GripVertical
-                    className={cn('size-4', lifted && 'text-primary')}
+                    className={cn('size-4', lifted && 'text-signal')}
                   />
                 </span>
                 <span className='min-w-0 truncate text-sm font-medium'>
@@ -227,11 +224,11 @@ export function ChannelPriorityDemo(props: {
                 </span>
               </div>
               <Badge
-                variant='outline'
+                appearance='outline'
                 className={cn(
                   'relative shrink-0 tabular-nums',
                   !card && 'ml-auto',
-                  peer && 'border-primary/30 text-primary'
+                  peer && 'border-brand/30 text-signal'
                 )}
               >
                 {t('Priority')} {formatNumber(priority, locale)}

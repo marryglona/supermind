@@ -30,7 +30,7 @@ import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { StaticDataTable } from '@/components/data-table'
 import { ErrorState } from '@/components/error-state'
-import { Badge } from '@/components/ui/badge'
+import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Popover,
@@ -82,15 +82,14 @@ const INSTANCE_SKELETON_KEYS = [
   'system-instance-skeleton-3',
 ]
 
-const STATUS_CLASS_NAME: Record<SystemInstanceStatus, string> = {
-  online:
-    'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
-  stale: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
+const STATUS_TONE: Record<SystemInstanceStatus, BadgeTone> = {
+  online: 'success',
+  stale: 'warning',
 }
 
 const STATUS_DOT_CLASS_NAME: Record<SystemInstanceStatus, string> = {
-  online: 'bg-emerald-500',
-  stale: 'bg-amber-500',
+  online: 'bg-success',
+  stale: 'bg-warning',
 }
 
 function roleLabel(instance: SystemInstance) {
@@ -145,9 +144,9 @@ function formatBytes(bytes?: number): string {
 
 function ringColorClass(percent: number | null) {
   if (percent === null) return 'text-muted-foreground/40'
-  if (percent >= 90) return 'text-red-500'
-  if (percent >= 70) return 'text-amber-500'
-  return 'text-emerald-500'
+  if (percent >= 90) return 'text-destructive'
+  if (percent >= 70) return 'text-warning-text'
+  return 'text-success'
 }
 
 type RingProgressProps = {
@@ -214,7 +213,7 @@ function ResourceCell(props: ResourceCellProps) {
   const content = (
     <div className='flex items-center gap-2'>
       <RingProgress percent={percent} />
-      <span className='font-mono text-[11px] tabular-nums'>
+      <span className='text-2xs font-mono tabular-nums'>
         {formatPercent(props.value)}
       </span>
     </div>
@@ -225,7 +224,7 @@ function ResourceCell(props: ResourceCellProps) {
   return (
     <TooltipProvider delay={100}>
       <Tooltip>
-        <TooltipTrigger className='block w-full rounded-sm text-left focus-visible:ring-2 focus-visible:outline-none'>
+        <TooltipTrigger className='focus-ring block w-full rounded-sm text-left'>
           {content}
         </TooltipTrigger>
         <TooltipContent className='max-w-80'>{props.tooltip}</TooltipContent>
@@ -234,10 +233,10 @@ function ResourceCell(props: ResourceCellProps) {
   )
 }
 
-const SYNC_BADGE_CLASS_NAME: Record<NodeSyncState, string> = {
-  synced: STATUS_CLASS_NAME.online,
-  updating: '',
-  failed: 'bg-destructive/10 text-destructive dark:bg-destructive/20',
+const SYNC_BADGE_TONE: Record<NodeSyncState, BadgeTone> = {
+  synced: 'success',
+  updating: 'neutral',
+  failed: 'danger',
 }
 
 type SyncCellProps = {
@@ -270,11 +269,8 @@ function SyncCell(props: SyncCellProps) {
   return (
     <TooltipProvider delay={100}>
       <Tooltip>
-        <TooltipTrigger className='inline-flex shrink-0 rounded-full focus-visible:ring-2 focus-visible:outline-none'>
-          <Badge
-            variant='secondary'
-            className={cn('gap-1.5', SYNC_BADGE_CLASS_NAME[state])}
-          >
+        <TooltipTrigger className='focus-ring inline-flex shrink-0 rounded-full'>
+          <Badge tone={SYNC_BADGE_TONE[state]} className='gap-1.5'>
             {state === 'updating' ? (
               <Spinner aria-hidden='true' />
             ) : (
@@ -392,13 +388,10 @@ function SystemInstancesList(props: SystemInstancesTableProps) {
                       {shouldConfigure && (
                         <Popover>
                           <PopoverTrigger
-                            className='inline-flex shrink-0 rounded-full focus-visible:ring-2 focus-visible:outline-none'
+                            className='focus-ring inline-flex shrink-0 rounded-full'
                             aria-label={t('Configure NODE_NAME')}
                           >
-                            <Badge
-                              variant='outline'
-                              className='border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300'
-                            >
+                            <Badge tone='warning'>
                               <AlertTriangle
                                 className='size-3'
                                 aria-hidden='true'
@@ -421,7 +414,7 @@ function SystemInstancesList(props: SystemInstancesTableProps) {
                                 <div className='mb-1 font-medium'>
                                   {t('Example')}
                                 </div>
-                                <code className='bg-muted block rounded-md px-2 py-1.5 font-mono text-[11px] break-all'>
+                                <code className='bg-muted text-2xs block rounded-md px-2 py-1.5 font-mono break-all'>
                                   NODE_NAME=supermind-master-1
                                 </code>
                               </div>
@@ -435,17 +428,14 @@ function SystemInstancesList(props: SystemInstancesTableProps) {
                         </Popover>
                       )}
                     </div>
-                    <div className='text-muted-foreground truncate font-mono text-[11px]'>
+                    <div className='text-muted-foreground text-2xs truncate font-mono'>
                       {instance.info?.host?.hostname || '-'}
                     </div>
                   </div>
                 </div>
               </TableCell>
               <TableCell className='py-2.5 align-middle'>
-                <Badge
-                  variant='secondary'
-                  className={cn('gap-1.5', STATUS_CLASS_NAME[instance.status])}
-                >
+                <Badge tone={STATUS_TONE[instance.status]} className='gap-1.5'>
                   <span
                     className={cn(
                       'size-1.5 rounded-full',
@@ -460,10 +450,10 @@ function SystemInstancesList(props: SystemInstancesTableProps) {
                 <TooltipProvider delay={100}>
                   <Tooltip>
                     <TooltipTrigger
-                      className='inline-flex shrink-0 rounded-full focus-visible:ring-2 focus-visible:outline-none'
+                      className='focus-ring inline-flex shrink-0 rounded-full'
                       aria-label={t('Node role')}
                     >
-                      <Badge variant='outline'>{roleLabel(instance)}</Badge>
+                      <Badge appearance='outline'>{roleLabel(instance)}</Badge>
                     </TooltipTrigger>
                     <TooltipContent>
                       {t(roleDescriptionKey(instance))}
@@ -663,7 +653,7 @@ export function SystemInstancesPanel() {
   let instancesContent: ReactNode
   if (loading) {
     instancesContent = (
-      <div className='space-y-2 p-4 sm:p-5'>
+      <div className='space-y-2'>
         {INSTANCE_SKELETON_KEYS.map((key) => (
           <Skeleton key={key} className='h-9 w-full rounded-md' />
         ))}
@@ -686,7 +676,7 @@ export function SystemInstancesPanel() {
     )
   } else if (instances.length === 0) {
     instancesContent = (
-      <div className='px-4 py-10 text-center sm:px-5'>
+      <div className='rounded-lg border border-dashed px-4 py-10 text-center'>
         <div className='bg-muted mx-auto mb-3 flex size-10 items-center justify-center rounded-lg'>
           <ServerCog
             className='text-muted-foreground size-5'
@@ -700,7 +690,7 @@ export function SystemInstancesPanel() {
     )
   } else {
     instancesContent = (
-      <div className='p-4 sm:p-5'>
+      <div>
         <SystemInstancesList
           instances={instances}
           sync={syncQuery.data}
@@ -716,22 +706,15 @@ export function SystemInstancesPanel() {
 
   return (
     <>
-      <section className='bg-card overflow-hidden rounded-lg border shadow-xs'>
-        <div className='flex flex-col gap-3 border-b px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5'>
+      <section className='flex flex-col gap-4'>
+        <div className='flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between'>
           <div className='min-w-0'>
-            <div className='flex items-center gap-2'>
-              <span className='bg-muted text-muted-foreground inline-flex size-7 items-center justify-center rounded-md'>
-                <ServerCog className='size-4' aria-hidden='true' />
-              </span>
-              <div className='min-w-0'>
-                <h3 className='text-sm font-semibold'>{t('Instances')}</h3>
-                <p className='text-muted-foreground mt-0.5 text-xs'>
-                  {t(
-                    'Nodes reporting from this deployment and their latest heartbeat.'
-                  )}
-                </p>
-              </div>
-            </div>
+            <h2 className='text-base font-semibold'>{t('Instances')}</h2>
+            <p className='text-muted-foreground mt-0.5 text-sm'>
+              {t(
+                'Nodes reporting from this deployment and their latest heartbeat.'
+              )}
+            </p>
           </div>
           <div className='flex shrink-0 flex-wrap items-center gap-2 sm:justify-end'>
             <span className='text-muted-foreground text-xs' aria-live='polite'>

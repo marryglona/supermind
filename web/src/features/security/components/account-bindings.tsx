@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Link2, Mail, Send } from 'lucide-react'
+import { Mail, Send } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -23,7 +23,7 @@ import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
-import { TitledCard } from '@/components/ui/titled-card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { createOAuthAuthorization } from '@/features/auth/api'
 import {
   openOAuthPopup,
@@ -182,100 +182,97 @@ export function AccountBindings({ profile, onUpdate }: AccountBindingsProps) {
   if (bindings.length === 0) return null
 
   return (
-    <TitledCard
-      title={t('Account Bindings')}
-      icon={<Link2 className='size-4' />}
-      headerClassName='px-3 py-2.5 !pb-2.5 sm:px-4 sm:py-2.5 sm:!pb-2.5'
-      contentClassName='p-3 sm:p-3'
-      titleClassName='text-sm sm:text-sm'
-      iconClassName='size-7 sm:size-7'
-      disableHoverEffect
-    >
-      <ul
-        aria-label={t('Account Bindings')}
-        className='grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-2'
-      >
-        {bindings.map((binding) => {
-          let actionLabel = t('Bind')
-          if (binding.isBound && binding.id === 'email') {
-            actionLabel = t('Change')
-          } else if (binding.isBound) {
-            actionLabel = t('Bound')
-          }
+    <Card size='sm'>
+      <CardHeader>
+        <CardTitle>{t('Account Bindings')}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <ul
+          aria-label={t('Account Bindings')}
+          className='grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-2'
+        >
+          {bindings.map((binding) => {
+            let actionLabel = t('Bind')
+            if (binding.isBound && binding.id === 'email') {
+              actionLabel = t('Change')
+            } else if (binding.isBound) {
+              actionLabel = t('Bound')
+            }
 
-          return (
-            <li
-              key={binding.id}
-              className='flex min-w-0 items-center justify-between gap-2 rounded-lg border px-2.5 py-2'
-            >
-              <div className='flex min-w-0 items-center gap-2'>
-                <div className='bg-muted shrink-0 rounded-md p-1.5'>
-                  <binding.icon className='h-4 w-4' />
-                </div>
-                <div className='min-w-0'>
-                  <div className='flex items-center gap-1.5'>
-                    <p
-                      className='truncate text-sm font-medium'
-                      title={binding.label}
-                    >
-                      {binding.label}
-                    </p>
-                    {binding.isBound && (
-                      <StatusBadge
-                        label={t('Bound')}
-                        variant='success'
-                        copyable={false}
-                      />
-                    )}
-                  </div>
-                  <p className='text-muted-foreground truncate text-xs'>
-                    {binding.value || t('Not bound')}
-                  </p>
-                </div>
-              </div>
-              <Button
-                variant='outline'
-                size='sm'
-                className='h-7 shrink-0 px-2.5 text-xs'
-                onClick={binding.onBind}
-                disabled={
-                  bindingsLocked ||
-                  (binding.isBound && binding.id !== 'email') ||
-                  (binding.id === 'email' && !emailDeliveryConfigured)
-                }
+            return (
+              <li
+                key={binding.id}
+                className='flex min-w-0 items-center justify-between gap-2 rounded-md border px-2.5 py-2'
               >
-                {actionLabel}
-              </Button>
-            </li>
-          )
-        })}
-      </ul>
+                <div className='flex min-w-0 items-center gap-2'>
+                  <div className='bg-muted shrink-0 rounded-md p-1.5'>
+                    <binding.icon className='size-4' />
+                  </div>
+                  <div className='min-w-0'>
+                    <div className='flex items-center gap-1.5'>
+                      <p
+                        className='truncate text-sm font-medium'
+                        title={binding.label}
+                      >
+                        {binding.label}
+                      </p>
+                      {binding.isBound && (
+                        <StatusBadge
+                          label={t('Bound')}
+                          variant='success'
+                          copyable={false}
+                        />
+                      )}
+                    </div>
+                    <p className='text-muted-foreground truncate text-xs'>
+                      {binding.value || t('Not bound')}
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  variant='outline'
+                  size='sm'
+                  className='shrink-0'
+                  onClick={binding.onBind}
+                  disabled={
+                    bindingsLocked ||
+                    (binding.isBound && binding.id !== 'email') ||
+                    (binding.id === 'email' && !emailDeliveryConfigured)
+                  }
+                >
+                  {actionLabel}
+                </Button>
+              </li>
+            )
+          })}
+        </ul>
 
-      {security.showVerification && (
-        <SecureVerificationDialog {...security.verificationDialogProps} />
-      )}
-      <ConfirmDialog
-        open={preparedBinding !== null}
-        onOpenChange={(open) => {
-          if (!open) setPreparedBinding(null)
-        }}
-        title={t('Continue account binding')}
-        desc={t(
-          'Your identity has been verified. Continue to the provider to finish linking your account.'
+        {security.showVerification && (
+          <SecureVerificationDialog {...security.verificationDialogProps} />
         )}
-        handleConfirm={() => void completeOAuthBinding()}
-        confirmText={t('Continue')}
-      />
+        <ConfirmDialog
+          open={preparedBinding !== null}
+          onOpenChange={(open) => {
+            if (!open) setPreparedBinding(null)
+          }}
+          title={t('Continue account binding')}
+          desc={t(
+            'Your identity has been verified. Continue to the provider to finish linking your account.'
+          )}
+          handleConfirm={() => void completeOAuthBinding()}
+          confirmText={t('Continue')}
+        />
 
-      {/* Email Bind Dialog */}
-      <EmailBindDialog
-        open={dialogs.isOpen('email')}
-        onOpenChange={(open) =>
-          open ? dialogs.open('email') : dialogs.close('email')
-        }
-        currentEmail={profile.email}
-        onSuccess={onUpdate}
-      />
-    </TitledCard>
+        {/* Email Bind Dialog */}
+        <EmailBindDialog
+          open={dialogs.isOpen('email')}
+          onOpenChange={(open) =>
+            open ? dialogs.open('email') : dialogs.close('email')
+          }
+          currentEmail={profile.email}
+          onSuccess={onUpdate}
+        />
+      </CardContent>
+    </Card>
   )
 }

@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import * as React from 'react'
 
+import { FIELD_SURFACE } from '@/components/ui/control-styles'
 import { cn } from '@/lib/utils'
 
 function Textarea({ className, ...props }: React.ComponentProps<'textarea'>) {
@@ -24,7 +25,8 @@ function Textarea({ className, ...props }: React.ComponentProps<'textarea'>) {
     <textarea
       data-slot='textarea'
       className={cn(
-        'border-input bg-control placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 disabled:bg-input/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 flex field-sizing-content max-h-96 min-h-16 w-full min-w-0 overflow-y-auto rounded-lg border px-3 py-2 text-base transition-colors outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:ring-2 md:text-sm',
+        FIELD_SURFACE,
+        'flex field-sizing-content max-h-96 min-h-16 w-full min-w-0 overflow-y-auto px-2.5 py-1.5 text-base md:text-sm',
         className
       )}
       {...props}

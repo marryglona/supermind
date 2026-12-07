@@ -478,7 +478,7 @@ export function UsersMutateDrawer({
                             variant='outline'
                             onClick={() => setQuotaDialogOpen(true)}
                           >
-                            <Pencil className='mr-1 h-4 w-4' />
+                            <Pencil className='mr-1 size-4' />
                             {t('Adjust Quota')}
                           </Button>
                         </div>

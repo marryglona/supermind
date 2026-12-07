@@ -56,7 +56,7 @@ interface ModelChartsProps {
 
 export function ModelCharts(props: ModelChartsProps) {
   const { t } = useTranslation()
-  const { resolvedTheme, themeReady } = useChartTheme()
+  const { resolvedTheme, themeName, themeReady, colors } = useChartTheme()
   const chartRadius = useThemeRadiusPx('--radius-md')
   const [activeTab, setActiveTab] = useState<ModelAnalyticsChartTab>(
     props.defaultChartTab ?? 'trend'
@@ -73,9 +73,10 @@ export function ModelCharts(props: ModelChartsProps) {
         props.loading ? [] : props.data,
         timeGranularity,
         t,
-        chartRadius
+        chartRadius,
+        colors
       ),
-    [props.data, props.loading, timeGranularity, t, chartRadius]
+    [props.data, props.loading, timeGranularity, t, chartRadius, colors]
   )
 
   const spec = chartData[CHART_SPEC_KEYS[activeTab]]
@@ -89,10 +90,10 @@ export function ModelCharts(props: ModelChartsProps) {
   ].join('-')
 
   return (
-    <section className='bg-card min-w-0 overflow-hidden rounded-xl border'>
+    <section className='bg-card min-w-0 overflow-hidden rounded-lg border'>
       <header className='flex flex-wrap items-center justify-between gap-3 border-b p-4 sm:px-5'>
         <div className='flex items-center gap-2'>
-          <IconBadge tone='primary' size='sm'>
+          <IconBadge tone='neutral' size='sm'>
             <PieChartIcon />
           </IconBadge>
           <div>
@@ -142,7 +143,7 @@ export function ModelCharts(props: ModelChartsProps) {
             key={chartKey}
             spec={{
               ...spec,
-              theme: resolvedTheme === 'dark' ? 'dark' : 'light',
+              theme: themeName,
               background: 'transparent',
             }}
             option={VCHART_OPTION}

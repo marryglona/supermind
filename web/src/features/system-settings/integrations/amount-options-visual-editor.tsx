@@ -124,7 +124,7 @@ export function AmountOptionsVisualEditor({
                   className='hover:bg-muted-foreground/20 size-auto p-0.5'
                   aria-label={t('Remove ${{amount}}', { amount })}
                 >
-                  <X className='h-3.5 w-3.5' />
+                  <X className='size-3.5' />
                 </Button>
               </StatusBadge>
             ))}
@@ -158,7 +158,7 @@ export function AmountOptionsVisualEditor({
           disabled={!newAmount || Number.parseFloat(newAmount) <= 0}
           className='w-full sm:w-auto'
         >
-          <Plus className='h-4 w-4 sm:mr-2' />
+          <Plus className='size-4 sm:mr-2' />
           <span className='sm:inline'>{t('Add')}</span>
         </Button>
       </div>

@@ -61,7 +61,7 @@ export function PerformanceOverview() {
 
   if (metricsQuery.isError) {
     return (
-      <div role='alert' className='bg-card rounded-xl border'>
+      <div role='alert' className='bg-card rounded-lg border'>
         <ErrorState
           className='min-h-32'
           title={t('Failed to load')}
@@ -84,12 +84,12 @@ export function PerformanceOverview() {
       aria-label={t('Performance health')}
       role='group'
       aria-busy={loading}
-      className='bg-card overflow-hidden rounded-xl border'
+      className='bg-card overflow-hidden rounded-lg border'
     >
       <div className='flex flex-wrap items-center gap-x-5 gap-y-2.5 px-4 py-2.5 sm:px-5 sm:py-3'>
         {/* Title */}
         <div className='flex items-center gap-1.5'>
-          <IconBadge tone='success' size='xs'>
+          <IconBadge tone='neutral' size='xs'>
             <HeartPulse />
           </IconBadge>
           <span className='text-xs font-semibold whitespace-nowrap'>
@@ -119,19 +119,19 @@ export function PerformanceOverview() {
               valueClassName={getSuccessRateTextClass(
                 summary?.success_rate ?? Number.NaN
               )}
-              tone='success'
+              tone='neutral'
             />
             <InlineMetric
               icon={Timer}
               label={t('Average latency')}
               value={formatLatency(summary?.avg_latency_ms ?? 0)}
-              tone='warning'
+              tone='neutral'
             />
             <InlineMetric
               icon={Gauge}
               label={t('Throughput')}
               value={formatThroughput(summary?.avg_tps ?? 0)}
-              tone='info'
+              tone='neutral'
             />
           </div>
         )}
@@ -166,7 +166,7 @@ function InlineMetric(props: {
       <IconBadge tone={props.tone} size='xs'>
         <Icon />
       </IconBadge>
-      <span className='text-muted-foreground text-[11px]'>{props.label}</span>
+      <span className='text-muted-foreground text-2xs'>{props.label}</span>
       <span
         className={cn(
           'font-mono text-xs font-semibold tabular-nums',
@@ -184,7 +184,7 @@ function ModelBadge(props: { model: PerfModelSummary }) {
 
   return (
     <span className='bg-muted/50 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1'>
-      <span className='max-w-[10rem] truncate font-mono text-[11px]'>
+      <span className='text-2xs max-w-[10rem] truncate font-mono'>
         {model.model_name}
       </span>
       <span
@@ -196,7 +196,7 @@ function ModelBadge(props: { model: PerfModelSummary }) {
       />
       <span
         className={cn(
-          'font-mono text-[11px] font-semibold tabular-nums',
+          'font-mono text-2xs font-semibold tabular-nums',
           getSuccessRateTextClass(model.success_rate)
         )}
       >

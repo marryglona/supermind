@@ -191,7 +191,7 @@ export function MarketplacePanel(props: MarketplacePanelProps) {
                   {indexQuery.data?.name || selectedSource.name}
                 </h3>
                 {missingHashes && (
-                  <Badge variant='destructive'>
+                  <Badge tone='danger'>
                     <TriangleAlert aria-hidden='true' />
                     {t('No integrity verification')}
                   </Badge>
@@ -295,7 +295,7 @@ function PluginCodeResult(props: PluginCodeResultProps) {
         <h3 className='text-sm font-semibold'>
           {t('Result for plugin code {{code}}', { code: props.match.code })}
         </h3>
-        <Badge variant='secondary'>
+        <Badge>
           {sourceKind === 'official' ? t('Official') : t('Community')}
         </Badge>
         <Button
@@ -398,7 +398,7 @@ function MarketplaceSourceSection(props: MarketplaceSourceSectionProps) {
       )}
 
       {props.error && (
-        <Alert variant='destructive'>
+        <Alert tone='danger'>
           <TriangleAlert />
           <AlertTitle>{t('Could not load this source')}</AlertTitle>
           <AlertDescription>

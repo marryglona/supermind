@@ -109,7 +109,7 @@ export function CachedPriceCell(props: {
             </span>
           </div>
         ))}
-        <div className='text-muted-foreground/50 text-[10px]'>
+        <div className='text-subtle-foreground text-2xs'>
           / {tokenUnitLabel}
         </div>
       </div>

@@ -63,10 +63,10 @@ export function PerformanceHealthPanel() {
   return (
     <section
       aria-busy={loading}
-      className='shadow-panel bg-card border-border/70 h-full overflow-hidden rounded-xl border'
+      className='bg-card h-full overflow-hidden rounded-lg border'
     >
-      <div className='border-border/60 flex flex-wrap items-center gap-2 border-b px-4 py-3 sm:px-5'>
-        <IconBadge tone='primary' size='sm'>
+      <div className='flex flex-wrap items-center gap-2 border-b px-4 py-3 sm:px-5'>
+        <IconBadge tone='neutral' size='sm'>
           <HeartPulse />
         </IconBadge>
         <h2 className='text-sm font-semibold'>{t('Performance health')}</h2>
@@ -129,7 +129,7 @@ export function PerformanceHealthPanel() {
           ) : (
             hasData && (
               <div>
-                <span className='text-muted-foreground mb-1 block text-[11px] font-medium'>
+                <span className='text-muted-foreground text-2xs mb-1 block font-medium'>
                   {t('Top models by traffic')}
                 </span>
                 <div className='grid grid-cols-1 gap-x-4 sm:grid-cols-2'>
@@ -138,7 +138,7 @@ export function PerformanceHealthPanel() {
                       key={model.model_name}
                       className='flex items-center justify-between gap-2 rounded px-1.5 py-1'
                     >
-                      <span className='min-w-0 flex-1 truncate font-mono text-[11px]'>
+                      <span className='text-2xs min-w-0 flex-1 truncate font-mono'>
                         {model.model_name}
                       </span>
                       <span className='inline-flex shrink-0 items-center gap-1'>
@@ -151,7 +151,7 @@ export function PerformanceHealthPanel() {
                         />
                         <span
                           className={cn(
-                            'font-mono text-[11px] font-semibold tabular-nums',
+                            'font-mono text-2xs font-semibold tabular-nums',
                             getSuccessRateTextClass(model.success_rate)
                           )}
                         >
@@ -181,7 +181,7 @@ function MetricCell(props: {
   const Icon = props.icon
   return (
     <div className='bg-muted/35 flex min-w-0 items-center justify-between gap-2 rounded-lg px-3 py-2.5 sm:flex-col sm:items-start sm:justify-center'>
-      <div className='text-muted-foreground flex items-center gap-1.5 text-[11px] font-medium'>
+      <div className='text-muted-foreground text-2xs flex items-center gap-1.5 font-medium'>
         <IconBadge tone={props.tone} size='xs'>
           <Icon />
         </IconBadge>

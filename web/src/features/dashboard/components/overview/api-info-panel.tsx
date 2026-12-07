@@ -50,7 +50,7 @@ export function ApiInfoPanel() {
     <PanelWrapper
       title={
         <span className='flex items-center gap-2'>
-          <IconBadge tone='info' size='sm'>
+          <IconBadge tone='neutral' size='sm'>
             <Route />
           </IconBadge>
           {t('API Info')}
@@ -68,9 +68,7 @@ export function ApiInfoPanel() {
           {list.map((item: ApiInfoItem, idx: number) => (
             <div
               key={item.url}
-              className={
-                idx < list.length - 1 ? 'border-border/60 border-b' : ''
-              }
+              className={idx < list.length - 1 ? 'border-b' : ''}
             >
               <ApiInfoItemComponent
                 item={item}

@@ -38,7 +38,7 @@ export const Message = ({ className, from, ...props }: MessageProps) => (
 )
 
 const messageContentVariants = cva(
-  'is-user:dark flex flex-col gap-2 overflow-hidden rounded-lg text-sm',
+  'flex flex-col gap-2 overflow-hidden rounded-lg text-sm',
   {
     variants: {
       variant: {
@@ -48,7 +48,7 @@ const messageContentVariants = cva(
           'group-[.is-assistant]:bg-secondary group-[.is-assistant]:text-foreground',
         ],
         flat: [
-          'group-[.is-user]:max-w-[80%] group-[.is-user]:bg-secondary group-[.is-user]:px-3 group-[.is-user]:py-1 group-[.is-user]:text-foreground',
+          'group-[.is-user]:bg-muted group-[.is-user]:text-foreground group-[.is-user]:max-w-[80%] group-[.is-user]:px-3 group-[.is-user]:py-2',
           'group-[.is-assistant]:text-foreground',
         ],
       },

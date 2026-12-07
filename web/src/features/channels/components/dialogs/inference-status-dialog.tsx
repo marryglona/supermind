@@ -426,7 +426,7 @@ export function InferenceStatusDialog(props: InferenceStatusDialogProps) {
         />
       )}
       {query.isError && snapshot && (
-        <Alert variant='destructive'>
+        <Alert tone='danger'>
           <AlertDescription>
             {t('Refresh failed. Showing the last successful snapshot.')}
           </AlertDescription>

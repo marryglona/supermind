@@ -75,14 +75,14 @@ const BUILTIN_BINDINGS: ReadonlyArray<BuiltinBinding> = [
     key: 'email',
     field: 'email',
     label: 'Email',
-    icon: <Mail className='h-4 w-4' />,
+    icon: <Mail className='size-4' />,
     statusKey: null,
   },
   {
     key: 'telegram',
     field: 'telegram_id',
     label: 'Telegram',
-    icon: <Send className='h-4 w-4' />,
+    icon: <Send className='size-4' />,
     statusKey: 'telegram_oauth',
   },
 ]
@@ -193,7 +193,7 @@ export function UserBindingDialog(props: Props) {
         onOpenChange={props.onOpenChange}
         title={
           <>
-            <Link2 className='h-5 w-5' />
+            <Link2 className='size-5' />
             {t('Account Binding Management')}
           </>
         }
@@ -206,7 +206,7 @@ export function UserBindingDialog(props: Props) {
       >
         {loading || statusLoading ? (
           <div className='flex items-center justify-center py-8'>
-            <Loader2 className='text-muted-foreground h-6 w-6 animate-spin' />
+            <Loader2 className='text-muted-foreground size-6 animate-spin' />
           </div>
         ) : (
           <div className='space-y-3'>
@@ -229,9 +229,9 @@ export function UserBindingDialog(props: Props) {
                     }
                   >
                     {showBoundOnly ? (
-                      <Eye className='h-3.5 w-3.5' />
+                      <Eye className='size-3.5' />
                     ) : (
-                      <EyeOff className='h-3.5 w-3.5' />
+                      <EyeOff className='size-3.5' />
                     )}
                     {showBoundOnly ? t('Show All') : t('Bound Only')}
                   </TooltipTrigger>
@@ -289,7 +289,7 @@ export function UserBindingDialog(props: Props) {
                         <Button
                           variant='ghost'
                           size='sm'
-                          className='text-destructive hover:text-destructive h-7 w-7 shrink-0 p-0'
+                          className='text-destructive hover:text-destructive size-7 shrink-0 p-0'
                           onClick={() =>
                             setUnbindTarget(
                               BUILTIN_BINDINGS.find(
@@ -298,7 +298,7 @@ export function UserBindingDialog(props: Props) {
                             )
                           }
                         >
-                          <Unlink className='h-3.5 w-3.5' />
+                          <Unlink className='size-3.5' />
                         </Button>
                       )}
                     </div>

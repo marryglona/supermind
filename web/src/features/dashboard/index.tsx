@@ -151,7 +151,7 @@ function ModelChartsFallback() {
         <Skeleton className='h-8 w-72' />
       </div>
       <div className='h-96 p-2'>
-        <Skeleton className='h-full w-full' />
+        <Skeleton className='size-full' />
       </div>
     </div>
   )

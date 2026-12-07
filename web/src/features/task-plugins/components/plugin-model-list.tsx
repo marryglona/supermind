@@ -71,7 +71,6 @@ export function PluginModelList(props: PluginModelListProps) {
           {visible.map((model) => (
             <Badge
               key={model}
-              variant='secondary'
               className='h-auto max-w-full rounded-md font-mono font-normal break-all whitespace-normal'
             >
               {model}
@@ -99,7 +98,6 @@ export function PluginModelList(props: PluginModelListProps) {
               {hidden.map((model) => (
                 <Badge
                   key={model}
-                  variant='secondary'
                   className='h-auto max-w-full rounded-md font-mono font-normal break-all whitespace-normal'
                 >
                   {model}

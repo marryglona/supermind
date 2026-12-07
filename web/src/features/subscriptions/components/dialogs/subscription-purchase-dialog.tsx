@@ -229,7 +229,7 @@ export function SubscriptionPurchaseDialog(props: Props) {
       onOpenChange={props.onOpenChange}
       title={
         <>
-          <Crown className='h-5 w-5' />
+          <Crown className='size-5' />
           {t('Purchase Subscription')}
         </>
       }
@@ -253,7 +253,7 @@ export function SubscriptionPurchaseDialog(props: Props) {
               {t('Validity Period')}
             </span>
             <span className='flex items-center gap-1 text-sm'>
-              <CalendarClock className='h-3.5 w-3.5' />
+              <CalendarClock className='size-3.5' />
               {formatDuration(plan, t)}
             </span>
           </div>
@@ -270,7 +270,7 @@ export function SubscriptionPurchaseDialog(props: Props) {
               {t('Plan Quota')}
             </span>
             <span className='flex items-center gap-1 text-sm'>
-              <Package className='h-3.5 w-3.5' />
+              <Package className='size-3.5' />
               {totalAmount > 0 ? formatQuota(totalAmount) : t('Unlimited')}
             </span>
           </div>
@@ -285,12 +285,12 @@ export function SubscriptionPurchaseDialog(props: Props) {
           <Separator />
           <div className='flex items-center justify-between'>
             <span className='text-sm font-medium'>{t('Amount Due')}</span>
-            <span className='text-primary text-lg font-bold'>${price}</span>
+            <span className='text-lg font-bold'>${price}</span>
           </div>
         </div>
 
         {limitReached && (
-          <Alert variant='destructive'>
+          <Alert tone='danger'>
             <AlertDescription>
               {t('Purchase limit reached')} ({props.purchaseCount}/
               {props.purchaseLimit})
@@ -308,14 +308,14 @@ export function SubscriptionPurchaseDialog(props: Props) {
             <span>{formatQuota(userQuota)}</span>
           </div>
           {!allowBalancePay ? (
-            <Alert variant='destructive'>
+            <Alert tone='danger'>
               <AlertDescription>
                 {t('This plan does not allow balance redemption')}
               </AlertDescription>
             </Alert>
           ) : (
             insufficientBalance && (
-              <Alert variant='destructive'>
+              <Alert tone='danger'>
                 <AlertDescription>{t('Insufficient balance')}</AlertDescription>
               </Alert>
             )

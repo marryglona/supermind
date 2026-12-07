@@ -19,6 +19,13 @@ export const THEME_STORAGE_KEYS = {
   mode: 'supermind:theme:v1:mode',
 } as const
 
+/** Canvas color per theme for the browser chrome. Mirrors `--background` in
+ * theme.css and the pre-paint markup in index.html. */
+export const THEME_COLOR = {
+  dark: '#0d0e11',
+  light: '#f9fafb',
+} as const
+
 export function readThemePreference<T extends string>(
   key: string,
   allowed: ReadonlySet<T>,

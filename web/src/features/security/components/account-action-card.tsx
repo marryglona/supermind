@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { IconBadge } from '@/components/ui/icon-badge'
+import { cn } from '@/lib/utils'
 
 import { ChangePasswordDialog } from './dialogs/change-password-dialog'
 import { DeleteAccountDialog } from './dialogs/delete-account-dialog'
@@ -58,10 +59,12 @@ export function AccountActionCard(props: AccountActionCardProps) {
   return (
     <>
       <Card
-        data-card-hover='false'
-        className={`gap-0 py-0 ${props.action === 'delete' ? 'ring-destructive/30' : ''}`}
+        className={cn(
+          'gap-0 py-0',
+          props.action === 'delete' && 'border-destructive-border'
+        )}
       >
-        <div className='flex items-center gap-3 px-3 py-2.5 sm:px-4'>
+        <div className='flex items-center gap-3 px-4 py-3'>
           <IconBadge tone='neutral' size='sm'>
             <action.icon />
           </IconBadge>

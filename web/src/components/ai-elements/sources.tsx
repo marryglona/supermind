@@ -32,7 +32,7 @@ export type SourcesProps = ComponentProps<'div'>
 
 export const Sources = ({ className, ...props }: SourcesProps) => (
   <Collapsible
-    className={cn('not-prose text-primary mb-4 text-xs', className)}
+    className={cn('not-prose text-signal mb-4 text-xs', className)}
     {...props}
   />
 )
@@ -56,7 +56,7 @@ export const SourcesTrigger = ({
       {children ?? (
         <>
           <p className='font-medium'>{t('Sources: {{count}}', { count })}</p>
-          <ChevronDownIcon className='h-4 w-4' />
+          <ChevronDownIcon className='size-4' />
         </>
       )}
     </CollapsibleTrigger>
@@ -91,7 +91,7 @@ export const Source = ({ href, title, children, ...props }: SourceProps) => (
   >
     {children ?? (
       <>
-        <BookIcon className='h-4 w-4' />
+        <BookIcon className='size-4' />
         <span className='block font-medium'>{title}</span>
       </>
     )}

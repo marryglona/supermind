@@ -536,7 +536,7 @@ function RuleConditionRow({
         aria-label={t('Remove condition')}
         className='ml-auto'
       >
-        <Trash2 className='text-destructive h-4 w-4' />
+        <Trash2 className='text-destructive size-4' />
       </Button>
       {condition.source === SOURCE_TIME && condition.mode === MATCH_RANGE && (
         <p className='text-muted-foreground w-full text-xs'>
@@ -588,7 +588,7 @@ function RuleGroupCard({
   return (
     <div className='bg-muted/30 space-y-3 rounded-md border p-3'>
       <div className='flex items-center justify-between gap-2'>
-        <Badge variant='outline'>
+        <Badge appearance='outline'>
           {t('Rule group')} #{index + 1}
         </Badge>
         <Button
@@ -597,7 +597,7 @@ function RuleGroupCard({
           onClick={onRemove}
           aria-label={t('Remove rule group')}
         >
-          <Trash2 className='text-destructive h-4 w-4' />
+          <Trash2 className='text-destructive size-4' />
         </Button>
       </div>
 
@@ -624,7 +624,7 @@ function RuleGroupCard({
             size='sm'
             onClick={() => handleAddCondition(false)}
           >
-            <Plus className='mr-1 h-3 w-3' />
+            <Plus className='mr-1 size-3' />
             {t('Add param/header')}
           </Button>
           <Button
@@ -632,7 +632,7 @@ function RuleGroupCard({
             size='sm'
             onClick={() => handleAddCondition(true)}
           >
-            <Plus className='mr-1 h-3 w-3' />
+            <Plus className='mr-1 size-3' />
             {t('Add time condition')}
           </Button>
         </div>
@@ -693,7 +693,7 @@ function PresetSection({ applyPreset }: PresetSectionProps) {
             key={presetGroup.group}
             className='flex flex-wrap items-center gap-2'
           >
-            <Badge variant='secondary' className='min-w-[60px] justify-center'>
+            <Badge className='min-w-[60px] justify-center'>
               {t(presetGroup.group)}
             </Badge>
             {presetGroup.presets.map((preset) => (
@@ -926,7 +926,7 @@ function CostEstimator({
           'rounded-md border p-3 text-sm',
           result.error
             ? 'border-destructive/50 bg-destructive/10 text-destructive'
-            : 'border-primary/50 bg-primary/10'
+            : 'border-brand/50 bg-brand-subtle'
         )}
       >
         {result.error ? (
@@ -941,7 +941,7 @@ function CostEstimator({
               {result.billingUnit === 'request' && `/${t('request')}`}
             </span>
             {result.matchedTier && (
-              <Badge variant='outline' className='text-xs'>
+              <Badge appearance='outline' className='text-xs'>
                 {t('Hit tier')}: {result.matchedTier}
               </Badge>
             )}
@@ -1075,7 +1075,7 @@ function LlmPromptHelper({ modelName }: LlmPromptHelperProps) {
           <Button variant='ghost' size='sm' className='h-7 px-2 text-xs' />
         }
       >
-        <Copy className='mr-1.5 h-3 w-3' />
+        <Copy className='mr-1.5 size-3' />
         {t('LLM prompt helper')}
       </CollapsibleTrigger>
       <CollapsibleContent className='mt-2'>
@@ -1092,7 +1092,7 @@ function LlmPromptHelper({ modelName }: LlmPromptHelperProps) {
               className='ml-3 shrink-0'
               onClick={handleCopy}
             >
-              <Copy className='mr-1.5 h-3 w-3' />
+              <Copy className='mr-1.5 size-3' />
               {t('Copy prompt')}
             </Button>
           </div>
@@ -1370,7 +1370,7 @@ export const TieredPricingEditor = memo(function TieredPricingEditor({
                     ])
                   }
                 >
-                  <Plus className='mr-2 h-4 w-4' />
+                  <Plus className='mr-2 size-4' />
                   {t('Add rule group')}
                 </Button>
               </>

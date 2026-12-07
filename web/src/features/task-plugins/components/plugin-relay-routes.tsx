@@ -71,7 +71,7 @@ export function PluginRelayRoutes(props: { routes: TaskPluginRelayRoute[] }) {
                 <div className='flex flex-wrap items-center gap-1.5'>
                   <dt className='sr-only'>{t('Converter')}</dt>
                   <dd>
-                    <Badge variant='secondary' className='font-normal'>
+                    <Badge className='font-normal'>
                       {labelKey ? t(labelKey) : route.converter}
                     </Badge>
                   </dd>

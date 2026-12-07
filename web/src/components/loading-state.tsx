@@ -15,9 +15,9 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
 
 interface LoadingStateProps {
@@ -43,9 +43,11 @@ export function LoadingState(props: LoadingStateProps) {
         role='status'
         className={cn('inline-flex items-center gap-2', props.className)}
       >
-        <Loader2
+        <Spinner
+          role={undefined}
+          aria-label={undefined}
           aria-hidden='true'
-          className={cn(iconSize, 'motion-safe:animate-spin')}
+          className={cn(iconSize, 'text-muted-foreground')}
         />
         <span
           className={
@@ -65,9 +67,12 @@ export function LoadingState(props: LoadingStateProps) {
         props.className
       )}
     >
-      <div aria-hidden='true' className='motion-safe:animate-spin'>
-        <Loader2 className={iconSize} />
-      </div>
+      <Spinner
+        role={undefined}
+        aria-label={undefined}
+        aria-hidden='true'
+        className={cn(iconSize, 'text-muted-foreground')}
+      />
       <p className='text-muted-foreground text-sm'>
         {props.message ?? t('Loading...')}
       </p>

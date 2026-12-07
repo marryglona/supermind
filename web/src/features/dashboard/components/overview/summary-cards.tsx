@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { ArrowUpRight, WalletCards } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -254,16 +254,15 @@ export function SummaryCards() {
   })
 
   return (
-    <section className='shadow-panel bg-card border-border/70 overflow-hidden rounded-xl border'>
+    <section className='bg-card overflow-hidden rounded-lg border'>
       <div className='grid lg:grid-cols-[minmax(15rem,.42fr)_minmax(0,1fr)]'>
-        <div className='from-primary/10 to-card relative isolate flex min-w-0 flex-col justify-between gap-4 overflow-hidden border-b bg-linear-to-br to-60% p-5 sm:p-6 lg:border-r lg:border-b-0'>
+        <div className='flex min-w-0 flex-col justify-between gap-4 border-b p-5 sm:p-6 lg:border-r lg:border-b-0'>
           <div className='flex flex-wrap items-center justify-between gap-2'>
-            <h2 className='flex items-center gap-2 text-sm font-medium'>
-              <WalletCards aria-hidden='true' className='text-primary size-4' />
+            <h2 className='text-subtle-foreground text-2xs font-mono font-medium tracking-[0.08em] uppercase'>
               {t('Credit remaining')}
             </h2>
             {hasHealth && (
-              <span className='bg-card/80 text-muted-foreground inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs'>
+              <span className='text-muted-foreground inline-flex items-center gap-1.5 text-xs'>
                 <span
                   aria-hidden='true'
                   className={cn('size-1.5 rounded-full', healthCfg.dotClass)}
@@ -273,7 +272,7 @@ export function SummaryCards() {
             )}
           </div>
           <div>
-            <div className='font-mono text-3xl font-semibold tracking-tighter break-all tabular-nums sm:text-4xl'>
+            <div className='font-mono text-3xl font-semibold tracking-tight break-all tabular-nums sm:text-4xl'>
               {hasBalance ? formatQuota(remainQuota) : '—'}
             </div>
             <div className='text-muted-foreground mt-2 flex items-center gap-2 text-xs'>

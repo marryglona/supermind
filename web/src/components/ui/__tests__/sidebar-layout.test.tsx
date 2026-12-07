@@ -15,7 +15,19 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-export {
-  DirectionProvider,
-  useDirection,
-} from '@base-ui/react/direction-provider'
+import { render } from '@testing-library/react'
+import { expect, test } from 'vitest'
+
+import { Sidebar, SidebarProvider } from '../sidebar'
+
+test('runs the desktop sidebar the full height of the viewport', () => {
+  render(
+    <SidebarProvider>
+      <Sidebar collapsible='icon' />
+    </SidebarProvider>
+  )
+
+  const container = document.querySelector('[data-slot="sidebar-container"]')
+  expect(container).toHaveClass('inset-y-0', 'h-svh')
+  expect(container?.className).not.toContain('--app-header-height')
+})

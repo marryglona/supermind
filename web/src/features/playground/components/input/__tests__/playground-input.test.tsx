@@ -79,3 +79,33 @@ it('names the parameters button with the enabled count it shows', () => {
     })
   ).toHaveTextContent(String(enabled.length))
 })
+
+it('is one field: the shared field focus treatment, and a solid footer under the text', () => {
+  render(
+    <PlaygroundInput
+      config={DEFAULT_CONFIG}
+      groups={[]}
+      groupValue='default'
+      modelValue='gpt-4o'
+      models={[]}
+      onConfigChange={vi.fn()}
+      onGroupChange={vi.fn()}
+      onModelChange={vi.fn()}
+      onParameterEnabledChange={vi.fn()}
+      onSubmit={vi.fn()}
+      parameterEnabled={DEFAULT_PARAMETER_ENABLED}
+    />
+  )
+
+  const field = screen.getByRole('textbox').closest('[data-slot=input-group]')
+  expect(field).toBeInTheDocument()
+  // The group's own focus rule draws the ring; a second focus-within ring or a
+  // drop shadow would make the composer a card around a field.
+  expect(field).not.toHaveClass('focus-within:ring-2')
+  expect(field).not.toHaveClass('shadow-sm')
+  const footer = field
+    ?.querySelector('button[type=submit]')
+    ?.closest('[data-slot=input-group-addon]')
+  expect(footer).toHaveClass('border-t')
+  expect(footer).not.toHaveClass('backdrop-blur')
+})

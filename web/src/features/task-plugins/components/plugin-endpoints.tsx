@@ -49,7 +49,7 @@ function EndpointRow(props: {
   return (
     <li className='grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-start gap-2 py-2'>
       <Badge
-        variant='outline'
+        appearance='outline'
         className='mt-1 justify-center font-mono font-normal'
       >
         {props.method}
@@ -192,11 +192,7 @@ export function PluginEndpoints(props: {
           background: t('Background'),
         }
         const chips = supports?.map((mode) => (
-          <Badge
-            key={mode}
-            variant='secondary'
-            className='font-mono font-normal'
-          >
+          <Badge key={mode} className='font-mono font-normal'>
             <span>{mode}</span>
             <span className='font-sans'>{modeLabels[mode]}</span>
           </Badge>

@@ -145,7 +145,7 @@ export type DataTableToolbarProps<TData> = {
   className?: string
 }
 
-const filterPanelClass = 'bg-card min-w-0 rounded-xl border p-2.5 sm:p-3'
+const filterPanelClass = 'bg-card min-w-0 rounded-lg border p-2'
 const actionGroupClass =
   'ms-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5 sm:gap-2'
 
@@ -243,7 +243,7 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
   }
 
   const searchInput = (
-    <InputGroup className='h-9 w-full sm:w-56 lg:w-72'>
+    <InputGroup className='w-full sm:w-56 lg:w-72'>
       <InputGroupAddon aria-hidden='true'>
         <Search />
       </InputGroupAddon>
@@ -330,7 +330,7 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
         'text-muted-foreground hover:text-foreground gap-1 px-2',
         props.hasExpandedActiveFilters &&
           !expanded &&
-          'text-primary hover:text-primary'
+          'text-signal hover:text-signal'
       )}
     >
       {expanded ? t('Collapse') : t('Expand')}
@@ -377,6 +377,7 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
       <div
         role='group'
         aria-label={t('Filters')}
+        data-slot='data-table-toolbar'
         className={cn(filterPanelClass, 'flex flex-col gap-2', props.className)}
       >
         <div className='flex flex-wrap items-center gap-2 sm:gap-3'>
@@ -410,6 +411,7 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
     <div
       role='group'
       aria-label={t('Filters')}
+      data-slot='data-table-toolbar'
       className={cn(
         filterPanelClass,
         'flex flex-wrap items-center gap-2',

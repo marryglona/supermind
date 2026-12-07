@@ -71,7 +71,7 @@ export function MarketplacePluginCard(props: MarketplacePluginCardProps) {
     transform: props.kind !== 'transform' && parts.transform,
   }
   const latestEntry = findMarketplaceVersion(plugin, plugin.latest)
-  const labelClass = 'text-muted-foreground text-[11px] font-medium select-none'
+  const labelClass = 'text-muted-foreground text-2xs font-medium select-none'
   const builtInVersion = marketplaceBuiltInVersion(props.installed)
   // Same-origin-as-index rule as the source itself: a logo is only ever
   // fetched from the repository the administrator chose to trust.
@@ -243,11 +243,11 @@ export function MarketplaceAuthorLine(props: { plugin: MarketplacePlugin }) {
 function InstallStateBadge({ state }: { state: InstallState }) {
   const { t } = useTranslation()
   if (state.status === 'not_installed') {
-    return <Badge variant='outline'>{t('Not installed')}</Badge>
+    return <Badge appearance='outline'>{t('Not installed')}</Badge>
   }
   if (state.status === 'up_to_date') {
     return (
-      <Badge variant='secondary'>
+      <Badge>
         <CheckCircle2 aria-hidden='true' />
         {t('Up to date')}
       </Badge>
@@ -269,7 +269,7 @@ function InstallStateBadge({ state }: { state: InstallState }) {
     )
   }
   return (
-    <Badge variant='destructive'>
+    <Badge tone='danger'>
       {t('Installed v{{installed}} not listed', {
         installed: state.installedVersion,
       })}

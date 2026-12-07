@@ -73,13 +73,13 @@ export function PlaygroundInputTools({
 
   return (
     <>
-      <PromptInputTools className='bg-background/70 border-border/60 rounded-lg border p-1 shadow-xs'>
+      <PromptInputTools>
         <Tooltip>
           <TooltipTrigger
             render={
               <PromptInputButton
                 aria-label={t('Attach images')}
-                className='text-muted-foreground hover:text-foreground hover:bg-muted/70 font-medium'
+                className='text-muted-foreground hover:text-foreground font-medium'
                 disabled={disabled}
                 onClick={attachments.openFileDialog}
                 variant='ghost'
@@ -102,8 +102,8 @@ export function PlaygroundInputTools({
                 className={cn(
                   'font-medium',
                   config.webSearch
-                    ? 'bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/70'
+                    ? 'bg-accent text-signal hover:text-signal'
+                    : 'text-muted-foreground hover:text-foreground'
                 )}
                 disabled={disabled}
                 onClick={() => onConfigChange('webSearch', !config.webSearch)}
@@ -133,7 +133,7 @@ export function PlaygroundInputTools({
             render={
               <PromptInputButton
                 aria-label={t('Clear chat history')}
-                className='text-muted-foreground hover:text-destructive hover:bg-destructive/10 font-medium'
+                className='text-muted-foreground hover:bg-destructive-subtle hover:text-destructive font-medium'
                 disabled={disabled || !hasMessages || !onClearMessages}
                 onClick={() => setClearConfirmOpen(true)}
                 variant='ghost'

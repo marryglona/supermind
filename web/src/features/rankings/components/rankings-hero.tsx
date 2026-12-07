@@ -54,14 +54,14 @@ export function RankingsHero(props: RankingsHeroProps) {
           if (value) props.onPeriodChange(value as RankingPeriod)
         }}
         aria-label={t('Period')}
-        className='bg-muted/50 max-w-full flex-wrap border p-1'
+        className='max-w-full flex-wrap border p-1'
         spacing={1}
       >
         {PERIODS.map((p) => (
           <ToggleGroupItem
             key={p.id}
             value={p.id}
-            className='text-muted-foreground aria-pressed:bg-card aria-pressed:text-primary rounded-md text-xs aria-pressed:shadow-xs'
+            className='text-muted-foreground aria-pressed:text-foreground rounded-md text-xs'
           >
             {t(p.labelKey)}
           </ToggleGroupItem>

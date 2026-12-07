@@ -28,6 +28,7 @@ import {
   readThemePreference,
   THEME_STORAGE_KEYS,
   writeThemePreference,
+  THEME_COLOR,
 } from '@/lib/theme-storage'
 
 type Theme = 'dark' | 'light' | 'system'
@@ -94,10 +95,7 @@ export function ThemeProvider({
       root.classList.add(nextResolvedTheme)
       document
         .querySelector('meta[name="theme-color"]')
-        ?.setAttribute(
-          'content',
-          nextResolvedTheme === 'dark' ? '#101114' : '#f7f7f8'
-        )
+        ?.setAttribute('content', THEME_COLOR[nextResolvedTheme])
       setResolvedTheme(nextResolvedTheme)
     }
 

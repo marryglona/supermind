@@ -226,7 +226,7 @@ export function MarketplaceUpdatesDialog(
         />
       )}
       {mutation.isError && (
-        <Alert variant='destructive' role='alert'>
+        <Alert tone='danger' role='alert'>
           <CircleAlert />
           <AlertDescription>
             {marketplaceErrorMessage(mutation.error)}

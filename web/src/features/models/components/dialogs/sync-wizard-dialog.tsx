@@ -387,7 +387,7 @@ export function SyncWizardDialog(props: {
             aria-current={step === index ? 'step' : undefined}
             className={
               step === index
-                ? 'border-primary bg-primary/5 rounded-lg border p-2 text-sm font-medium'
+                ? 'border-brand bg-brand-subtle rounded-lg border p-2 text-sm font-medium'
                 : 'text-muted-foreground rounded-lg border p-2 text-sm'
             }
           >
@@ -738,7 +738,7 @@ export function SyncWizardDialog(props: {
                       <div className='w-44 max-w-60 space-y-1 whitespace-normal'>
                         <span>{t(FIELD_LABELS[field.field])}</span>
                         {impact(field.field) && (
-                          <p className='text-warning text-xs'>
+                          <p className='text-warning-text text-xs'>
                             {impact(field.field)}
                           </p>
                         )}

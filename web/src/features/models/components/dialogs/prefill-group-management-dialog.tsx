@@ -163,7 +163,7 @@ export function PrefillGroupManagementDialog({
   if (isLoading) {
     groupsContent = (
       <div className='flex flex-col items-center justify-center gap-2 py-12 text-center'>
-        <Loader2 className='text-muted-foreground h-6 w-6 animate-spin' />
+        <Loader2 className='text-muted-foreground size-6 animate-spin' />
         <p className='text-muted-foreground text-sm'>
           {t('Fetching prefill groups...')}
         </p>
@@ -173,7 +173,7 @@ export function PrefillGroupManagementDialog({
     groupsContent = (
       <Empty className='border border-dashed py-10'>
         <EmptyMedia variant='icon'>
-          <Layers3 className='h-6 w-6' />
+          <Layers3 className='size-6' />
         </EmptyMedia>
         <EmptyHeader>
           <EmptyTitle>{t('No prefill groups yet')}</EmptyTitle>
@@ -222,7 +222,7 @@ export function PrefillGroupManagementDialog({
                   variant='outline'
                   onClick={() => onEditGroup(group)}
                 >
-                  <Pencil className='h-4 w-4' />
+                  <Pencil className='size-4' />
                   <span className='sr-only'>{t('Edit group')}</span>
                 </Button>
                 <Button
@@ -231,7 +231,7 @@ export function PrefillGroupManagementDialog({
                   className='text-destructive hover:text-destructive'
                   onClick={() => handleDeleteClick(group)}
                 >
-                  <Trash2 className='h-4 w-4' />
+                  <Trash2 className='size-4' />
                   <span className='sr-only'>{t('Delete group')}</span>
                 </Button>
               </div>
@@ -388,7 +388,7 @@ export function PrefillGroupManagementDialog({
         onOpenChange={onOpenChange}
         title={
           <>
-            <Layers3 className='text-foreground/80 h-5 w-5' />
+            <Layers3 className='text-foreground/80 size-5' />
             {t('Prefill Group Management')}
           </>
         }
@@ -410,7 +410,7 @@ export function PrefillGroupManagementDialog({
         <div className='bg-muted/30 flex flex-wrap items-center justify-between gap-3 rounded-md border p-2 text-sm'>
           <div className='flex flex-wrap items-center gap-2'>
             <Button size='sm' onClick={onCreateGroup}>
-              <Plus className='mr-2 h-4 w-4' />
+              <Plus className='mr-2 size-4' />
               {t('New Group')}
             </Button>
             <Button
@@ -420,9 +420,9 @@ export function PrefillGroupManagementDialog({
               disabled={isFetching}
             >
               {isFetching ? (
-                <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                <Loader2 className='mr-2 size-4 animate-spin' />
               ) : (
-                <RefreshCcw className='mr-2 h-4 w-4' />
+                <RefreshCcw className='mr-2 size-4' />
               )}
               {t('Refresh')}
             </Button>
@@ -436,7 +436,7 @@ export function PrefillGroupManagementDialog({
 
         <div className='flex flex-col gap-3'>
           {error && (
-            <Alert variant='destructive'>
+            <Alert tone='danger'>
               <AlertTitle>{t('Unable to load groups')}</AlertTitle>
               <AlertDescription>
                 {(error as Error).message ||

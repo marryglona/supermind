@@ -81,7 +81,6 @@ function ModelsContent() {
   if (activeSection === 'vendors') {
     actions = (
       <Button
-        size='sm'
         onClick={() => {
           setCurrentVendor(null)
           setOpen('create-vendor')

@@ -75,7 +75,7 @@ export function ImageDialog({
           <div className='bg-muted/50 relative flex min-h-[300px] items-center justify-center rounded-lg border'>
             {/* Skeleton - show when loading or error */}
             {(isLoading || hasError) && (
-              <Skeleton className='absolute inset-0 h-full w-full rounded-lg' />
+              <Skeleton className='absolute inset-0 size-full rounded-lg' />
             )}
 
             {/* Actual Image */}

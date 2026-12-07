@@ -15,6 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { dataScheme as vchartDefaultDataScheme } from '@visactor/vchart/esm/theme/color-scheme/builtin/default'
+
 import type {
   DashboardFlowGraph,
   DashboardFlowLink,
@@ -31,8 +33,6 @@ import type {
   FlowSummary,
   ProcessedFlowData,
 } from '@/features/dashboard/types'
-
-import { getDashboardChartColors } from './charts'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type VChartSpec = Record<string, any>
@@ -99,9 +99,10 @@ const DEFAULT_FLOW_SANKEY_LABELS: FlowSankeyLabels = {
 
 const DEFAULT_FLOW_CHART_COLOR = '#1664FF'
 
-// Fallback when the caller does not pass the theme's text color.
+// Fallbacks when the caller does not pass the theme's colors.
 const DEFAULT_FLOW_LABEL_COLOR = '#475569'
 const DEFAULT_FLOW_ACTIVE_STROKE = 'rgba(15, 23, 42, 0.7)'
+const DEFAULT_FLOW_NODE_STROKE = 'rgba(148, 163, 184, 0.45)'
 
 const FLOW_NODE_KINDS: readonly FlowNodeKind[] = [
   'user',
@@ -279,9 +280,21 @@ function flowPathForStages(
   return stages.map((stage) => NODE_BUILDERS[stage](row, ctx))
 }
 
+// The chart library's own scheme, for callers that pass no theme palette.
+function defaultFlowColors(domainLength: number): string[] {
+  const scheme =
+    vchartDefaultDataScheme.find(
+      (item) => !item.maxDomainLength || domainLength <= item.maxDomainLength
+    ) ?? vchartDefaultDataScheme.at(-1)
+
+  return (scheme?.scheme ?? []).filter(
+    (color): color is string => typeof color === 'string'
+  )
+}
+
 function colorAt(index: number, palette?: readonly string[]): string {
   const colors =
-    palette && palette.length > 0 ? palette : getDashboardChartColors(index + 1)
+    palette && palette.length > 0 ? palette : defaultFlowColors(index + 1)
   if (colors.length === 0) return DEFAULT_FLOW_CHART_COLOR
   return colors[index % colors.length] ?? DEFAULT_FLOW_CHART_COLOR
 }
@@ -291,7 +304,7 @@ function colorPalette(
   palette?: readonly string[]
 ): readonly string[] {
   if (palette && palette.length > 0) return palette
-  const colors = getDashboardChartColors(colorCount)
+  const colors = defaultFlowColors(colorCount)
   return colors.length > 0 ? colors : [DEFAULT_FLOW_CHART_COLOR]
 }
 
@@ -1125,10 +1138,13 @@ export function buildFlowSankeySpec(
   labels: FlowSankeyLabels = DEFAULT_FLOW_SANKEY_LABELS,
   // The app theme's text color, so labels and the active node outline match
   // the surrounding UI in every light/dark mode and theme preset.
-  textColor?: string
+  textColor?: string,
+  // The theme's hairline color, outlining nodes at rest.
+  outlineColor?: string
 ): VChartSpec {
   const labelColor = textColor ?? DEFAULT_FLOW_LABEL_COLOR
   const activeStroke = textColor ?? DEFAULT_FLOW_ACTIVE_STROKE
+  const nodeStroke = outlineColor ?? DEFAULT_FLOW_NODE_STROKE
   return {
     type: 'sankey',
     data: [
@@ -1234,9 +1250,7 @@ export function buildFlowSankeySpec(
           return 0.92
         },
         stroke: (datum: Record<string, unknown>) =>
-          sankeyDatumFlag(datum, 'highlighted')
-            ? activeStroke
-            : 'rgba(148, 163, 184, 0.45)',
+          sankeyDatumFlag(datum, 'highlighted') ? activeStroke : nodeStroke,
         lineWidth: (datum: Record<string, unknown>) =>
           sankeyDatumFlag(datum, 'highlighted') ? 1.5 : 1,
         cursor: 'pointer',

@@ -25,7 +25,6 @@ import {
   SidebarHeader,
   SidebarRail,
 } from '@/components/ui/sidebar'
-import { useLayout } from '@/context/layout-provider'
 import { useSidebarView } from '@/hooks/use-sidebar-view'
 import { MOTION_TRANSITION, MOTION_VARIANTS } from '@/lib/motion'
 
@@ -45,30 +44,29 @@ import { SystemBrand } from './system-brand'
  * Architecture:
  *   - View resolution + filtering: {@link useSidebarView}
  *   - View registry: `layout/lib/sidebar-view-registry.ts`
- *   - Per-view header: {@link SidebarViewHeader}
+ *   - Per-view back link: {@link SidebarViewHeader}
  *
  * Adding a new nested view only requires registering a {@link SidebarView}
  * in the registry; this component requires no changes.
  */
 export function AppSidebar() {
-  const { collapsible, variant } = useLayout()
   const { key, view, navGroups } = useSidebarView()
   const shouldReduce = useReducedMotion()
   const { t } = useTranslation()
 
   return (
-    <Sidebar collapsible={collapsible} variant={variant}>
+    <Sidebar collapsible='icon'>
       {/* A navigation landmark, so assistive technology can reach the sidebar
           directly and its content is not left outside every landmark. */}
       <nav aria-label={t('Sidebar')} className='flex min-h-0 flex-1 flex-col'>
-        {view ? (
-          <SidebarViewHeader view={view} />
-        ) : (
-          <SidebarHeader className='border-sidebar-border/70 gap-3 border-b px-2.5 py-2.5'>
+        <SidebarHeader className='gap-0 p-0'>
+          {/* As tall as the app header, so one hairline runs across both. */}
+          <div className='flex h-(--app-header-height) shrink-0 items-center border-b px-2'>
             <SystemBrand />
-            <Search className='bg-sidebar-accent/40 hover:bg-sidebar-accent border-sidebar-border/70 hidden min-w-0 md:flex group-data-[collapsible=icon]:md:w-8 group-data-[collapsible=icon]:md:px-2 group-data-[collapsible=icon]:md:[&>span]:hidden' />
-          </SidebarHeader>
-        )}
+          </div>
+          <Search className='mx-2 mt-2 hidden w-auto min-w-0 md:flex group-data-[collapsible=icon]:md:w-8 group-data-[collapsible=icon]:md:px-2 group-data-[collapsible=icon]:md:[&>span]:hidden' />
+          {view && <SidebarViewHeader view={view} />}
+        </SidebarHeader>
 
         <SidebarContent className='py-1.5'>
           <AnimatePresence mode='wait' initial={false}>

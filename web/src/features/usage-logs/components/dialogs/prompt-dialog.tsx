@@ -59,12 +59,12 @@ export function PromptDialog({
               <Button
                 variant='ghost'
                 size='sm'
-                className='absolute top-2 right-2 h-8 w-8 p-0'
+                className='absolute top-2 right-2 size-8 p-0'
                 onClick={() => copyToClipboard(prompt)}
                 title={t('Copy to clipboard')}
               >
                 {copiedText === prompt ? (
-                  <Check className='size-4 text-green-600' />
+                  <Check className='text-success size-4' />
                 ) : (
                   <Copy className='size-4' />
                 )}
@@ -85,12 +85,12 @@ export function PromptDialog({
                 <Button
                   variant='ghost'
                   size='sm'
-                  className='absolute top-2 right-2 h-8 w-8 p-0'
+                  className='absolute top-2 right-2 size-8 p-0'
                   onClick={() => copyToClipboard(promptEn)}
                   title={t('Copy to clipboard')}
                 >
                   {copiedText === promptEn ? (
-                    <Check className='size-4 text-green-600' />
+                    <Check className='text-success size-4' />
                   ) : (
                     <Copy className='size-4' />
                   )}

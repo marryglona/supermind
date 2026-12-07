@@ -36,10 +36,8 @@ import type { LogCategory } from '../types'
 import { CommonLogMobileCard } from './common-log-mobile-card'
 
 const logTypeRowTint: Record<number, string> = {
-  [LOG_TYPE_ENUM.ERROR]:
-    'bg-rose-50/40 dark:bg-rose-950/20 border-rose-200/50 dark:border-rose-900/30',
-  [LOG_TYPE_ENUM.REFUND]:
-    'bg-blue-50/30 dark:bg-blue-950/15 border-blue-200/50 dark:border-blue-900/30',
+  [LOG_TYPE_ENUM.ERROR]: 'bg-destructive-subtle/50 border-destructive-border',
+  [LOG_TYPE_ENUM.REFUND]: 'bg-info-subtle/50 border-info-border',
 }
 
 interface UsageLogsMobileListProps<TData> {
@@ -139,7 +137,7 @@ function SummaryField<TData>({
       className={cn('bg-muted/20 min-w-0 rounded-md px-2 py-1.5', className)}
     >
       {label != null && label !== '' && (
-        <div className='text-muted-foreground mb-1 text-[11px] leading-none font-medium select-none'>
+        <div className='text-muted-foreground text-2xs mb-1 leading-none font-medium select-none'>
           {label}
         </div>
       )}

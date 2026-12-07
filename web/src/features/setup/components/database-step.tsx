@@ -80,16 +80,16 @@ export function DatabaseStep({ status }: DatabaseStepProps) {
   const electronDataDir = electronApi?.dataDir as string | undefined
 
   return (
-    <div className='space-y-4'>
-      <div className='bg-card flex items-center justify-between rounded-lg border p-4'>
-        <div className='space-y-1'>
-          <p className='text-muted-foreground text-sm font-medium'>
+    <div className='flex flex-col gap-4'>
+      <div className='flex items-start justify-between gap-4 border-b pb-4'>
+        <div className='flex min-w-0 flex-col gap-1'>
+          <p className='text-subtle-foreground text-2xs font-mono font-medium tracking-[0.08em] uppercase'>
             {t('Detected database')}
           </p>
-          <p className='text-foreground text-base font-semibold'>
+          <p className='text-base font-semibold'>
             {meta?.label ?? t('Unknown')}
           </p>
-          <p className='text-muted-foreground text-sm'>
+          <p className='text-muted-foreground text-sm text-pretty'>
             {t(
               meta?.descriptionKey ??
                 'The setup wizard will use this database during initialization.'
@@ -99,18 +99,16 @@ export function DatabaseStep({ status }: DatabaseStepProps) {
         <StatusBadge
           label={meta?.label ?? t('Unknown')}
           variant={meta?.variant ?? 'info'}
-          className='cursor-default'
+          className='shrink-0 cursor-default'
           copyable={false}
           icon={Database}
         />
       </div>
 
       {status?.database_type === 'sqlite' && (
-        <Alert className='border-amber-200 bg-amber-50 dark:border-amber-900/60 dark:bg-amber-950/40'>
-          <AlertTitle className='flex items-center gap-2'>
-            <HardDrive className='size-4 text-amber-500' />
-            {t('Persist your data file')}
-          </AlertTitle>
+        <Alert tone='warning'>
+          <HardDrive aria-hidden='true' />
+          <AlertTitle>{t('Persist your data file')}</AlertTitle>
           <AlertDescription>
             <p>
               {t(
@@ -118,7 +116,7 @@ export function DatabaseStep({ status }: DatabaseStepProps) {
               )}
             </p>
             {isElectron && electronDataDir && (
-              <p className='mt-3 rounded-md bg-amber-100/70 px-3 py-2 font-mono text-xs text-amber-800 dark:bg-amber-900/30 dark:text-amber-200'>
+              <p className='bg-card text-foreground mt-3 rounded-md border px-3 py-2 font-mono text-xs wrap-anywhere'>
                 {t('Data directory:')} {electronDataDir}
               </p>
             )}
@@ -134,11 +132,9 @@ export function DatabaseStep({ status }: DatabaseStepProps) {
       )}
 
       {status?.database_type === 'mysql' && (
-        <Alert className='border-emerald-200 bg-emerald-50 dark:border-emerald-900/60 dark:bg-emerald-950/40'>
-          <AlertTitle className='flex items-center gap-2'>
-            <Server className='size-4 text-emerald-500' />
-            {t('MySQL detected')}
-          </AlertTitle>
+        <Alert tone='success'>
+          <Server aria-hidden='true' />
+          <AlertTitle>{t('MySQL detected')}</AlertTitle>
           <AlertDescription>
             {t(
               'MySQL is production ready. Ensure automated backups and a dedicated user with the minimal required privileges are configured.'
@@ -148,11 +144,9 @@ export function DatabaseStep({ status }: DatabaseStepProps) {
       )}
 
       {status?.database_type === 'postgres' && (
-        <Alert className='border-sky-200 bg-sky-50 dark:border-sky-900/60 dark:bg-sky-950/40'>
-          <AlertTitle className='flex items-center gap-2'>
-            <Server className='size-4 text-sky-500' />
-            {t('PostgreSQL detected')}
-          </AlertTitle>
+        <Alert tone='info'>
+          <Server aria-hidden='true' />
+          <AlertTitle>{t('PostgreSQL detected')}</AlertTitle>
           <AlertDescription>
             {t(
               'PostgreSQL offers strong reliability guarantees. Double check your maintenance window and retention policies before going live.'

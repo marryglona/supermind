@@ -438,7 +438,7 @@ export function BalanceCell({ channel }: { channel: Channel }) {
                 size='sm'
                 copyable={false}
                 showDot={false}
-                className='-ml-1.5 cursor-help'
+                className='cursor-help'
               />
             }
           />
@@ -735,13 +735,13 @@ export function useChannelsColumns(
                 <Button
                   variant='ghost'
                   size='sm'
-                  className='h-6 w-6 p-0'
+                  className='size-6 p-0'
                   onClick={row.getToggleExpandedHandler()}
                 >
                   {row.getIsExpanded() ? (
-                    <ChevronDown className='h-4 w-4' />
+                    <ChevronDown className='size-4' />
                   ) : (
-                    <ChevronRight className='h-4 w-4' />
+                    <ChevronRight className='size-4' />
                   )}
                 </Button>
                 <div className='flex items-center gap-1.5'>
@@ -776,7 +776,7 @@ export function useChannelsColumns(
                       <Tooltip>
                         <TooltipTrigger
                           render={
-                            <AlertTriangle className='h-3.5 w-3.5 flex-shrink-0 text-amber-500' />
+                            <AlertTriangle className='text-warning-text size-3.5 flex-shrink-0' />
                           }
                         />
                         <TooltipContent side='top'>
@@ -792,7 +792,7 @@ export function useChannelsColumns(
                       <Tooltip>
                         <TooltipTrigger
                           render={
-                            <SlidersHorizontal className='text-info h-3.5 w-3.5 flex-shrink-0' />
+                            <SlidersHorizontal className='text-info size-3.5 flex-shrink-0' />
                           }
                         />
                         <TooltipContent side='top'>
@@ -841,7 +841,6 @@ export function useChannelsColumns(
                 variant='blue'
                 size='sm'
                 copyable={false}
-                className='-ml-1.5'
               />
             )
           }
@@ -867,10 +866,10 @@ export function useChannelsColumns(
                   <Tooltip>
                     <TooltipTrigger
                       render={
-                        <span className='border-border bg-muted text-primary inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border' />
+                        <span className='border-border bg-muted inline-flex size-5 shrink-0 items-center justify-center rounded-md border' />
                       }
                     >
-                      <MultiKeyModeIcon className='h-3 w-3' />
+                      <MultiKeyModeIcon className='size-3' />
                     </TooltipTrigger>
                     <TooltipContent side='top'>
                       {multiKeyTooltip}
@@ -941,7 +940,6 @@ export function useChannelsColumns(
                   variant='success'
                   size='sm'
                   copyable={false}
-                  className='-ml-1.5'
                 />
               )
             } else {
@@ -951,7 +949,6 @@ export function useChannelsColumns(
                   variant='neutral'
                   size='sm'
                   copyable={false}
-                  className='-ml-1.5'
                 />
               )
             }
@@ -1121,14 +1118,7 @@ export function useChannelsColumns(
             return <span className='text-muted-foreground text-xs'>-</span>
           }
 
-          return (
-            <StatusBadge
-              label={tag}
-              autoColor={tag}
-              size='sm'
-              className='-ml-1.5'
-            />
-          )
+          return <StatusBadge label={tag} autoColor={tag} size='sm' />
         },
         size: 120,
         enableSorting: false,
@@ -1176,7 +1166,6 @@ export function useChannelsColumns(
               variant={config.variant}
               size='sm'
               copyable={false}
-              className='-ml-1.5'
             />
           )
         },
@@ -1210,7 +1199,7 @@ export function useChannelsColumns(
                       variant='neutral'
                       size='sm'
                       copyable={false}
-                      className='-ml-1.5 cursor-pointer'
+                      className='cursor-pointer'
                     />
                   }
                 />

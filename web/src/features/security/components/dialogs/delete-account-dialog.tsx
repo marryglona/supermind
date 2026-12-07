@@ -91,7 +91,7 @@ export function DeleteAccountDialog(props: DeleteAccountDialogProps) {
         isLoading={security.pending}
         handleConfirm={handleDelete}
       >
-        <Alert variant='destructive'>
+        <Alert tone='danger'>
           <AlertTriangle className='size-4' />
           <AlertDescription>
             {t('Warning: This action is permanent and irreversible!')}

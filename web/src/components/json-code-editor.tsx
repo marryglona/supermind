@@ -265,7 +265,7 @@ export function JsonCodeEditor({
   return (
     <div
       className={cn(
-        'border-input bg-background focus-within:border-ring focus-within:ring-ring/50 overflow-hidden rounded-lg border transition-colors focus-within:ring-3',
+        'border-input bg-background overflow-hidden rounded-lg border transition-[border-color,box-shadow] duration-(--motion-feedback) has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:shadow-[0_0_0_1px_var(--ring)]',
         className
       )}
       data-form-root={dataFormRoot}
@@ -273,7 +273,7 @@ export function JsonCodeEditor({
     >
       <div className='bg-muted/30 flex h-8 items-center justify-between border-b px-2'>
         <div className='text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs font-medium'>
-          <Braces className='h-3.5 w-3.5' aria-hidden='true' />
+          <Braces className='size-3.5' aria-hidden='true' />
           <span>{t('JSON')}</span>
           <span className='text-muted-foreground/70 font-mono'>
             {cursorText}
@@ -283,13 +283,13 @@ export function JsonCodeEditor({
           <span
             className={cn(
               'flex items-center gap-1 text-xs',
-              jsonStatus.isValid ? 'text-emerald-600' : 'text-destructive'
+              jsonStatus.isValid ? 'text-success' : 'text-destructive'
             )}
           >
             {jsonStatus.isValid ? (
-              <CheckCircle2 className='h-3.5 w-3.5' aria-hidden='true' />
+              <CheckCircle2 className='size-3.5' aria-hidden='true' />
             ) : (
-              <AlertCircle className='h-3.5 w-3.5' aria-hidden='true' />
+              <AlertCircle className='size-3.5' aria-hidden='true' />
             )}
             {statusMessage}
           </span>
@@ -301,7 +301,7 @@ export function JsonCodeEditor({
             onClick={handleCopy}
             disabled={disabled || !value}
           >
-            <Copy className='mr-1 h-3.5 w-3.5' aria-hidden='true' />
+            <Copy className='mr-1 size-3.5' aria-hidden='true' />
             {t('Copy')}
           </Button>
           <Button
@@ -312,7 +312,7 @@ export function JsonCodeEditor({
             onClick={formatJson}
             disabled={disabled || !jsonStatus.isValid || !value.trim()}
           >
-            <Code2 className='mr-1 h-3.5 w-3.5' aria-hidden='true' />
+            <Code2 className='mr-1 size-3.5' aria-hidden='true' />
             {t('Format JSON')}
           </Button>
         </div>

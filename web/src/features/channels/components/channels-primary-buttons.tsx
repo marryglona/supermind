@@ -169,7 +169,7 @@ export function ChannelsPrimaryButtons() {
               }}
               disabled={!canEditSensitive}
             >
-              <Plus className='h-4 w-4' />
+              <Plus className='size-4' />
               <span className='max-sm:hidden'>{t('Create Channel')}</span>
               <span className='sm:hidden'>{t('Create')}</span>
             </Button>
@@ -196,7 +196,7 @@ export function ChannelsPrimaryButtons() {
               checked={batchMode}
               onCheckedChange={handleBatchModeToggle}
             >
-              <ListChecks className='mr-2 h-4 w-4' />
+              <ListChecks className='mr-2 size-4' />
               {t('Batch Operations')}
             </DropdownMenuCheckboxItem>
 
@@ -205,7 +205,7 @@ export function ChannelsPrimaryButtons() {
               checked={enableTagMode}
               onCheckedChange={handleTagModeToggle}
             >
-              <Tags className='mr-2 h-4 w-4' />
+              <Tags className='mr-2 size-4' />
               {t('Tag Mode')}
             </DropdownMenuCheckboxItem>
 
@@ -218,7 +218,7 @@ export function ChannelsPrimaryButtons() {
             >
               {t('Test All Channels')}
               <DropdownMenuShortcut>
-                <TestTube className='h-4 w-4' />
+                <TestTube className='size-4' />
               </DropdownMenuShortcut>
             </DropdownMenuItem>
 
@@ -229,7 +229,7 @@ export function ChannelsPrimaryButtons() {
             >
               {t('Update All Balances')}
               <DropdownMenuShortcut>
-                <DollarSign className='h-4 w-4' />
+                <DollarSign className='size-4' />
               </DropdownMenuShortcut>
             </DropdownMenuItem>
 
@@ -241,7 +241,7 @@ export function ChannelsPrimaryButtons() {
             >
               {t('Detect All Upstream Updates')}
               <DropdownMenuShortcut>
-                <RefreshCw className='h-4 w-4' />
+                <RefreshCw className='size-4' />
               </DropdownMenuShortcut>
             </DropdownMenuItem>
 
@@ -251,7 +251,7 @@ export function ChannelsPrimaryButtons() {
             >
               {t('Apply All Upstream Updates')}
               <DropdownMenuShortcut>
-                <ArrowUpFromLine className='h-4 w-4' />
+                <ArrowUpFromLine className='size-4' />
               </DropdownMenuShortcut>
             </DropdownMenuItem>
 
@@ -265,7 +265,7 @@ export function ChannelsPrimaryButtons() {
             >
               {t('Repair Channel Consistency')}
               <DropdownMenuShortcut>
-                <Settings2 className='h-4 w-4' />
+                <Settings2 className='size-4' />
               </DropdownMenuShortcut>
             </DropdownMenuItem>
 
@@ -282,7 +282,7 @@ export function ChannelsPrimaryButtons() {
             >
               {t('Delete All Disabled')}
               <DropdownMenuShortcut>
-                <Trash2 className='h-4 w-4' />
+                <Trash2 className='size-4' />
               </DropdownMenuShortcut>
             </DropdownMenuItem>
           </DropdownMenuContent>

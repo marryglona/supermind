@@ -21,7 +21,7 @@ import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 
 import { StatusBadge, type StatusBadgeProps } from './status-badge'
-import { Badge } from './ui/badge'
+import { Badge, type BadgeTone } from './ui/badge'
 
 export function GroupMultiplierBadge(props: {
   children?: ReactNode
@@ -29,21 +29,19 @@ export function GroupMultiplierBadge(props: {
   label?: string
   ratio?: number | null
 }) {
-  let colorClassName =
-    'border-muted-foreground/30 bg-muted text-muted-foreground'
+  let tone: BadgeTone = 'neutral'
   if (props.ratio != null && props.ratio > 1) {
-    colorClassName = 'border-warning/30 bg-warning/10 text-warning'
+    tone = 'warning'
   } else if (props.ratio != null && props.ratio < 1) {
-    colorClassName = 'border-info/30 bg-info/10 text-info'
+    tone = 'info'
   }
 
   return (
     <Badge
-      variant='outline'
+      tone={tone}
       className={cn(
-        'relative h-5 min-w-12 rounded-full px-1.5 py-0 text-sm leading-none font-medium shadow-none',
+        'relative min-w-12',
         !props.label && 'tabular-nums',
-        colorClassName,
         props.className
       )}
     >

@@ -31,17 +31,17 @@ export function SignIn() {
 
   return (
     <AuthLayout>
-      <div className='w-full space-y-6'>
-        <div className='space-y-2'>
+      <div className='flex w-full flex-col gap-6'>
+        <div className='flex flex-col gap-2'>
           <h1 className='text-2xl font-semibold tracking-tight'>
             {t('Sign in')}
           </h1>
           {status?.register_enabled !== false && (
-            <p className='text-muted-foreground text-left text-sm sm:text-base'>
+            <p className='text-muted-foreground text-sm'>
               {t("Don't have an account?")}{' '}
               <Link
                 to='/sign-up'
-                className='hover:text-primary font-medium underline underline-offset-4'
+                className='hover:text-signal font-medium underline underline-offset-4'
               >
                 {t('Sign up')}
               </Link>

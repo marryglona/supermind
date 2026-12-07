@@ -67,7 +67,7 @@ export function useModelStatCardsConfig(): StatCardConfig[] {
       title: t('Total Tokens'),
       description: t('Statistical tokens'),
       icon: Layers,
-      iconTone: 'chart-4',
+      iconTone: 'chart-8',
       getValue: (stat) => stat?.tpm ?? 0,
     },
     {
@@ -75,7 +75,7 @@ export function useModelStatCardsConfig(): StatCardConfig[] {
       title: t('Cache Read'),
       description: t('Statistical tokens'),
       icon: Download,
-      iconTone: 'chart-3',
+      iconTone: 'chart-2',
       getValue: (stat) => stat?.cacheRead ?? 0,
     },
     {
@@ -83,7 +83,7 @@ export function useModelStatCardsConfig(): StatCardConfig[] {
       title: t('Cache Write'),
       description: t('Statistical tokens'),
       icon: Upload,
-      iconTone: 'chart-5',
+      iconTone: 'chart-4',
       getValue: (stat) => stat?.cacheCreation ?? 0,
     },
     {
@@ -91,7 +91,7 @@ export function useModelStatCardsConfig(): StatCardConfig[] {
       title: t('Average RPM'),
       description: t('Requests per minute'),
       icon: Gauge,
-      iconTone: 'chart-2',
+      iconTone: 'chart-3',
       getValue: (stat, timeRangeMinutes = 1) =>
         safeDivide(stat?.rpm ?? 0, timeRangeMinutes),
     },
