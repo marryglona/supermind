@@ -7,6 +7,8 @@ import (
 	"unicode"
 
 	"github.com/MoeForge/moego/ojson"
+	"github.com/SuperMind/supermind/common"
+	"github.com/SuperMind/supermind/relaykit/dto"
 )
 
 // OverrideSecret is a value of a channel header or parameter override that can carry an
@@ -24,6 +26,11 @@ type OverrideSecret struct {
 var errOverrideNotObject = errors.New("override is not a JSON object")
 
 var errOverrideDuplicateKey = errors.New("override has a duplicate object key")
+
+// errRouteSecretSpelling refuses channel settings that hold keys differing only in letter case
+// outside plugin_config, or an advanced custom route auth value the relay would read from another
+// key than advanced_custom.advanced_routes.N.auth.value.
+var errRouteSecretSpelling = errors.New("channel settings spell a key so the relay reads another value")
 
 // credentialNameWords are the words of a field, header or path name that mark the value
 // written to it as a credential.
@@ -262,24 +269,115 @@ func appendValueSecrets(secrets []OverrideSecret, path string, slot []string, va
 
 // ChannelSettingsSecrets returns the credentials a channel's other settings carry:
 //   - the auth value of each advanced custom route, unless it only places the channel key (see
-//     isAPIKeyAuthTemplate);
+//     isAPIKeyAuthTemplate), in the slot of the route's incoming path, upstream path and auth
+//     type and name;
 //   - the plugin config values at the paths pluginSecretPaths returns for the plugin config, the
 //     fields the channel's plugin declares with format password.
 //
-// Settings that are not a JSON object without duplicate keys are an error.
+// Route values are read as the relay decodes the settings, which matches keys in any letter case.
+// So settings are an error when they are not a JSON object without duplicate keys, when two keys
+// of one object outside the plugin config differ only in letter case, when a top-level key
+// spells plugin_config in another case, or when a route secret in the JSON is not the value the
+// relay decodes for that route.
 func ChannelSettingsSecrets(raw string, pluginSecretPaths func(config string) [][]string) ([]OverrideSecret, error) {
 	root, err := parseOverrideObject(raw)
 	if err != nil {
 		return nil, err
 	}
+	// The relay decodes these settings with keys matched in any letter case and the last one
+	// winning, so two keys that differ only in case would let the text read here and the value
+	// the relay uses differ. Plugin config is the plugin's own JSON, where case matters.
+	foldKey := func(key string) string {
+		return strings.Map(func(r rune) rune {
+			for {
+				next := unicode.SimpleFold(r)
+				if next <= r {
+					return next
+				}
+				r = next
+			}
+		}, key)
+	}
+	var caseVariant func(value ojson.Result, top bool) bool
+	caseVariant = func(value ojson.Result, top bool) bool {
+		found := false
+		switch {
+		case value.IsObject():
+			seen := map[string]struct{}{}
+			value.ForEach(func(key, member ojson.Result) bool {
+				folded := foldKey(key.Str)
+				if _, ok := seen[folded]; ok {
+					found = true
+					return false
+				}
+				seen[folded] = struct{}{}
+				if top && key.Str != "plugin_config" && folded == foldKey("plugin_config") {
+					// The relay would read this as the plugin config, whose secrets are found
+					// at plugin_config only.
+					found = true
+					return false
+				}
+				found = (!top || key.Str != "plugin_config") && caseVariant(member, false)
+				return !found
+			})
+		case value.IsArray():
+			value.ForEach(func(_, item ojson.Result) bool {
+				found = caseVariant(item, false)
+				return !found
+			})
+		}
+		return found
+	}
+	if caseVariant(root, true) {
+		return nil, errRouteSecretSpelling
+	}
 	var secrets []OverrideSecret
-	for index, route := range root.Get("advanced_custom.advanced_routes").Array() {
-		value := route.Get("auth.value")
-		if value.Type != ojson.String || value.Str == "" || isAPIKeyAuthTemplate(value.Str) {
+	// A route secret's slot is the route it belongs to: its incoming path, upstream path and auth
+	// type and name. The route's position is not part of it, so other routes can be added,
+	// removed or reordered around it; only routes that agree on all four are told apart by
+	// position, and moving one of them needs its secret entered again. Secrets and slots are read
+	// from the routes as the relay decodes them, and each secret must also be the text at
+	// advanced_custom.advanced_routes.N.auth.value, where it is redacted and restored.
+	var settings dto.ChannelOtherSettings
+	if err := common.UnmarshalJsonStr(raw, &settings); err != nil {
+		return nil, err
+	}
+	var decoded []dto.AdvancedCustomRoute
+	if settings.AdvancedCustom != nil {
+		decoded = settings.AdvancedCustom.Routes
+	}
+	routeSlot := func(route dto.AdvancedCustomRoute) string {
+		authType, authName := "", ""
+		if route.Auth != nil {
+			authType, authName = route.Auth.Type, route.Auth.Name
+		}
+		return overrideSecretSlot("advanced_route", route.IncomingPath, route.UpstreamPath, authType, authName)
+	}
+	slotRoutes := make(map[string]int, len(decoded))
+	for _, route := range decoded {
+		slotRoutes[routeSlot(route)]++
+	}
+	isSecret := func(value string) bool { return value != "" && !isAPIKeyAuthTemplate(value) }
+	routes := root.Get("advanced_custom.advanced_routes").Array()
+	for index := range max(len(routes), len(decoded)) {
+		var value ojson.Result
+		if index < len(routes) {
+			value = routes[index].Get("auth.value")
+		}
+		decodedValue := ""
+		if index < len(decoded) && decoded[index].Auth != nil {
+			decodedValue = decoded[index].Auth.Value
+		}
+		if (value.Type != ojson.String || !isSecret(value.Str)) && !isSecret(decodedValue) {
 			continue
 		}
-		slot := overrideSecretSlot("advanced_route", strconv.Itoa(index), route.Get("incoming_path").String(),
-			route.Get("upstream_path").String(), route.Get("auth.type").String(), route.Get("auth.name").String())
+		if len(routes) != len(decoded) || value.Type != ojson.String || value.Str != decodedValue {
+			return nil, errRouteSecretSpelling
+		}
+		slot := routeSlot(decoded[index])
+		if slotRoutes[slot] > 1 {
+			slot = overrideSecretSlot(slot, strconv.Itoa(index))
+		}
 		path := "advanced_custom.advanced_routes." + strconv.Itoa(index) + ".auth.value"
 		secrets = append(secrets, OverrideSecret{Path: path, Slot: slot, Value: value})
 	}

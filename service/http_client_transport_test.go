@@ -821,6 +821,39 @@ func TestRelayRedirectToAnotherOriginSendsNoCredentials(t *testing.T) {
 	assert.JSONEq(t, `{"model":"m","api_key":"param-override-secret"}`, string(body))
 }
 
+// A redirect that only upgrades the same host to HTTPS keeps the credentials and the body, as a
+// server that answers plain HTTP with a 307 or 308 to its HTTPS address expects; a downgrade or a
+// move to another host or port does not.
+func TestRedirectUpgradeToHTTPSKeepsCredentials(t *testing.T) {
+	redirect := func(from string, to string) (*http.Request, error) {
+		first, err := http.NewRequest(http.MethodPost, from, bytes.NewReader([]byte(`{"event":"paid"}`)))
+		require.NoError(t, err)
+		next, err := http.NewRequest(http.MethodPost, to, bytes.NewReader([]byte(`{"event":"paid"}`)))
+		require.NoError(t, err)
+		next.Header.Set("Authorization", "Bearer hook-secret")
+		next.Header.Set("Content-Type", "application/json")
+		return next, dropCredentialsLeavingOrigin(next, []*http.Request{first})
+	}
+	for from, to := range map[string]string{
+		"http://hooks.example/notify":      "https://hooks.example/notify",
+		"http://Hooks.example:80/notify":   "https://hooks.example:443/notify",
+		"http://hooks.example:8080/notify": "https://hooks.example:8080/notify",
+	} {
+		next, err := redirect(from, to)
+		require.NoError(t, err, from)
+		assert.Equal(t, "Bearer hook-secret", next.Header.Get("Authorization"), from)
+	}
+	for from, to := range map[string]string{
+		"https://hooks.example/notify":     "http://hooks.example/notify",
+		"http://hooks.example/notify":      "https://other.example/notify",
+		"http://hooks.example:8080/notify": "https://hooks.example/notify",
+		"http://hooks.example/notify?x=1":  "https://hooks.example:8443/notify",
+	} {
+		_, err := redirect(from, to)
+		assert.ErrorIs(t, err, errRedirectBodyLeavingOrigin, from+" -> "+to)
+	}
+}
+
 // A channel connection never reaches a cloud metadata service or another link-local address,
 // whatever the base URL spells or its host name resolves to when the connection is made; private
 // and loopback addresses, where self-hosted providers run, stay reachable.

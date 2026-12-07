@@ -969,6 +969,27 @@ func buildSubscriptionSummaries(subs []UserSubscription) []SubscriptionSummary {
 	return result
 }
 
+// lockUserSubscriptionWithOwnerTx locks the user row of ownerId and then the user subscription, the
+// order purchases, order completion and expiry take them in: taking the user row while holding the
+// subscription, as a group downgrade does, would deadlock with them. ownerId is read before the
+// transaction (GetUserSubscriptionOwnerId), because a plain read inside it would fix a MySQL
+// REPEATABLE READ snapshot before the wait, and later plain reads would miss a subscription bought
+// meanwhile. It fails if the subscription no longer belongs to ownerId.
+func lockUserSubscriptionWithOwnerTx(tx *gorm.DB, userSubscriptionId int, ownerId int) (UserSubscription, error) {
+	var sub UserSubscription
+	var userRow User
+	if err := lockForUpdate(tx).Select("id").Where("id = ?", ownerId).Find(&userRow).Error; err != nil {
+		return sub, err
+	}
+	if err := lockForUpdate(tx).Where("id = ?", userSubscriptionId).First(&sub).Error; err != nil {
+		return sub, err
+	}
+	if sub.UserId != ownerId {
+		return sub, errors.New("user subscription changed owner while it was being locked")
+	}
+	return sub, nil
+}
+
 // AdminInvalidateUserSubscription marks a user subscription as cancelled and ends it immediately.
 func AdminInvalidateUserSubscription(userSubscriptionId int) (*common.Message, error) {
 	if userSubscriptionId <= 0 {
@@ -978,10 +999,13 @@ func AdminInvalidateUserSubscription(userSubscriptionId int) (*common.Message, e
 	cacheGroup := ""
 	downgradeGroup := ""
 	var userId int
-	err := DB.Transaction(func(tx *gorm.DB) error {
-		var sub UserSubscription
-		if err := lockForUpdate(tx).
-			Where("id = ?", userSubscriptionId).First(&sub).Error; err != nil {
+	ownerId, err := GetUserSubscriptionOwnerId(userSubscriptionId)
+	if err != nil {
+		return nil, err
+	}
+	err = DB.Transaction(func(tx *gorm.DB) error {
+		sub, err := lockUserSubscriptionWithOwnerTx(tx, userSubscriptionId, ownerId)
+		if err != nil {
 			return err
 		}
 		userId = sub.UserId
@@ -1023,10 +1047,13 @@ func AdminDeleteUserSubscription(userSubscriptionId int) (*common.Message, error
 	cacheGroup := ""
 	downgradeGroup := ""
 	var userId int
-	err := DB.Transaction(func(tx *gorm.DB) error {
-		var sub UserSubscription
-		if err := lockForUpdate(tx).
-			Where("id = ?", userSubscriptionId).First(&sub).Error; err != nil {
+	ownerId, err := GetUserSubscriptionOwnerId(userSubscriptionId)
+	if err != nil {
+		return nil, err
+	}
+	err = DB.Transaction(func(tx *gorm.DB) error {
+		sub, err := lockUserSubscriptionWithOwnerTx(tx, userSubscriptionId, ownerId)
+		if err != nil {
 			return err
 		}
 		userId = sub.UserId
@@ -1241,6 +1268,13 @@ func ExpireDueSubscriptions(limit int) (int, error) {
 		cacheGroup := ""
 		var expired, overuse int64
 		err := DB.Transaction(func(tx *gorm.DB) error {
+			// Lock the user row before the subscriptions, as purchases and order completion do:
+			// the overuse charge and group change below write it, and taking it while holding a
+			// subscription row deadlocks with them.
+			var userRow User
+			if err := lockForUpdate(tx).Select("id").Where("id = ?", userId).Find(&userRow).Error; err != nil {
+				return err
+			}
 			var due []UserSubscription
 			if err := lockForUpdate(tx).
 				Where("user_id = ? AND status = ? AND end_time > 0 AND end_time <= ?", userId, "active", now).

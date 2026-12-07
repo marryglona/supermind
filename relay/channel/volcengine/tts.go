@@ -227,6 +227,8 @@ func handleTTSWebSocketResponse(c *gin.Context, requestURL string, volcRequest V
 		}
 		dialer.Proxy = http.ProxyURL(proxyURL)
 	}
+	// A proxy, the channel's or the environment's, is never asked to reach a metadata address.
+	dialer.Proxy = service.GuardChannelProxy(dialer.Proxy)
 	if info.ChannelSetting.TLSInsecureSkipVerify {
 		dialer.TLSClientConfig = common.InsecureTLSConfig.Clone()
 	}

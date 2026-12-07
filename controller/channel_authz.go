@@ -13,6 +13,7 @@ import (
 	"github.com/SuperMind/supermind/model"
 	"github.com/SuperMind/supermind/pkg/jsplugin"
 	relaycommon "github.com/SuperMind/supermind/relay/common"
+	"github.com/SuperMind/supermind/relaykit/dto"
 	"github.com/SuperMind/supermind/service"
 	"github.com/SuperMind/supermind/service/authz"
 	"github.com/gin-gonic/gin"
@@ -536,6 +537,67 @@ func credentialRouteSettings(raw string, behaviour map[string]struct{}) any {
 	return fields
 }
 
+// sameCredentialRouteOtherSettings reports whether the other settings next and stored send the
+// channel's credentials to the same places. Both are compared as the relay reads them, decoded into
+// dto.ChannelOtherSettings, so JSON spellings that decode alike, such as a key in another letter
+// case or a null that clears a field, cannot hide a change; fields outside the advanced custom
+// routes must also match as written. Advanced custom routes compare by where they send the
+// credentials: an edit may rename a route's incoming path, reorder routes or remove them, but every
+// route it leaves must match a stored one in all but its incoming path.
+func sameCredentialRouteOtherSettings(next string, stored string) bool {
+	nextFields := credentialRouteSettings(next, channelBehaviourOtherSettings)
+	storedFields := credentialRouteSettings(stored, channelBehaviourOtherSettings)
+	for _, fields := range []any{nextFields, storedFields} {
+		if object, ok := fields.(map[string]any); ok {
+			delete(object, "advanced_custom")
+		}
+	}
+	if !reflect.DeepEqual(nextFields, storedFields) {
+		return false
+	}
+	nextSettings, nextRoutes, nextOK := decodeCredentialRouteOtherSettings(next)
+	storedSettings, storedRoutes, storedOK := decodeCredentialRouteOtherSettings(stored)
+	if !nextOK || !storedOK || !reflect.DeepEqual(nextSettings, storedSettings) {
+		return false
+	}
+	for destination := range nextRoutes {
+		if _, ok := storedRoutes[destination]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
+// decodeCredentialRouteOtherSettings decodes other settings as the relay does and returns their
+// credential route fields without the advanced custom routes, and where each route sends the
+// channel's credentials: the route without its incoming path, as JSON. ok is false when the
+// settings do not decode.
+func decodeCredentialRouteOtherSettings(raw string) (fields any, destinations map[string]struct{}, ok bool) {
+	var settings dto.ChannelOtherSettings
+	if strings.TrimSpace(raw) != "" {
+		if err := common.UnmarshalJsonStr(raw, &settings); err != nil {
+			return nil, nil, false
+		}
+	}
+	destinations = map[string]struct{}{}
+	if settings.AdvancedCustom != nil {
+		for _, route := range settings.AdvancedCustom.Routes {
+			route.IncomingPath = ""
+			data, err := common.Marshal(route)
+			if err != nil {
+				return nil, nil, false
+			}
+			destinations[string(data)] = struct{}{}
+		}
+		settings.AdvancedCustom = nil
+	}
+	data, err := common.Marshal(settings)
+	if err != nil {
+		return nil, nil, false
+	}
+	return credentialRouteSettings(string(data), channelBehaviourOtherSettings), destinations, true
+}
+
 // overrideCanSetHost reports whether a header or parameter override may write the Host header,
 // which sends the request to another site served at the same address. Any key or value naming the
 // Host header counts, so the check errs on the side of treating an override as a route change.
@@ -566,7 +628,7 @@ func overrideCanSetHost(raw *string) bool {
 
 // channelCredentialRouteChanged reports whether next sends the channel's credentials anywhere
 // stored does not: another channel type, base URL, provider option, proxy or TLS verification,
-// plugin, advanced route or cloud project, or a Host header written by an override.
+// plugin, advanced route destination or cloud project, or a Host header written by an override.
 func channelCredentialRouteChanged(next *model.Channel, stored *model.Channel) bool {
 	baseURL := func(channel *model.Channel) string {
 		if url := strings.TrimRight(strings.TrimSpace(channel.GetBaseURL()), "/"); url != "" {
@@ -586,8 +648,7 @@ func channelCredentialRouteChanged(next *model.Channel, stored *model.Channel) b
 	case !reflect.DeepEqual(credentialRouteSettings(settingText(next.Setting), channelBehaviourSettings),
 		credentialRouteSettings(settingText(stored.Setting), channelBehaviourSettings)):
 		return true
-	case !reflect.DeepEqual(credentialRouteSettings(next.OtherSettings, channelBehaviourOtherSettings),
-		credentialRouteSettings(stored.OtherSettings, channelBehaviourOtherSettings)):
+	case !sameCredentialRouteOtherSettings(next.OtherSettings, stored.OtherSettings):
 		return true
 	}
 	overridesChanged := !sameOverride(next.HeaderOverride, stored.HeaderOverride) ||
@@ -611,42 +672,57 @@ func sameOverride(a *string, b *string) bool {
 }
 
 // overrideSecretValues returns the raw JSON of each credential value in a header or parameter
-// override, without the redaction placeholder.
-func overrideSecretValues(raw *string, secretsOf overrideSecretsFunc) map[string]struct{} {
-	values := map[string]struct{}{}
+// override or in other settings, without the redaction placeholder. ok is false when the text's
+// credentials cannot be told, so callers must assume it carries some.
+func overrideSecretValues(raw *string, secretsOf overrideSecretsFunc) (values map[string]struct{}, ok bool) {
+	values = map[string]struct{}{}
 	if raw == nil || strings.TrimSpace(*raw) == "" {
-		return values
+		return values, true
 	}
 	secrets, err := secretsOf(*raw)
 	if err != nil {
-		return values
+		return values, false
 	}
 	for _, secret := range secrets {
 		if !strings.Contains(secret.Value.Raw, channelSecretPlaceholder) {
 			values[secret.Value.Raw] = struct{}{}
 		}
 	}
-	return values
+	return values, true
+}
+
+// secretsCarried reports whether next keeps a stored credential the edit did not enter itself:
+// a value of stored that next still holds and entered does not. Credentials that cannot be told
+// in next count as carried. When stored cannot be read, every value of next the edit did not
+// enter counts as carried, so settings the edit replaces entirely are not.
+func secretsCarried(entered map[string]struct{}, stored map[string]struct{}, storedOK bool, next map[string]struct{}, nextOK bool) bool {
+	if !nextOK {
+		return true
+	}
+	for value := range next {
+		_, wasStored := stored[value]
+		_, wasEntered := entered[value]
+		if (wasStored || !storedOK) && !wasEntered {
+			return true
+		}
+	}
+	return false
 }
 
 // overrideSecretsCarried reports whether next keeps a credential value of the stored header or
 // parameter overrides that the edit did not enter itself: through a placeholder, or by leaving
 // the override out. submittedHeader and submittedParam are the overrides as the edit sent them.
 func overrideSecretsCarried(next *model.Channel, stored *model.Channel, submittedHeader *string, submittedParam *string) bool {
-	entered := overrideSecretValues(submittedHeader, relaycommon.HeaderOverrideSecrets)
-	maps.Copy(entered, overrideSecretValues(submittedParam, relaycommon.ParamOverrideSecrets))
-	storedValues := overrideSecretValues(stored.HeaderOverride, relaycommon.HeaderOverrideSecrets)
-	maps.Copy(storedValues, overrideSecretValues(stored.ParamOverride, relaycommon.ParamOverrideSecrets))
-	kept := overrideSecretValues(next.HeaderOverride, relaycommon.HeaderOverrideSecrets)
-	maps.Copy(kept, overrideSecretValues(next.ParamOverride, relaycommon.ParamOverrideSecrets))
-	for value := range kept {
-		_, wasStored := storedValues[value]
-		_, wasEntered := entered[value]
-		if wasStored && !wasEntered {
-			return true
-		}
-	}
-	return false
+	enteredHeader, _ := overrideSecretValues(submittedHeader, relaycommon.HeaderOverrideSecrets)
+	enteredParam, _ := overrideSecretValues(submittedParam, relaycommon.ParamOverrideSecrets)
+	maps.Copy(enteredHeader, enteredParam)
+	storedHeader, storedHeaderOK := overrideSecretValues(stored.HeaderOverride, relaycommon.HeaderOverrideSecrets)
+	storedParam, storedParamOK := overrideSecretValues(stored.ParamOverride, relaycommon.ParamOverrideSecrets)
+	maps.Copy(storedHeader, storedParam)
+	nextHeader, nextHeaderOK := overrideSecretValues(next.HeaderOverride, relaycommon.HeaderOverrideSecrets)
+	nextParam, nextParamOK := overrideSecretValues(next.ParamOverride, relaycommon.ParamOverrideSecrets)
+	maps.Copy(nextHeader, nextParam)
+	return secretsCarried(enteredHeader, storedHeader, storedHeaderOK && storedParamOK, nextHeader, nextHeaderOK && nextParamOK)
 }
 
 // settingsSecretsCarried reports whether next keeps a credential of the stored other settings that
@@ -654,16 +730,10 @@ func overrideSecretsCarried(next *model.Channel, stored *model.Channel, submitte
 // submittedSettings is the other settings as the edit sent them.
 func settingsSecretsCarried(next *model.Channel, stored *model.Channel, submittedSettings string) bool {
 	secretsOf := channelSettingsSecretsOf(stored)
-	entered := overrideSecretValues(&submittedSettings, secretsOf)
-	storedValues := overrideSecretValues(&stored.OtherSettings, secretsOf)
-	for value := range overrideSecretValues(&next.OtherSettings, secretsOf) {
-		_, wasStored := storedValues[value]
-		_, wasEntered := entered[value]
-		if wasStored && !wasEntered {
-			return true
-		}
-	}
-	return false
+	entered, _ := overrideSecretValues(&submittedSettings, secretsOf)
+	storedValues, storedOK := overrideSecretValues(&stored.OtherSettings, secretsOf)
+	nextValues, nextOK := overrideSecretValues(&next.OtherSettings, secretsOf)
+	return secretsCarried(entered, storedValues, storedOK, nextValues, nextOK)
 }
 
 // checkChannelCredentialRoute applies the rule that keeps stored channel credentials from a caller

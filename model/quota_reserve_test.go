@@ -850,10 +850,12 @@ func TestConcurrentBillingWritesDatabaseMatrix(t *testing.T) {
 			previousDB, previousType := DB, common.MainDatabaseType()
 			DB = db
 			common.SetMainDatabaseType(common.DatabaseType(dialect))
+			initCol()
 			tables := []any{&User{}, &Token{}, &Task{}, &TopUp{}, &SubscriptionPlan{}, &UserSubscription{}, &SubscriptionPreConsumeRecord{}}
 			t.Cleanup(func() {
 				DB = previousDB
 				common.SetMainDatabaseType(previousType)
+				initCol()
 				assert.NoError(t, db.Migrator().DropTable(tables...))
 				assert.NoError(t, sqlDB.Close())
 			})
@@ -868,8 +870,143 @@ func TestConcurrentBillingWritesDatabaseMatrix(t *testing.T) {
 			t.Run("an order is credited once", testConcurrentRecharge)
 			t.Run("subscription reservations stop at the total", testConcurrentSubscriptionPreConsume)
 			t.Run("overflow settlement releases the subscription before the wallet", testSubscriptionOverflowSettleLockOrder)
+			t.Run("subscription expiry locks the user row before the subscriptions", testSubscriptionExpiryLockOrder)
+			t.Run("admin subscription changes lock the user row before the subscription", testAdminSubscriptionLockOrder)
 		})
 	}
+}
+
+// testSubscriptionExpiryLockOrder holds a user row as a purchase does while expiry charges the
+// user's overuse, then locks the expiring subscription as the purchase would next. Expiry must wait
+// for the user row before it locks any subscription, or the two deadlock.
+func testSubscriptionExpiryLockOrder(t *testing.T) {
+	plan := SubscriptionPlan{Title: "expiry-lock-order", TotalAmount: 100, QuotaResetPeriod: SubscriptionResetNever}
+	require.NoError(t, DB.Create(&plan).Error)
+	user := createReserveTestUser(t, 1000)
+	now := time.Now().Unix()
+	sub := UserSubscription{UserId: user.Id, PlanId: plan.Id, AmountTotal: 100, AmountUsed: 130, Status: "active",
+		StartTime: now - 1800, EndTime: now - 10}
+	require.NoError(t, DB.Create(&sub).Error)
+
+	tx := DB.Begin()
+	require.NoError(t, tx.Error)
+	committed := false
+	t.Cleanup(func() {
+		if !committed {
+			tx.Rollback()
+		}
+	})
+	var locked User
+	require.NoError(t, lockForUpdate(tx).Where("id = ?", user.Id).First(&locked).Error)
+
+	type expired struct {
+		count int
+		err   error
+	}
+	done := make(chan expired, 1)
+	go func() {
+		count, err := ExpireDueSubscriptions(10)
+		done <- expired{count, err}
+	}()
+
+	waitForUserRowLockWait(t, "expiry did not wait for the user row")
+	// The purchase side can take the subscription row next without a deadlock.
+	var relocked UserSubscription
+	require.NoError(t, lockForUpdate(tx).Where("id = ?", sub.Id).First(&relocked).Error)
+	require.NoError(t, tx.Commit().Error)
+	committed = true
+
+	select {
+	case result := <-done:
+		require.NoError(t, result.err)
+		assert.Equal(t, 1, result.count)
+	case <-time.After(10 * time.Second):
+		t.Fatal("expiry did not finish after the user row was released")
+	}
+	var reloaded UserSubscription
+	require.NoError(t, DB.First(&reloaded, sub.Id).Error)
+	assert.Equal(t, "expired", reloaded.Status)
+	assert.Equal(t, 970, getUserQuotaFromDB(t, user.Id))
+}
+
+// testAdminSubscriptionLockOrder holds a user row as expiry and purchases do while an admin cancels
+// or deletes a subscription that reverts the user's group, then locks that subscription and buys
+// another subscription to the same group, as a purchase would. The admin change must wait for the
+// user row before it locks the subscription, or the two deadlock, and must then see the purchase,
+// or it reverts the group of a user who still holds an upgraded subscription.
+func testAdminSubscriptionLockOrder(t *testing.T) {
+	plan := SubscriptionPlan{Title: "admin-lock-order", TotalAmount: 100, QuotaResetPeriod: SubscriptionResetNever}
+	require.NoError(t, DB.Create(&plan).Error)
+	upgradePlan := SubscriptionPlan{Title: "admin-lock-order-upgrade", TotalAmount: 100, QuotaResetPeriod: SubscriptionResetNever,
+		DurationUnit: SubscriptionDurationMonth, DurationValue: 1, Enabled: true, UpgradeGroup: "vip"}
+	require.NoError(t, DB.Create(&upgradePlan).Error)
+	for name, change := range map[string]func(int) (*common.Message, error){
+		"invalidate": AdminInvalidateUserSubscription,
+		"delete":     AdminDeleteUserSubscription,
+	} {
+		t.Run(name, func(t *testing.T) {
+			user := createReserveTestUser(t, 1000)
+			require.NoError(t, DB.Model(&User{}).Where("id = ?", user.Id).Update(commonGroupCol, "vip").Error)
+			now := time.Now().Unix()
+			sub := UserSubscription{UserId: user.Id, PlanId: plan.Id, AmountTotal: 100, Status: "active",
+				StartTime: now - 1800, EndTime: now + 3600, UpgradeGroup: "vip", PrevUserGroup: "default"}
+			require.NoError(t, DB.Create(&sub).Error)
+
+			tx := DB.Begin()
+			require.NoError(t, tx.Error)
+			committed := false
+			t.Cleanup(func() {
+				if !committed {
+					tx.Rollback()
+				}
+			})
+			var locked User
+			require.NoError(t, lockForUpdate(tx).Where("id = ?", user.Id).First(&locked).Error)
+
+			done := make(chan error, 1)
+			go func() {
+				_, err := change(sub.Id)
+				done <- err
+			}()
+			waitForUserRowLockWait(t, "the admin change did not wait for the user row")
+			var relocked UserSubscription
+			require.NoError(t, lockForUpdate(tx).Where("id = ?", sub.Id).First(&relocked).Error)
+			_, err := CreateUserSubscriptionFromPlanTx(tx, user.Id, &upgradePlan, "order")
+			require.NoError(t, err)
+			require.NoError(t, tx.Commit().Error)
+			committed = true
+
+			select {
+			case err := <-done:
+				require.NoError(t, err)
+			case <-time.After(10 * time.Second):
+				t.Fatal("the admin change did not finish after the user row was released")
+			}
+			var group User
+			require.NoError(t, DB.Select(commonGroupCol).First(&group, user.Id).Error)
+			assert.Equal(t, "vip", group.Group, "the user still holds an upgraded subscription")
+		})
+	}
+}
+
+// waitForUserRowLockWait waits until a session of the test database waits for a lock on a row of
+// the users table. Lock waits of other databases on the same server do not count.
+func waitForUserRowLockWait(t *testing.T, message string) {
+	t.Helper()
+	statement := &gorm.Statement{DB: DB}
+	require.NoError(t, statement.Parse(&User{}))
+	table := statement.Schema.Table
+	query := "SELECT COUNT(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE ?"
+	argument := "%" + table + "%"
+	if common.UsingMainDatabase(common.DatabaseTypeMySQL) {
+		query = "SELECT COUNT(*) FROM performance_schema.data_lock_waits w JOIN performance_schema.data_locks l " +
+			"ON l.ENGINE_LOCK_ID = w.REQUESTING_ENGINE_LOCK_ID WHERE l.OBJECT_SCHEMA = DATABASE() AND l.OBJECT_NAME = ?"
+		argument = table
+	}
+	require.Eventually(t, func() bool {
+		var waiting int64
+		return DB.Raw(query, argument).Scan(&waiting).Error == nil && waiting > 0
+	}, 5*time.Second, 20*time.Millisecond, message)
 }
 
 // raceConcurrently runs attempt n times at once and returns how many succeeded.

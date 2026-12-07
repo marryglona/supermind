@@ -101,7 +101,8 @@ var redirectHeaders = map[string]struct{}{
 var errRedirectBodyLeavingOrigin = errors.New("a redirect to another origin cannot resend the request body")
 
 // dropCredentialsLeavingOrigin removes every header that may carry a credential from a redirected
-// request whose scheme, host or port differs from the first request's, so a provider or a
+// request whose scheme, host or port differs from the first request's, other than an upgrade of
+// the same host to HTTPS (see isHTTPSUpgrade), so a provider or a
 // redirect it is tricked into cannot send the channel's credentials to another server, or in
 // clear text over HTTP. The headers were copied from the first request before CheckRedirect runs.
 // It refuses such a redirect when it would resend the body, as a 307 or 308 does: the body holds
@@ -117,7 +118,7 @@ func dropCredentialsLeavingOrigin(req *http.Request, via []*http.Request) error 
 		}
 		return scheme + "://" + net.JoinHostPort(strings.ToLower(target.Hostname()), port)
 	}
-	if origin(req.URL) == origin(via[0].URL) {
+	if origin(req.URL) == origin(via[0].URL) || isHTTPSUpgrade(via[0].URL, req.URL) {
 		return nil
 	}
 	if req.Body != nil && req.Body != http.NoBody {
@@ -129,6 +130,19 @@ func dropCredentialsLeavingOrigin(req *http.Request, via []*http.Request) error 
 		}
 	}
 	return nil
+}
+
+// isHTTPSUpgrade reports whether a redirect from one URL to target only upgrades it to HTTPS: the
+// same host, from http to https, on the same explicit port or from the default HTTP port to the
+// default HTTPS one. Servers often answer plain HTTP so, and the credentials then travel encrypted
+// to the server they were meant for.
+func isHTTPSUpgrade(from *url.URL, target *url.URL) bool {
+	if !strings.EqualFold(from.Scheme, "http") || !strings.EqualFold(target.Scheme, "https") ||
+		!strings.EqualFold(from.Hostname(), target.Hostname()) {
+		return false
+	}
+	fromPort, targetPort := from.Port(), target.Port()
+	return fromPort == targetPort || ((fromPort == "" || fromPort == "80") && (targetPort == "" || targetPort == "443"))
 }
 
 // errMetadataAddress refuses a channel connection to a cloud metadata service.

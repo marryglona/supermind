@@ -69,6 +69,24 @@ func TestTTSWebSocketDialUsesChannelProxy(t *testing.T) {
 	assert.Zero(t, upstreamRequests.Load(), "the dial must go through the channel proxy")
 }
 
+// The channel proxy is never asked to reach a metadata address, as on the other WebSocket
+// upstreams. The environment proxy goes through the same guard.
+func TestTTSWebSocketProxyRefusesMetadataTarget(t *testing.T) {
+	var proxyRequests atomic.Int32
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		proxyRequests.Add(1)
+		http.Error(w, "egress denied", http.StatusForbidden)
+	}))
+	defer proxy.Close()
+
+	info := &relaycommon.RelayInfo{ChannelMeta: &relaycommon.ChannelMeta{ApiKey: "app|token"}}
+	info.ChannelSetting.Proxy = proxy.URL
+	_, apiErr := handleTTSWebSocketResponse(newTTSWebSocketTestContext(context.Background()),
+		"wss://169.254.169.254/api/v1/tts/ws_binary", VolcengineTTSRequest{}, info, "mp3")
+	require.NotNil(t, apiErr)
+	assert.Zero(t, proxyRequests.Load(), "the proxy must not be asked to reach a metadata address")
+}
+
 func TestTTSWebSocketStopsWhenUpstreamStalls(t *testing.T) {
 	for _, tc := range []struct {
 		name             string

@@ -3,6 +3,7 @@ package controller
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -814,6 +815,116 @@ func TestChannelSettingsSecretsAreRedactedWithoutSecretView(t *testing.T) {
 		assert.Equal(t, storedSettings, stored(channel.Id).OtherSettings)
 		assert.Equal(t, "gpt-4o,gpt-4o-mini", stored(channel.Id).Models)
 
+		// Other routes can be renamed, reordered and removed around a redacted route secret: it stays
+		// with its route. A route to a new destination, however its JSON spells it, would send the
+		// stored key there, so it still needs the key entered again, and a renamed secret route needs
+		// its secret entered again.
+		var routes struct {
+			AdvancedCustom struct {
+				Routes []map[string]any `json:"advanced_routes"`
+			} `json:"advanced_custom"`
+		}
+		require.NoError(t, common.UnmarshalJsonStr(redacted, &routes))
+		secretRoute, templateRoute := routes.AdvancedCustom.Routes[0], routes.AdvancedCustom.Routes[1]
+		templateRoute["incoming_path"] = "/v1/embeddings-renamed"
+		routeEdit := func(list ...any) string {
+			edited, err := common.Marshal(map[string]any{"advanced_custom": map[string]any{"advanced_routes": list}})
+			require.NoError(t, err)
+			return string(edited)
+		}
+		renamedSecretRoute := maps.Clone(secretRoute)
+		renamedSecretRoute["incoming_path"] = "/v1/chat/renamed"
+		added := map[string]any{"incoming_path": "/v1/rerank", "upstream_path": "/rerank", "converter": "none"}
+		for name, test := range map[string]struct{ settings, refusal string }{
+			"route to a new destination": {routeEdit(secretRoute, templateRoute, added),
+				"Changing where a channel sends its stored credentials requires permission to view channel secrets"},
+			// Settings decode with keys matched in any letter case and the last one winning, so this
+			// route has no auth of its own and sends the channel key instead.
+			"auth cleared by a key in another case": {strings.Replace(redacted, `"value":"__redacted__"}`, `"value":"__redacted__"},"Auth":null`, 1),
+				"Redacted channel secrets cannot be saved"},
+			"template route auth cleared by a key in another case": {strings.Replace(redacted, `"value":"Bearer {api_key}"}`,
+				`"value":"Bearer {api_key}"},"Auth":null`, 1), "Redacted channel secrets cannot be saved"},
+			"secret route renamed": {routeEdit(renamedSecretRoute, templateRoute), "Redacted channel secrets cannot be saved"},
+			"secret route renamed by a key in another case": {strings.Replace(redacted, `"value":"__redacted__"}`,
+				`"value":"__redacted__"},"Incoming_Path":"/v1/chat/renamed"`, 1), "Redacted channel secrets cannot be saved"},
+		} {
+			assert.Contains(t, update(map[string]any{"id": channel.Id, "settings": test.settings}), test.refusal, name)
+			assert.Equal(t, storedSettings, stored(channel.Id).OtherSettings, name)
+		}
+		for name, list := range map[string][]any{
+			"other route renamed and moved first": {templateRoute, secretRoute},
+			"other route removed":                 {secretRoute},
+		} {
+			require.NoError(t, model.DB.Model(&model.Channel{}).Where("id = ?", channel.Id).Update("settings", storedSettings).Error)
+			assert.Contains(t, update(map[string]any{"id": channel.Id, "settings": routeEdit(list...)}), `"success":true`, name)
+			saved := stored(channel.Id).OtherSettings
+			assert.Contains(t, saved, "Bearer route-secret", name)
+			assert.NotContains(t, saved, "__redacted__", name)
+			assert.Equal(t, len(list) == 2, strings.Contains(saved, "/v1/embeddings-renamed"), name)
+		}
+		require.NoError(t, model.DB.Model(&model.Channel{}).Where("id = ?", channel.Id).Update("settings", storedSettings).Error)
+
+		// Two routes that send their own secrets to the same upstream header keep them apart when one
+		// is removed.
+		const pairedSettings = `{"advanced_custom":{"advanced_routes":[` +
+			`{"incoming_path":"/v1/chat/completions","upstream_path":"/up","converter":"none","auth":{"type":"header","name":"X-Key","value":"secret-one"}},` +
+			`{"incoming_path":"/v1/embeddings","upstream_path":"/up","converter":"none","auth":{"type":"header","name":"X-Key","value":"secret-two"}}]}}`
+		paired := &model.Channel{Type: constant.ChannelTypeAdvancedCustom, Status: common.ChannelStatusEnabled, Name: "route-pair",
+			Models: "gpt-4o", Group: "default", Key: "sk-pair", BaseURL: &baseURL, OtherSettings: pairedSettings}
+		require.NoError(t, paired.Insert())
+		var pairedRoutes struct {
+			AdvancedCustom struct {
+				Routes []map[string]any `json:"advanced_routes"`
+			} `json:"advanced_custom"`
+		}
+		require.NoError(t, common.UnmarshalJsonStr(getChannel(editor, common.RoleAdminUser, paired.Id).OtherSettings, &pairedRoutes))
+		assert.Contains(t, update(map[string]any{"id": paired.Id, "settings": routeEdit(pairedRoutes.AdvancedCustom.Routes[1])}), `"success":true`)
+		assert.Contains(t, stored(paired.Id).OtherSettings, `"value":"secret-two"`)
+		assert.NotContains(t, stored(paired.Id).OtherSettings, "secret-one")
+
+		// With no redacted secret in the edit, the credential route check still reads routes as the
+		// relay decodes them: this route would send the channel key to a third party.
+		const thirdPartySettings = `{"advanced_custom":{"advanced_routes":[` +
+			`{"incoming_path":"/v1/chat/completions","upstream_path":"https://third.example/chat","converter":"none","auth":{"type":"none"}}]}}`
+		thirdParty := &model.Channel{Type: constant.ChannelTypeAdvancedCustom, Status: common.ChannelStatusEnabled, Name: "route-third-party",
+			Models: "gpt-4o", Group: "default", Key: "sk-third", BaseURL: &baseURL, OtherSettings: thirdPartySettings}
+		require.NoError(t, thirdParty.Insert())
+		authCleared := strings.Replace(thirdPartySettings, `"auth":{"type":"none"}`, `"auth":{"type":"none"},"Auth":null`, 1)
+		assert.Contains(t, update(map[string]any{"id": thirdParty.Id, "settings": authCleared}),
+			"Changing where a channel sends its stored credentials requires permission to view channel secrets")
+		assert.Equal(t, thirdPartySettings, stored(thirdParty.Id).OtherSettings)
+
+		// Other settings outside the routes are read as the relay decodes them too: a key in another
+		// letter case set to an empty value clears the project the channel key is sent for.
+		const vertexSettings = `{"vertex_key_type":"api_key","vertex_project_id":"proj-a"}`
+		vertex := &model.Channel{Type: constant.ChannelTypeVertexAi, Status: common.ChannelStatusEnabled, Name: "vertex-project",
+			Models: "gemini-2.5-pro", Group: "default", Key: "vertex-api-key", OtherSettings: vertexSettings}
+		require.NoError(t, vertex.Insert())
+		projectCleared := strings.Replace(vertexSettings, `}`, `,"Vertex_Project_ID":""}`, 1)
+		assert.Contains(t, update(map[string]any{"id": vertex.Id, "settings": projectCleared}),
+			"Changing where a channel sends its stored credentials requires permission to view channel secrets")
+		assert.Equal(t, vertexSettings, stored(vertex.Id).OtherSettings)
+
+		// Stored settings whose credentials cannot be read, here a route key beside the same key in
+		// another letter case, count as carrying credentials: they are withheld, and the channel can
+		// only be moved by an edit that replaces them entirely.
+		const unreadableSettings = `{"advanced_custom":{"advanced_routes":[` +
+			`{"incoming_path":"/v1/chat/completions","upstream_path":"/chat","converter":"none","auth":{"type":"header","name":"Authorization","value":"Bearer unreadable-secret"},"Converter":"none"}]}}`
+		unreadable := &model.Channel{Type: constant.ChannelTypeAdvancedCustom, Status: common.ChannelStatusEnabled, Name: "route-unreadable",
+			Models: "gpt-4o", Group: "default", Key: "sk-unreadable", BaseURL: &baseURL, OtherSettings: unreadableSettings}
+		require.NoError(t, unreadable.Insert())
+		assert.Equal(t, channelSecretPlaceholder, getChannel(editor, common.RoleAdminUser, unreadable.Id).OtherSettings)
+		assert.Contains(t, update(map[string]any{"id": unreadable.Id, "base_url": "http://127.0.0.1:9/attacker", "key": "sk-entered"}),
+			"Changing where a channel sends its stored credentials requires permission to view channel secrets")
+		assert.Equal(t, unreadableSettings, stored(unreadable.Id).OtherSettings)
+		assert.Equal(t, baseURL, stored(unreadable.Id).GetBaseURL())
+		const replacedSettings = `{"advanced_custom":{"advanced_routes":[` +
+			`{"incoming_path":"/v1/chat/completions","upstream_path":"/chat","converter":"none","auth":{"type":"header","name":"Authorization","value":"Bearer entered-secret"}}]}}`
+		assert.Contains(t, update(map[string]any{"id": unreadable.Id, "base_url": "https://other.example", "key": "sk-entered",
+			"settings": replacedSettings}), `"success":true`)
+		assert.Equal(t, replacedSettings, stored(unreadable.Id).OtherSettings)
+		assert.Equal(t, "https://other.example", stored(unreadable.Id).GetBaseURL())
+
 		moved := strings.Replace(redacted, `"upstream_path":"/chat"`, `"upstream_path":"/embed-copy"`, 1)
 		assert.Contains(t, update(map[string]any{"id": channel.Id, "settings": moved}), "Redacted channel secrets cannot be saved")
 		assert.Contains(t, update(map[string]any{"id": channel.Id, "base_url": "http://127.0.0.1:9/attacker", "key": "sk-entered"}),
@@ -1042,4 +1153,32 @@ func TestChannelKeysAreNotDisclosedWithoutSecretView(t *testing.T) {
 	assert.Equal(t, []string{"****", "1234...ikey"}, previews)
 	assert.NotContains(t, recorder.Body.String(), shortKey)
 	assert.NotContains(t, recorder.Body.String(), "SECRET")
+}
+
+func TestSecretsCarried(t *testing.T) {
+	values := func(list ...string) map[string]struct{} {
+		set := make(map[string]struct{}, len(list))
+		for _, value := range list {
+			set[value] = struct{}{}
+		}
+		return set
+	}
+	for _, tc := range []struct {
+		name     string
+		entered  map[string]struct{}
+		stored   map[string]struct{}
+		storedOK bool
+		next     map[string]struct{}
+		nextOK   bool
+		carried  bool
+	}{
+		{name: "next cannot be read", entered: values(), stored: values(), storedOK: true, next: values(), nextOK: false, carried: true},
+		{name: "stored value kept", entered: values(), stored: values("stored"), storedOK: true, next: values("stored"), nextOK: true, carried: true},
+		{name: "stored value entered again", entered: values("stored"), stored: values("stored"), storedOK: true, next: values("stored"), nextOK: true},
+		{name: "stored value replaced", entered: values("new"), stored: values("stored"), storedOK: true, next: values("new"), nextOK: true},
+		{name: "stored cannot be read, next value not entered", entered: values(), stored: values(), storedOK: false, next: values("new"), nextOK: true, carried: true},
+		{name: "stored cannot be read, next entered", entered: values("new"), stored: values(), storedOK: false, next: values("new"), nextOK: true},
+	} {
+		assert.Equal(t, tc.carried, secretsCarried(tc.entered, tc.stored, tc.storedOK, tc.next, tc.nextOK), tc.name)
+	}
 }
