@@ -123,7 +123,7 @@ export function RateLimitVisualEditor({
     <div className='space-y-4'>
       <div className='flex items-center gap-4'>
         <div className='relative flex-1'>
-          <Search className='text-muted-foreground absolute top-2.5 left-2.5 h-4 w-4' />
+          <Search className='text-muted-foreground absolute top-2.5 left-2.5 size-4' />
           <Input
             placeholder={t('Search group names...')}
             value={searchText}
@@ -132,7 +132,7 @@ export function RateLimitVisualEditor({
           />
         </div>
         <Button onClick={handleAdd}>
-          <Plus className='mr-2 h-4 w-4' />
+          <Plus className='mr-2 size-4' />
           {t('Add group')}
         </Button>
       </div>

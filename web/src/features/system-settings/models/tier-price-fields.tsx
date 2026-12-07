@@ -321,7 +321,7 @@ export function TierPriceFields(props: TierPriceFieldsProps) {
         >
           <ChevronDown
             className={cn(
-              'mr-1 h-3 w-3 transition-transform',
+              'mr-1 size-3 transition-transform',
               mediaOpen && 'rotate-180'
             )}
           />

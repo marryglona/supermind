@@ -714,7 +714,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
               <Button
                 variant='ghost'
                 size='sm'
-                className='absolute top-0 right-0 h-5 w-5 p-0'
+                className='absolute top-0 right-0 size-5 p-0'
                 onClick={() => copyToClipboard(conversionLabel)}
                 title={t('Copy to clipboard')}
                 aria-label={t('Copy to clipboard')}
@@ -1212,7 +1212,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
             )}
             {Array.isArray(other.stream_status.errors) &&
               other.stream_status.errors.length > 0 && (
-                <pre className='bg-background/60 mt-1 max-h-32 overflow-y-auto rounded border p-2 font-mono text-[11px] leading-relaxed wrap-break-word whitespace-pre-wrap'>
+                <pre className='bg-background/60 text-2xs mt-1 max-h-32 overflow-y-auto rounded border p-2 font-mono leading-relaxed wrap-break-word whitespace-pre-wrap'>
                   {other.stream_status.errors.join('\n')}
                 </pre>
               )}
@@ -1301,7 +1301,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
                     className='shrink-0 font-medium'
                     copyable={false}
                   />
-                  <span className='min-w-0 font-mono text-[11px] leading-relaxed break-all sm:wrap-break-word'>
+                  <span className='text-2xs min-w-0 font-mono leading-relaxed break-all sm:wrap-break-word'>
                     {parsed.content}
                   </span>
                 </div>
@@ -1318,7 +1318,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
               <Button
                 variant='ghost'
                 size='sm'
-                className='absolute top-1.5 right-1.5 h-5 w-5 p-0'
+                className='absolute top-1.5 right-1.5 size-5 p-0'
                 onClick={() => copyToClipboard(details)}
                 title={t('Copy to clipboard')}
                 aria-label={t('Copy to clipboard')}

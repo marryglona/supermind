@@ -38,7 +38,7 @@ function SubscriptionsContent() {
         <SectionPageLayout.Actions>
           <div className='flex items-center gap-2'>
             <Alert className='hidden px-3 py-2 sm:flex'>
-              <Info className='h-4 w-4' />
+              <Info className='size-4' />
               <AlertDescription className='text-xs'>
                 {t(
                   'Stripe/Creem requires creating products on the third-party platform and entering the ID'

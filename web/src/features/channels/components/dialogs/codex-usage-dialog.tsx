@@ -458,7 +458,7 @@ function RateLimitWindow(props: RateLimitWindowProps) {
             >
               {hasData ? `${percent}%` : '-'}
             </div>
-            <div className='text-muted-foreground mt-1 text-[11px]'>
+            <div className='text-muted-foreground text-2xs mt-1'>
               {t('Used')}
             </div>
           </div>
@@ -476,7 +476,7 @@ function RateLimitWindow(props: RateLimitWindowProps) {
         )}
         <div className='mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2'>
           <div className='min-w-0'>
-            <div className='text-muted-foreground text-[11px]'>
+            <div className='text-muted-foreground text-2xs'>
               {t('Reset at:')}
             </div>
             <div className='break-all tabular-nums'>
@@ -484,7 +484,7 @@ function RateLimitWindow(props: RateLimitWindowProps) {
             </div>
           </div>
           <div className='min-w-0 sm:text-right'>
-            <div className='text-muted-foreground text-[11px]'>
+            <div className='text-muted-foreground text-2xs'>
               {t('Resets in:')}
             </div>
             <div className='tabular-nums'>
@@ -559,7 +559,7 @@ function RateLimitGroupSection(props: RateLimitGroupSectionProps) {
       </SectionHeading>
       {props.meteredFeature ? (
         <div className='bg-background ring-border/60 inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-lg px-2 py-1 text-xs ring-1'>
-          <span className='text-muted-foreground text-[11px]'>
+          <span className='text-muted-foreground text-2xs'>
             metered_feature
           </span>
           <span className='min-w-0 font-mono break-all'>
@@ -594,7 +594,7 @@ function InfoField(props: {
         props.className
       )}
     >
-      <div className='text-muted-foreground text-[11px] font-medium'>
+      <div className='text-muted-foreground text-2xs font-medium'>
         {props.label}
       </div>
       <div className='mt-1 flex min-w-0 items-start justify-between gap-2'>
@@ -629,7 +629,7 @@ function ResetCreditTimeField(props: {
 }) {
   return (
     <div className='min-w-0'>
-      <div className='text-muted-foreground text-[11px] font-medium'>
+      <div className='text-muted-foreground text-2xs font-medium'>
         {props.label}
       </div>
       <div
@@ -673,13 +673,13 @@ function ResetCreditItem(props: { credit: CodexResetCredit; index: number }) {
             </div>
           ) : null}
           {props.credit.id ? (
-            <div className='text-muted-foreground mt-1 font-mono text-[11px] break-all'>
+            <div className='text-muted-foreground text-2xs mt-1 font-mono break-all'>
               {props.credit.id}
             </div>
           ) : null}
         </div>
         <div className='shrink-0 text-right'>
-          <div className='text-muted-foreground text-[11px] font-medium'>
+          <div className='text-muted-foreground text-2xs font-medium'>
             {t('Expires in')}
           </div>
           <div
@@ -1265,9 +1265,9 @@ export function CodexUsageDialog({
           >
             <div className='text-sm font-medium'>{t('Raw JSON')}</div>
             {showRawJson ? (
-              <ChevronUp className='text-muted-foreground h-4 w-4' />
+              <ChevronUp className='text-muted-foreground size-4' />
             ) : (
-              <ChevronDown className='text-muted-foreground h-4 w-4' />
+              <ChevronDown className='text-muted-foreground size-4' />
             )}
           </CollapsibleTrigger>
           <CollapsibleContent>

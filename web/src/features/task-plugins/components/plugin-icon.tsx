@@ -111,7 +111,7 @@ export function PluginIcon(props: PluginIconProps) {
           width={size}
           height={size}
           draggable={false}
-          className='h-full w-full object-contain'
+          className='size-full object-contain'
           onError={() => setFailedSrc(src)}
         />
       </span>

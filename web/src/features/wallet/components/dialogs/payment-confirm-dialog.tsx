@@ -130,7 +130,7 @@ export function PaymentConfirmDialog({
               <div className='flex items-center gap-2'>
                 {getPaymentIcon(
                   paymentMethod?.type,
-                  'h-4 w-4',
+                  'size-4',
                   paymentMethod?.icon,
                   paymentMethod?.name
                 )}
@@ -145,7 +145,7 @@ export function PaymentConfirmDialog({
             {t('Cancel')}
           </AlertDialogCancel>
           <AlertDialogAction onClick={onConfirm} disabled={processing}>
-            {processing && <Loader2 className='mr-2 h-4 w-4 animate-spin' />}
+            {processing && <Loader2 className='mr-2 size-4 animate-spin' />}
             {t('Confirm Payment')}
           </AlertDialogAction>
         </AlertDialogFooter>

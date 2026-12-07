@@ -259,11 +259,11 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           render={
             <Button
               variant='ghost'
-              className='data-popup-open:bg-muted flex h-8 w-8 p-0'
+              className='data-popup-open:bg-muted flex size-8 p-0'
             />
           }
         >
-          <MoreHorizontal className='h-4 w-4' />
+          <MoreHorizontal className='size-4' />
           <span className='sr-only'>{t('Open menu')}</span>
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end' className='w-48'>

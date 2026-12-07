@@ -1892,7 +1892,7 @@ export function ParamOverrideEditorDialog(
                     size='sm'
                     onClick={addOperation}
                   >
-                    <Plus className='h-4 w-4' />
+                    <Plus className='size-4' />
                   </Button>
                 </div>
 
@@ -1902,7 +1902,7 @@ export function ParamOverrideEditorDialog(
                       <span
                         key={`mode_stat_${mode}`}
                         className={cn(
-                          'inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-medium',
+                          'inline-flex items-center rounded-md border px-1.5 py-0.5 text-2xs font-medium',
                           getModeTagTailwind(mode)
                         )}
                       >
@@ -1914,7 +1914,7 @@ export function ParamOverrideEditorDialog(
 
                 <div className='px-3 py-2'>
                   <div className='relative'>
-                    <Search className='text-muted-foreground absolute top-2.5 left-2.5 h-3.5 w-3.5' />
+                    <Search className='text-muted-foreground absolute top-2.5 left-2.5 size-3.5' />
                     <Input
                       value={operationSearch}
                       onChange={(e) => setOperationSearch(e.target.value)}
@@ -1977,7 +1977,7 @@ export function ParamOverrideEditorDialog(
                             <div className='flex items-start gap-2'>
                               <GripVertical
                                 className={cn(
-                                  'text-muted-foreground mt-0.5 h-3.5 w-3.5 flex-shrink-0',
+                                  'text-muted-foreground mt-0.5 size-3.5 flex-shrink-0',
                                   operations.length > 1
                                     ? 'cursor-grab'
                                     : 'cursor-default'
@@ -1990,22 +1990,22 @@ export function ParamOverrideEditorDialog(
                                   </span>
                                   <Badge
                                     appearance='outline'
-                                    className='text-[10px]'
+                                    className='text-2xs'
                                   >
                                     {operation.conditions.length}
                                   </Badge>
                                 </div>
-                                <p className='text-muted-foreground mt-0.5 line-clamp-1 text-[11px]'>
+                                <p className='text-muted-foreground text-2xs mt-0.5 line-clamp-1'>
                                   {getOperationSummary(operation, index)}
                                 </p>
                                 {operation.description.trim() && (
-                                  <p className='text-muted-foreground mt-0.5 line-clamp-2 text-[10px]'>
+                                  <p className='text-muted-foreground text-2xs mt-0.5 line-clamp-2'>
                                     {operation.description}
                                   </p>
                                 )}
                                 <span
                                   className={cn(
-                                    'mt-1 inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-medium',
+                                    'mt-1 inline-flex items-center rounded-md border px-1.5 py-0.5 text-2xs font-medium',
                                     getModeTagTailwind(operation.mode || 'set')
                                   )}
                                 >
@@ -2183,7 +2183,7 @@ function RuleEditor(ruleEditorProps: RuleEditorProps) {
               size='sm'
               onClick={() => ruleEditorProps.duplicateOperation(operation.id)}
             >
-              <Copy className='mr-1 h-3.5 w-3.5' />
+              <Copy className='mr-1 size-3.5' />
               {t('Duplicate')}
             </Button>
             <Button
@@ -2193,7 +2193,7 @@ function RuleEditor(ruleEditorProps: RuleEditorProps) {
               className='text-destructive hover:text-destructive'
               onClick={() => ruleEditorProps.removeOperation(operation.id)}
             >
-              <Trash2 className='mr-1 h-3.5 w-3.5' />
+              <Trash2 className='mr-1 size-3.5' />
               {t('Delete')}
             </Button>
           </div>
@@ -2250,7 +2250,7 @@ function RuleEditor(ruleEditorProps: RuleEditorProps) {
             <label className='text-xs font-medium'>
               {t('Rule Description (optional)')}
             </label>
-            <span className='text-muted-foreground text-[10px]'>
+            <span className='text-muted-foreground text-2xs'>
               {operation.description.length}/180
             </span>
           </div>
@@ -2436,7 +2436,7 @@ function RuleEditor(ruleEditorProps: RuleEditorProps) {
                     className='h-7 text-xs'
                     onClick={ruleEditorProps.expandAllConditions}
                   >
-                    <ChevronDown className='mr-1 h-3 w-3' />
+                    <ChevronDown className='mr-1 size-3' />
                     {t('Expand All')}
                   </Button>
                   <Button
@@ -2446,7 +2446,7 @@ function RuleEditor(ruleEditorProps: RuleEditorProps) {
                     className='h-7 text-xs'
                     onClick={ruleEditorProps.collapseAllConditions}
                   >
-                    <ChevronUp className='mr-1 h-3 w-3' />
+                    <ChevronUp className='mr-1 size-3' />
                     {t('Collapse All')}
                   </Button>
                 </>
@@ -2458,7 +2458,7 @@ function RuleEditor(ruleEditorProps: RuleEditorProps) {
                 className='h-7 text-xs'
                 onClick={() => ruleEditorProps.addCondition(operation.id)}
               >
-                <Plus className='mr-1 h-3 w-3' />
+                <Plus className='mr-1 size-3' />
                 {t('Add Condition')}
               </Button>
             </div>
@@ -2527,7 +2527,7 @@ function ConditionEditor(conditionEditorProps: ConditionEditorProps) {
       <div className='rounded-md border'>
         <CollapsibleTrigger className='hover:bg-muted/50 flex w-full items-center justify-between px-3 py-2'>
           <div className='flex items-center gap-2'>
-            <Badge appearance='outline' className='text-[10px]'>
+            <Badge appearance='outline' className='text-2xs'>
               C{conditionEditorProps.conditionIndex + 1}
             </Badge>
             <span className='text-muted-foreground text-xs'>
@@ -2535,9 +2535,9 @@ function ConditionEditor(conditionEditorProps: ConditionEditorProps) {
             </span>
           </div>
           {conditionEditorProps.expanded ? (
-            <ChevronUp className='text-muted-foreground h-3.5 w-3.5' />
+            <ChevronUp className='text-muted-foreground size-3.5' />
           ) : (
-            <ChevronDown className='text-muted-foreground h-3.5 w-3.5' />
+            <ChevronDown className='text-muted-foreground size-3.5' />
           )}
         </CollapsibleTrigger>
         <CollapsibleContent>
@@ -2558,13 +2558,13 @@ function ConditionEditor(conditionEditorProps: ConditionEditorProps) {
                   )
                 }
               >
-                <Trash2 className='mr-1 h-3 w-3' />
+                <Trash2 className='mr-1 size-3' />
                 {t('Delete Condition')}
               </Button>
             </div>
             <div className='grid gap-2 sm:grid-cols-3'>
               <div className='space-y-1'>
-                <label className='text-[10px] font-medium'>
+                <label className='text-2xs font-medium'>
                   {t('Field Path')}
                 </label>
                 <Input
@@ -2581,7 +2581,7 @@ function ConditionEditor(conditionEditorProps: ConditionEditorProps) {
                 />
               </div>
               <div className='space-y-1'>
-                <label className='text-[10px] font-medium'>
+                <label className='text-2xs font-medium'>
                   {t('Match Mode')}
                 </label>
                 <Combobox
@@ -2603,7 +2603,7 @@ function ConditionEditor(conditionEditorProps: ConditionEditorProps) {
                 />
               </div>
               <div className='space-y-1'>
-                <label className='text-[10px] font-medium'>
+                <label className='text-2xs font-medium'>
                   {t('Match Value')}
                 </label>
                 <Input
@@ -2847,7 +2847,7 @@ function ReturnErrorEditor(returnErrorEditorProps: ReturnErrorEditorProps) {
                 type='button'
                 variant='outline'
                 size='sm'
-                className='h-6 text-[10px]'
+                className='text-2xs h-6'
                 onClick={() =>
                   returnErrorEditorProps.updateDraft(
                     returnErrorEditorProps.operationId,
@@ -3035,7 +3035,7 @@ function PruneObjectsEditor(pruneObjectsEditorProps: PruneObjectsEditorProps) {
                   )
                 }
               >
-                <Plus className='mr-1 h-3 w-3' />
+                <Plus className='mr-1 size-3' />
                 {t('Add Condition')}
               </Button>
             </div>
@@ -3053,14 +3053,14 @@ function PruneObjectsEditor(pruneObjectsEditorProps: PruneObjectsEditorProps) {
                     className='bg-background rounded-md border p-2'
                   >
                     <div className='mb-1 flex items-center justify-between'>
-                      <Badge appearance='outline' className='text-[10px]'>
+                      <Badge appearance='outline' className='text-2xs'>
                         R{ruleIndex + 1}
                       </Badge>
                       <Button
                         type='button'
                         variant='ghost'
                         size='sm'
-                        className='text-destructive hover:text-destructive h-6 text-[10px]'
+                        className='text-destructive hover:text-destructive text-2xs h-6'
                         onClick={() =>
                           pruneObjectsEditorProps.removeRule(
                             pruneObjectsEditorProps.operationId,
@@ -3068,13 +3068,13 @@ function PruneObjectsEditor(pruneObjectsEditorProps: PruneObjectsEditorProps) {
                           )
                         }
                       >
-                        <Trash2 className='mr-1 h-3 w-3' />
+                        <Trash2 className='mr-1 size-3' />
                         {t('Delete')}
                       </Button>
                     </div>
                     <div className='grid gap-2 sm:grid-cols-3'>
                       <div className='space-y-0.5'>
-                        <label className='text-[10px] font-medium'>
+                        <label className='text-2xs font-medium'>
                           {t('Field Path')}
                         </label>
                         <Input
@@ -3091,7 +3091,7 @@ function PruneObjectsEditor(pruneObjectsEditorProps: PruneObjectsEditorProps) {
                         />
                       </div>
                       <div className='space-y-0.5'>
-                        <label className='text-[10px] font-medium'>
+                        <label className='text-2xs font-medium'>
                           {t('Match Mode')}
                         </label>
                         <Combobox
@@ -3113,7 +3113,7 @@ function PruneObjectsEditor(pruneObjectsEditorProps: PruneObjectsEditorProps) {
                         />
                       </div>
                       <div className='space-y-0.5'>
-                        <label className='text-[10px] font-medium'>
+                        <label className='text-2xs font-medium'>
                           {t('Match Value (optional)')}
                         </label>
                         <Input
@@ -3132,7 +3132,7 @@ function PruneObjectsEditor(pruneObjectsEditorProps: PruneObjectsEditorProps) {
                       </div>
                     </div>
                     <div className='mt-1.5 flex flex-wrap gap-3'>
-                      <label className='flex items-center gap-1.5 text-[10px]'>
+                      <label className='text-2xs flex items-center gap-1.5'>
                         <Switch
                           checked={rule.invert}
                           onCheckedChange={(checked) =>
@@ -3145,7 +3145,7 @@ function PruneObjectsEditor(pruneObjectsEditorProps: PruneObjectsEditorProps) {
                         />
                         {t('Invert match')}
                       </label>
-                      <label className='flex items-center gap-1.5 text-[10px]'>
+                      <label className='text-2xs flex items-center gap-1.5'>
                         <Switch
                           checked={rule.pass_missing_key}
                           onCheckedChange={(checked) =>
@@ -3191,9 +3191,7 @@ function SyncFieldsEditor(syncFieldsEditorProps: SyncFieldsEditorProps) {
       <label className='text-xs font-medium'>{t('Sync Endpoints')}</label>
       <div className='grid gap-3 sm:grid-cols-2'>
         <div className='space-y-1.5'>
-          <label className='text-[10px] font-medium'>
-            {t('Source Endpoint')}
-          </label>
+          <label className='text-2xs font-medium'>{t('Source Endpoint')}</label>
           <div className='flex gap-2'>
             <Select
               items={SYNC_TARGET_TYPE_OPTIONS.map((o) => ({
@@ -3246,9 +3244,7 @@ function SyncFieldsEditor(syncFieldsEditorProps: SyncFieldsEditorProps) {
           </div>
         </div>
         <div className='space-y-1.5'>
-          <label className='text-[10px] font-medium'>
-            {t('Target Endpoint')}
-          </label>
+          <label className='text-2xs font-medium'>{t('Target Endpoint')}</label>
           <div className='flex gap-2'>
             <Select
               items={SYNC_TARGET_TYPE_OPTIONS.map((o) => ({
@@ -3319,7 +3315,7 @@ function SyncFieldsEditor(syncFieldsEditorProps: SyncFieldsEditorProps) {
             type='button'
             variant='outline'
             size='sm'
-            className='h-6 text-[10px]'
+            className='text-2xs h-6'
             onClick={() =>
               syncFieldsEditorProps.updateOperation(
                 syncFieldsEditorProps.operationId,

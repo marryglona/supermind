@@ -58,7 +58,7 @@ export function FailReasonDialog({
               <Button
                 variant='ghost'
                 size='sm'
-                className='absolute top-2 right-2 h-8 w-8 p-0'
+                className='absolute top-2 right-2 size-8 p-0'
                 onClick={() => copyToClipboard(failReason)}
                 title={t('Copy to clipboard')}
               >

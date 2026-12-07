@@ -1301,7 +1301,7 @@ function FailureResultContent({
               window.open('/system-settings/billing/model-pricing', '_blank')
             }
           >
-            <Settings className='mr-1 h-3 w-3 shrink-0' />
+            <Settings className='mr-1 size-3 shrink-0' />
             {t('Go to Settings')}
           </Button>
         )}
@@ -1313,7 +1313,7 @@ function FailureResultContent({
             aria-haspopup='dialog'
             onClick={() => onOpenDetails({ model, summary, details })}
           >
-            <Info className='mr-1 h-3 w-3 shrink-0' />
+            <Info className='mr-1 size-3 shrink-0' />
             {t('Details')}
           </Button>
         )}
@@ -1382,9 +1382,9 @@ function FailureDetailsSheet({
                 onClick={() => copyToClipboard(details.details)}
               >
                 {copiedText === details.details ? (
-                  <Check className='text-success mr-2 h-4 w-4' />
+                  <Check className='text-success mr-2 size-4' />
                 ) : (
-                  <Copy className='mr-2 h-4 w-4' />
+                  <Copy className='mr-2 size-4' />
                 )}
                 {t('Copy')}
               </Button>

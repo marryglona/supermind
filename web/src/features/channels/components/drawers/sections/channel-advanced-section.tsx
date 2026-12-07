@@ -66,7 +66,7 @@ export function ChannelAdvancedSection(props: ChannelAdvancedSectionProps) {
       >
         <div className='flex items-start gap-3'>
           <span className='bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-md'>
-            <Settings className='h-4 w-4' aria-hidden='true' />
+            <Settings className='size-4' aria-hidden='true' />
           </span>
           <div className='flex flex-col gap-0.5'>
             <div className='text-[13px] font-semibold'>
@@ -82,7 +82,7 @@ export function ChannelAdvancedSection(props: ChannelAdvancedSectionProps) {
         </div>
         <ChevronDown
           className={cn(
-            'text-muted-foreground h-4 w-4 shrink-0 transition-transform',
+            'text-muted-foreground size-4 shrink-0 transition-transform',
             props.open && 'rotate-180'
           )}
           aria-hidden='true'

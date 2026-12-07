@@ -172,7 +172,7 @@ export function ModelsFilter(props: ModelsFilterProps) {
       onOpenChange={handleOpenChange}
       trigger={
         <Button variant='outline' size='sm'>
-          <Filter className='mr-2 h-4 w-4' />
+          <Filter className='mr-2 size-4' />
           {t('Filter')}
         </Button>
       }
@@ -187,11 +187,11 @@ export function ModelsFilter(props: ModelsFilterProps) {
       footer={
         <>
           <Button onClick={handleReset} variant='outline' type='button'>
-            <RotateCcw className='mr-2 h-4 w-4' />
+            <RotateCcw className='mr-2 size-4' />
             {t('Reset')}
           </Button>
           <Button onClick={handleApply} type='submit'>
-            <Search className='mr-2 h-4 w-4' />
+            <Search className='mr-2 size-4' />
             {t('Apply Filters')}
           </Button>
         </>
@@ -202,7 +202,7 @@ export function ModelsFilter(props: ModelsFilterProps) {
           {/* Quick time range selection */}
           <div className='grid gap-2'>
             <Label className='flex items-center gap-2'>
-              <Calendar className='h-4 w-4' />
+              <Calendar className='size-4' />
               {t('Quick Range')}
             </Label>
             <div className='grid grid-cols-2 gap-2 sm:flex'>

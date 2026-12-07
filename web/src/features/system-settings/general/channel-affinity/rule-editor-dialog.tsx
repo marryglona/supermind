@@ -356,7 +356,7 @@ export function RuleEditorDialog(props: Props) {
                 setKeySources((prev) => [...prev, createKeySourceRow()])
               }
             >
-              <Plus className='mr-1 h-3 w-3' />
+              <Plus className='mr-1 size-3' />
               {t('Add')}
             </Button>
           </div>
@@ -424,7 +424,7 @@ export function RuleEditorDialog(props: Props) {
                     setKeySources((prev) => prev.filter((_, i) => i !== idx))
                   }
                 >
-                  <Trash2 className='h-4 w-4' />
+                  <Trash2 className='size-4' />
                 </Button>
               </div>
             ))}

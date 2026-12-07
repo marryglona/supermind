@@ -194,16 +194,16 @@ function GroupSection(props: GroupSectionProps) {
             aria-label={t('Rules for {{group}}', { group: props.groupName })}
           >
             {open ? (
-              <ChevronUp className='h-4 w-4' />
+              <ChevronUp className='size-4' />
             ) : (
-              <ChevronDown className='h-4 w-4' />
+              <ChevronDown className='size-4' />
             )}
             <span className='min-w-0 truncate font-semibold'>
               {props.groupName}
             </span>
             {!isKnownGroup && (
               <StatusBadge variant='danger' copyable={false}>
-                <AlertTriangle className='mr-1 h-3 w-3' />
+                <AlertTriangle className='mr-1 size-3' />
                 {t('Not in pricing table')}
               </StatusBadge>
             )}
@@ -215,23 +215,23 @@ function GroupSection(props: GroupSectionProps) {
             <Button
               variant='ghost'
               size='sm'
-              className='h-7 w-7 p-0'
+              className='size-7 p-0'
               aria-label={t('Add rule')}
               onClick={() => {
                 props.onAdd(props.groupName)
                 setOpen(true)
               }}
             >
-              <Plus className='h-4 w-4' />
+              <Plus className='size-4' />
             </Button>
             <Button
               variant='ghost'
               size='sm'
-              className='text-destructive h-7 w-7 p-0'
+              className='text-destructive size-7 p-0'
               aria-label={t('Remove {{group}}', { group: props.groupName })}
               onClick={() => props.onRemoveGroup(props.groupName)}
             >
-              <Trash2 className='h-4 w-4' />
+              <Trash2 className='size-4' />
             </Button>
           </div>
         </div>
@@ -293,7 +293,7 @@ function GroupSection(props: GroupSectionProps) {
                   {rule.targetGroup &&
                     !props.groupOptions.includes(rule.targetGroup) && (
                       <AlertTriangle
-                        className='text-destructive h-4 w-4 shrink-0'
+                        className='text-destructive size-4 shrink-0'
                         aria-label={t('Not in pricing table')}
                       />
                     )}
@@ -320,7 +320,7 @@ function GroupSection(props: GroupSectionProps) {
                   aria-label={t('Delete rule')}
                   onClick={() => props.onRemove(rule._id)}
                 >
-                  <Trash2 className='h-4 w-4' />
+                  <Trash2 className='size-4' />
                 </Button>
               </div>
             ))}

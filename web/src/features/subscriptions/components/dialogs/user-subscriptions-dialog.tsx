@@ -270,7 +270,7 @@ export function UserSubscriptionsDialog(props: Props) {
                 onClick={handleCreate}
                 disabled={creating || !selectedPlanId}
               >
-                <Plus className='mr-1 h-4 w-4' />
+                <Plus className='mr-1 size-4' />
                 {t('Add subscription')}
               </Button>
             </div>

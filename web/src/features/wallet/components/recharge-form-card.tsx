@@ -357,11 +357,11 @@ export function RechargeFormCard({
                             className='h-auto min-h-12 min-w-0 justify-start gap-2 px-3 py-2 text-left'
                           >
                             {paymentLoading === method.type ? (
-                              <Loader2 className='h-4 w-4 animate-spin' />
+                              <Loader2 className='size-4 animate-spin' />
                             ) : (
                               getPaymentIcon(
                                 method.type,
-                                'h-4 w-4',
+                                'size-4',
                                 method.icon,
                                 method.name
                               )
@@ -428,14 +428,14 @@ export function RechargeFormCard({
                           let methodIcon = getPaymentIcon('waffo')
                           if (paymentLoading === loadingKey) {
                             methodIcon = (
-                              <Loader2 className='h-4 w-4 animate-spin' />
+                              <Loader2 className='size-4 animate-spin' />
                             )
                           } else if (method.icon) {
                             methodIcon = (
                               <img
                                 src={method.icon}
                                 alt={method.name}
-                                className='h-4 w-4 object-contain'
+                                className='size-4 object-contain'
                               />
                             )
                           }
@@ -526,7 +526,7 @@ export function RechargeFormCard({
               className='min-w-0'
             />
             <Button onClick={onRedeem} disabled={redeeming} variant='outline'>
-              {redeeming && <Loader2 className='mr-2 h-4 w-4 animate-spin' />}
+              {redeeming && <Loader2 className='mr-2 size-4 animate-spin' />}
               {t('Redeem')}
             </Button>
           </div>
@@ -540,7 +540,7 @@ export function RechargeFormCard({
                 className='inline-flex items-center gap-1 underline-offset-4 hover:underline'
               >
                 {t('Get one here')}
-                <ExternalLink className='h-3 w-3' />
+                <ExternalLink className='size-3' />
               </a>
             </p>
           )}

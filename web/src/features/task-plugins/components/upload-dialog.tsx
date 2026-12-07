@@ -313,7 +313,7 @@ export function UploadDialog(props: UploadDialogProps) {
 
         <CodeBlockEditor
           actions={
-            <span className='text-muted-foreground font-mono text-[11px]'>
+            <span className='text-muted-foreground text-2xs font-mono'>
               {t('{{bytes}} bytes', { bytes: pluginSourceByteLength(source) })}
             </span>
           }

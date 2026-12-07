@@ -88,7 +88,7 @@ export function StatusCodeRiskDialog({
       onOpenChange={onOpenChange}
       title={
         <>
-          <AlertTriangle className='h-5 w-5' />
+          <AlertTriangle className='size-5' />
           {t('High-risk operation confirmation')}
         </>
       }

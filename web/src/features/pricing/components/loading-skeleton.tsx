@@ -116,7 +116,7 @@ export function LoadingSkeleton(props: LoadingSkeletonProps) {
                           </div>
                         </div>
                         <Skeleton className='h-8 w-6' />
-                        <Skeleton className='h-8 w-8' />
+                        <Skeleton className='size-8' />
                       </div>
                       <Skeleton className='h-7 w-12' />
                     </div>

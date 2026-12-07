@@ -62,9 +62,7 @@ export function ModelRedirectPanel(props: ModelRedirectPanelProps) {
   return (
     <FloatingWindow
       title={t('Model redirects')}
-      badge={
-        <Badge className='h-4 px-1 text-[10px]'>{props.mappingCount}</Badge>
-      }
+      badge={<Badge className='text-2xs h-4 px-1'>{props.mappingCount}</Badge>}
       defaultPosition={props.defaultPosition}
       defaultWidth={props.width}
       minWidth={340}

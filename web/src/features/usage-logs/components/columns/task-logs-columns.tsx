@@ -96,11 +96,11 @@ export function useTaskLogsColumns(
                 {formatTimestampToDate(submitTime, 'seconds')}
               </span>
               {log.finish_time ? (
-                <span className='text-muted-foreground/60 truncate font-mono text-[11px] tabular-nums'>
+                <span className='text-muted-foreground/60 text-2xs truncate font-mono tabular-nums'>
                   {formatTimestampToDate(log.finish_time, 'seconds')}
                 </span>
               ) : (
-                <span className='text-muted-foreground/50 text-[11px]'>-</span>
+                <span className='text-muted-foreground/50 text-2xs'>-</span>
               )}
             </div>
           )
@@ -138,7 +138,7 @@ export function useTaskLogsColumns(
                 <Avatar className='ring-border/60 size-6 ring-1 max-sm:hidden'>
                   <AvatarFallback
                     className={cn(
-                      'text-[11px] font-semibold',
+                      'text-2xs font-semibold',
                       !sensitiveVisible && 'bg-muted text-muted-foreground'
                     )}
                     style={
@@ -173,7 +173,7 @@ export function useTaskLogsColumns(
                 <span className='truncate text-xs font-medium'>
                   {plugin.name || plugin.key}
                 </span>
-                <span className='text-muted-foreground truncate font-mono text-[11px]'>
+                <span className='text-muted-foreground text-2xs truncate font-mono'>
                   {plugin.key}
                   {plugin.version ? ` @ ${plugin.version}` : ''}
                 </span>
@@ -181,7 +181,7 @@ export function useTaskLogsColumns(
                   <PluginAuthorLink
                     author={plugin.author}
                     showUrl
-                    className='text-muted-foreground text-[11px]'
+                    className='text-muted-foreground text-2xs'
                   />
                 ) : null}
               </div>
@@ -210,7 +210,7 @@ export function useTaskLogsColumns(
                 size='sm'
                 className='border-border/60 bg-muted/30 !text-foreground max-w-full truncate rounded-md border px-1.5 py-0.5 font-mono'
               />
-              <span className='text-muted-foreground/60 truncate text-[11px]'>
+              <span className='text-muted-foreground/60 text-2xs truncate'>
                 {t(log.platform)} · {t(taskActionMapper.getLabel(log.action))}
               </span>
             </div>

@@ -735,13 +735,13 @@ export function useChannelsColumns(
                 <Button
                   variant='ghost'
                   size='sm'
-                  className='h-6 w-6 p-0'
+                  className='size-6 p-0'
                   onClick={row.getToggleExpandedHandler()}
                 >
                   {row.getIsExpanded() ? (
-                    <ChevronDown className='h-4 w-4' />
+                    <ChevronDown className='size-4' />
                   ) : (
-                    <ChevronRight className='h-4 w-4' />
+                    <ChevronRight className='size-4' />
                   )}
                 </Button>
                 <div className='flex items-center gap-1.5'>
@@ -776,7 +776,7 @@ export function useChannelsColumns(
                       <Tooltip>
                         <TooltipTrigger
                           render={
-                            <AlertTriangle className='text-warning-text h-3.5 w-3.5 flex-shrink-0' />
+                            <AlertTriangle className='text-warning-text size-3.5 flex-shrink-0' />
                           }
                         />
                         <TooltipContent side='top'>
@@ -792,7 +792,7 @@ export function useChannelsColumns(
                       <Tooltip>
                         <TooltipTrigger
                           render={
-                            <SlidersHorizontal className='text-info h-3.5 w-3.5 flex-shrink-0' />
+                            <SlidersHorizontal className='text-info size-3.5 flex-shrink-0' />
                           }
                         />
                         <TooltipContent side='top'>
@@ -869,7 +869,7 @@ export function useChannelsColumns(
                         <span className='border-border bg-muted inline-flex size-5 shrink-0 items-center justify-center rounded-md border' />
                       }
                     >
-                      <MultiKeyModeIcon className='h-3 w-3' />
+                      <MultiKeyModeIcon className='size-3' />
                     </TooltipTrigger>
                     <TooltipContent side='top'>
                       {multiKeyTooltip}

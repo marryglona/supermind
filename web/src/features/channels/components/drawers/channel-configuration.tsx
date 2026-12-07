@@ -135,7 +135,7 @@ export function ChannelConfiguration(props: ChannelConfigurationProps) {
                 {showBadge && badge && (
                   <Badge
                     aria-label={badge.label}
-                    className='h-4 min-w-4 px-1 text-[10px] tabular-nums'
+                    className='text-2xs h-4 min-w-4 px-1 tabular-nums'
                   >
                     {badge.count}
                   </Badge>

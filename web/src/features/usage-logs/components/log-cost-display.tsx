@@ -55,7 +55,7 @@ function ToolSurchargeMarker() {
           >
             <Wrench aria-hidden='true' />
             <span
-              className='text-[9px] leading-none font-bold'
+              className='text-2xs leading-none font-bold'
               aria-hidden='true'
             >
               +

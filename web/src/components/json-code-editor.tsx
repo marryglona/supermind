@@ -273,7 +273,7 @@ export function JsonCodeEditor({
     >
       <div className='bg-muted/30 flex h-8 items-center justify-between border-b px-2'>
         <div className='text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs font-medium'>
-          <Braces className='h-3.5 w-3.5' aria-hidden='true' />
+          <Braces className='size-3.5' aria-hidden='true' />
           <span>{t('JSON')}</span>
           <span className='text-muted-foreground/70 font-mono'>
             {cursorText}
@@ -287,9 +287,9 @@ export function JsonCodeEditor({
             )}
           >
             {jsonStatus.isValid ? (
-              <CheckCircle2 className='h-3.5 w-3.5' aria-hidden='true' />
+              <CheckCircle2 className='size-3.5' aria-hidden='true' />
             ) : (
-              <AlertCircle className='h-3.5 w-3.5' aria-hidden='true' />
+              <AlertCircle className='size-3.5' aria-hidden='true' />
             )}
             {statusMessage}
           </span>
@@ -301,7 +301,7 @@ export function JsonCodeEditor({
             onClick={handleCopy}
             disabled={disabled || !value}
           >
-            <Copy className='mr-1 h-3.5 w-3.5' aria-hidden='true' />
+            <Copy className='mr-1 size-3.5' aria-hidden='true' />
             {t('Copy')}
           </Button>
           <Button
@@ -312,7 +312,7 @@ export function JsonCodeEditor({
             onClick={formatJson}
             disabled={disabled || !jsonStatus.isValid || !value.trim()}
           >
-            <Code2 className='mr-1 h-3.5 w-3.5' aria-hidden='true' />
+            <Code2 className='mr-1 size-3.5' aria-hidden='true' />
             {t('Format JSON')}
           </Button>
         </div>

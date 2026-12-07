@@ -130,7 +130,7 @@ export function AmountDiscountVisualEditor({
           size='sm'
           className='w-full sm:w-auto'
         >
-          <Plus className='h-4 w-4 sm:mr-2' />
+          <Plus className='size-4 sm:mr-2' />
           <span className='sm:inline'>{t('Add discount tier')}</span>
         </Button>
       </div>
@@ -224,7 +224,7 @@ export function AmountDiscountVisualEditor({
                         handleEdit(discount)
                       }}
                     >
-                      <Pencil className='h-4 w-4' />
+                      <Pencil className='size-4' />
                     </Button>
                     <Button
                       type='button'
@@ -236,7 +236,7 @@ export function AmountDiscountVisualEditor({
                         handleDelete(discount.amount)
                       }}
                     >
-                      <Trash2 className='h-4 w-4' />
+                      <Trash2 className='size-4' />
                     </Button>
                   </div>
                 </div>

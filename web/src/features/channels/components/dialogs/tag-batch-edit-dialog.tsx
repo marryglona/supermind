@@ -193,7 +193,7 @@ export function TagBatchEditDialog({
             </Button>
             <Button onClick={handleSave} disabled={isSaving}>
               {isSaving ? (
-                <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                <Loader2 className='mr-2 size-4 animate-spin' />
               ) : null}
               {isSaving ? t('Saving...') : t('Save Changes')}
             </Button>
@@ -203,12 +203,12 @@ export function TagBatchEditDialog({
     >
       {isLoading ? (
         <div className='flex items-center justify-center py-12'>
-          <Loader2 className='text-muted-foreground h-8 w-8 animate-spin' />
+          <Loader2 className='text-muted-foreground size-8 animate-spin' />
         </div>
       ) : (
         <div className='space-y-4 py-4'>
           <Alert>
-            <AlertCircle className='h-4 w-4' />
+            <AlertCircle className='size-4' />
             <AlertDescription>
               {t(
                 'All edits are overwrite operations. Leave fields empty to keep current values unchanged.'

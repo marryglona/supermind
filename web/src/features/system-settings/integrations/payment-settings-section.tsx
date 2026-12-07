@@ -865,12 +865,12 @@ export function PaymentSettingsSection({
                         >
                           {payMethodsVisualMode ? (
                             <>
-                              <Code2 className='mr-2 h-3 w-3' />
+                              <Code2 className='mr-2 size-3' />
                               {t('JSON Editor')}
                             </>
                           ) : (
                             <>
-                              <Eye className='mr-2 h-3 w-3' />
+                              <Eye className='mr-2 size-3' />
                               {t('Visual Editor')}
                             </>
                           )}
@@ -930,12 +930,12 @@ export function PaymentSettingsSection({
                           >
                             {amountOptionsVisualMode ? (
                               <>
-                                <Code2 className='mr-2 h-3 w-3' />
+                                <Code2 className='mr-2 size-3' />
                                 {t('JSON Editor')}
                               </>
                             ) : (
                               <>
-                                <Eye className='mr-2 h-3 w-3' />
+                                <Eye className='mr-2 size-3' />
                                 {t('Visual Editor')}
                               </>
                             )}
@@ -990,12 +990,12 @@ export function PaymentSettingsSection({
                           >
                             {amountDiscountVisualMode ? (
                               <>
-                                <Code2 className='mr-2 h-3 w-3' />
+                                <Code2 className='mr-2 size-3' />
                                 {t('JSON Editor')}
                               </>
                             ) : (
                               <>
-                                <Eye className='mr-2 h-3 w-3' />
+                                <Eye className='mr-2 size-3' />
                                 {t('Visual Editor')}
                               </>
                             )}
@@ -1043,7 +1043,7 @@ export function PaymentSettingsSection({
                 </div>
 
                 <Alert>
-                  <ShieldAlert className='h-4 w-4' />
+                  <ShieldAlert className='size-4' />
                   <AlertTitle>{t('Epay safety reminder')}</AlertTitle>
                   <AlertDescription>
                     {t(
@@ -1548,12 +1548,12 @@ export function PaymentSettingsSection({
                         >
                           {creemProductsVisualMode ? (
                             <>
-                              <Code2 className='mr-2 h-3 w-3' />
+                              <Code2 className='mr-2 size-3' />
                               {t('JSON Editor')}
                             </>
                           ) : (
                             <>
-                              <Eye className='mr-2 h-3 w-3' />
+                              <Eye className='mr-2 size-3' />
                               {t('Visual Editor')}
                             </>
                           )}

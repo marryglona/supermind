@@ -93,7 +93,7 @@ export function TagInput({
               }}
               className='hover:bg-secondary-foreground/20 size-auto rounded-sm p-0'
             >
-              <X className='h-3 w-3' aria-hidden='true' />
+              <X className='size-3' aria-hidden='true' />
             </Button>
           )}
         </Badge>

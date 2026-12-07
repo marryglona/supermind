@@ -382,11 +382,11 @@ export function ModelMappingEditor(props: ModelMappingEditorProps) {
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <TabsList>
             <TabsTrigger value='visual'>
-              <Table className='h-4 w-4' aria-hidden='true' />
+              <Table className='size-4' aria-hidden='true' />
               {t('Visual')}
             </TabsTrigger>
             <TabsTrigger value='json'>
-              <Code className='h-4 w-4' aria-hidden='true' />
+              <Code className='size-4' aria-hidden='true' />
               {t('JSON')}
             </TabsTrigger>
           </TabsList>
@@ -500,10 +500,10 @@ export function ModelMappingEditor(props: ModelMappingEditorProps) {
                     size='icon'
                     onClick={() => handleDeleteRow(row.id)}
                     disabled={props.disabled}
-                    className='h-10 w-10'
+                    className='size-10'
                     aria-label={t('Delete mapping')}
                   >
-                    <Trash2 className='h-4 w-4' aria-hidden='true' />
+                    <Trash2 className='size-4' aria-hidden='true' />
                   </Button>
                 </div>
               ))}
@@ -528,7 +528,7 @@ export function ModelMappingEditor(props: ModelMappingEditorProps) {
             disabled={props.disabled}
             className='w-full'
           >
-            <Plus className='mr-2 h-4 w-4' />
+            <Plus className='mr-2 size-4' />
             {t('Add Mapping')}
           </Button>
         </TabsContent>

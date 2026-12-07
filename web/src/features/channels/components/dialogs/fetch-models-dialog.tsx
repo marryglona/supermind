@@ -204,7 +204,7 @@ export function FetchModelsDialog({
   } else if (isFetching) {
     dialogBody = (
       <div className='flex items-center justify-center py-12'>
-        <Loader2 className='text-muted-foreground h-8 w-8 animate-spin' />
+        <Loader2 className='text-muted-foreground size-8 animate-spin' />
       </div>
     )
   } else if (fetchedModels.length === 0 && !hasUnlistedModels) {
@@ -249,7 +249,7 @@ export function FetchModelsDialog({
               {t('Cancel')}
             </Button>
             <Button onClick={handleSave} disabled={isSaving}>
-              {isSaving && <Loader2 className='mr-2 h-4 w-4 animate-spin' />}
+              {isSaving && <Loader2 className='mr-2 size-4 animate-spin' />}
               {isSaving ? t('Saving...') : t('Save Models')}
             </Button>
           </>

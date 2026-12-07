@@ -378,7 +378,7 @@ export function SubscriptionPlansCard({
               >
                 <RefreshCw
                   aria-hidden='true'
-                  className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`}
+                  className={`size-3.5 ${refreshing ? 'animate-spin' : ''}`}
                 />
               </Button>
             </div>

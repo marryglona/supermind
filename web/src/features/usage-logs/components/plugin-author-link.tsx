@@ -50,7 +50,7 @@ export function PluginAuthorLink(props: PluginAuthorLinkProps) {
         <ExternalLink className='size-3 shrink-0' aria-hidden='true' />
       </a>
       {props.showUrl ? (
-        <span className='text-muted-foreground truncate font-mono text-[11px]'>
+        <span className='text-muted-foreground text-2xs truncate font-mono'>
           {authorUrl}
         </span>
       ) : null}

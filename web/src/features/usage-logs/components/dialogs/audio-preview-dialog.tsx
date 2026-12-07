@@ -69,7 +69,7 @@ function AudioClipCard({ clip }: { clip: AudioClip }) {
         <img
           src={imageUrl}
           alt={title}
-          className='h-20 w-20 shrink-0 rounded-lg object-cover'
+          className='size-20 shrink-0 rounded-lg object-cover'
           onError={(e) => {
             ;(e.target as HTMLElement).style.display = 'none'
           }}
@@ -105,7 +105,7 @@ function AudioClipCard({ clip }: { clip: AudioClip }) {
                 window.open(audioUrl, '_blank', 'noopener,noreferrer')
               }
             >
-              <ExternalLink className='h-3 w-3' />
+              <ExternalLink className='size-3' />
               {t('Open in new tab')}
             </Button>
             <Button
@@ -117,7 +117,7 @@ function AudioClipCard({ clip }: { clip: AudioClip }) {
                 toast.success(t('Copied'))
               }}
             >
-              <Copy className='h-3 w-3' />
+              <Copy className='size-3' />
               {t('Copy Link')}
             </Button>
           </div>

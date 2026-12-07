@@ -65,7 +65,7 @@ export function ModelsPrimaryButtons() {
       )}
       {/* Create Model */}
       <Button onClick={handleCreateModel}>
-        <Plus className='h-4 w-4' />
+        <Plus className='size-4' />
         {t('Add Model')}
       </Button>
 
@@ -76,13 +76,13 @@ export function ModelsPrimaryButtons() {
             <Button variant='outline' size='icon' aria-label={t('Open menu')} />
           }
         >
-          <MoreHorizontal className='h-4 w-4' />
+          <MoreHorizontal className='size-4' />
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end' className='w-56'>
           <DropdownMenuItem onClick={handleMissingModels}>
             {t('Missing Models')}
             <DropdownMenuShortcut>
-              <AlertCircle className='h-4 w-4' />
+              <AlertCircle className='size-4' />
             </DropdownMenuShortcut>
           </DropdownMenuItem>
 
@@ -91,7 +91,7 @@ export function ModelsPrimaryButtons() {
           <DropdownMenuItem onClick={handlePrefillGroups}>
             {t('Prefill Groups')}
             <DropdownMenuShortcut>
-              <List className='h-4 w-4' />
+              <List className='size-4' />
             </DropdownMenuShortcut>
           </DropdownMenuItem>
         </DropdownMenuContent>

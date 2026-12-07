@@ -229,7 +229,7 @@ export function SubscriptionPurchaseDialog(props: Props) {
       onOpenChange={props.onOpenChange}
       title={
         <>
-          <Crown className='h-5 w-5' />
+          <Crown className='size-5' />
           {t('Purchase Subscription')}
         </>
       }
@@ -253,7 +253,7 @@ export function SubscriptionPurchaseDialog(props: Props) {
               {t('Validity Period')}
             </span>
             <span className='flex items-center gap-1 text-sm'>
-              <CalendarClock className='h-3.5 w-3.5' />
+              <CalendarClock className='size-3.5' />
               {formatDuration(plan, t)}
             </span>
           </div>
@@ -270,7 +270,7 @@ export function SubscriptionPurchaseDialog(props: Props) {
               {t('Plan Quota')}
             </span>
             <span className='flex items-center gap-1 text-sm'>
-              <Package className='h-3.5 w-3.5' />
+              <Package className='size-3.5' />
               {totalAmount > 0 ? formatQuota(totalAmount) : t('Unlimited')}
             </span>
           </div>

@@ -206,7 +206,7 @@ export function AccountBindings({ profile, onUpdate }: AccountBindingsProps) {
               >
                 <div className='flex min-w-0 items-center gap-2'>
                   <div className='bg-muted shrink-0 rounded-md p-1.5'>
-                    <binding.icon className='h-4 w-4' />
+                    <binding.icon className='size-4' />
                   </div>
                   <div className='min-w-0'>
                     <div className='flex items-center gap-1.5'>

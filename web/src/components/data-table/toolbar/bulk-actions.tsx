@@ -182,9 +182,7 @@ export function DataTableBulkActions<TData>({
       >
         <div
           className={cn(
-            'p-2 shadow-xl',
-            'rounded-xl border',
-            'bg-background/95 supports-[backdrop-filter]:bg-background/60 backdrop-blur-lg',
+            'bg-popover border-border-strong rounded-xl border p-2 shadow-lg',
             'flex flex-wrap items-center gap-2'
           )}
         >

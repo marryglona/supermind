@@ -1498,7 +1498,7 @@ function RouteEditor({
                         appearance={ruleKind === 'regex' ? 'outline' : 'subtle'}
                         className='max-w-full gap-1.5 font-mono'
                       >
-                        <span className='font-sans text-[10px] font-semibold tracking-normal uppercase'>
+                        <span className='text-2xs font-sans font-semibold tracking-normal uppercase'>
                           {t(ruleKind === 'regex' ? 'Regex' : 'Exact')}
                         </span>
                         <span className='truncate'>{displayModel}</span>
