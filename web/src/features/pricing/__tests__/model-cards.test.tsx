@@ -251,13 +251,13 @@ describe('model cards', () => {
     expect(within(active).getByText('1.20s')).toBeVisible()
     expect(
       within(active).getByRole('img', { name: 'Success rate' }).children[0]
-    ).toHaveClass('bg-emerald-500')
+    ).toHaveClass('bg-success')
     const samples = within(idle).getByRole('img', {
       name: 'Success rate',
     }).children
     expect(samples).toHaveLength(2)
-    expect(samples[0]).toHaveClass('bg-red-500')
-    expect(samples[1]).toHaveClass('bg-emerald-500')
+    expect(samples[0]).toHaveClass('bg-destructive')
+    expect(samples[1]).toHaveClass('bg-success')
     expect(within(idle).getByText('—')).toBeVisible()
     expect(within(idle).getByText('—s')).toBeVisible()
     expect(within(idle).getByText('—t/s')).toBeVisible()
@@ -727,9 +727,9 @@ describe('model cards', () => {
       }).children,
     ]
     expect(spans).toHaveLength(3)
-    expect(spans[0]).toHaveClass('bg-amber-500')
-    expect(spans[1]).toHaveClass('bg-red-500')
-    expect(spans[2]).toHaveClass('bg-emerald-500')
+    expect(spans[0]).toHaveClass('bg-warning')
+    expect(spans[1]).toHaveClass('bg-destructive')
+    expect(spans[2]).toHaveClass('bg-success')
     vi.useRealTimers()
   })
 
@@ -766,8 +766,8 @@ describe('model cards', () => {
       }).children,
     ]
     expect(spans).toHaveLength(2)
-    expect(spans[0]).toHaveClass('bg-emerald-500')
-    expect(spans[1]).toHaveClass('bg-red-500')
+    expect(spans[0]).toHaveClass('bg-success')
+    expect(spans[1]).toHaveClass('bg-destructive')
   })
 
   it('shows the latest 24 valid samples without requiring hourly window metadata or mutating the series', () => {
@@ -800,7 +800,7 @@ describe('model cards', () => {
     ]
     expect(spans).toHaveLength(24)
     spans.forEach((sample) => {
-      expect(sample).toHaveClass('bg-emerald-500')
+      expect(sample).toHaveClass('bg-success')
     })
     expect(recentSeries).toEqual(originalSeries)
   })
@@ -856,7 +856,7 @@ describe('model cards', () => {
       }).children,
     ]
     expect(spans).toHaveLength(1)
-    expect(spans[0]).toHaveClass('bg-amber-500')
+    expect(spans[0]).toHaveClass('bg-warning')
     vi.useRealTimers()
   })
 })

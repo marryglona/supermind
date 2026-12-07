@@ -30,7 +30,7 @@ import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { StaticDataTable } from '@/components/data-table'
 import { ErrorState } from '@/components/error-state'
-import { Badge } from '@/components/ui/badge'
+import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Popover,
@@ -82,15 +82,14 @@ const INSTANCE_SKELETON_KEYS = [
   'system-instance-skeleton-3',
 ]
 
-const STATUS_CLASS_NAME: Record<SystemInstanceStatus, string> = {
-  online:
-    'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
-  stale: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
+const STATUS_TONE: Record<SystemInstanceStatus, BadgeTone> = {
+  online: 'success',
+  stale: 'warning',
 }
 
 const STATUS_DOT_CLASS_NAME: Record<SystemInstanceStatus, string> = {
-  online: 'bg-emerald-500',
-  stale: 'bg-amber-500',
+  online: 'bg-success',
+  stale: 'bg-warning',
 }
 
 function roleLabel(instance: SystemInstance) {
@@ -145,9 +144,9 @@ function formatBytes(bytes?: number): string {
 
 function ringColorClass(percent: number | null) {
   if (percent === null) return 'text-muted-foreground/40'
-  if (percent >= 90) return 'text-red-500'
-  if (percent >= 70) return 'text-amber-500'
-  return 'text-emerald-500'
+  if (percent >= 90) return 'text-destructive'
+  if (percent >= 70) return 'text-warning-text'
+  return 'text-success'
 }
 
 type RingProgressProps = {
@@ -234,10 +233,10 @@ function ResourceCell(props: ResourceCellProps) {
   )
 }
 
-const SYNC_BADGE_CLASS_NAME: Record<NodeSyncState, string> = {
-  synced: STATUS_CLASS_NAME.online,
-  updating: '',
-  failed: 'bg-destructive/10 text-destructive dark:bg-destructive/20',
+const SYNC_BADGE_TONE: Record<NodeSyncState, BadgeTone> = {
+  synced: 'success',
+  updating: 'neutral',
+  failed: 'danger',
 }
 
 type SyncCellProps = {
@@ -271,7 +270,7 @@ function SyncCell(props: SyncCellProps) {
     <TooltipProvider delay={100}>
       <Tooltip>
         <TooltipTrigger className='inline-flex shrink-0 rounded-full focus-visible:ring-2 focus-visible:outline-none'>
-          <Badge className={cn('gap-1.5', SYNC_BADGE_CLASS_NAME[state])}>
+          <Badge tone={SYNC_BADGE_TONE[state]} className='gap-1.5'>
             {state === 'updating' ? (
               <Spinner aria-hidden='true' />
             ) : (
@@ -392,10 +391,7 @@ function SystemInstancesList(props: SystemInstancesTableProps) {
                             className='inline-flex shrink-0 rounded-full focus-visible:ring-2 focus-visible:outline-none'
                             aria-label={t('Configure NODE_NAME')}
                           >
-                            <Badge
-                              appearance='outline'
-                              className='border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300'
-                            >
+                            <Badge tone='warning'>
                               <AlertTriangle
                                 className='size-3'
                                 aria-hidden='true'
@@ -439,9 +435,7 @@ function SystemInstancesList(props: SystemInstancesTableProps) {
                 </div>
               </TableCell>
               <TableCell className='py-2.5 align-middle'>
-                <Badge
-                  className={cn('gap-1.5', STATUS_CLASS_NAME[instance.status])}
-                >
+                <Badge tone={STATUS_TONE[instance.status]} className='gap-1.5'>
                   <span
                     className={cn(
                       'size-1.5 rounded-full',

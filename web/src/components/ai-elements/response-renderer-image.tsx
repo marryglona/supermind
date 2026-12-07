@@ -15,8 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Image01Icon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/react'
+import { ImageIcon } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { sanitizeImageSrc, type ImageNode } from 'stream-markdown-parser'
@@ -67,11 +66,7 @@ export function ResponseImage(props: ResponseImageProps) {
   if (remoteUrl && approvedSrc !== src) {
     return (
       <span className='border-border/70 text-muted-foreground my-4 inline-flex max-w-full flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-xs'>
-        <HugeiconsIcon
-          aria-hidden='true'
-          className='size-4 shrink-0'
-          icon={Image01Icon}
-        />
+        <ImageIcon aria-hidden='true' className='size-4 shrink-0' />
         {props.node.alt && (
           <span className='min-w-0 truncate italic'>{props.node.alt}</span>
         )}

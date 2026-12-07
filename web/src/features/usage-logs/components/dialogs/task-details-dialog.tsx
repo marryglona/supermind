@@ -15,8 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Shield01Icon, Wrench01Icon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/react'
+import { Shield, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
@@ -166,13 +165,7 @@ export function TaskDetailsDialog(props: TaskDetailsDialogProps) {
         {props.isAdmin ? (
           <DetailSection
             label={t('Admin Only')}
-            icon={
-              <HugeiconsIcon
-                icon={Shield01Icon}
-                className='size-3.5 text-blue-500'
-                strokeWidth={2}
-              />
-            }
+            icon={<Shield className='text-info size-3.5' />}
           >
             <DetailRow
               label={t('User')}
@@ -229,13 +222,7 @@ export function TaskDetailsDialog(props: TaskDetailsDialogProps) {
         {props.isRoot && props.log.root_info ? (
           <DetailSection
             label={t('Root Diagnostics')}
-            icon={
-              <HugeiconsIcon
-                icon={Wrench01Icon}
-                className='size-3.5 text-amber-500'
-                strokeWidth={2}
-              />
-            }
+            icon={<Wrench className='text-warning-text size-3.5' />}
           >
             {runtime ? (
               <>

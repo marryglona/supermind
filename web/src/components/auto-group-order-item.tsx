@@ -15,13 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import {
-  ArrowDown01Icon,
-  ArrowUp01Icon,
-  Cancel01Icon,
-  Drag01Icon,
-} from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/react'
+import { ChevronDown, ChevronUp, GripVertical, X } from 'lucide-react'
 import { Reorder, useDragControls } from 'motion/react'
 import type { KeyboardEvent, PointerEvent, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -77,7 +71,7 @@ export function AutoGroupOrderItem(props: AutoGroupOrderItemProps) {
         onPointerDown={handleDragStart}
         onKeyDown={handleDragKeyDown}
       >
-        <HugeiconsIcon icon={Drag01Icon} strokeWidth={2} aria-hidden='true' />
+        <GripVertical aria-hidden='true' />
       </Button>
       {props.leading}
       <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2'>
@@ -98,11 +92,7 @@ export function AutoGroupOrderItem(props: AutoGroupOrderItemProps) {
           aria-label={t('Move {{group}} up', { group: props.group })}
           onClick={() => props.onMove(props.index, 'up')}
         >
-          <HugeiconsIcon
-            icon={ArrowUp01Icon}
-            strokeWidth={2}
-            aria-hidden='true'
-          />
+          <ChevronUp aria-hidden='true' />
         </Button>
         <Button
           type='button'
@@ -112,11 +102,7 @@ export function AutoGroupOrderItem(props: AutoGroupOrderItemProps) {
           aria-label={t('Move {{group}} down', { group: props.group })}
           onClick={() => props.onMove(props.index, 'down')}
         >
-          <HugeiconsIcon
-            icon={ArrowDown01Icon}
-            strokeWidth={2}
-            aria-hidden='true'
-          />
+          <ChevronDown aria-hidden='true' />
         </Button>
         <Button
           type='button'
@@ -125,11 +111,7 @@ export function AutoGroupOrderItem(props: AutoGroupOrderItemProps) {
           aria-label={t('Remove {{group}}', { group: props.group })}
           onClick={() => props.onRemove(props.value ?? props.group)}
         >
-          <HugeiconsIcon
-            icon={Cancel01Icon}
-            strokeWidth={2}
-            aria-hidden='true'
-          />
+          <X aria-hidden='true' />
         </Button>
       </div>
     </Reorder.Item>

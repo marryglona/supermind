@@ -348,7 +348,7 @@ export function DynamicPricingBreakdown({
       <section className={cn('min-w-0', !compact && 'py-4')}>
         {!compact && (
           <div className='mb-3 flex items-center gap-2'>
-            <span className='inline-flex size-6 items-center justify-center rounded-lg bg-amber-100 text-amber-700 shadow-sm dark:bg-amber-500/20 dark:text-amber-300'>
+            <span className='bg-warning-subtle text-warning-text inline-flex size-6 items-center justify-center rounded-lg shadow-sm'>
               <TagIcon className='size-3.5' />
             </span>
             <div>
@@ -467,7 +467,7 @@ export function DynamicPricingBreakdown({
     <section className={cn('min-w-0', !compact && 'py-3 sm:py-4')}>
       {!compact && !usageSchema && (
         <div className='mb-3 flex items-start gap-2 sm:mb-4'>
-          <span className='mt-0.5 inline-flex size-6 items-center justify-center rounded-lg bg-amber-100 text-amber-700 shadow-sm dark:bg-amber-500/20 dark:text-amber-300'>
+          <span className='bg-warning-subtle text-warning-text mt-0.5 inline-flex size-6 items-center justify-center rounded-lg shadow-sm'>
             <TagIcon className='size-3.5' />
           </span>
           <div>
@@ -520,20 +520,14 @@ export function DynamicPricingBreakdown({
                   key={`tier-mobile-${rowKey}`}
                   className={cn(
                     'rounded-md border p-2',
-                    isMatched && 'border-emerald-500/40 bg-emerald-500/10'
+                    isMatched && 'border-success-border bg-success-subtle'
                   )}
                 >
                   <div className='mb-1.5 flex flex-wrap items-center gap-1.5'>
                     {!usageSchema && (
-                      <Badge className='bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300'>
-                        {tier.label || t('Default')}
-                      </Badge>
+                      <Badge tone='info'>{tier.label || t('Default')}</Badge>
                     )}
-                    {isMatched && (
-                      <Badge className='bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'>
-                        {t('Matched')}
-                      </Badge>
-                    )}
+                    {isMatched && <Badge tone='success'>{t('Matched')}</Badge>}
                   </div>
                   {condSummary && (
                     <div className='text-muted-foreground mb-1.5 text-xs'>
@@ -603,8 +597,7 @@ export function DynamicPricingBreakdown({
                 matchedFixedPrice
               )
               return cn(
-                isMatched &&
-                  'bg-emerald-50/70 hover:bg-emerald-50/70 dark:bg-emerald-500/10 dark:hover:bg-emerald-500/10'
+                isMatched && 'bg-success-subtle hover:bg-success-subtle'
               )
             }}
             columns={[
@@ -639,14 +632,12 @@ export function DynamicPricingBreakdown({
                     <>
                       <div className='flex flex-wrap items-center gap-1.5'>
                         {!usageSchema && (
-                          <Badge className='bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300'>
+                          <Badge tone='info'>
                             {tier.label || t('Default')}
                           </Badge>
                         )}
                         {isMatched && (
-                          <Badge className='bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'>
-                            {t('Matched')}
-                          </Badge>
+                          <Badge tone='success'>{t('Matched')}</Badge>
                         )}
                       </div>
                       {condSummary && (
@@ -720,7 +711,7 @@ export function DynamicPricingBreakdown({
                   key={`group-${rowKey}`}
                   className={cn(
                     'bg-muted/50 flex items-center justify-between gap-3 rounded-md border border-transparent px-3 py-2',
-                    isMatched && 'border-emerald-500/40 bg-emerald-500/10'
+                    isMatched && 'border-success-border bg-success-subtle'
                   )}
                 >
                   <span
@@ -732,11 +723,8 @@ export function DynamicPricingBreakdown({
                     {describeGroup(group, t, i18n.language)}
                   </span>
                   <Badge
-                    className={cn(
-                      'shrink-0 bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-300',
-                      isMatched &&
-                        'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
-                    )}
+                    tone={isMatched ? 'success' : 'warning'}
+                    className='shrink-0'
                   >
                     {group.multiplier}x{isMatched && ` · ${t('Matched')}`}
                   </Badge>

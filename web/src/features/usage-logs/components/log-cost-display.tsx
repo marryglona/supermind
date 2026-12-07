@@ -15,12 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import {
-  CrownIcon,
-  Wallet01Icon,
-  Wrench01Icon,
-} from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/react'
+import { Crown, Wallet, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { StatusBadge } from '@/components/status-badge'
@@ -58,11 +53,7 @@ function ToolSurchargeMarker() {
             tabIndex={0}
             data-tool-surcharge-indicator='true'
           >
-            <HugeiconsIcon
-              icon={Wrench01Icon}
-              strokeWidth={2}
-              aria-hidden='true'
-            />
+            <Wrench aria-hidden='true' />
             <span
               className='text-[9px] leading-none font-bold'
               aria-hidden='true'
@@ -119,12 +110,11 @@ export function LogCostDisplay(props: LogCostDisplayProps) {
                     aria-label={source}
                     tabIndex={0}
                   >
-                    <HugeiconsIcon
-                      icon={isSubscription ? CrownIcon : Wallet01Icon}
-                      className='size-3.5'
-                      strokeWidth={2}
-                      aria-hidden='true'
-                    />
+                    {isSubscription ? (
+                      <Crown className='size-3.5' aria-hidden='true' />
+                    ) : (
+                      <Wallet className='size-3.5' aria-hidden='true' />
+                    )}
                   </span>
                 }
               />
