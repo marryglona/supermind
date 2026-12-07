@@ -7,6 +7,8 @@ import (
 	"unicode"
 
 	"github.com/MoeForge/moego/ojson"
+	"github.com/SuperMind/supermind/common"
+	"github.com/SuperMind/supermind/relaykit/dto"
 )
 
 // OverrideSecret is a value of a channel header or parameter override that can carry an
@@ -24,6 +26,11 @@ type OverrideSecret struct {
 var errOverrideNotObject = errors.New("override is not a JSON object")
 
 var errOverrideDuplicateKey = errors.New("override has a duplicate object key")
+
+// errRouteSecretSpelling refuses advanced custom routes whose auth value the relay would read from
+// a different key than the one written at advanced_custom.advanced_routes.N.auth.value, as a key in
+// another letter case can make it.
+var errRouteSecretSpelling = errors.New("advanced custom route auth is spelled so the relay reads another value")
 
 // credentialNameWords are the words of a field, header or path name that mark the value
 // written to it as a credential.
@@ -277,22 +284,39 @@ func ChannelSettingsSecrets(raw string, pluginSecretPaths func(config string) []
 	// A route secret's slot is the route it belongs to: its incoming path, upstream path and auth
 	// type and name. The route's position is not part of it, so other routes can be added,
 	// removed or reordered around it; only routes that agree on all four are told apart by
-	// position, and moving one of them needs its secret entered again.
-	routes := root.Get("advanced_custom.advanced_routes").Array()
-	routeSlot := func(route ojson.Result) string {
-		return overrideSecretSlot("advanced_route", route.Get("incoming_path").String(), route.Get("upstream_path").String(),
-			route.Get("auth.type").String(), route.Get("auth.name").String())
+	// position, and moving one of them needs its secret entered again. The four are read from the
+	// routes as the relay decodes them, with keys matched in any letter case and the last one
+	// winning, so a key spelled another way cannot name one route for the slot and another for
+	// the relay.
+	var settings dto.ChannelOtherSettings
+	if err := common.UnmarshalJsonStr(raw, &settings); err != nil {
+		return nil, err
 	}
-	slotRoutes := make(map[string]int, len(routes))
-	for _, route := range routes {
+	var decoded []dto.AdvancedCustomRoute
+	if settings.AdvancedCustom != nil {
+		decoded = settings.AdvancedCustom.Routes
+	}
+	routeSlot := func(route dto.AdvancedCustomRoute) string {
+		authType, authName := "", ""
+		if route.Auth != nil {
+			authType, authName = route.Auth.Type, route.Auth.Name
+		}
+		return overrideSecretSlot("advanced_route", route.IncomingPath, route.UpstreamPath, authType, authName)
+	}
+	slotRoutes := make(map[string]int, len(decoded))
+	for _, route := range decoded {
 		slotRoutes[routeSlot(route)]++
 	}
+	routes := root.Get("advanced_custom.advanced_routes").Array()
 	for index, route := range routes {
 		value := route.Get("auth.value")
 		if value.Type != ojson.String || value.Str == "" || isAPIKeyAuthTemplate(value.Str) {
 			continue
 		}
-		slot := routeSlot(route)
+		if len(routes) != len(decoded) || decoded[index].Auth == nil || decoded[index].Auth.Value != value.Str {
+			return nil, errRouteSecretSpelling
+		}
+		slot := routeSlot(decoded[index])
 		if slotRoutes[slot] > 1 {
 			slot = overrideSecretSlot(slot, strconv.Itoa(index))
 		}

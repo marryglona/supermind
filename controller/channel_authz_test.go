@@ -841,8 +841,13 @@ func TestChannelSettingsSecretsAreRedactedWithoutSecretView(t *testing.T) {
 			// Settings decode with keys matched in any letter case and the last one winning, so this
 			// route has no auth of its own and sends the channel key instead.
 			"auth cleared by a key in another case": {strings.Replace(redacted, `"value":"__redacted__"}`, `"value":"__redacted__"},"Auth":null`, 1),
+				"Redacted channel secrets cannot be saved"},
+			"template route auth cleared by a key in another case": {strings.Replace(redacted, `"value":"Bearer {api_key}"}`,
+				`"value":"Bearer {api_key}"},"Auth":null`, 1),
 				"Changing where a channel sends its stored credentials requires permission to view channel secrets"},
 			"secret route renamed": {routeEdit(renamedSecretRoute, templateRoute), "Redacted channel secrets cannot be saved"},
+			"secret route renamed by a key in another case": {strings.Replace(redacted, `"value":"__redacted__"}`,
+				`"value":"__redacted__"},"Incoming_Path":"/v1/chat/renamed"`, 1), "Redacted channel secrets cannot be saved"},
 		} {
 			assert.Contains(t, update(map[string]any{"id": channel.Id, "settings": test.settings}), test.refusal, name)
 			assert.Equal(t, storedSettings, stored(channel.Id).OtherSettings, name)

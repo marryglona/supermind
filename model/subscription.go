@@ -969,15 +969,14 @@ func buildSubscriptionSummaries(subs []UserSubscription) []SubscriptionSummary {
 	return result
 }
 
-// lockUserSubscriptionWithOwnerTx locks a user subscription and its owner's user row, the user row
-// first, the order purchases, order completion and expiry take them in. Taking the user row while
-// holding the subscription, as a group downgrade does, would deadlock with them.
-func lockUserSubscriptionWithOwnerTx(tx *gorm.DB, userSubscriptionId int) (UserSubscription, error) {
+// lockUserSubscriptionWithOwnerTx locks the user row of ownerId and then the user subscription, the
+// order purchases, order completion and expiry take them in: taking the user row while holding the
+// subscription, as a group downgrade does, would deadlock with them. ownerId is read before the
+// transaction (GetUserSubscriptionOwnerId), because a plain read inside it would fix a MySQL
+// REPEATABLE READ snapshot before the wait, and later plain reads would miss a subscription bought
+// meanwhile. It fails if the subscription no longer belongs to ownerId.
+func lockUserSubscriptionWithOwnerTx(tx *gorm.DB, userSubscriptionId int, ownerId int) (UserSubscription, error) {
 	var sub UserSubscription
-	if err := tx.Select("user_id").Where("id = ?", userSubscriptionId).First(&sub).Error; err != nil {
-		return sub, err
-	}
-	ownerId := sub.UserId
 	var userRow User
 	if err := lockForUpdate(tx).Select("id").Where("id = ?", ownerId).Find(&userRow).Error; err != nil {
 		return sub, err
@@ -1000,8 +999,12 @@ func AdminInvalidateUserSubscription(userSubscriptionId int) (*common.Message, e
 	cacheGroup := ""
 	downgradeGroup := ""
 	var userId int
-	err := DB.Transaction(func(tx *gorm.DB) error {
-		sub, err := lockUserSubscriptionWithOwnerTx(tx, userSubscriptionId)
+	ownerId, err := GetUserSubscriptionOwnerId(userSubscriptionId)
+	if err != nil {
+		return nil, err
+	}
+	err = DB.Transaction(func(tx *gorm.DB) error {
+		sub, err := lockUserSubscriptionWithOwnerTx(tx, userSubscriptionId, ownerId)
 		if err != nil {
 			return err
 		}
@@ -1044,8 +1047,12 @@ func AdminDeleteUserSubscription(userSubscriptionId int) (*common.Message, error
 	cacheGroup := ""
 	downgradeGroup := ""
 	var userId int
-	err := DB.Transaction(func(tx *gorm.DB) error {
-		sub, err := lockUserSubscriptionWithOwnerTx(tx, userSubscriptionId)
+	ownerId, err := GetUserSubscriptionOwnerId(userSubscriptionId)
+	if err != nil {
+		return nil, err
+	}
+	err = DB.Transaction(func(tx *gorm.DB) error {
+		sub, err := lockUserSubscriptionWithOwnerTx(tx, userSubscriptionId, ownerId)
 		if err != nil {
 			return err
 		}
