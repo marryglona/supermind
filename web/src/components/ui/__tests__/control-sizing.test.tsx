@@ -129,4 +129,22 @@ describe('control sizing', () => {
       'focus-field'
     )
   })
+
+  test('an invalid field still changes when it takes keyboard focus', () => {
+    render(
+      <>
+        <Input aria-label='Name' aria-invalid />
+        <InputGroup data-testid='group'>
+          <InputGroupInput aria-label='Search' aria-invalid />
+        </InputGroup>
+      </>
+    )
+
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveClass(
+      'aria-invalid:focus-visible:shadow-[inset_0_0_0_2px_var(--destructive)]'
+    )
+    expect(screen.getByTestId('group')).toHaveClass(
+      'has-[[data-slot][aria-invalid=true]:focus-visible]:shadow-[inset_0_0_0_2px_var(--destructive)]'
+    )
+  })
 })

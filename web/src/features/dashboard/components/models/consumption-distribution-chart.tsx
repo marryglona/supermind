@@ -108,6 +108,7 @@ export function ConsumptionDistributionChart(
         </div>
 
         <Tabs
+          className='max-w-full'
           value={chartType}
           onValueChange={(value) =>
             setChartType(value as ConsumptionDistributionChartType)
@@ -115,7 +116,7 @@ export function ConsumptionDistributionChart(
         >
           <TabsList
             aria-label={t('Quota Distribution')}
-            className='group-data-horizontal/tabs:h-auto'
+            className='max-w-full flex-wrap group-data-horizontal/tabs:h-auto'
           >
             {CONSUMPTION_DISTRIBUTION_CHART_OPTIONS.map((item) => {
               const Icon = CHART_TYPE_ICONS[item.value]

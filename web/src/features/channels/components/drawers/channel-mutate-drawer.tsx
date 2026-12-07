@@ -4542,7 +4542,7 @@ export function ChannelMutateDrawer({
                             'Enter new key to update, or leave empty to keep current key'
                           )}
                           {isMultiKeyChannel && (
-                            <span className='text-warning mt-1 block'>
+                            <span className='text-warning-text mt-1 block'>
                               {keyModeDescription}
                             </span>
                           )}
@@ -4785,7 +4785,7 @@ export function ChannelMutateDrawer({
                       </Select>
                       <FormDescription>
                         {multiKeyType === 'polling' ? (
-                          <span className='text-warning'>
+                          <span className='text-warning-text'>
                             {t(
                               'Polling mode requires Redis and memory cache, otherwise performance will be significantly degraded'
                             )}

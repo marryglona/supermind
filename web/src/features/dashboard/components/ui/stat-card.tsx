@@ -76,7 +76,7 @@ const DETAIL_TONE_CLASSES: Record<StatCardDetailTone, string> = {
   default: 'text-foreground',
   muted: 'text-muted-foreground',
   success: 'text-success',
-  warning: 'text-warning',
+  warning: 'text-warning-text',
   destructive: 'text-destructive',
 }
 

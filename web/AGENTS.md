@@ -8,19 +8,19 @@ These conventions apply to developers and AI assistants working on the frontend.
 
 ### Technology stack
 
-| Category             | Tools                                                             |
-| -------------------- | ----------------------------------------------------------------- |
-| Package manager      | Bun                                                               |
-| Framework            | React 19, TypeScript                                              |
-| Data and requests    | @tanstack/react-query, axios, Zustand                             |
-| Routing              | @tanstack/react-router                                            |
-| Tables and lists     | @tanstack/react-table, @tanstack/react-virtual                    |
-| Internationalization | i18next, react-i18next, i18next-browser-languagedetector          |
-| Dates                | Day.js                                                            |
-| UI and styling       | Base UI, Lucide, Tailwind CSS, clsx / class-variance-authority    |
-| Forms                | React Hook Form, Zod                                              |
-| Charts               | @visactor/vchart, @visactor/react-vchart                          |
-| Utilities            | qrcode.react, oxfmt, oxlint, vitest (optional)                    |
+| Category             | Tools                                                          |
+| -------------------- | -------------------------------------------------------------- |
+| Package manager      | Bun                                                            |
+| Framework            | React 19, TypeScript                                           |
+| Data and requests    | @tanstack/react-query, axios, Zustand                          |
+| Routing              | @tanstack/react-router                                         |
+| Tables and lists     | @tanstack/react-table, @tanstack/react-virtual                 |
+| Internationalization | i18next, react-i18next, i18next-browser-languagedetector       |
+| Dates                | Day.js                                                         |
+| UI and styling       | Base UI, Lucide, Tailwind CSS, clsx / class-variance-authority |
+| Forms                | React Hook Form, Zod                                           |
+| Charts               | @visactor/vchart, @visactor/react-vchart                       |
+| Utilities            | qrcode.react, oxfmt, oxlint, vitest (optional)                 |
 
 Reuse project components and behavior first (see [3.3 Components](#33-components)). If none fits, evaluate installed dependencies and mature, well-maintained open-source libraries. Implement your own only when reuse, composition, and reasonable extensions still fall short; explain the missing capability.
 

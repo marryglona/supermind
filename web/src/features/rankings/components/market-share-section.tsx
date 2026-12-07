@@ -21,7 +21,11 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ChartViewport } from '@/features/dashboard/components/ui/chart-viewport'
-import { chartSeriesColors, useChartTheme } from '@/lib/use-chart-theme'
+import {
+  chartSeriesColors,
+  entitySeriesSlots,
+  useChartTheme,
+} from '@/lib/use-chart-theme'
 import { VCHART_OPTION } from '@/lib/vchart'
 
 import { formatShare, formatTokens } from '../lib/format'
@@ -55,15 +59,22 @@ export function MarketShareSection(props: MarketShareSectionProps) {
   const { t } = useTranslation()
   const { resolvedTheme, themeName, themeReady, colors } = useChartTheme()
 
-  // Vendors take the series colours in ranking order, so the chart and the
+  // A vendor keeps one colour across periods and ranks, so the chart and the
   // list below share one key; the aggregated remainder stays neutral.
   const colourMap = useMemo(() => {
     const names = props.history.vendors
       .map((vendor) => vendor.name)
       .filter((name) => name !== OTHER_VENDORS)
-    const palette = chartSeriesColors(colors.series, names.length)
+    const slots = entitySeriesSlots(names, colors.series.length)
+    const palette = chartSeriesColors(
+      colors.series,
+      colors.series.length * 2 + 1,
+      colors.other
+    )
     return {
-      ...Object.fromEntries(names.map((name, index) => [name, palette[index]])),
+      ...Object.fromEntries(
+        names.map((name, index) => [name, palette[slots[index]]])
+      ),
       [OTHER_VENDORS]: colors.other,
     }
   }, [props.history, colors])

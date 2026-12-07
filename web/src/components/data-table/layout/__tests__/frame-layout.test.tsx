@@ -99,7 +99,10 @@ describe('data table frame', () => {
 
     expect(className).toContain('bg-table-row')
     expect(className).toContain('group-hover:bg-table-row-hover')
-    expect(className).toContain('border-s')
+    // A border on a sticky cell stays with the collapsed table grid and
+    // scrolls away; an inset shadow travels with the cell.
+    expect(className).toContain('shadow-[inset_1px_0_0_var(--border)]')
+    expect(className).not.toContain('border-s')
     expect(className).not.toContain('hsl(')
     expect(className).not.toContain('bg-background')
   })
@@ -109,7 +112,8 @@ describe('data table frame', () => {
       { columnId: 'select', side: 'left' },
     ])('select', 'header')
 
-    expect(className).toContain('border-e')
+    expect(className).toContain('shadow-[inset_-1px_0_0_var(--border)]')
+    expect(className).not.toContain('border-e')
     expect(className).not.toContain('hsl(')
   })
 })

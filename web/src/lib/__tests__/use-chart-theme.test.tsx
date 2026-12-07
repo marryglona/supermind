@@ -21,7 +21,11 @@ import { beforeEach, expect, it, vi } from 'vitest'
 
 import { ThemeProvider, useTheme } from '@/context/theme-provider'
 
-import { chartSeriesColors, useChartTheme } from '../use-chart-theme'
+import {
+  chartSeriesColors,
+  entitySeriesSlots,
+  useChartTheme,
+} from '../use-chart-theme'
 
 const themeManager = vi.hoisted(() => ({
   registerTheme: vi.fn(),
@@ -108,15 +112,36 @@ it('registers the theme again with the new token values when the app theme chang
   expect(screen.getByRole('status')).toHaveTextContent('dark:--chart-1')
 })
 
-it('repeats the series hues at half strength once the eight slots run out', () => {
-  const series = ['rgba(10, 20, 30, 1.00)', 'rgba(40, 50, 60, 1.00)']
+it('repeats the series hues at half strength once, then falls back to the neutral colour', () => {
+  const series = ['rgba(10, 20, 30, 1.00)', 'rgb(40, 50, 60)']
+  const rest = 'rgba(1, 2, 3, 1.00)'
 
-  expect(chartSeriesColors(series, 5)).toEqual([
+  expect(chartSeriesColors(series, 6, rest)).toEqual([
     'rgba(10, 20, 30, 1.00)',
-    'rgba(40, 50, 60, 1.00)',
+    'rgb(40, 50, 60)',
     'rgba(10, 20, 30, 0.5)',
     'rgba(40, 50, 60, 0.5)',
-    'rgba(10, 20, 30, 1.00)',
+    rest,
+    rest,
   ])
-  expect(chartSeriesColors([], 3)).toEqual([])
+  expect(chartSeriesColors([], 3, rest)).toEqual([])
+})
+
+it('gives a name the same colour slot wherever it ranks', () => {
+  const slots = 8
+  const [alone] = entitySeriesSlots(['OpenAI'], slots)
+
+  expect(alone).toBeLessThan(slots)
+  expect(entitySeriesSlots(['Anthropic', 'Google', 'OpenAI'], slots)[2]).toBe(
+    alone
+  )
+})
+
+it('moves a name whose slot is taken to the next free one, and past both tiers to the neutral index', () => {
+  const names = Array.from({ length: 5 }, (_, index) => `vendor-${index}`)
+  const assigned = entitySeriesSlots(names, 2)
+
+  expect(new Set(assigned.slice(0, 4)).size).toBe(4)
+  expect(assigned.slice(0, 4).every((slot) => slot < 4)).toBe(true)
+  expect(assigned[4]).toBe(4)
 })

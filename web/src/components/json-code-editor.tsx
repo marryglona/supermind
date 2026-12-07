@@ -265,7 +265,7 @@ export function JsonCodeEditor({
   return (
     <div
       className={cn(
-        'border-input bg-background focus-within:border-ring focus-within:ring-ring/50 overflow-hidden rounded-lg border transition-colors focus-within:ring-3',
+        'border-input bg-background overflow-hidden rounded-lg border transition-[border-color,box-shadow] duration-(--motion-feedback) has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:shadow-[0_0_0_1px_var(--ring)]',
         className
       )}
       data-form-root={dataFormRoot}

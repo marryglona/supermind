@@ -57,7 +57,7 @@ export function ChannelConfigurationStatusIndicator(props: {
   if (props.status === 'idle' && !props.required) return null
   let label = t('Incomplete')
   let StatusIcon = CircleDashed
-  let iconColor = 'text-warning'
+  let iconColor = 'text-warning-text'
   if (props.status === 'error') {
     label = t('Error')
     StatusIcon = CircleAlert

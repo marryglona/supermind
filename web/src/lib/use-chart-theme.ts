@@ -56,18 +56,55 @@ let themeManagerPromise: Promise<
 > | null = null
 
 /**
- * Series colours for `count` series. Past the eight slots the hues repeat at
- * half strength, so a ninth series is still told apart from the first.
+ * Colours for `count` series. The hues are used once at full strength and
+ * once at half strength; a series past both tiers takes `rest`, the neutral
+ * colour, so no two series ever share one.
  */
 export function chartSeriesColors(
   series: readonly string[],
-  count: number
+  count: number,
+  rest: string
 ): string[] {
   if (series.length === 0) return []
   return Array.from({ length: count }, (_, index) => {
     const color = series[index % series.length]
-    const tier = Math.floor(index / series.length) % 2
-    return tier === 0 ? color : color.replace(/,\s*[\d.]+\)$/, ', 0.5)')
+    const tier = Math.floor(index / series.length)
+    if (tier === 0) return color
+    return tier === 1 ? atHalfStrength(color) : rest
+  })
+}
+
+function atHalfStrength(color: string): string {
+  const channels = color
+    .match(/^rgba?\(([^)]+)\)$/)?.[1]
+    .split(',')
+    .slice(0, 3)
+    .map((channel) => channel.trim())
+  return channels?.length === 3 ? `rgba(${channels.join(', ')}, 0.5)` : color
+}
+
+/**
+ * The index into `chartSeriesColors` for each name. A name's own text picks
+ * its slot, so it keeps one colour whatever its rank; a name whose slot is
+ * taken moves to the next free one, in the order given. Names past both
+ * tiers share the first neutral index, `slots * 2`.
+ */
+export function entitySeriesSlots(
+  names: readonly string[],
+  slots: number
+): number[] {
+  const capacity = slots * 2
+  const taken = new Set<number>()
+  return names.map((name) => {
+    if (taken.size >= capacity) return capacity
+    let hash = 0
+    for (const character of name) {
+      hash = (hash * 31 + (character.codePointAt(0) ?? 0)) >>> 0
+    }
+    let slot = hash % slots
+    while (taken.has(slot)) slot = (slot + 1) % capacity
+    taken.add(slot)
+    return slot
   })
 }
 
@@ -100,7 +137,13 @@ function buildChartTheme(colors: ChartColors): Partial<ITheme> {
       default: {
         dataScheme: [
           { maxDomainLength: SERIES_SLOTS, scheme: colors.series },
-          { scheme: chartSeriesColors(colors.series, SERIES_SLOTS * 2) },
+          {
+            scheme: chartSeriesColors(
+              colors.series,
+              SERIES_SLOTS * 2,
+              colors.other
+            ),
+          },
         ],
         palette: {
           bandColor: colors.series[0],

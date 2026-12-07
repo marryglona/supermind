@@ -280,7 +280,11 @@ export function processChartData(
       ? {
           type: 'ordinal',
           domain: modelColorDomain,
-          range: chartSeriesColors(colors.series, modelColorDomain.length),
+          range: chartSeriesColors(
+            colors.series,
+            modelColorDomain.length,
+            colors.other
+          ),
           specified: { [otherLabel]: colors.other },
         }
       : { type: 'ordinal', domain: modelColorDomain }
@@ -765,7 +769,11 @@ export function processUserChartData(
     Usage: Number((quota / quotaPerUnit).toFixed(4)),
   }))
 
-  const userColors = chartSeriesColors(colors.series, topUsers.length)
+  const userColors = chartSeriesColors(
+    colors.series,
+    topUsers.length,
+    colors.other
+  )
   const userColor =
     userColors.length > 0
       ? {

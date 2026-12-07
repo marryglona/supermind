@@ -224,7 +224,7 @@ function ResourceCell(props: ResourceCellProps) {
   return (
     <TooltipProvider delay={100}>
       <Tooltip>
-        <TooltipTrigger className='block w-full rounded-sm text-left focus-visible:ring-2 focus-visible:outline-none'>
+        <TooltipTrigger className='focus-ring block w-full rounded-sm text-left'>
           {content}
         </TooltipTrigger>
         <TooltipContent className='max-w-80'>{props.tooltip}</TooltipContent>
@@ -269,7 +269,7 @@ function SyncCell(props: SyncCellProps) {
   return (
     <TooltipProvider delay={100}>
       <Tooltip>
-        <TooltipTrigger className='inline-flex shrink-0 rounded-full focus-visible:ring-2 focus-visible:outline-none'>
+        <TooltipTrigger className='focus-ring inline-flex shrink-0 rounded-full'>
           <Badge tone={SYNC_BADGE_TONE[state]} className='gap-1.5'>
             {state === 'updating' ? (
               <Spinner aria-hidden='true' />
@@ -388,7 +388,7 @@ function SystemInstancesList(props: SystemInstancesTableProps) {
                       {shouldConfigure && (
                         <Popover>
                           <PopoverTrigger
-                            className='inline-flex shrink-0 rounded-full focus-visible:ring-2 focus-visible:outline-none'
+                            className='focus-ring inline-flex shrink-0 rounded-full'
                             aria-label={t('Configure NODE_NAME')}
                           >
                             <Badge tone='warning'>
@@ -450,7 +450,7 @@ function SystemInstancesList(props: SystemInstancesTableProps) {
                 <TooltipProvider delay={100}>
                   <Tooltip>
                     <TooltipTrigger
-                      className='inline-flex shrink-0 rounded-full focus-visible:ring-2 focus-visible:outline-none'
+                      className='focus-ring inline-flex shrink-0 rounded-full'
                       aria-label={t('Node role')}
                     >
                       <Badge appearance='outline'>{roleLabel(instance)}</Badge>

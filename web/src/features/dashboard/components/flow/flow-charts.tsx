@@ -346,7 +346,8 @@ export function FlowCharts(props: FlowChartsProps) {
 
   const maskSensitive = props.sensitiveVisible === false
   const flowPalette = useMemo(
-    () => chartSeriesColors(colors.series, colors.series.length * 2),
+    () =>
+      chartSeriesColors(colors.series, colors.series.length * 2, colors.other),
     [colors]
   )
   const flowData = useMemo(

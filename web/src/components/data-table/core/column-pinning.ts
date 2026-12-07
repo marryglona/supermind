@@ -58,8 +58,12 @@ function getPinnedColumnClassName(
   kind: 'header' | 'cell'
 ) {
   // A hairline on the inner edge separates the pinned column from the
-  // cells scrolling under it.
-  const edgeClassName = pinnedColumn.side === 'left' ? 'border-e' : 'border-s'
+  // cells scrolling under it. It is an inset shadow because a border on a
+  // sticky cell stays with the collapsed table grid and scrolls away.
+  const edgeClassName =
+    pinnedColumn.side === 'left'
+      ? 'shadow-[inset_-1px_0_0_var(--border)]'
+      : 'shadow-[inset_1px_0_0_var(--border)]'
 
   return cn(
     'sticky whitespace-nowrap',

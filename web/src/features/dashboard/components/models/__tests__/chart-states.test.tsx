@@ -37,3 +37,11 @@ it.each([ModelCharts, ConsumptionDistributionChart])(
     expect(screen.queryByText('Loading...')).not.toBeInTheDocument()
   }
 )
+
+it('lets the distribution chart types wrap instead of overflowing a narrow panel', () => {
+  render(<ConsumptionDistributionChart data={[]} loading={false} />)
+  const tabs = screen.getByRole('tablist', { name: 'Quota Distribution' })
+
+  expect(tabs).toHaveClass('max-w-full', 'flex-wrap')
+  expect(tabs.closest('[data-slot="tabs"]')).toHaveClass('max-w-full')
+})
