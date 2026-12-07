@@ -9,10 +9,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// clearPreferredOwnerTables empties the tables now and after the test: the
+// package shares one database, and later tests insert channels with fixed ids.
 func clearPreferredOwnerTables(t *testing.T) {
 	t.Helper()
-	require.NoError(t, DB.Exec("DELETE FROM abilities").Error)
-	require.NoError(t, DB.Exec("DELETE FROM channels").Error)
+	clearTables := func() {
+		require.NoError(t, DB.Exec("DELETE FROM abilities").Error)
+		require.NoError(t, DB.Exec("DELETE FROM channels").Error)
+	}
+	clearTables()
+	t.Cleanup(clearTables)
 }
 
 func insertPreferredOwnerCandidate(

@@ -26,6 +26,8 @@ import (
 )
 
 func TestBillingAdjustmentsDatabaseMatrix(t *testing.T) {
+	// The adjustments log to the package's shared log database.
+	truncateTables(t)
 	for _, dialect := range []string{"sqlite", "mysql", "postgres"} {
 		t.Run(dialect, func(t *testing.T) {
 			var driver gorm.Dialector
