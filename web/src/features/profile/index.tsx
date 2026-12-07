@@ -15,19 +15,19 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Main } from '@/components/layout'
-import {
-  CardStaggerContainer,
-  CardStaggerItem,
-} from '@/components/page-transition'
+import { useTranslation } from 'react-i18next'
+
+import { SectionPageLayout } from '@/components/layout'
+import { Skeleton } from '@/components/ui/skeleton'
 import { useStatus } from '@/hooks/use-status'
 
 import { CheckinCalendarCard } from './components/checkin-calendar-card'
 import { ProfileHeader } from './components/profile-header'
-import { ProfileSettingsCard } from './components/profile-settings-card'
+import { NotificationTab } from './components/tabs/notification-tab'
 import { useProfile } from './hooks'
 
 export function Profile() {
+  const { t } = useTranslation()
   const { profile, loading, refreshProfile } = useProfile()
   const { status } = useStatus()
 
@@ -41,33 +41,46 @@ export function Profile() {
   const quotaRemindThreshold = status?.quota_remind_threshold ?? 0
 
   return (
-    <Main>
-      <div className='min-h-0 flex-1 overflow-auto px-3 py-3 sm:px-4 sm:py-6'>
-        <CardStaggerContainer className='mx-auto flex w-full max-w-7xl flex-col gap-4 sm:gap-6'>
-          <CardStaggerItem>
-            <ProfileHeader profile={profile} loading={loading} />
-          </CardStaggerItem>
+    <SectionPageLayout>
+      <SectionPageLayout.Title>{t('Profile')}</SectionPageLayout.Title>
+      <SectionPageLayout.Content>
+        <div className='flex w-full flex-col gap-6'>
+          <ProfileHeader profile={profile} loading={loading} />
 
-          <CardStaggerItem>
-            <ProfileSettingsCard
-              profile={profile}
-              loading={loading}
-              onProfileUpdate={refreshProfile}
-              quotaRemindEnabled={quotaRemindEnabled}
-              quotaRemindThreshold={quotaRemindThreshold}
-            />
-          </CardStaggerItem>
+          <section
+            aria-labelledby='profile-settings'
+            className='flex flex-col gap-3'
+          >
+            <h2 id='profile-settings' className='text-base font-semibold'>
+              {t('Settings')}
+            </h2>
+            <div className='bg-card rounded-lg border p-4 sm:p-6'>
+              {loading ? (
+                <div className='flex flex-col gap-4'>
+                  {['notifications', 'threshold', 'preferences'].map((key) => (
+                    <Skeleton key={key} className='h-20 w-full' />
+                  ))}
+                </div>
+              ) : (
+                <NotificationTab
+                  profile={profile}
+                  onUpdate={refreshProfile}
+                  quotaRemindEnabled={quotaRemindEnabled}
+                  quotaRemindThreshold={quotaRemindThreshold}
+                />
+              )}
+            </div>
+          </section>
+
           {checkinEnabled && (
-            <CardStaggerItem>
-              <CheckinCalendarCard
-                checkinEnabled={checkinEnabled}
-                turnstileEnabled={turnstileEnabled}
-                turnstileSiteKey={turnstileSiteKey}
-              />
-            </CardStaggerItem>
+            <CheckinCalendarCard
+              checkinEnabled={checkinEnabled}
+              turnstileEnabled={turnstileEnabled}
+              turnstileSiteKey={turnstileSiteKey}
+            />
           )}
-        </CardStaggerContainer>
-      </div>
-    </Main>
+        </div>
+      </SectionPageLayout.Content>
+    </SectionPageLayout>
   )
 }

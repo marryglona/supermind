@@ -175,7 +175,7 @@ export function LoginSessionsCard() {
 
   return (
     <>
-      <Card data-card-hover='false'>
+      <Card>
         <CardHeader>
           <CardTitle>{t('Login sessions')}</CardTitle>
           <CardDescription>

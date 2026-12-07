@@ -146,7 +146,7 @@ export function AccessTokensCard() {
 
   return (
     <>
-      <Card data-card-hover='false'>
+      <Card>
         <CardHeader>
           <CardTitle>{t('Access tokens')}</CardTitle>
           <CardDescription>
