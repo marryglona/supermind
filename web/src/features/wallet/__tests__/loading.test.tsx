@@ -25,11 +25,14 @@ import { formatQuota } from '@/lib/format'
 import { STATUS_QUERY_KEY } from '@/lib/status-query'
 
 import { Wallet } from '..'
+import { formatCurrency } from '../lib'
 
 const BALANCE = 1000
 const RETRY_DELAY_MS = 60_000
 const REDEEMED = 500
 const BALANCE_AFTER_REDEMPTION = BALANCE + REDEEMED
+const MIN_TOPUP = 5
+const PRICE = 36.5
 
 const PLAN = {
   plan: {
@@ -239,4 +242,45 @@ test('refreshing the balance after a redemption keeps the numbers on screen', as
   ).toBeVisible()
   observer.disconnect()
   expect(showedLoading).toBe(false)
+})
+
+test('the funding card opens at the minimum amount, never at 0', async () => {
+  const topup = deferred<unknown>()
+  const price = deferred<unknown>()
+  renderWallet({ '/api/user/topup/info': topup.promise })
+  vi.mocked(api.post).mockImplementation(async () => ({
+    data: { success: true, data: await price.promise },
+  }))
+  await vi.waitFor(() => expect(api.get).toHaveBeenCalledWith('/api/user/aff'))
+  // A first render at 0 shows up as nodes that the next render takes away.
+  const removed: Array<{ parent: Node; text: string }> = []
+  const observer = new MutationObserver((records) => {
+    for (const record of records) {
+      for (const node of record.removedNodes) {
+        removed.push({ parent: record.target, text: node.textContent ?? '' })
+      }
+    }
+  })
+  observer.observe(document.body, { subtree: true, childList: true })
+
+  await act(async () =>
+    topup.resolve({
+      enable_online_topup: true,
+      min_topup: MIN_TOPUP,
+      pay_methods: [{ name: 'Alipay', type: 'alipay' }],
+    })
+  )
+  await screen.findByRole('heading', { name: 'Add Funds' })
+  observer.disconnect()
+
+  expect(screen.getByLabelText('Custom Amount')).toHaveValue(MIN_TOPUP)
+  expect(screen.getByRole('button', { name: 'Alipay' })).toBeEnabled()
+  // At 0 every method showed as disabled below its minimum, which made the
+  // card taller, and the price read 0 until its loader replaced it.
+  expect(removed.filter(({ text }) => text.includes('Alipay'))).toEqual([])
+  const priceBox = screen.getByText('Amount to pay:').parentElement
+  expect(removed.filter(({ parent }) => parent === priceBox)).toEqual([])
+
+  await act(async () => price.resolve(String(PRICE)))
+  expect(await screen.findByText(formatCurrency(PRICE))).toBeVisible()
 })

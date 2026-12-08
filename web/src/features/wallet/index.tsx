@@ -145,17 +145,24 @@ export function Wallet(props: WalletProps) {
     }
   }, [props.initialShowHistory])
 
-  // Initialize topup amount when topup info is loaded
-  const topupAmountInitializedRef = useRef(false)
-  useEffect(() => {
-    if (topupInfo && !topupAmountInitializedRef.current) {
-      topupAmountInitializedRef.current = true
-      const minTopup = getMinTopupAmount(topupInfo)
-      setTopupAmount(minTopup)
+  // The amount starts at the minimum top-up. It is set while rendering, not
+  // in an effect, so the card never paints at 0: there every method shows as
+  // below its minimum, which makes the card taller for a frame.
+  const [startingAmountSet, setStartingAmountSet] = useState(false)
+  if (topupInfo && !startingAmountSet) {
+    setStartingAmountSet(true)
+    setTopupAmount(getMinTopupAmount(topupInfo))
+  }
 
-      // Calculate initial payment amount with default payment type
-      const defaultPaymentType = getDefaultPaymentType(topupInfo)
-      calculatePaymentAmount(minTopup, defaultPaymentType)
+  // Price the starting amount with the default payment type.
+  const startingAmountPricedRef = useRef(false)
+  useEffect(() => {
+    if (topupInfo && !startingAmountPricedRef.current) {
+      startingAmountPricedRef.current = true
+      calculatePaymentAmount(
+        getMinTopupAmount(topupInfo),
+        getDefaultPaymentType(topupInfo)
+      )
     }
   }, [topupInfo, calculatePaymentAmount])
 
