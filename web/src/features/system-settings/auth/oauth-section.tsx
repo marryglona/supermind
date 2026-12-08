@@ -155,7 +155,7 @@ export function OAuthSection(props: OAuthSectionProps) {
             <div className='grid min-w-0 gap-x-5 gap-y-6 lg:grid-cols-2'>
               <Alert className='lg:col-span-2'>
                 <AlertTitle>{t('Setup guide')}</AlertTitle>
-                <AlertDescription className='space-y-3 text-sm'>
+                <AlertDescription className='space-y-3'>
                   <div>
                     {t(
                       'In BotFather, open Login Widget, register this callback URL, and copy the Client ID and Client Secret. Existing Telegram bindings will continue to work after configuration.'

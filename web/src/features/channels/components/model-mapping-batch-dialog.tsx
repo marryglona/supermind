@@ -212,7 +212,7 @@ export function ModelMappingBatchDialog(props: ModelMappingBatchDialogProps) {
           aria-labelledby={`${id}-models`}
           className='flex min-w-0 flex-col gap-3'
         >
-          <h3 id={`${id}-models`} className='text-sm font-semibold'>
+          <h3 id={`${id}-models`} className='text-ui font-mono font-semibold'>
             {direction === 'upstream'
               ? t('1. Select upstream models')
               : t('1. Select models users call')}
@@ -268,7 +268,7 @@ export function ModelMappingBatchDialog(props: ModelMappingBatchDialogProps) {
           aria-labelledby={`${id}-naming`}
           className='flex min-w-0 flex-col gap-3'
         >
-          <h3 id={`${id}-naming`} className='text-sm font-semibold'>
+          <h3 id={`${id}-naming`} className='text-ui font-mono font-semibold'>
             {direction === 'upstream'
               ? t('2. Set names users call')
               : t('2. Set upstream model names')}
@@ -347,7 +347,10 @@ export function ModelMappingBatchDialog(props: ModelMappingBatchDialogProps) {
             aria-labelledby={`${id}-preview`}
             className='mt-2 flex min-w-0 flex-col gap-3 rounded-lg border p-3'
           >
-            <h3 id={`${id}-preview`} className='text-sm font-semibold'>
+            <h3
+              id={`${id}-preview`}
+              className='text-ui font-mono font-semibold'
+            >
               {t('3. Review mappings')}
             </h3>
             <div className='text-muted-foreground grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-2 text-xs'>

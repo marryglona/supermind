@@ -79,9 +79,9 @@ export const ConversationEmptyState = ({
         <>
           {icon && <div className='text-muted-foreground'>{icon}</div>}
           <div className='space-y-1'>
-            <h3 className='text-sm font-medium'>{resolvedTitle}</h3>
+            <h3 className='text-ui font-mono font-semibold'>{resolvedTitle}</h3>
             {resolvedDescription && (
-              <p className='text-muted-foreground text-sm'>
+              <p className='text-muted-foreground text-xs'>
                 {resolvedDescription}
               </p>
             )}

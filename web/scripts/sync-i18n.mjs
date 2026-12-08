@@ -29,7 +29,6 @@ const OBFUSCATED_KEYS = [
 ]
 
 const BRAND_AND_LITERAL_KEYS = new Set([
-  '1M token',
   'AI Proxy',
   'AIGC2D',
   'Alipay',
@@ -47,7 +46,6 @@ const BRAND_AND_LITERAL_KEYS = new Set([
   'Client Secret',
   'Cloudflare',
   'Cohere',
-  'credit',
   'DeepSeek',
   'Discord',
   'DoubaoVideo',
@@ -66,7 +64,6 @@ const BRAND_AND_LITERAL_KEYS = new Set([
   'MokaAI',
   'Moonshot',
   'SuperMind',
-  'SuperMind &lt;noreply@example.com&gt;',
   'SuperMind',
   'OAuth Client Secret',
   'OhMyGPT',

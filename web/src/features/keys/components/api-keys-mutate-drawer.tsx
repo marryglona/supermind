@@ -497,10 +497,8 @@ export function ApiKeysMutateDrawer({
                   render={({ field }) => (
                     <FormItem className={sideDrawerSwitchItemClassName()}>
                       <div className='flex flex-col gap-0.5'>
-                        <FormLabel className='text-sm'>
-                          {t('Cross-group retry')}
-                        </FormLabel>
-                        <FormDescription className='line-clamp-2 text-xs sm:line-clamp-none'>
+                        <FormLabel>{t('Cross-group retry')}</FormLabel>
+                        <FormDescription className='line-clamp-2 sm:line-clamp-none'>
                           {t(
                             'When enabled, if channels in the current group fail, it will try channels in the next group in order.'
                           )}
@@ -645,10 +643,8 @@ export function ApiKeysMutateDrawer({
                 render={({ field }) => (
                   <FormItem className={sideDrawerSwitchItemClassName()}>
                     <div className='flex flex-col gap-0.5'>
-                      <FormLabel className='text-sm'>
-                        {t('Unlimited Quota')}
-                      </FormLabel>
-                      <FormDescription className='text-xs'>
+                      <FormLabel>{t('Unlimited Quota')}</FormLabel>
+                      <FormDescription>
                         {t('Enable unlimited quota for this API key')}
                       </FormDescription>
                     </div>
@@ -749,10 +745,10 @@ export function ApiKeysMutateDrawer({
                       render={({ field }) => (
                         <FormItem className={sideDrawerSwitchItemClassName()}>
                           <div className='flex flex-col gap-0.5'>
-                            <FormLabel className='text-sm'>
+                            <FormLabel>
                               {t('Allow querying user quota')}
                             </FormLabel>
-                            <FormDescription className='text-xs'>
+                            <FormDescription>
                               {t(
                                 "When enabled, this API key can be used to check your account's remaining and used quota."
                               )}

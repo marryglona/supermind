@@ -106,7 +106,9 @@ export function TwoFACard({ loading: pageLoading }: TwoFACardProps) {
                 </IconBadge>
                 <div className='min-w-0 space-y-1'>
                   <div className='flex flex-wrap items-center gap-2'>
-                    <p className='font-medium'>{t('Two-Step Verification')}</p>
+                    <p className='text-sm font-medium'>
+                      {t('Two-Step Verification')}
+                    </p>
                     {status.enabled ? (
                       <StatusBadge
                         label={t('Enabled')}
@@ -131,12 +133,14 @@ export function TwoFACard({ loading: pageLoading }: TwoFACardProps) {
                       />
                     )}
                   </div>
-                  <p className='text-muted-foreground max-w-prose text-sm leading-6'>
+                  <p className='text-muted-foreground max-w-prose text-xs'>
                     {status.enabled
                       ? t('Backup codes remaining: {{count}}', {
                           count: status.backup_codes_remaining,
                         })
-                      : t('Add an extra layer of security to your account')}
+                      : t(
+                          'Sign-in will also ask for a one-time code from an authenticator app.'
+                        )}
                   </p>
                 </div>
               </div>

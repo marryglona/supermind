@@ -15,12 +15,14 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import headingTypeScale from './heading-type-scale.mjs'
 import intlLocale from './intl-locale.mjs'
 import noFadedText from './no-faded-text.mjs'
 import noRawPalette from './no-raw-palette.mjs'
 
 export default {
   rules: {
+    ...headingTypeScale.rules,
     ...intlLocale.rules,
     ...noFadedText.rules,
     ...noRawPalette.rules,

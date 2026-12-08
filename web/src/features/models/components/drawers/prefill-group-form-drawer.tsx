@@ -208,8 +208,10 @@ export function PrefillGroupFormDrawer({
           >
             <SideDrawerSection>
               <div className='flex flex-col gap-1'>
-                <h3 className='text-sm font-semibold'>{t('Group details')}</h3>
-                <p className='text-muted-foreground text-sm'>
+                <h3 className='text-ui font-mono font-semibold'>
+                  {t('Group details')}
+                </h3>
+                <p className='text-muted-foreground text-xs'>
                   {t(
                     'Give the group a recognizable name and optional description.'
                   )}
@@ -264,8 +266,10 @@ export function PrefillGroupFormDrawer({
 
             <SideDrawerSection>
               <div className='flex flex-col gap-1'>
-                <h3 className='text-sm font-semibold'>{t('Configuration')}</h3>
-                <p className='text-muted-foreground text-sm'>
+                <h3 className='text-ui font-mono font-semibold'>
+                  {t('Configuration')}
+                </h3>
+                <p className='text-muted-foreground text-xs'>
                   {t('Choose the bundle type and define the items inside it.')}
                 </p>
               </div>
@@ -281,12 +285,12 @@ export function PrefillGroupFormDrawer({
                         value: type.value,
                         label: (
                           <div className='flex flex-col text-left'>
-                            <span className='font-medium'>{type.label}</span>
+                            <span className='font-medium'>{t(type.label)}</span>
                             <span
                               data-prefill-description
                               className='text-muted-foreground text-xs'
                             >
-                              {type.description}
+                              {t(type.description)}
                             </span>
                           </div>
                         ),
@@ -308,13 +312,13 @@ export function PrefillGroupFormDrawer({
                             <SelectItem key={type.value} value={type.value}>
                               <div className='flex flex-col text-left'>
                                 <span className='font-medium'>
-                                  {type.label}
+                                  {t(type.label)}
                                 </span>
                                 <span
                                   data-prefill-description
                                   className='text-muted-foreground text-xs'
                                 >
-                                  {type.description}
+                                  {t(type.description)}
                                 </span>
                               </div>
                             </SelectItem>
@@ -332,9 +336,11 @@ export function PrefillGroupFormDrawer({
 
               <div className='border-border/60 flex flex-col gap-3 border-y py-4'>
                 <div className='flex items-center gap-2'>
-                  <h4 className='text-sm font-medium'>{t('Project')}</h4>
+                  <h4 className='text-ui font-mono font-semibold'>
+                    {t('Project')}
+                  </h4>
                   <StatusBadge
-                    label={meta.label}
+                    label={t(meta.label)}
                     variant={meta.badge}
                     size='sm'
                     copyable={false}

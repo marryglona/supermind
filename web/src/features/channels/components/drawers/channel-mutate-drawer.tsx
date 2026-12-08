@@ -64,6 +64,7 @@ import {
 } from '@/components/drawer-layout'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
+import { InlineCodeText } from '@/components/inline-code-text'
 import { JsonCodeEditor } from '@/components/json-code-editor'
 import { JsonEditor } from '@/components/json-editor'
 import { LearnMore } from '@/components/learn-more'
@@ -120,6 +121,7 @@ import {
   parseChannelConnectionInfo,
   type ChannelConnectionInfo,
 } from '@/lib/channel-connection-info'
+import { formatTimestampToDate } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
 import { resolveLocalizedText } from '@/lib/localized-text'
 import { ROLE } from '@/lib/roles'
@@ -377,7 +379,7 @@ function parseSettingsRecord(
 function formatUnixTime(timestamp: unknown): string {
   const seconds = Number(timestamp)
   if (!Number.isFinite(seconds) || seconds <= 0) return '-'
-  return new Date(seconds * 1000).toLocaleString()
+  return formatTimestampToDate(seconds)
 }
 
 function channelConfigurationBlockClassName(
@@ -404,7 +406,7 @@ function CardHeading(props: {
           {props.icon}
         </IconBadge>
       )}
-      <h3 className='min-w-0 flex-1 text-sm font-semibold tracking-tight'>
+      <h3 className='text-ui min-w-0 flex-1 font-mono font-semibold'>
         {props.title}
       </h3>
       {props.status && (
@@ -2686,7 +2688,7 @@ export function ChannelMutateDrawer({
               <FormItem className={sideDrawerSwitchItemClassName()}>
                 <div className='flex flex-col gap-0.5'>
                   <FormLabel>{t('Enabled')}</FormLabel>
-                  <FormDescription className='text-xs'>
+                  <FormDescription>
                     {t('Enable or disable this channel')}
                   </FormDescription>
                 </div>
@@ -2971,7 +2973,7 @@ export function ChannelMutateDrawer({
                   heightClassName='h-40 min-h-40 max-h-40'
                 />
               </FormControl>
-              <FormDescription className='text-xs'>
+              <FormDescription>
                 {t('Supported variables')}:{' '}
                 <code className='bg-muted rounded px-1 py-0.5'>
                   {'{api_key}'}
@@ -3017,9 +3019,7 @@ export function ChannelMutateDrawer({
             render={({ field }) => (
               <FormItem className='flex items-center justify-between gap-3 px-4 py-3'>
                 <div className='space-y-0.5'>
-                  <FormLabel className='text-sm'>
-                    {t('Allow service_tier passthrough')}
-                  </FormLabel>
+                  <FormLabel>{t('Allow service_tier passthrough')}</FormLabel>
                   <FormDescription>
                     {t('Pass through the service_tier field')}
                   </FormDescription>
@@ -3043,9 +3043,7 @@ export function ChannelMutateDrawer({
                 render={({ field }) => (
                   <FormItem className='flex items-center justify-between gap-3 px-4 py-3'>
                     <div className='space-y-0.5'>
-                      <FormLabel className='text-sm'>
-                        {t('Disable store passthrough')}
-                      </FormLabel>
+                      <FormLabel>{t('Disable store passthrough')}</FormLabel>
                       <FormDescription>
                         {t('When enabled, the store field will be blocked')}
                       </FormDescription>
@@ -3067,7 +3065,7 @@ export function ChannelMutateDrawer({
                 render={({ field }) => (
                   <FormItem className='flex items-center justify-between gap-3 px-4 py-3'>
                     <div className='space-y-0.5'>
-                      <FormLabel className='text-sm'>
+                      <FormLabel>
                         {t('Allow safety_identifier passthrough')}
                       </FormLabel>
                       <FormDescription>
@@ -3091,7 +3089,7 @@ export function ChannelMutateDrawer({
                 render={({ field }) => (
                   <FormItem className='flex items-center justify-between gap-3 px-4 py-3'>
                     <div className='space-y-0.5'>
-                      <FormLabel className='text-sm'>
+                      <FormLabel>
                         {t('Allow include usage obfuscation passthrough')}
                       </FormLabel>
                       <FormDescription>
@@ -3117,7 +3115,7 @@ export function ChannelMutateDrawer({
                 render={({ field }) => (
                   <FormItem className='flex items-center justify-between gap-3 px-4 py-3'>
                     <div className='space-y-0.5'>
-                      <FormLabel className='text-sm'>
+                      <FormLabel>
                         {t('Allow inference geography passthrough')}
                       </FormLabel>
                       <FormDescription>
@@ -3148,7 +3146,7 @@ export function ChannelMutateDrawer({
                   render={({ field }) => (
                     <FormItem className='flex items-center justify-between gap-3 px-4 py-3'>
                       <div className='space-y-0.5'>
-                        <FormLabel className='text-sm'>
+                        <FormLabel>
                           {t('Allow inference_geo passthrough')}
                         </FormLabel>
                         <FormDescription>
@@ -3175,9 +3173,7 @@ export function ChannelMutateDrawer({
                 render={({ field }) => (
                   <FormItem className='flex items-center justify-between gap-3 px-4 py-3'>
                     <div className='space-y-0.5'>
-                      <FormLabel className='text-sm'>
-                        {t('Allow speed passthrough')}
-                      </FormLabel>
+                      <FormLabel>{t('Allow speed passthrough')}</FormLabel>
                       <FormDescription>
                         {t(
                           'Pass through the speed field for Claude inference speed mode control'
@@ -3202,7 +3198,7 @@ export function ChannelMutateDrawer({
                   render={({ field }) => (
                     <FormItem className='flex items-center justify-between gap-3 px-4 py-3'>
                       <div className='space-y-0.5'>
-                        <FormLabel className='text-sm'>
+                        <FormLabel>
                           {t('Allow Claude beta query passthrough')}
                         </FormLabel>
                         <FormDescription>
@@ -3366,13 +3362,16 @@ export function ChannelMutateDrawer({
                     <Alert tone='warning'>
                       <AlertDescription className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
                         <span>
-                          {t('The mapped upstream model(s)')}{' '}
-                          {formatModelNames(
-                            modelMappingGuardrail.exposedTargetModels
-                          )}{' '}
-                          {t(
-                            'are also listed here. Remove them from Models to keep the `/v1/models` response user-friendly and hide vendor-specific names.'
-                          )}
+                          <InlineCodeText>
+                            {t(
+                              'Mapped upstream models are also listed here: {{models}}. Remove them from Models to keep the `/v1/models` response user-friendly and hide vendor-specific names.',
+                              {
+                                models: formatModelNames(
+                                  modelMappingGuardrail.exposedTargetModels
+                                ),
+                              }
+                            )}
+                          </InlineCodeText>
                         </span>
                         <div className='flex shrink-0 flex-wrap gap-2'>
                           <Button
@@ -3547,7 +3546,9 @@ export function ChannelMutateDrawer({
 
             <div className='space-y-3'>
               <div>
-                <p className='text-sm font-medium'>{t('Quick actions')}</p>
+                <p className='text-ui font-mono font-semibold'>
+                  {t('Quick actions')}
+                </p>
                 <p className='text-muted-foreground text-xs'>
                   {t(
                     'Use presets or upstream discovery to populate the model list faster.'

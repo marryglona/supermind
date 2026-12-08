@@ -121,7 +121,7 @@ export function CopyChannelDialog({
             onCheckedChange={(checked) => setResetBalance(!!checked)}
             disabled={isCopying}
           />
-          <Label htmlFor='reset-balance' className='text-sm font-normal'>
+          <Label htmlFor='reset-balance'>
             {t('Reset balance and used quota')}
           </Label>
         </div>

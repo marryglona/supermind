@@ -198,7 +198,7 @@ export function PrefillGroupManagementDialog({
                 <CardTitle className='flex flex-wrap items-center gap-2'>
                   {group.name}
                   <StatusBadge variant={meta.badge} size='sm' copyable={false}>
-                    {meta.label}
+                    {t(meta.label)}
                     <span className='text-subtle-foreground'>·</span>
                     <span className='text-muted-foreground font-mono'>
                       #{group.id}
@@ -312,7 +312,7 @@ export function PrefillGroupManagementDialog({
             cellClassName: 'align-top',
             cell: ({ meta }) => (
               <StatusBadge
-                label={meta.label}
+                label={t(meta.label)}
                 variant={meta.badge}
                 size='sm'
                 copyable={false}

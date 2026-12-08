@@ -93,10 +93,10 @@ export function AffiliateRewardsCard({
     <Card className='@container/referrals py-0'>
       <CardContent className='grid gap-4 p-4 @3xl/referrals:grid-cols-[minmax(200px,1fr)_auto_minmax(280px,1fr)] @3xl/referrals:items-center'>
         <div className='min-w-0'>
-          <h2 className='truncate text-base font-medium'>
+          <h2 className='text-title truncate font-mono font-medium'>
             {t('Referral Program')}
           </h2>
-          <p className='text-muted-foreground line-clamp-2 text-xs @3xl/referrals:line-clamp-1'>
+          <p className='text-muted-foreground text-ui line-clamp-2 @3xl/referrals:line-clamp-1'>
             {t(
               'Earn rewards when users join through your referral link. Transfer accumulated rewards to your balance anytime.'
             )}

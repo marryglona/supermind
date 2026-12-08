@@ -130,7 +130,9 @@ function PluginDetailContent(props: { plugin: TaskPluginListItem }) {
       toastPluginChange(t('Plugin version activated'), notice?.pricing_issues)
       queryClient.invalidateQueries({ queryKey: ['task-plugins'] })
       queryClient.invalidateQueries({ queryKey: ['task-plugin', key] })
-      queryClient.invalidateQueries({ queryKey: ['task-plugin-versions', key] })
+      queryClient.invalidateQueries({
+        queryKey: ['task-plugin-versions', key],
+      })
       queryClient.invalidateQueries({
         queryKey: MODEL_PRICING_ISSUES_QUERY_KEY,
       })
@@ -293,7 +295,9 @@ function PluginDetailContent(props: { plugin: TaskPluginListItem }) {
                 <section className='space-y-3' aria-label={t('Default')}>
                   {usageProfiles.length > 0 && (
                     <>
-                      <h3 className='text-sm font-medium'>{t('Default')}</h3>
+                      <h3 className='text-ui font-mono font-semibold'>
+                        {t('Default')}
+                      </h3>
                       <PluginModelList models={defaultUsageModels} />
                     </>
                   )}

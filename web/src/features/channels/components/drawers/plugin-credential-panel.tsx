@@ -69,8 +69,8 @@ export function PluginCredentialPanel(props: PluginCredentialPanelProps) {
   if (channelId === null) {
     return (
       <div className='flex flex-col gap-1.5'>
-        <p className='text-sm font-medium'>{t('Credentials')}</p>
-        <p className='text-muted-foreground text-sm'>
+        <p className='text-ui font-mono font-semibold'>{t('Credentials')}</p>
+        <p className='text-muted-foreground text-xs'>
           {t(
             'This channel signs in with a provider account. Save the channel, then log in.'
           )}
@@ -127,7 +127,7 @@ export function PluginCredentialPanel(props: PluginCredentialPanelProps) {
   return (
     <div className='flex flex-col gap-3'>
       <div className='flex flex-wrap items-center justify-between gap-2'>
-        <p className='text-sm font-medium'>{t('Credentials')}</p>
+        <p className='text-ui font-mono font-semibold'>{t('Credentials')}</p>
         <div className='flex flex-wrap items-center gap-2'>
           {props.multiKey && (
             <Button

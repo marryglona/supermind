@@ -17,7 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { createInstance } from 'i18next'
+import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { describe, expect, it, vi } from 'vitest'
+
+import en from '@/i18n/locales/en.json'
+import ru from '@/i18n/locales/ru.json'
 
 import { PricingSidebar } from '../components/pricing-sidebar'
 import {
@@ -386,3 +391,36 @@ describe('pricing controls', () => {
     expect(await screen.findByRole('button', { name: /Filter/ })).toHaveFocus()
   })
 })
+
+it.each([
+  ['en', 12, '12 models'],
+  ['en', 1, '1 model'],
+  ['ru', 12, 'Моделей: 12'],
+  ['ru', 1, '1 модель'],
+])(
+  'the model count in %s reads as one phrase for %i models',
+  async (language, count, expected) => {
+    const i18n = createInstance()
+    await i18n.use(initReactI18next).init({
+      lng: language,
+      fallbackLng: false,
+      nsSeparator: false,
+      resources: { en, ru },
+      interpolation: { escapeValue: false },
+    })
+
+    render(
+      <I18nextProvider i18n={i18n}>
+        <PricingToolbar
+          {...toolbarProps()}
+          filteredCount={count}
+          totalCount={count}
+        />
+      </I18nextProvider>
+    )
+
+    expect(screen.getByText(String(count)).parentElement).toHaveTextContent(
+      expected
+    )
+  }
+)

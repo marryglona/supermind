@@ -1368,7 +1368,9 @@ function GroupDetailSheet(props: GroupDetailSheetProps) {
         {detail && (
           <div className={sideDrawerFormClassName('gap-5')}>
             <section className='space-y-2'>
-              <h3 className='text-sm font-semibold'>{t('Overview')}</h3>
+              <h3 className='text-ui font-mono font-semibold'>
+                {t('Overview')}
+              </h3>
               <dl className='space-y-1.5 text-sm'>
                 <div className='flex justify-between'>
                   <dt className='text-muted-foreground'>{t('Ratio')}</dt>
@@ -1414,11 +1416,11 @@ function GroupDetailSheet(props: GroupDetailSheetProps) {
             </section>
 
             <section className='space-y-2'>
-              <h3 className='text-sm font-semibold'>
+              <h3 className='text-ui font-mono font-semibold'>
                 {t('Ratio overrides when billed as this group')}
               </h3>
               {detail.incomingOverrides.length === 0 ? (
-                <p className='text-muted-foreground text-sm'>{t('None')}</p>
+                <p className='text-muted-foreground text-xs'>{t('None')}</p>
               ) : (
                 <ul className='space-y-1 text-sm'>
                   {detail.incomingOverrides.map((item) => (
@@ -1437,11 +1439,11 @@ function GroupDetailSheet(props: GroupDetailSheetProps) {
             </section>
 
             <section className='space-y-2'>
-              <h3 className='text-sm font-semibold'>
+              <h3 className='text-ui font-mono font-semibold'>
                 {t('Ratio overrides for users of this group')}
               </h3>
               {detail.outgoingOverrides.length === 0 ? (
-                <p className='text-muted-foreground text-sm'>{t('None')}</p>
+                <p className='text-muted-foreground text-xs'>{t('None')}</p>
               ) : (
                 <ul className='space-y-1 text-sm'>
                   {detail.outgoingOverrides.map((item) => (
@@ -1462,11 +1464,11 @@ function GroupDetailSheet(props: GroupDetailSheetProps) {
             </section>
 
             <section className='space-y-2'>
-              <h3 className='text-sm font-semibold'>
+              <h3 className='text-ui font-mono font-semibold'>
                 {t('Special visibility rules')}
               </h3>
               {detail.visibilityRules.length === 0 ? (
-                <p className='text-muted-foreground text-sm'>{t('None')}</p>
+                <p className='text-muted-foreground text-xs'>{t('None')}</p>
               ) : (
                 <ul className='space-y-1 text-sm'>
                   {detail.visibilityRules.map((rule) => (

@@ -113,13 +113,13 @@ it('uses the returned authentication method for personal access records', async 
 })
 
 it.each([
-  ['token.create', 'Создание токена API «1» (ID: 11)'],
-  ['token.update', 'Изменение токена API «1» (ID: 11)'],
-  ['token.status_update', 'Изменение токена API «1» (ID: 11)'],
-  ['token.delete', 'Удаление токена API «1» (ID: 11)'],
-  ['token.delete_batch', 'Массовое удаление токенов API'],
-  ['token.key_view', 'Просмотр ключа токена API «1» (ID: 11)'],
-  ['token.key_view_batch', 'Массовый просмотр ключей токенов API'],
+  ['token.create', 'Создание API-ключа «1» (ID: 11)'],
+  ['token.update', 'Изменение API-ключа «1» (ID: 11)'],
+  ['token.status_update', 'Изменение API-ключа «1» (ID: 11)'],
+  ['token.delete', 'Удаление API-ключа «1» (ID: 11)'],
+  ['token.delete_batch', 'Массовое удаление API-ключей'],
+  ['token.key_view', 'Просмотр полного API-ключа «1» (ID: 11)'],
+  ['token.key_view_batch', 'Массовый просмотр полных API-ключей'],
 ])('localizes the neutral event summary for %s', async (action, summary) => {
   const i18n = createInstance()
   await i18n.init({ lng: 'ru', resources: { ru } })
@@ -636,35 +636,35 @@ it.each([
     '/api/redemption/batch',
     { count: 15 },
     true,
-    'Массово удалено кодов погашения: 15',
+    'Массово удалено кодов активации: 15',
   ],
   [
     'redemption.delete_batch',
     '/api/redemption/batch',
     { count: 0 },
     true,
-    'Массово удалено кодов погашения: 0',
+    'Массово удалено кодов активации: 0',
   ],
   [
     'redemption.delete',
     '/api/redemption/batch',
     {},
     true,
-    'Массовое удаление кодов погашения (количество не записано)',
+    'Массовое удаление кодов активации (количество не записано)',
   ],
   [
     'redemption.delete_batch',
     '/api/redemption/batch',
     {},
     false,
-    'Не удалось массово удалить коды погашения',
+    'Не удалось массово удалить коды активации',
   ],
   [
     'redemption.delete',
     '/api/redemption/:id',
     {},
     true,
-    'Код погашения удалён',
+    'Код активации удалён',
   ],
 ])(
   'renders redemption audit %s at %s with recorded result %j',

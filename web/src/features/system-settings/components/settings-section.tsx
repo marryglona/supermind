@@ -47,7 +47,7 @@ export function SettingsSection({
           <h3
             {...titleProps}
             className={cn(
-              'font-mono text-[0.9375rem] font-semibold',
+              'font-mono text-title font-semibold',
               titleProps?.className
             )}
           >

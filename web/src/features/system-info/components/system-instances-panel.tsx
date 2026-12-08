@@ -712,8 +712,10 @@ export function SystemInstancesPanel() {
       <section className='flex flex-col gap-4'>
         <div className='flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between'>
           <div className='min-w-0'>
-            <h2 className='text-base font-semibold'>{t('Instances')}</h2>
-            <p className='text-muted-foreground mt-0.5 text-sm'>
+            <h2 className='text-title font-mono font-medium'>
+              {t('Instances')}
+            </h2>
+            <p className='text-muted-foreground text-ui mt-0.5'>
               {t(
                 'Nodes reporting from this deployment and their latest heartbeat.'
               )}

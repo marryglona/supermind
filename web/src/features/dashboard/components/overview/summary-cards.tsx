@@ -29,9 +29,10 @@ import { getUserQuotaDates } from '@/features/dashboard/api'
 import { useSummaryCardsConfig } from '@/features/dashboard/hooks/use-dashboard-config'
 import type { QuotaDataItem } from '@/features/dashboard/types'
 import { useStatus } from '@/hooks/use-status'
+import { toIntlLocale } from '@/i18n/languages'
 import { getSelf } from '@/lib/api'
 import { getCurrencyLabel, isCurrencyDisplayEnabled } from '@/lib/currency'
-import { formatNumber, formatQuota } from '@/lib/format'
+import { formatNumber, formatQuota, formatUnitCount } from '@/lib/format'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { computeTimeRange } from '@/lib/time'
 import { cn } from '@/lib/utils'
@@ -127,7 +128,8 @@ const HEALTH_CONFIG: Record<
 }
 
 export function SummaryCards() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const user = useAuthStore((state) => state.auth.user)
   const { status, loading } = useStatus()
 
@@ -220,7 +222,7 @@ export function SummaryCards() {
     } else if (runwayDays > 999) {
       runwayDisplay = `999+ ${t('days')}`
     } else {
-      runwayDisplay = `~${formatNumber(Math.floor(runwayDays))} ${t('days')}`
+      runwayDisplay = `~${formatUnitCount(Math.floor(runwayDays), 'day', locale)}`
     }
   } else if (remainQuota <= 0) {
     runwayDisplay = t('Balance depleted')
@@ -231,7 +233,10 @@ export function SummaryCards() {
   const items = useSummaryCardsConfig({
     usedDisplay: <CountUp value={usedQuota} format={formatQuota} />,
     requestCountDisplay: (
-      <CountUp value={requestCount} format={(count) => formatNumber(count)} />
+      <CountUp
+        value={requestCount}
+        format={(count) => formatNumber(count, locale)}
+      />
     ),
     todayUsageDisplay,
     currencyEnabled,
@@ -305,10 +310,10 @@ export function SummaryCards() {
         <div className='flex min-w-0 flex-col justify-between gap-4 p-4 sm:p-6'>
           <div className='flex flex-wrap items-start justify-between gap-3'>
             <div className='flex flex-col gap-1'>
-              <h2 className='text-sm font-semibold sm:text-base'>
+              <h2 className='text-title font-mono font-medium'>
                 {t('Usage at a glance')}
               </h2>
-              <p className='text-muted-foreground text-xs sm:text-sm'>
+              <p className='text-muted-foreground text-ui'>
                 {t('Monitor balance, usage, and request volume')}
               </p>
             </div>

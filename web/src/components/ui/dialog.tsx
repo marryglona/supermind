@@ -138,10 +138,7 @@ function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
   return (
     <DialogPrimitive.Title
       data-slot='dialog-title'
-      className={cn(
-        'font-mono text-[0.9375rem] leading-none font-medium',
-        className
-      )}
+      className={cn('font-mono text-title leading-none font-medium', className)}
       {...props}
     />
   )
@@ -155,7 +152,7 @@ function DialogDescription({
     <DialogPrimitive.Description
       data-slot='dialog-description'
       className={cn(
-        'text-muted-foreground *:[a]:hover:text-foreground text-sm *:[a]:underline *:[a]:underline-offset-3',
+        'text-muted-foreground *:[a]:hover:text-foreground text-ui *:[a]:underline *:[a]:underline-offset-3',
         className
       )}
       {...props}

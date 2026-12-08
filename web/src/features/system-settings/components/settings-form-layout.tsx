@@ -118,13 +118,11 @@ export function SettingsSwitchField({
   return (
     <SettingsSwitchRow className={className} {...props}>
       <SettingsSwitchContent>
-        <Label htmlFor={id} className='text-sm font-medium'>
-          {label}
-        </Label>
+        <Label htmlFor={id}>{label}</Label>
         {description ? (
           <p
             id={`${id}-description`}
-            className='text-muted-foreground max-w-prose text-xs leading-relaxed'
+            className='text-muted-foreground max-w-prose text-xs leading-normal'
           >
             {description}
           </p>

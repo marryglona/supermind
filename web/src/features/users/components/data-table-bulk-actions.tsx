@@ -26,9 +26,5 @@ interface DataTableBulkActionsProps {
 }
 
 export function DataTableBulkActions({ table }: DataTableBulkActionsProps) {
-  return (
-    <BulkActionsToolbar table={table} entityName='user'>
-      {null}
-    </BulkActionsToolbar>
-  )
+  return <BulkActionsToolbar table={table}>{null}</BulkActionsToolbar>
 }

@@ -65,7 +65,7 @@ it('translates billing history statuses and updates them when the language chang
     </I18nextProvider>
   )
   await screen.findByText('order-0')
-  for (const label of ['Успешно', 'Ожидает', 'Просрочено']) {
+  for (const label of ['Успешно', 'Ожидает', 'Срок истёк']) {
     expect(screen.getByText(label)).toBeVisible()
   }
   await act(() => i18n.changeLanguage('en'))
@@ -127,36 +127,35 @@ it.each([
   }
 )
 
-it('names the billing preference select and the refresh button in the current language', async () => {
+const PRO_PLAN = {
+  plan: {
+    id: 1,
+    title: 'Pro',
+    price_amount: 9.99,
+    currency: 'USD',
+    duration_unit: 'month',
+    duration_value: 1,
+    total_amount: 1000,
+    enabled: true,
+  },
+}
+
+function mockSubscriptionApi(self: {
+  billing_preference: string
+  subscriptions: unknown[]
+}) {
   vi.spyOn(api, 'get').mockImplementation(async (url: string) => ({
     data:
       url === '/api/subscription/plans'
-        ? {
-            success: true,
-            data: [
-              {
-                plan: {
-                  id: 1,
-                  title: 'Pro',
-                  price_amount: 9.99,
-                  currency: 'USD',
-                  duration_unit: 'month',
-                  duration_value: 1,
-                  total_amount: 1000,
-                  enabled: true,
-                },
-              },
-            ],
-          }
+        ? { success: true, data: [PRO_PLAN] }
         : {
             success: true,
-            data: {
-              billing_preference: 'wallet_first',
-              subscriptions: [],
-              all_subscriptions: [],
-            },
+            data: { ...self, all_subscriptions: self.subscriptions },
           },
   }))
+}
+
+function renderSubscriptionPlansCard() {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <I18nextProvider i18n={i18n}>
@@ -164,6 +163,28 @@ it('names the billing preference select and the refresh button in the current la
       </I18nextProvider>
     </QueryClientProvider>
   )
+}
+
+it('names the billing preference select and the refresh button in the current language', async () => {
+  const now = Math.floor(Date.now() / 1000)
+  mockSubscriptionApi({
+    billing_preference: 'subscription_first',
+    subscriptions: [
+      {
+        subscription: {
+          id: 7,
+          user_id: 1,
+          plan_id: 1,
+          status: 'active',
+          start_time: now - 86_400,
+          end_time: now + 30 * 86_400,
+          amount_total: 1000,
+          amount_used: 0,
+        },
+      },
+    ],
+  })
+  renderSubscriptionPlansCard()
   expect(
     await screen.findByRole('combobox', { name: 'Приоритет списания' })
   ).toBeVisible()
@@ -173,4 +194,32 @@ it('names the billing preference select and the refresh button in the current la
     screen.getByRole('combobox', { name: 'Billing preference' })
   ).toBeVisible()
   expect(screen.getByRole('button', { name: 'Refresh' })).toBeVisible()
+})
+
+it('says the wallet pays instead of offering a preference when no subscription is active', async () => {
+  mockSubscriptionApi({
+    billing_preference: 'subscription_first',
+    subscriptions: [],
+  })
+  renderSubscriptionPlansCard()
+  expect(
+    await screen.findByText(
+      'Пока нет активной подписки, запросы оплачиваются из кошелька.'
+    )
+  ).toBeVisible()
+  expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+})
+
+it('keeps the preference select and warns when subscription only has no active subscription', async () => {
+  mockSubscriptionApi({
+    billing_preference: 'subscription_only',
+    subscriptions: [],
+  })
+  renderSubscriptionPlansCard()
+  expect(
+    await screen.findByRole('combobox', { name: 'Приоритет списания' })
+  ).toBeVisible()
+  expect(
+    screen.getByText(/Оплата настроена только через подписку/)
+  ).toBeVisible()
 })

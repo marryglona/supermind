@@ -48,3 +48,10 @@ test('formatUptime reads under a minute, or a clock behind the server, as 0m', (
   expect(formatUptime(42, 'en')).toBe('0m')
   expect(formatUptime(-30, 'en')).toBe('0m')
 })
+
+test('formatUptime down to seconds keeps short durations readable', () => {
+  expect(formatUptime(45, 'en', 'second')).toBe('45s')
+  expect(formatUptime(2 * MINUTE + 5, 'en', 'second')).toBe('2m 5s')
+  expect(formatUptime(5 * HOUR + 30, 'en', 'second')).toBe('5h')
+  expect(formatUptime(2 * MINUTE + 5, 'ru', 'second')).toBe('2 мин 5 с')
+})

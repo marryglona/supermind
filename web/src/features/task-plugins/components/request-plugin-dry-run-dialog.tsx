@@ -316,10 +316,10 @@ function DryRunResult(props: {
 
   return (
     <section className='space-y-4 border-t pt-4' aria-label={t('Result')}>
-      <h3 className='text-sm font-semibold'>{t('Result')}</h3>
+      <h3 className='text-ui font-mono font-semibold'>{t('Result')}</h3>
       {outcome}
       {steps.length === 0 ? (
-        <p className='text-muted-foreground text-sm'>
+        <p className='text-muted-foreground text-xs'>
           {t('No instance ran for this request.')}
         </p>
       ) : (
@@ -384,7 +384,7 @@ function DryRunResult(props: {
         </Table>
       )}
       <div className='space-y-2'>
-        <h4 className='text-sm font-medium'>{t('Request body')}</h4>
+        <h4 className='text-ui font-mono font-semibold'>{t('Request body')}</h4>
         <SourceDiff
           before={props.sentBody}
           after={JSON.stringify(props.result.body ?? null, null, 2)}
@@ -393,9 +393,11 @@ function DryRunResult(props: {
         />
       </div>
       <div className='space-y-2'>
-        <h4 className='text-sm font-medium'>{t('Header changes')}</h4>
+        <h4 className='text-ui font-mono font-semibold'>
+          {t('Header changes')}
+        </h4>
         {headerSet.length === 0 && headerRemove.length === 0 ? (
-          <p className='text-muted-foreground text-sm'>
+          <p className='text-muted-foreground text-xs'>
             {t('No header changes.')}
           </p>
         ) : (
@@ -421,13 +423,13 @@ function DryRunResult(props: {
         </p>
       )}
       <div className='space-y-2'>
-        <h4 className='text-sm font-medium'>
+        <h4 className='text-ui font-mono font-semibold'>
           {t('What users see in their logs')}
         </h4>
         {props.result.record?.length ? (
           <RequestPluginRecord items={props.result.record} loadIcons />
         ) : (
-          <p className='text-muted-foreground text-sm'>
+          <p className='text-muted-foreground text-xs'>
             {t('Nothing about this request is shown in user logs.')}
           </p>
         )}

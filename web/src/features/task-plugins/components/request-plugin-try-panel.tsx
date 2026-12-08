@@ -671,7 +671,7 @@ export function RequestPluginTryPanel(props: RequestPluginTryPanelProps) {
       className='bg-muted/50 h-fit space-y-3 rounded-2xl p-4'
     >
       <div className='flex items-center justify-between gap-2'>
-        <h3 className='flex items-center gap-1.5 text-sm font-semibold'>
+        <h3 className='text-ui flex items-center gap-1.5 font-mono font-semibold'>
           <SparkleIcon
             aria-hidden='true'
             className='text-muted-foreground size-4'

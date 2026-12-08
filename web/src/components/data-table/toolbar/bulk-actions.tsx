@@ -18,7 +18,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { XIcon } from '@phosphor-icons/react'
 import type { Table } from '@tanstack/react-table'
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -33,7 +33,6 @@ import { cn } from '@/lib/utils'
 type DataTableBulkActionsProps<TData> = {
   table: Table<TData>
   placement?: 'floating' | 'inline'
-  entityName: string
   children: React.ReactNode
 }
 
@@ -43,13 +42,11 @@ type DataTableBulkActionsProps<TData> = {
  * @template TData The type of data in the table.
  * @param {object} props The component props.
  * @param {Table<TData>} props.table The react-table instance.
- * @param {string} props.entityName The name of the entity being acted upon (e.g., "task", "user").
  * @param {React.ReactNode} props.children The action buttons to be rendered inside the toolbar.
  * @returns {React.ReactNode | null} The rendered component or null if no rows are selected.
  */
 export function DataTableBulkActions<TData>({
   table,
-  entityName,
   placement = 'floating',
   children,
 }: DataTableBulkActionsProps<TData>): React.ReactNode | null {
@@ -80,7 +77,7 @@ export function DataTableBulkActions<TData>({
       const timer = setTimeout(() => setAnnouncement(''), 3000)
       return () => clearTimeout(timer)
     }
-  }, [selectedCount, entityName, t])
+  }, [selectedCount, t])
 
   const handleClearSelection = () => {
     table.resetRowSelection()
@@ -217,18 +214,16 @@ export function DataTableBulkActions<TData>({
             className='flex items-center gap-x-1 text-sm'
             id='bulk-actions-description'
           >
-            <Badge
-              tone='brand'
-              className='min-w-8 rounded-lg'
-              aria-label={t('{{count}} selected', { count: selectedCount })}
-            >
-              {selectedCount}
-            </Badge>{' '}
-            <span className='hidden sm:inline'>
-              {entityName}
-              {selectedCount > 1 && /^[a-z]+$/i.test(entityName) ? 's' : ''}
-            </span>{' '}
-            {t('selected')}
+            {/* One sentence with the count inside, so each language orders it
+                and puts its words in the form the number takes. */}
+            <Trans
+              t={t}
+              i18nKey='<count>{{number}}</count> selected'
+              values={{ number: selectedCount }}
+              components={{
+                count: <Badge tone='brand' className='min-w-8 rounded-lg' />,
+              }}
+            />
           </div>
 
           <Separator

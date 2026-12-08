@@ -307,7 +307,7 @@ export function ModelMutateDrawer(props: {
                   >
                     {/* Basic Information */}
                     <SideDrawerSection>
-                      <h3 className='text-sm font-semibold'>
+                      <h3 className='text-ui font-mono font-semibold'>
                         {t('Basic Information')}
                       </h3>
 
@@ -430,7 +430,7 @@ export function ModelMutateDrawer(props: {
 
                     {/* Matching Configuration */}
                     <SideDrawerSection>
-                      <h3 className='text-sm font-semibold'>
+                      <h3 className='text-ui font-mono font-semibold'>
                         {t('Matching Rules')}
                       </h3>
 
@@ -481,7 +481,7 @@ export function ModelMutateDrawer(props: {
                     {/* Endpoints Configuration */}
                     <SideDrawerSection>
                       <div className='flex items-center justify-between'>
-                        <h3 className='text-sm font-semibold'>
+                        <h3 className='text-ui font-mono font-semibold'>
                           {t('Endpoints')}
                         </h3>
                         <Combobox
@@ -530,7 +530,7 @@ export function ModelMutateDrawer(props: {
 
                     {/* Status & Sync */}
                     <SideDrawerSection>
-                      <h3 className='text-sm font-semibold'>
+                      <h3 className='text-ui font-mono font-semibold'>
                         {t('Status & Sync')}
                       </h3>
 
@@ -540,7 +540,7 @@ export function ModelMutateDrawer(props: {
                         render={({ field }) => (
                           <FormItem className={sideDrawerSwitchItemClassName()}>
                             <div className='flex flex-col gap-0.5'>
-                              <FormLabel className='text-base'>
+                              <FormLabel>
                                 {t('Model square visibility')}
                               </FormLabel>
                               <FormDescription>
@@ -565,9 +565,7 @@ export function ModelMutateDrawer(props: {
                         render={({ field }) => (
                           <FormItem className={sideDrawerSwitchItemClassName()}>
                             <div className='flex flex-col gap-0.5'>
-                              <FormLabel className='text-base'>
-                                {t('Allow metadata sync')}
-                              </FormLabel>
+                              <FormLabel>{t('Allow metadata sync')}</FormLabel>
                               <FormDescription>
                                 {t(
                                   'Allows selected fields to be overwritten after a sync preview. No automatic synchronization.'

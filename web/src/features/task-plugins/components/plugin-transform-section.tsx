@@ -58,7 +58,9 @@ export function PluginTransformSection(props: {
       className='space-y-4 rounded-lg border p-4'
       aria-label={t('Request processing')}
     >
-      <h3 className='text-sm font-semibold'>{t('Request processing')}</h3>
+      <h3 className='text-ui font-mono font-semibold'>
+        {t('Request processing')}
+      </h3>
       <div className='space-y-2'>
         <h4 className='text-muted-foreground text-xs'>{t('When it runs')}</h4>
         {props.hooks.length ? (

@@ -169,9 +169,7 @@ function ScopeCards<Value extends string>(props: {
                 />
                 {t(item.title)}
               </span>
-              <FieldDescription className='text-xs'>
-                {t(item.hint)}
-              </FieldDescription>
+              <FieldDescription>{t(item.hint)}</FieldDescription>
             </div>
             <RadioGroupItem
               id={`${props.id}-${item.value}`}

@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import * as z from 'zod'
 
+import { InlineCodeText } from '@/components/inline-code-text'
 import { JsonCodeEditor } from '@/components/json-code-editor'
 import {
   Form,
@@ -252,9 +253,11 @@ export function ClaudeSettingsCard({ defaultValues }: ClaudeSettingsCardProps) {
                   <SettingsSwitchContent>
                     <FormLabel>{t('Thinking Suffix Adapter')}</FormLabel>
                     <FormDescription>
-                      {t(
-                        'Adapt `-thinking`, `-nothinking`, and effort suffixes such as `-high` to Anthropic native thinking behavior while keeping billing predictable. When off, model names are sent upstream unchanged.'
-                      )}
+                      <InlineCodeText>
+                        {t(
+                          'Adapt `-thinking`, `-nothinking`, and effort suffixes such as `-high` to Anthropic native thinking behavior while keeping billing predictable. When off, model names are sent upstream unchanged.'
+                        )}
+                      </InlineCodeText>
                     </FormDescription>
                   </SettingsSwitchContent>
                   <FormControl>

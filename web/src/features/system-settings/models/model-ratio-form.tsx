@@ -40,6 +40,7 @@ import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { FormDirtyIndicator } from '../components/form-dirty-indicator'
+import { SettingsPageActionsPortal } from '../components/settings-page-context'
 import {
   ModelRatioVisualEditor,
   type ModelRatioVisualEditorHandle,
@@ -161,7 +162,8 @@ export const ModelRatioForm = memo(function ModelRatioForm({
     <Form {...form}>
       <div className='flex min-h-0 flex-1 flex-col gap-6'>
         {!isUnsetVariant && (
-          <div className='flex shrink-0 flex-wrap items-center justify-end gap-2'>
+          // Page actions sit in the title row, as on the other settings pages.
+          <SettingsPageActionsPortal>
             <FormDirtyIndicator
               isDirty={hasChanges}
               message={
@@ -237,7 +239,7 @@ export const ModelRatioForm = memo(function ModelRatioForm({
                 </span>
               )}
             </Button>
-          </div>
+          </SettingsPageActionsPortal>
         )}
 
         <div className='flex min-h-0 flex-1 flex-col gap-6'>

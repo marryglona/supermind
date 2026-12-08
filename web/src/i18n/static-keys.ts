@@ -887,4 +887,44 @@ export const STATIC_I18N_KEYS = [
   'Keys, quotas and channel routing in one console.',
   'Fast routing',
   'Retries and failover keep requests flowing.',
+  // Labels rendered from constants through t(label).
+  // API info colors (content settings).
+  'Blue',
+  'Green',
+  'Cyan',
+  'Purple',
+  'Pink',
+  'Red',
+  'Orange',
+  'Amber',
+  'Yellow',
+  'Lime',
+  'Teal',
+  'Indigo',
+  'Violet',
+  'Slate',
+  // Announcement types.
+  'Ongoing',
+  // Model pricing presets and request rule fields.
+  'Flat',
+  'Request rule',
+  'Night discount (50%)',
+  'Weekend discount (80%)',
+  'Input length',
+  'Length',
+  'Overnight range',
+  // Prefill group types.
+  'Tag Group',
+  'Endpoint Group',
+  'Reusable sets of models you can attach to channels.',
+  'Collections of metadata tags for bulk operations.',
+  'HTTP endpoint mappings shared across providers.',
+  // Validation messages passed to zod and translated by FormMessage.
+  'Must be 1 or less',
+  'Must be at least 0.1',
+  'Must be at least 0.002',
+  // Sentences rendered with <Trans>, which the t('...') scan does not see.
+  '<count>{{number}}</count> model',
+  '<count>{{number}}</count> models',
+  '<count>{{number}}</count> selected',
 ] as const

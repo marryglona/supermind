@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import { ArrowsDownUpIcon, CheckIcon, FunnelIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 
 import { DataTableViewModeToggle } from '@/components/data-table'
 import {
@@ -42,6 +42,8 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { toIntlLocale } from '@/i18n/languages'
+import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 import { getSortLabels, type SortOption, type ViewMode } from '../constants'
@@ -80,7 +82,8 @@ export interface PricingToolbarProps {
 }
 
 export function PricingToolbar(props: PricingToolbarProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
   const sortLabels = getSortLabels(t)
 
@@ -105,14 +108,28 @@ export function PricingToolbar(props: PricingToolbarProps) {
           </Button>
 
           <div className='text-muted-foreground flex items-baseline gap-1 text-sm'>
-            <span className='text-foreground font-semibold tabular-nums'>
-              {props.filteredCount.toLocaleString()}
+            {/* The count sits inside the sentence, so each language puts the
+                noun in the form its number takes ("Моделей: 12"). */}
+            <span>
+              <Trans
+                t={t}
+                i18nKey={
+                  props.filteredCount === 1
+                    ? '<count>{{number}}</count> model'
+                    : '<count>{{number}}</count> models'
+                }
+                values={{ number: formatNumber(props.filteredCount, locale) }}
+                components={{
+                  count: (
+                    <span className='text-foreground font-semibold tabular-nums' />
+                  ),
+                }}
+              />
             </span>
-            <span>{props.filteredCount === 1 ? t('model') : t('models')}</span>
             {props.totalCount != null &&
               props.filteredCount !== props.totalCount && (
                 <span className='text-subtle-foreground text-xs'>
-                  / {props.totalCount.toLocaleString()}
+                  / {formatNumber(props.totalCount, locale)}
                 </span>
               )}
           </div>

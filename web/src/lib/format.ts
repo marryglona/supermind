@@ -277,23 +277,56 @@ export function formatUseTime(seconds: number): string {
   return `${minutes}m ${remainingSeconds.toFixed(0)}s`
 }
 
+export type CountUnit =
+  | 'year'
+  | 'month'
+  | 'week'
+  | 'day'
+  | 'hour'
+  | 'minute'
+  | 'second'
+
+/**
+ * A count of a time unit in words, in the grammatical form the number takes:
+ * "1 month", "5 months"; in Russian "1 месяц", "3 месяца", "5 месяцев".
+ * Concatenating a number with a translated plural noun gets these wrong.
+ *
+ * @param locales - Locale passed to Intl.NumberFormat
+ */
+export function formatUnitCount(
+  value: number,
+  unit: CountUnit,
+  locales?: Intl.LocalesArgument
+): string {
+  return new Intl.NumberFormat(locales, {
+    style: 'unit',
+    unit,
+    unitDisplay: 'long',
+    maximumFractionDigits: 0,
+  }).format(value)
+}
+
 const UPTIME_UNITS = [
   ['day', 86400],
   ['hour', 3600],
   ['minute', 60],
+  ['second', 1],
 ] as const
 
 /**
  * Format an elapsed time as its two largest units, narrow and localized:
  * "3d 4h", "4h 12m", "12m". A zero second unit is left out ("3d"), and less
- * than a minute reads "0m".
+ * than the smallest unit reads as zero of it ("0m").
  *
  * @param seconds - Elapsed seconds; negative values count as zero
  * @param locales - Locale passed to Intl.NumberFormat
+ * @param smallestUnit - The finest unit shown: minutes by default, or seconds
+ *   for short durations such as "45s" or "2m 5s"
  */
 export function formatUptime(
   seconds: number,
-  locales?: Intl.LocalesArgument
+  locales?: Intl.LocalesArgument,
+  smallestUnit: 'minute' | 'second' = 'minute'
 ): string {
   let rest = Math.max(0, Math.floor(seconds))
   const parts: string[] = []
@@ -301,7 +334,7 @@ export function formatUptime(
     const value = Math.floor(rest / size)
     rest -= value * size
     const leading = parts.length === 0
-    if (leading && value === 0 && unit !== 'minute') continue
+    if (leading && value === 0 && unit !== smallestUnit) continue
     if (!leading && value === 0) break
     parts.push(
       new Intl.NumberFormat(locales, {
@@ -310,7 +343,7 @@ export function formatUptime(
         unitDisplay: 'narrow',
       }).format(value)
     )
-    if (parts.length === 2) break
+    if (parts.length === 2 || unit === smallestUnit) break
   }
   return parts.join(' ')
 }

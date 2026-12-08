@@ -163,7 +163,7 @@ export function StatusCodeRiskDialog({
         </div>
 
         <div className='space-y-1.5'>
-          <Label className='text-sm'>
+          <Label>
             {t('Action confirmation')}:{' '}
             <code className='bg-muted rounded px-1 text-xs'>
               {requiredText}

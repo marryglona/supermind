@@ -51,7 +51,10 @@ export function Profile() {
             aria-labelledby='profile-settings'
             className='flex flex-col gap-3'
           >
-            <h2 id='profile-settings' className='text-base font-semibold'>
+            <h2
+              id='profile-settings'
+              className='text-title font-mono font-medium'
+            >
               {t('Settings')}
             </h2>
             <div className='bg-card rounded-lg border p-4 sm:p-6'>

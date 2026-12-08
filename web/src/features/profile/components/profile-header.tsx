@@ -118,6 +118,7 @@ export function ProfileHeader({ profile, loading }: ProfileHeaderProps) {
 
           <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
             <div className='flex min-w-0 flex-wrap items-center gap-2'>
+              {/* oxlint-disable-next-line project/heading-type-scale -- the user's own name, set in the reading font */}
               <h2 className='basis-full text-lg font-semibold tracking-tight [overflow-wrap:anywhere] sm:basis-auto'>
                 {displayName}
               </h2>

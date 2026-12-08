@@ -1464,8 +1464,10 @@ export function ModelDetails() {
   if (!model) {
     return (
       <div className='mx-auto max-w-2xl px-4 text-center sm:px-6'>
-        <h2 className='mb-1 text-base font-semibold'>{t('Model not found')}</h2>
-        <p className='text-muted-foreground mb-4 text-sm'>
+        <h2 className='text-title mb-1 font-mono font-medium'>
+          {t('Model not found')}
+        </h2>
+        <p className='text-muted-foreground text-ui mb-4'>
           {t("The model you're looking for doesn't exist.")}
         </p>
         <Button onClick={handleBack} variant='outline' size='sm'>

@@ -59,7 +59,12 @@ import type {
   PlanRecord,
   UserSubscriptionRecord,
 } from '@/features/subscriptions/types'
-import { formatQuota } from '@/lib/format'
+import { toIntlLocale } from '@/i18n/languages'
+import {
+  formatQuota,
+  formatTimestampToDate,
+  formatUnitCount,
+} from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
@@ -103,7 +108,8 @@ export function SubscriptionPlansCard({
   userQuota,
   onPurchaseSuccess,
 }: SubscriptionPlansCardProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
 
   const [plans, setPlans] = useState<PlanRecord[]>([])
   const [showAllPlans, setShowAllPlans] = useState(false)
@@ -198,9 +204,11 @@ export function SubscriptionPlansCard({
   const hasActive = activeSubscriptions.length > 0
   const hasAny = allSubscriptions.length > 0
   const disablePref = !hasActive
-  const isSubPref =
-    billingPreference === 'subscription_first' ||
-    billingPreference === 'subscription_only'
+  // Without an active subscription every preference but subscription_only
+  // charges the wallet (service/billing_session.go), so the card says that
+  // instead of showing a choice that changes nothing. subscription_only keeps
+  // the select: it rejects every request until the user picks a wallet option.
+  const showPreference = hasActive || billingPreference === 'subscription_only'
 
   const planPurchaseCountMap = useMemo(() => {
     const map = new Map<number, number>()
@@ -285,7 +293,9 @@ export function SubscriptionPlansCard({
                 />
                 {hasActive ? (
                   <span className={cn(textColorMap.success)}>
-                    {activeSubscriptions.length} {t('active')}
+                    {t('{{count}} active', {
+                      count: activeSubscriptions.length,
+                    })}
                   </span>
                 ) : (
                   <span className='text-muted-foreground'>
@@ -296,82 +306,75 @@ export function SubscriptionPlansCard({
                   <>
                     <span className='text-subtle-foreground'>·</span>
                     <span className='text-muted-foreground'>
-                      {allSubscriptions.length - activeSubscriptions.length}{' '}
-                      {t('expired')}
+                      {t('{{count}} expired', {
+                        count:
+                          allSubscriptions.length - activeSubscriptions.length,
+                      })}
                     </span>
                   </>
                 )}
               </span>
             </div>
             <div className='flex w-full items-center gap-2 sm:w-auto'>
-              <Select
-                items={[
-                  {
-                    value: 'subscription_first',
-                    label: (
-                      <>
-                        {getBillingPreferenceLabel('subscription_first', t)}
-                        {disablePref ? ` (${t('No Active')})` : ''}
-                      </>
-                    ),
-                  },
-                  {
-                    value: 'wallet_first',
-                    label: getBillingPreferenceLabel('wallet_first', t),
-                  },
-                  {
-                    value: 'subscription_only',
-                    label: (
-                      <>
-                        {getBillingPreferenceLabel('subscription_only', t)}
-                        {disablePref ? ` (${t('No Active')})` : ''}
-                      </>
-                    ),
-                  },
-                  {
-                    value: 'wallet_only',
-                    label: getBillingPreferenceLabel('wallet_only', t),
-                  },
-                ]}
-                value={billingPreference}
-                onValueChange={(v) => v !== null && handlePreferenceChange(v)}
-              >
-                <SelectTrigger
-                  aria-label={t('Billing preference')}
-                  className='flex-1 sm:w-48 sm:flex-none'
+              {showPreference && (
+                <Select
+                  items={[
+                    {
+                      value: 'subscription_first',
+                      label: getBillingPreferenceLabel('subscription_first', t),
+                    },
+                    {
+                      value: 'wallet_first',
+                      label: getBillingPreferenceLabel('wallet_first', t),
+                    },
+                    {
+                      value: 'subscription_only',
+                      label: getBillingPreferenceLabel('subscription_only', t),
+                    },
+                    {
+                      value: 'wallet_only',
+                      label: getBillingPreferenceLabel('wallet_only', t),
+                    },
+                  ]}
+                  value={billingPreference}
+                  onValueChange={(v) => v !== null && handlePreferenceChange(v)}
                 >
-                  <SelectValue>
-                    {getBillingPreferenceLabel(billingPreference, t)}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent alignItemWithTrigger={false}>
-                  <SelectGroup>
-                    <SelectItem
-                      value='subscription_first'
-                      disabled={disablePref}
-                    >
-                      {getBillingPreferenceLabel('subscription_first', t)}
-                      {disablePref ? ` (${t('No Active')})` : ''}
-                    </SelectItem>
-                    <SelectItem value='wallet_first'>
-                      {getBillingPreferenceLabel('wallet_first', t)}
-                    </SelectItem>
-                    <SelectItem
-                      value='subscription_only'
-                      disabled={disablePref}
-                    >
-                      {getBillingPreferenceLabel('subscription_only', t)}
-                      {disablePref ? ` (${t('No Active')})` : ''}
-                    </SelectItem>
-                    <SelectItem value='wallet_only'>
-                      {getBillingPreferenceLabel('wallet_only', t)}
-                    </SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
+                  <SelectTrigger
+                    aria-label={t('Billing preference')}
+                    className='flex-1 sm:min-w-48 sm:flex-none'
+                  >
+                    <SelectValue>
+                      {getBillingPreferenceLabel(billingPreference, t)}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent alignItemWithTrigger={false}>
+                    <SelectGroup>
+                      <SelectItem
+                        value='subscription_first'
+                        disabled={disablePref}
+                      >
+                        {getBillingPreferenceLabel('subscription_first', t)}
+                      </SelectItem>
+                      <SelectItem value='wallet_first'>
+                        {getBillingPreferenceLabel('wallet_first', t)}
+                      </SelectItem>
+                      <SelectItem
+                        value='subscription_only'
+                        disabled={disablePref}
+                      >
+                        {getBillingPreferenceLabel('subscription_only', t)}
+                      </SelectItem>
+                      <SelectItem value='wallet_only'>
+                        {getBillingPreferenceLabel('wallet_only', t)}
+                      </SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              )}
               <Button
                 variant='ghost'
                 size='icon'
+                className={cn(!showPreference && 'ms-auto')}
                 onClick={handleRefresh}
                 disabled={refreshing}
                 aria-label={t('Refresh')}
@@ -384,16 +387,19 @@ export function SubscriptionPlansCard({
             </div>
           </div>
 
-          {disablePref && isSubPref && (
-            <p className='text-muted-foreground mt-2 text-xs'>
-              {billingPreference === 'subscription_only'
+          {!hasActive && (
+            <p
+              className={cn(
+                'mt-2 text-xs',
+                showPreference ? 'text-destructive' : 'text-muted-foreground'
+              )}
+            >
+              {showPreference
                 ? t(
-                    'Preference saved as {{pref}}, but no active subscription. Requests will be rejected.',
-                    { pref: t('Subscription Only') }
+                    'Billing is set to subscription only and no subscription is active, so requests are rejected. Choose a wallet option to keep them running.'
                   )
                 : t(
-                    'Preference saved as {{pref}}, but no active subscription. Wallet will be used automatically.',
-                    { pref: t('Subscription First') }
+                    'Requests are paid from the wallet until a subscription is active.'
                   )}
             </p>
           )}
@@ -463,22 +469,24 @@ export function SubscriptionPlansCard({
                       </div>
                       {isActive && (
                         <span className='text-muted-foreground'>
-                          {t('{{count}} days remaining', {
-                            count: remainDays,
+                          {t('{{duration}} remaining', {
+                            duration: formatUnitCount(
+                              remainDays,
+                              'day',
+                              locale
+                            ),
                           })}
                         </span>
                       )}
                     </div>
                     <div className='text-muted-foreground mt-1.5'>
                       {endTimeLabel}{' '}
-                      {new Date(
-                        (subscription?.end_time || 0) * 1000
-                      ).toLocaleString()}
+                      {formatTimestampToDate(subscription?.end_time)}
                     </div>
                     {isActive && nextResetTime > 0 && (
                       <div className='text-muted-foreground mt-1'>
                         {t('Next reset')}:{' '}
-                        {new Date(nextResetTime * 1000).toLocaleString()}
+                        {formatTimestampToDate(nextResetTime)}
                       </div>
                     )}
                     <div className='text-muted-foreground mt-1'>
@@ -543,9 +551,9 @@ export function SubscriptionPlansCard({
               const reached = limit > 0 && count >= limit
 
               const benefits = [
-                `${t('Validity Period')}: ${formatDuration(plan, t)}`,
-                formatResetPeriod(plan, t) !== t('No Reset')
-                  ? `${t('Quota Reset')}: ${formatResetPeriod(plan, t)}`
+                `${t('Validity Period')}: ${formatDuration(plan, locale)}`,
+                formatResetPeriod(plan, t, locale) !== t('No Reset')
+                  ? `${t('Quota Reset')}: ${formatResetPeriod(plan, t, locale)}`
                   : null,
                 totalAmount > 0
                   ? `${t('Total Quota')}: ${formatQuota(totalAmount)}`
@@ -563,7 +571,7 @@ export function SubscriptionPlansCard({
                 >
                   <div className='flex min-w-0 flex-col gap-1.5'>
                     <div className='flex flex-wrap items-center gap-2'>
-                      <h3 className='font-medium wrap-anywhere'>
+                      <h3 className='text-ui font-mono font-semibold wrap-anywhere'>
                         {plan.title || t('Subscription Plans')}
                       </h3>
                       {isPopular && (

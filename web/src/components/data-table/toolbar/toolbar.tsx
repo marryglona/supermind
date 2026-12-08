@@ -150,7 +150,10 @@ export type DataTableToolbarProps<TData> = {
   className?: string
 }
 
-const filterPanelClass = 'bg-card min-w-0 rounded-lg border p-2'
+// The search box sizes to the toolbar, not the viewport: a table beside an
+// editor pane has a narrow toolbar on a wide screen.
+const filterPanelClass =
+  '@container/toolbar bg-card min-w-0 rounded-lg border p-2'
 const actionGroupClass =
   'ms-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5 sm:gap-2'
 
@@ -248,7 +251,7 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
   }
 
   const searchInput = (
-    <InputGroup className='w-full sm:w-56 lg:w-72'>
+    <InputGroup className='w-full @lg/toolbar:w-56 @2xl/toolbar:w-72'>
       <InputGroupAddon aria-hidden='true'>
         <MagnifyingGlassIcon />
       </InputGroupAddon>
