@@ -49,6 +49,7 @@ import { Input } from '@/components/ui/input'
 import { Progress } from '@/components/ui/progress'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
+import { toIntlLocale } from '@/i18n/languages'
 import { api } from '@/lib/api'
 import { handleServerError } from '@/lib/handle-server-error'
 
@@ -134,17 +135,25 @@ const normalizeFormValues = (values: PerfFormValues): FlatPerfDefaults => ({
     values.performance_setting.monitor_disk_threshold,
 })
 
-function formatBytes(bytes: number, decimals = 2): string {
-  if (!bytes || Number.isNaN(bytes)) return '0 Bytes'
-  if (bytes === 0) return '0 Bytes'
-  if (bytes < 0) return `-${formatBytes(-bytes, decimals)}`
-  const k = 1024
-  const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB']
-  const i = Math.floor(Math.log(Math.abs(bytes)) / Math.log(k))
-  if (i < 0 || i >= sizes.length) return `${bytes} Bytes`
-  return `${Number.parseFloat((bytes / Math.pow(k, i)).toFixed(decimals))} ${
-    sizes[i]
-  }`
+const BINARY_BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB']
+
+/** A byte count in binary steps (1 KB = 1024 B), as the host reports memory and disk. */
+function formatBinaryBytes(
+  bytes: number,
+  locales: Intl.LocalesArgument
+): string {
+  const value = Number.isFinite(bytes) ? bytes : 0
+  const unit =
+    value === 0
+      ? 0
+      : Math.min(
+          Math.max(Math.floor(Math.log(Math.abs(value)) / Math.log(1024)), 0),
+          BINARY_BYTE_UNITS.length - 1
+        )
+  const amount = new Intl.NumberFormat(locales, {
+    maximumFractionDigits: 2,
+  }).format(value / 1024 ** unit)
+  return `${amount} ${BINARY_BYTE_UNITS[unit]}`
 }
 
 interface Props {
@@ -185,7 +194,8 @@ type PerformanceStats = {
 }
 
 export function PerformanceSection(props: Props) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const updateOption = useUpdateOption()
   const [stats, setStats] = useState<PerformanceStats | null>(null)
 
@@ -329,7 +339,9 @@ export function PerformanceSection(props: Props) {
           />
           {/* Disk Cache Settings */}
           <div>
-            <h4 className='font-medium'>{t('Disk Cache Settings')}</h4>
+            <h4 className='text-ui font-mono font-semibold'>
+              {t('Disk Cache Settings')}
+            </h4>
             <p className='text-muted-foreground mt-1 text-xs'>
               {t(
                 'When enabled, large request bodies are temporarily stored on disk instead of memory, significantly reducing memory usage. SSD recommended.'
@@ -396,8 +408,14 @@ export function PerformanceSection(props: Props) {
                     stats.disk_space_info.total > 0 && (
                       <FormDescription>
                         {t('Free: {{free}} / Total: {{total}}', {
-                          free: formatBytes(stats.disk_space_info.free),
-                          total: formatBytes(stats.disk_space_info.total),
+                          free: formatBinaryBytes(
+                            stats.disk_space_info.free,
+                            locale
+                          ),
+                          total: formatBinaryBytes(
+                            stats.disk_space_info.total,
+                            locale
+                          ),
                         })}
                       </FormDescription>
                     )}
@@ -410,7 +428,16 @@ export function PerformanceSection(props: Props) {
           {lowDiskSpace && (
             <Alert tone='danger'>
               <AlertDescription>
-                {`${t('Warning')}: ${t('Available disk space')} (${formatBytes(stats?.disk_space_info?.free ?? 0)}) ${t('is less than the configured maximum cache size')} (${maxCacheSizeMb} MB). ${t('This may cause cache failures.')}`}
+                {t(
+                  'Available disk space ({{free}}) is less than the configured maximum cache size ({{max}}). This may cause cache failures.',
+                  {
+                    free: formatBinaryBytes(
+                      stats?.disk_space_info?.free ?? 0,
+                      locale
+                    ),
+                    max: `${maxCacheSizeMb} MB`,
+                  }
+                )}
               </AlertDescription>
             </Alert>
           )}
@@ -445,7 +472,7 @@ export function PerformanceSection(props: Props) {
 
           {/* System Performance Monitor */}
           <div>
-            <h4 className='font-medium'>
+            <h4 className='text-ui font-mono font-semibold'>
               {t('System Performance Monitoring')}
             </h4>
             <p className='text-muted-foreground mt-1 text-xs'>
@@ -541,7 +568,9 @@ export function PerformanceSection(props: Props) {
       {/* Performance Stats Dashboard */}
       <div className='space-y-4'>
         <div className='flex items-center gap-2'>
-          <h4 className='font-medium'>{t('Performance Monitor')}</h4>
+          <h4 className='text-ui font-mono font-semibold'>
+            {t('Performance Monitor')}
+          </h4>
           <Button variant='outline' size='sm' onClick={fetchStats}>
             {t('Refresh Stats')}
           </Button>
@@ -583,17 +612,21 @@ export function PerformanceSection(props: Props) {
           <>
             <div className='grid grid-cols-1 gap-4 md:grid-cols-2'>
               <div className='space-y-2 rounded-lg border p-4'>
-                <p className='text-sm font-medium'>
+                <p className='text-ui font-mono font-semibold'>
                   {t('Request Body Disk Cache')}
                 </p>
                 <Progress value={diskCachePercent} />
                 <div className='text-muted-foreground flex justify-between text-xs'>
                   <span>
-                    {formatBytes(
-                      stats.cache_stats?.current_disk_usage_bytes ?? 0
+                    {formatBinaryBytes(
+                      stats.cache_stats?.current_disk_usage_bytes ?? 0,
+                      locale
                     )}{' '}
                     /{' '}
-                    {formatBytes(stats.cache_stats?.disk_cache_max_bytes ?? 0)}
+                    {formatBinaryBytes(
+                      stats.cache_stats?.disk_cache_max_bytes ?? 0,
+                      locale
+                    )}
                   </span>
                   <span>
                     {t('Active Files')}:{' '}
@@ -605,14 +638,15 @@ export function PerformanceSection(props: Props) {
                 </StatusBadge>
               </div>
               <div className='space-y-2 rounded-lg border p-4'>
-                <p className='text-sm font-medium'>
+                <p className='text-ui font-mono font-semibold'>
                   {t('Request Body Memory Cache')}
                 </p>
                 <div className='text-muted-foreground flex justify-between text-xs'>
                   <span>
                     {t('Current Cache Size')}:{' '}
-                    {formatBytes(
-                      stats.cache_stats?.current_memory_usage_bytes ?? 0
+                    {formatBinaryBytes(
+                      stats.cache_stats?.current_memory_usage_bytes ?? 0,
+                      locale
                     )}
                   </span>
                   <span>
@@ -637,13 +671,16 @@ export function PerformanceSection(props: Props) {
                 />
                 <div className='text-muted-foreground mt-2 flex justify-between text-xs'>
                   <span>
-                    {t('Used')}: {formatBytes(stats.disk_space_info.used)}
+                    {t('Used')}:{' '}
+                    {formatBinaryBytes(stats.disk_space_info.used, locale)}
                   </span>
                   <span>
-                    {t('Available')}: {formatBytes(stats.disk_space_info.free)}
+                    {t('Available')}:{' '}
+                    {formatBinaryBytes(stats.disk_space_info.free, locale)}
                   </span>
                   <span>
-                    {t('Total')}: {formatBytes(stats.disk_space_info.total)}
+                    {t('Total')}:{' '}
+                    {formatBinaryBytes(stats.disk_space_info.total, locale)}
                   </span>
                 </div>
               </div>
@@ -659,19 +696,19 @@ export function PerformanceSection(props: Props) {
                     <span className='text-muted-foreground'>
                       {t('Allocated Memory')}:
                     </span>{' '}
-                    {formatBytes(stats.memory_stats.alloc)}
+                    {formatBinaryBytes(stats.memory_stats.alloc, locale)}
                   </div>
                   <div>
                     <span className='text-muted-foreground'>
                       {t('Total Allocated')}:
                     </span>{' '}
-                    {formatBytes(stats.memory_stats.total_alloc)}
+                    {formatBinaryBytes(stats.memory_stats.total_alloc, locale)}
                   </div>
                   <div>
                     <span className='text-muted-foreground'>
                       {t('System Memory')}:
                     </span>{' '}
-                    {formatBytes(stats.memory_stats.sys)}
+                    {formatBinaryBytes(stats.memory_stats.sys, locale)}
                   </div>
                   <div>
                     <span className='text-muted-foreground'>
@@ -711,7 +748,10 @@ export function PerformanceSection(props: Props) {
                     <span className='text-muted-foreground'>
                       {t('Directory Total Size')}:
                     </span>{' '}
-                    {formatBytes(stats.disk_cache_info.total_size)}
+                    {formatBinaryBytes(
+                      stats.disk_cache_info.total_size,
+                      locale
+                    )}
                   </div>
                 </div>
               </div>

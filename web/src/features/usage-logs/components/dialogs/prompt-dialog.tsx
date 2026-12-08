@@ -54,7 +54,7 @@ export function PromptDialog({
         <div className='space-y-4 py-4'>
           {/* Original Prompt */}
           <div className='space-y-2'>
-            <Label className='text-sm font-semibold'>{t('Prompt')}</Label>
+            <Label>{t('Prompt')}</Label>
             <div className='bg-muted/50 relative rounded-md border p-3'>
               <Button
                 variant='ghost'
@@ -78,9 +78,7 @@ export function PromptDialog({
           {/* English Prompt */}
           {promptEn && (
             <div className='space-y-2'>
-              <Label className='text-sm font-semibold'>
-                {t('Prompt (EN)')}
-              </Label>
+              <Label>{t('Prompt (EN)')}</Label>
               <div className='bg-muted/50 relative rounded-md border p-3'>
                 <Button
                   variant='ghost'

@@ -41,7 +41,7 @@ export function HeaderBreadcrumbs(props: { className?: string }) {
       aria-label={t('Breadcrumb')}
       className={cn('min-w-0', props.className)}
     >
-      <ol className='flex min-w-0 items-center gap-1.5 font-mono text-[0.8125rem] lowercase'>
+      <ol className='text-ui flex min-w-0 items-center gap-1.5 font-mono lowercase'>
         {trail.map((title, index) => {
           const isCurrent = index === trail.length - 1
           return (

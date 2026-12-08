@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import * as z from 'zod'
 
+import { InlineCodeText } from '@/components/inline-code-text'
 import { JsonCodeEditor } from '@/components/json-code-editor'
 import {
   Form,
@@ -256,9 +257,11 @@ export function GeminiSettingsCard({ defaultValues }: GeminiSettingsCardProps) {
                   />
                 </FormControl>
                 <FormDescription>
-                  {t(
-                    'Provide per-category safety overrides as JSON. Use `default` for fallback values.'
-                  )}
+                  <InlineCodeText>
+                    {t(
+                      'Provide per-category safety overrides as JSON. Use `default` for fallback values.'
+                    )}
+                  </InlineCodeText>
                 </FormDescription>
                 <FormMessage />
               </FormItem>
@@ -284,9 +287,11 @@ export function GeminiSettingsCard({ defaultValues }: GeminiSettingsCardProps) {
                   />
                 </FormControl>
                 <FormDescription>
-                  {t(
-                    'Map model identifiers to Gemini API versions. A `default` entry applies when no specific match is found.'
-                  )}
+                  <InlineCodeText>
+                    {t(
+                      'Map model identifiers to Gemini API versions. A `default` entry applies when no specific match is found.'
+                    )}
+                  </InlineCodeText>
                 </FormDescription>
                 <FormMessage />
               </FormItem>
@@ -332,11 +337,11 @@ export function GeminiSettingsCard({ defaultValues }: GeminiSettingsCardProps) {
                   <SettingsSwitchContent>
                     <FormLabel>{t('Thinking Suffix Adapter')}</FormLabel>
                     <FormDescription>
-                      {t('Supports `-thinking`, `-thinking-')}
-                      {'{{budget}}'}
-                      {t(
-                        '`, `-nothinking`, and effort suffixes such as `-high` while routing to the correct Gemini variant. When off, model names are sent upstream unchanged.'
-                      )}
+                      <InlineCodeText>
+                        {t(
+                          'Supports `-thinking`, `-thinking-<budget>`, `-nothinking`, and effort suffixes such as `-high` while routing to the correct Gemini variant. When off, model names are sent upstream unchanged.'
+                        )}
+                      </InlineCodeText>
                     </FormDescription>
                   </SettingsSwitchContent>
                   <FormControl>
@@ -373,7 +378,7 @@ export function GeminiSettingsCard({ defaultValues }: GeminiSettingsCardProps) {
             />
 
             {!isAdapterEnabled && (
-              <p className='text-muted-foreground text-sm'>
+              <p className='text-muted-foreground text-xs'>
                 {t(
                   'Gemini will continue to auto-detect thinking mode even with the adapter disabled. Enable this only when you need finer control over pricing and budgeting.'
                 )}

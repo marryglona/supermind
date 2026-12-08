@@ -105,7 +105,7 @@ export function DataTableBulkActions<TData>({
           onSuccess={handleClearSelection}
         />
       )}
-      <BulkActionsToolbar table={table} entityName='model'>
+      <BulkActionsToolbar table={table}>
         {hasMissingMetadata && (
           <Tooltip>
             <TooltipTrigger

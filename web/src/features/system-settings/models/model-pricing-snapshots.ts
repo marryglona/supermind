@@ -46,12 +46,12 @@ export const isBasePricingUnset = (snapshot?: ModelPricingSnapshot) =>
 
 export const getPriceSummary = (
   row: ModelPricingSnapshot,
-  t: (key: string) => string
+  t: (key: string, options?: Record<string, unknown>) => string
 ) => {
   if (!row.billingExpr) return t('Unset price')
   const tierCount = (row.billingExpr.match(/tier\(/g) || []).length
   if (tierCount > 0) {
-    return `${t('Tiered pricing')} · ${tierCount} ${t('tiers')}`
+    return t('Price tiers: {{count}}', { count: tierCount })
   }
   return t('Expression pricing')
 }

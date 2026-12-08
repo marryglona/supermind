@@ -305,7 +305,7 @@ export function UsersMutateDrawer({
             >
               {/* Basic Information */}
               <SideDrawerSection>
-                <h3 className='text-sm font-medium'>
+                <h3 className='text-ui font-mono font-semibold'>
                   {t('Basic Information')}
                 </h3>
 
@@ -426,7 +426,9 @@ export function UsersMutateDrawer({
               {/* Group & Quota Settings (Update only) */}
               {isUpdate && (
                 <SideDrawerSection>
-                  <h3 className='text-sm font-medium'>{t('Group & Quota')}</h3>
+                  <h3 className='text-ui font-mono font-semibold'>
+                    {t('Group & Quota')}
+                  </h3>
 
                   <FormField
                     control={form.control}
@@ -516,7 +518,7 @@ export function UsersMutateDrawer({
                 targetIsAdmin &&
                 permissionCatalog.resources.length > 0 && (
                   <SideDrawerSection>
-                    <h3 className='text-sm font-medium'>
+                    <h3 className='text-ui font-mono font-semibold'>
                       {t('Admin Permissions')}
                     </h3>
                     <p className='text-muted-foreground text-xs'>
@@ -565,7 +567,7 @@ export function UsersMutateDrawer({
               {/* Binding Information (Read-only) */}
               {isUpdate && (
                 <SideDrawerSection>
-                  <h3 className='text-sm font-medium'>
+                  <h3 className='text-ui font-mono font-semibold'>
                     {t('Binding Information')}
                   </h3>
                   <p className='text-muted-foreground text-xs'>

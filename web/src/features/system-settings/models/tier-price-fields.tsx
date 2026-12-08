@@ -83,7 +83,7 @@ function PriceField({
   const id = useId()
   const { t } = useTranslation()
   return (
-    <div className='w-48 max-w-full space-y-0.5'>
+    <div className='w-56 max-w-full space-y-0.5'>
       <div className='flex items-center gap-1'>
         {onInclude && (
           <Checkbox
@@ -232,7 +232,7 @@ export function TierPriceFields(props: TierPriceFieldsProps) {
       {billingControl}
       <div className='space-y-2'>
         <div className='flex items-center justify-between gap-3'>
-          <Label className='text-sm font-semibold'>{t('Token prices')}</Label>
+          <Label className='font-semibold'>{t('Token prices')}</Label>
           <span className='bg-muted text-muted-foreground rounded-md px-2 py-1 text-xs'>
             {props.currency.symbol}/{t('1M token')}
           </span>
@@ -254,7 +254,7 @@ export function TierPriceFields(props: TierPriceFieldsProps) {
                 value={[props.cacheMode]}
                 spacing={2}
                 variant='outline'
-                className='grid w-full grid-cols-2 sm:grid-cols-4'
+                className='grid w-full grid-cols-2 @min-[48rem]/pricing-editor:grid-cols-4'
                 onValueChange={(values) => {
                   const mode = values[0] as CachePricingMode | undefined
                   if (!mode || mode === props.cacheMode) return

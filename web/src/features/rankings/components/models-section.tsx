@@ -160,14 +160,14 @@ export function ModelsSection(props: ModelsSectionProps) {
       {/* Chart block ----------------------------------------------------- */}
       <header className='flex flex-wrap items-center justify-between gap-4 border-b px-5 py-4'>
         <div className='min-w-0 flex-1'>
-          <h2 className='text-foreground inline-flex items-center gap-2 text-base font-semibold'>
+          <h2 className='text-foreground text-title inline-flex items-center gap-2 font-mono font-medium'>
             <ChartBarIcon
               aria-hidden='true'
               className='text-muted-foreground size-4'
             />
             {t('Top Models')}
           </h2>
-          <p className='text-muted-foreground mt-1 text-sm'>
+          <p className='text-muted-foreground text-ui mt-1'>
             {t(PERIOD_DESCRIPTIONS[props.period])}
           </p>
         </div>
@@ -204,7 +204,7 @@ export function ModelsSection(props: ModelsSectionProps) {
       {/* Leaderboard block ----------------------------------------------- */}
       <div className='border-t'>
         <header className='px-5 pt-4 pb-2'>
-          <h3 className='text-foreground inline-flex items-center gap-2 text-sm font-semibold'>
+          <h3 className='text-foreground text-ui inline-flex items-center gap-2 font-mono font-semibold'>
             <TrophyIcon
               aria-hidden='true'
               className='text-muted-foreground size-3.5'

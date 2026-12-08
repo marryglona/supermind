@@ -88,7 +88,7 @@ export function DataTableBulkActions(props: DataTableBulkActionsProps) {
 
   return (
     <>
-      <BulkActionsToolbar table={props.table} entityName={t('redemption code')}>
+      <BulkActionsToolbar table={props.table}>
         <CopyButton
           value={contentToCopy}
           variant='outline'

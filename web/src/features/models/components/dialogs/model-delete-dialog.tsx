@@ -163,7 +163,7 @@ export function ModelDeleteDialog(props: ModelDeleteDialogProps) {
           </Label>
         </div>
         {(removePricing || !canEditPricing) && (
-          <p className='text-muted-foreground text-sm'>
+          <p className='text-muted-foreground text-xs'>
             {canEditPricing
               ? t('Built-in pricing may become effective again.')
               : t('Model pricing is managed by a super administrator.')}

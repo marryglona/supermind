@@ -76,8 +76,13 @@ import { Progress } from '@/components/ui/progress'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
+import { toIntlLocale } from '@/i18n/languages'
 import dayjs from '@/lib/dayjs'
-import { formatDateTimeStr, formatTimestampToDate } from '@/lib/format'
+import {
+  formatDateTimeStr,
+  formatTimestampToDate,
+  formatUptime,
+} from '@/lib/format'
 import { createServerError, getServerMessage } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 
@@ -190,30 +195,19 @@ function formatIsoTimestamp(value: unknown): string {
 
 function formatDurationSeconds(
   seconds: unknown,
-  t: (key: string) => string
+  locale: string | undefined
 ): string {
   const s = Number(seconds)
   if (!Number.isFinite(s) || s <= 0) {
     return '-'
   }
-
-  const total = Math.floor(s)
-  const hours = Math.floor(total / 3600)
-  const minutes = Math.floor((total % 3600) / 60)
-  const secs = total % 60
-
-  if (hours > 0) {
-    return `${hours}${t('h')} ${minutes}${t('m')}`
-  }
-  if (minutes > 0) {
-    return `${minutes}${t('m')} ${secs}${t('s')}`
-  }
-  return `${secs}${t('s')}`
+  return formatUptime(s, locale, 'second')
 }
 
 function formatTimeLeftUntil(
   value: unknown,
-  t: (key: string) => string
+  t: (key: string) => string,
+  locale: string | undefined
 ): string {
   if (typeof value !== 'string' || value.trim() === '') {
     return '-'
@@ -227,15 +221,7 @@ function formatTimeLeftUntil(
   if (secondsLeft <= 0) {
     return t('Expired')
   }
-
-  const days = Math.floor(secondsLeft / (24 * 60 * 60))
-  const remainingSeconds = secondsLeft % (24 * 60 * 60)
-  if (days > 0) {
-    const hours = Math.floor(remainingSeconds / 3600)
-    return `${days} ${t('days')} ${hours}${t('h')}`
-  }
-
-  return formatDurationSeconds(secondsLeft, t)
+  return formatDurationSeconds(secondsLeft, locale)
 }
 
 function normalizePlanType(value: unknown): string {
@@ -427,7 +413,8 @@ type RateLimitWindowProps = {
 }
 
 function RateLimitWindow(props: RateLimitWindowProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const hasData =
     !!props.window &&
     typeof props.window === 'object' &&
@@ -439,13 +426,14 @@ function RateLimitWindow(props: RateLimitWindowProps) {
       <CardHeader className='p-3 pb-2'>
         <div className='flex items-start justify-between gap-3'>
           <div className='min-w-0'>
-            <CardTitle className='text-sm font-semibold'>
-              {props.title}
-            </CardTitle>
-            <CardDescription className='mt-1 text-xs'>
+            <CardTitle>{props.title}</CardTitle>
+            <CardDescription className='mt-1'>
               {t('Window:')}{' '}
               {hasData
-                ? formatDurationSeconds(props.window?.limit_window_seconds, t)
+                ? formatDurationSeconds(
+                    props.window?.limit_window_seconds,
+                    locale
+                  )
                 : '-'}
             </CardDescription>
           </div>
@@ -489,7 +477,10 @@ function RateLimitWindow(props: RateLimitWindowProps) {
             </div>
             <div className='tabular-nums'>
               {hasData
-                ? formatDurationSeconds(props.window?.reset_after_seconds, t)
+                ? formatDurationSeconds(
+                    props.window?.reset_after_seconds,
+                    locale
+                  )
                 : '-'}
             </div>
           </div>
@@ -524,7 +515,7 @@ function SectionHeading(props: {
   return (
     <div className='flex flex-wrap items-start justify-between gap-3'>
       <div className='min-w-0'>
-        <div className='text-sm font-semibold'>{props.title}</div>
+        <div className='text-ui font-mono font-semibold'>{props.title}</div>
         {props.description ? (
           <div className='text-muted-foreground mt-1 text-xs leading-5'>
             {props.description}
@@ -645,11 +636,12 @@ function ResetCreditTimeField(props: {
 }
 
 function ResetCreditItem(props: { credit: CodexResetCredit; index: number }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const statusBadge = getResetCreditStatusBadge(props.credit.status, t)
   const title =
     props.credit.title?.trim() || `${t('Reset Credit')} ${props.index + 1}`
-  const expiresIn = formatTimeLeftUntil(props.credit.expires_at, t)
+  const expiresIn = formatTimeLeftUntil(props.credit.expires_at, t, locale)
   const isAvailable =
     normalizeResetCreditStatus(props.credit.status) === 'available'
 
@@ -825,7 +817,9 @@ function ResetCreditsPanel(props: {
 
       <div className='bg-muted/30 flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between'>
         <div className='min-w-0'>
-          <div className='text-sm font-semibold'>{t('Reset usage window')}</div>
+          <div className='text-ui font-mono font-semibold'>
+            {t('Reset usage window')}
+          </div>
           <div className='text-muted-foreground mt-1 text-xs leading-5'>
             {t(
               'Use one available reset credit to refresh the current Codex usage windows.'
@@ -1169,7 +1163,7 @@ export function CodexUsageDialog({
           >
             <div className='min-w-0'>
               <div className='flex flex-wrap items-center gap-2'>
-                <div className='text-sm font-semibold'>
+                <div className='text-ui font-mono font-semibold'>
                   {t('Reset Credits')}
                 </div>
                 <StatusBadge
@@ -1263,7 +1257,9 @@ export function CodexUsageDialog({
               />
             }
           >
-            <div className='text-sm font-medium'>{t('Raw JSON')}</div>
+            <div className='text-ui font-mono font-semibold'>
+              {t('Raw JSON')}
+            </div>
             {showRawJson ? (
               <CaretUpIcon className='text-muted-foreground size-4' />
             ) : (

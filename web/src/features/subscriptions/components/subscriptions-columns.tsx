@@ -23,6 +23,7 @@ import { BadgeCell } from '@/components/data-table'
 import { GroupBadge } from '@/components/group-badge'
 import { StatusBadge } from '@/components/status-badge'
 import { TableId } from '@/components/table-id'
+import { toIntlLocale } from '@/i18n/languages'
 import { formatQuota } from '@/lib/format'
 
 import { formatDuration, formatResetPeriod } from '../lib'
@@ -30,7 +31,8 @@ import type { PlanRecord } from '../types'
 import { DataTableRowActions } from './data-table-row-actions'
 
 export function useSubscriptionsColumns(): ColumnDef<PlanRecord>[] {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
 
   return useMemo(
     (): ColumnDef<PlanRecord>[] => [
@@ -78,7 +80,7 @@ export function useSubscriptionsColumns(): ColumnDef<PlanRecord>[] {
         header: t('Validity'),
         cell: ({ row }) => (
           <span className='text-muted-foreground'>
-            {formatDuration(row.original.plan, t)}
+            {formatDuration(row.original.plan, locale)}
           </span>
         ),
         size: 100,
@@ -89,7 +91,7 @@ export function useSubscriptionsColumns(): ColumnDef<PlanRecord>[] {
         meta: { mobileHidden: true },
         cell: ({ row }) => (
           <span className='text-muted-foreground'>
-            {formatResetPeriod(row.original.plan, t)}
+            {formatResetPeriod(row.original.plan, t, locale)}
           </span>
         ),
         size: 100,
@@ -199,6 +201,6 @@ export function useSubscriptionsColumns(): ColumnDef<PlanRecord>[] {
         meta: { pinned: 'right' as const },
       },
     ],
-    [t]
+    [t, locale]
   )
 }

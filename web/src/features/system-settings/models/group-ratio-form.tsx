@@ -490,10 +490,10 @@ function GroupPricingGuide({ open, onOpenChange }: GroupPricingGuideProps) {
 
         <div className={sideDrawerFormClassName('gap-5')}>
           <section className='space-y-2'>
-            <h3 className='text-sm font-semibold'>
+            <h3 className='text-ui font-mono font-semibold'>
               {t('The two roles of a group')}
             </h3>
-            <div className='text-muted-foreground space-y-2 text-sm leading-6'>
+            <div className='text-muted-foreground text-ui space-y-2 leading-6'>
               <p>
                 {t(
                   'Every group name in the pricing table can be used in two places: on a user (the user group, assigned by admins) and on a token (the token group, chosen when creating the token). Same name pool, two different jobs.'
@@ -521,10 +521,10 @@ function GroupPricingGuide({ open, onOpenChange }: GroupPricingGuideProps) {
           </section>
 
           <section className='space-y-2'>
-            <h3 className='text-sm font-semibold'>
+            <h3 className='text-ui font-mono font-semibold'>
               {t('How a call is priced')}
             </h3>
-            <ol className='text-muted-foreground list-decimal space-y-2 pl-5 text-sm leading-6'>
+            <ol className='text-muted-foreground text-ui list-decimal space-y-2 pl-5 leading-6'>
               <li>
                 <span className='text-foreground font-medium'>
                   {t('Find the billing group.')}
@@ -550,7 +550,7 @@ function GroupPricingGuide({ open, onOpenChange }: GroupPricingGuideProps) {
                 )}
               </li>
             </ol>
-            <p className='text-muted-foreground text-sm leading-6'>
+            <p className='text-muted-foreground text-ui leading-6'>
               {t(
                 'Common pitfall: the user group base ratio is NOT a personal discount. It only applies when the user group itself is the billing group.'
               )}
@@ -558,8 +558,10 @@ function GroupPricingGuide({ open, onOpenChange }: GroupPricingGuideProps) {
           </section>
 
           <section className='space-y-3'>
-            <h3 className='text-sm font-semibold'>{t('Worked example')}</h3>
-            <p className='text-muted-foreground text-sm leading-6'>
+            <h3 className='text-ui font-mono font-semibold'>
+              {t('Worked example')}
+            </h3>
+            <p className='text-muted-foreground text-ui leading-6'>
               {t(
                 'The admin configured three groups and one special ratio rule:'
               )}
@@ -612,7 +614,7 @@ function GroupPricingGuide({ open, onOpenChange }: GroupPricingGuideProps) {
               </div>
             </div>
 
-            <p className='text-muted-foreground text-sm leading-6'>
+            <p className='text-muted-foreground text-ui leading-6'>
               {t(
                 'Three calls made by the same vip user. Assume the base price of one call is 10.'
               )}
@@ -694,7 +696,7 @@ function GroupPricingGuide({ open, onOpenChange }: GroupPricingGuideProps) {
             <AccordionItem value='groups'>
               <AccordionTrigger>{t('Pricing group example')}</AccordionTrigger>
               <AccordionContent className='space-y-3'>
-                <p className='text-muted-foreground text-sm leading-6'>
+                <p className='text-muted-foreground text-ui leading-6'>
                   {t(
                     'Use the pricing group table to manage the ratio and whether the group appears in the token creation dropdown.'
                   )}
@@ -705,7 +707,7 @@ standard     1.0     ${t('Yes')}               ${t('Standard price')}
 premium      0.5     ${t('Yes')}               ${t('Premium plan, half price')}
 vip          0.5     ${t('No')}                ${t('Assigned by administrator only')}`}
                 </GuideCodeBlock>
-                <p className='text-muted-foreground text-sm leading-6'>
+                <p className='text-muted-foreground text-ui leading-6'>
                   {t(
                     'Users only see groups marked as user selectable. Non-selectable groups can still be assigned by administrators.'
                   )}
@@ -716,13 +718,13 @@ vip          0.5     ${t('No')}                ${t('Assigned by administrator on
             <AccordionItem value='auto'>
               <AccordionTrigger>{t('Auto group behavior')}</AccordionTrigger>
               <AccordionContent className='space-y-3'>
-                <p className='text-muted-foreground text-sm leading-6'>
+                <p className='text-muted-foreground text-ui leading-6'>
                   {t(
                     'When a token uses the auto group, the system tries groups from top to bottom until it finds an available group.'
                   )}
                 </p>
                 <GuideCodeBlock>{`["default", "vip"]`}</GuideCodeBlock>
-                <p className='text-muted-foreground text-sm leading-6'>
+                <p className='text-muted-foreground text-ui leading-6'>
                   {t(
                     'If default auto group is enabled, newly created tokens start with auto instead of an empty group.'
                   )}
@@ -733,7 +735,7 @@ vip          0.5     ${t('No')}                ${t('Assigned by administrator on
             <AccordionItem value='special-ratio'>
               <AccordionTrigger>{t('Special ratio rules')}</AccordionTrigger>
               <AccordionContent className='space-y-3'>
-                <p className='text-muted-foreground text-sm leading-6'>
+                <p className='text-muted-foreground text-ui leading-6'>
                   {t(
                     'In JSON, the user group is the outer key and the billing group is the inner key. The example below means: vip users pay 0.8 when billed as standard, and 0.3 when billed as premium.'
                   )}
@@ -744,7 +746,7 @@ vip          0.5     ${t('No')}                ${t('Assigned by administrator on
     "premium": 0.3
   }
 }`}</GuideCodeBlock>
-                <p className='text-muted-foreground text-sm leading-6'>
+                <p className='text-muted-foreground text-ui leading-6'>
                   {t(
                     'Only configured combinations are overridden. All other calls keep the billing group base ratio.'
                   )}
@@ -757,7 +759,7 @@ vip          0.5     ${t('No')}                ${t('Assigned by administrator on
                 {t('Special usable group rules')}
               </AccordionTrigger>
               <AccordionContent className='space-y-3'>
-                <p className='text-muted-foreground text-sm leading-6'>
+                <p className='text-muted-foreground text-ui leading-6'>
                   {t(
                     'Special usable group rules make extra token groups visible to, or hide default ones from, users of a specific user group.'
                   )}
@@ -769,7 +771,7 @@ vip          0.5     ${t('No')}                ${t('Assigned by administrator on
     "special": "${t('Special group')}"
   }
 }`}</GuideCodeBlock>
-                <p className='text-muted-foreground text-sm leading-6'>
+                <p className='text-muted-foreground text-ui leading-6'>
                   {t(
                     'In the visual editor these appear as Extra visible and Hidden. In JSON, +: (or no prefix) adds a group and -: removes one.'
                   )}

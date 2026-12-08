@@ -73,7 +73,11 @@ afterEach(() => {
   window.localStorage.clear()
 })
 
-async function renderCommandMenu(role: number, sidebarModulesAdmin = '') {
+async function renderCommandMenu(
+  role: number,
+  sidebarModulesAdmin = '',
+  path = '/dashboard/overview'
+) {
   useAuthStore.getState().auth.setUser({ id: 1, username: 'alice', role })
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -90,7 +94,7 @@ async function renderCommandMenu(role: number, sidebarModulesAdmin = '') {
         </SearchProvider>
       ),
     }),
-    history: createMemoryHistory({ initialEntries: ['/dashboard/overview'] }),
+    history: createMemoryHistory({ initialEntries: [path] }),
   })
   await router.load()
   render(
@@ -226,4 +230,25 @@ test('pages hidden in the sidebar settings stay out of search', async () => {
 
   expect(entries).not.toContain('Wallet')
   expect(entries).toContain('Profile')
+})
+
+test('a settings page is found by its own name and reads "Section › Page"', async () => {
+  await renderCommandMenu(
+    ROLE.SUPER_ADMIN,
+    '',
+    '/system-settings/billing/currency'
+  )
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Search or command' })
+  )
+
+  await userEvent.type(
+    screen.getByPlaceholderText('Type a command or search...'),
+    'Currency'
+  )
+
+  const options = await screen.findAllByRole('option')
+  expect(options.map((option) => option.textContent)).toEqual([
+    'Billing & PaymentCurrency & Display',
+  ])
 })

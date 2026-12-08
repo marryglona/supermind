@@ -16,7 +16,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { type ClassValue, clsx } from 'clsx'
-import { twMerge } from 'tailwind-merge'
+import { extendTailwindMerge } from 'tailwind-merge'
+
+// The project font sizes from theme.css; unregistered, `text-ui` would read as
+// a color and `cn('text-ui', 'text-foreground')` would drop one of them.
+const twMerge = extendTailwindMerge({
+  extend: { theme: { text: ['ui', 'title'] } },
+})
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))

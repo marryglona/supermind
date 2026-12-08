@@ -324,7 +324,9 @@ function PricingRuleCard(
         <div className='space-y-4'>
           {node.kind === 'branch' && (
             <div className='space-y-2'>
-              <p className='text-sm font-medium'>{t('Tier conditions')}</p>
+              <p className='text-ui font-mono font-medium'>
+                {t('Tier conditions')}
+              </p>
               <VisualConditionTree
                 node={node.condition}
                 path={props.number}
@@ -361,7 +363,7 @@ function PricingRuleCard(
             />
           ) : (
             <div className='space-y-3 border-l-2 pl-3'>
-              <p className='text-sm font-medium'>
+              <p className='text-ui font-mono font-medium'>
                 {t('When conditions match')}
               </p>
               <PricingRuleList

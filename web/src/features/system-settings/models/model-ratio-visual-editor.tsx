@@ -75,6 +75,8 @@ import {
 } from './model-pricing-snapshots'
 import {
   buildModelRatioColumns,
+  getModelPriceColumnClassName,
+  MODEL_PRICE_COLUMN_WIDTHS,
   PRICE_ATTENTION_FILTER,
   TASK_PRICING_MODE_FILTER,
 } from './model-ratio-table-columns'
@@ -128,7 +130,10 @@ const ModelRatioVisualEditorComponent = forwardRef<
 ) {
   const { t } = useTranslation()
   const { models: pricingModels } = usePricingData()
-  const isMobile = useMediaQuery('(max-width: 767px)')
+  // Below the xl breakpoint the page is too narrow for the table and the
+  // editor side by side (the sidebar takes 15.5rem of it), so the editor
+  // opens in a sheet over a full-width table. Keep in step with `xl:` below.
+  const editsInSheet = useMediaQuery('(max-width: 1279px)')
   const [sheetOpen, setSheetOpen] = useState(false)
   const [editorOpen, setEditorOpen] = useState(false)
   const [editData, setEditData] = useState<ModelRatioData | null>(null)
@@ -300,9 +305,9 @@ const ModelRatioVisualEditorComponent = forwardRef<
         requestRuleExpr: editableModel.requestRuleExpr,
       })
       setEditorOpen(true)
-      if (isMobile) setSheetOpen(true)
+      if (editsInSheet) setSheetOpen(true)
     },
-    [isMobile]
+    [editsInSheet]
   )
 
   const closeEditor = useCallback(() => {
@@ -312,7 +317,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
   }, [])
 
   // The panel does not report when it closes, so only an open one counts.
-  const editorShown = isMobile ? sheetOpen : editorOpen
+  const editorShown = editsInSheet ? sheetOpen : editorOpen
   useEffect(() => {
     onEditorDirtyChange?.(editorShown && panelDirty)
   }, [editorShown, panelDirty, onEditorDirtyChange])
@@ -320,8 +325,8 @@ const ModelRatioVisualEditorComponent = forwardRef<
   const handleAdd = useCallback(() => {
     setEditData(null)
     setEditorOpen(true)
-    if (isMobile) setSheetOpen(true)
-  }, [isMobile])
+    if (editsInSheet) setSheetOpen(true)
+  }, [editsInSheet])
 
   const handleGlobalFilterChange = useCallback<OnChangeFn<string>>(
     (updater) => {
@@ -587,9 +592,9 @@ const ModelRatioVisualEditorComponent = forwardRef<
       <div
         role='region'
         aria-label={t('Model prices')}
-        className='grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-4 md:grid-cols-[minmax(300px,0.72fr)_minmax(520px,1.28fr)] xl:grid-cols-[minmax(320px,0.68fr)_minmax(640px,1.32fr)]'
+        className='grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,min(34rem,50%))_minmax(0,1fr)]'
       >
-        <div className='flex min-h-0 min-w-0 flex-col gap-3'>
+        <div className='@container/model-list flex min-h-0 min-w-0 flex-col gap-3'>
           <DataTableToolbar
             key={toolbarVersion}
             table={table}
@@ -638,7 +643,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
               table={table}
               containerClassName='min-h-0 flex-1 rounded-md'
               tableContainerClassName='h-full'
-              tableClassName='min-w-[732px] table-fixed'
+              tableClassName='w-full table-fixed'
               tableHeaderClassName='[&_tr]:border-b-0'
               splitHeaderScrollClassName='h-full'
               bodyContainerClassName='[scrollbar-gutter:stable]'
@@ -649,12 +654,15 @@ const ModelRatioVisualEditorComponent = forwardRef<
                   side: 'right',
                 },
               ]}
+              getColumnClassName={getModelPriceColumnClassName}
               colgroup={
                 <colgroup>
-                  <col className='w-9' />
-                  <col className='w-[300px]' />
-                  <col className='w-[300px]' />
-                  <col className='w-auto' />
+                  {table.getVisibleLeafColumns().map((column) => (
+                    <col
+                      key={column.id}
+                      className={MODEL_PRICE_COLUMN_WIDTHS[column.id]}
+                    />
+                  ))}
                 </colgroup>
               }
               renderRow={(row, { getCellClassName }) => (
@@ -688,7 +696,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
           {hasRows && <DataTablePagination table={table} />}
         </div>
 
-        <div className='hidden min-h-0 min-w-0 md:block'>
+        <div className='hidden min-h-0 min-w-0 xl:block'>
           {editorOpen ? (
             <ModelPricingEditorPanel
               ref={editorPanelRef}
@@ -730,7 +738,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
         </div>
       </div>
 
-      <DataTableBulkActions table={table} entityName={t('model')}>
+      <DataTableBulkActions table={table}>
         <Button size='sm' disabled={!editData} onClick={handleBatchCopy}>
           <CopyIcon data-icon='inline-start' />
           {editData
@@ -739,7 +747,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
         </Button>
       </DataTableBulkActions>
 
-      {isMobile && (
+      {editsInSheet && (
         <ModelPricingSheet
           ref={editorPanelRef}
           open={sheetOpen}

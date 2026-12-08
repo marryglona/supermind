@@ -97,7 +97,7 @@ export function ModelCharts(props: ModelChartsProps) {
             <PieChartIcon />
           </IconBadge>
           <div>
-            <h3 className='text-sm font-semibold'>
+            <h3 className='text-ui font-mono font-semibold'>
               {t('Model Call Analytics')}
             </h3>
             {!props.loading && !props.error && (

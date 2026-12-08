@@ -37,6 +37,23 @@ import { PRICING_ISSUE_REASONS, type ModelPricingIssue } from './pricing-issues'
 export const TASK_PRICING_MODE_FILTER = 'tiered_expr_task'
 export const PRICE_ATTENTION_FILTER = 'needs-attention'
 
+// The table shares the page with the editor, so it fits its pane instead of
+// scrolling sideways. From 33rem the price summary has its own column; a
+// narrower pane (`@container/model-list`) shows it under the model name.
+export const MODEL_PRICE_COLUMN_WIDTHS: Record<string, string | undefined> = {
+  select: 'w-9',
+  priceSummary: 'hidden w-44 @min-[33rem]/model-list:table-column',
+  actions: 'w-24',
+}
+const PRICE_SUMMARY_COLUMN_CLASS = 'hidden @min-[33rem]/model-list:table-cell'
+const PRICE_SUMMARY_INLINE_CLASS = '@min-[33rem]/model-list:hidden'
+
+export function getModelPriceColumnClassName(
+  columnId: string
+): string | undefined {
+  return columnId === 'priceSummary' ? PRICE_SUMMARY_COLUMN_CLASS : undefined
+}
+
 type BuildModelRatioColumnsOptions = {
   onDelete: (name: string) => void
   /** Puts a pending deletion's saved price back into the draft. */
@@ -87,7 +104,7 @@ export function buildModelRatioColumns({
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('Model name')} />
       ),
-      cell: ({ row }) => {
+      cell: ({ row, table }) => {
         const issues = pricingIssues?.get(row.original.name)
         const isTaskModel = Boolean(taskModelNames?.has(row.original.name))
         // A price that needs attention must not look configured.
@@ -102,6 +119,13 @@ export function buildModelRatioColumns({
           )
           .join(' · ')
         const changeKind = getPriceChangeKind(row.original)
+        // In a narrow pane the price summary column is hidden by a container
+        // query and the summary sits under the name instead.
+        const inlineSummary = table.getColumn('priceSummary')?.getIsVisible()
+          ? [getPriceSummary(row.original, t), getPriceDetail(row.original, t)]
+              .filter(Boolean)
+              .join(' · ')
+          : ''
 
         return (
           <div className='flex min-w-0 flex-col gap-0.5'>
@@ -131,6 +155,18 @@ export function buildModelRatioColumns({
                 />
               ) : null}
             </div>
+            {inlineSummary ? (
+              <span
+                className={cn(
+                  'text-muted-foreground truncate text-xs',
+                  row.original.isDraftDeleted && 'line-through',
+                  PRICE_SUMMARY_INLINE_CLASS
+                )}
+                title={inlineSummary}
+              >
+                {inlineSummary}
+              </span>
+            ) : null}
             {changeKind === 'modified' ? (
               <PriceChangeSummary row={row.original} />
             ) : null}

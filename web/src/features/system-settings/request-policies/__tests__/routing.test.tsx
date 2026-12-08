@@ -1010,10 +1010,10 @@ it('unavailable cache statistics show an unknown count and refresh recovers the 
 
 it.each([
   ['en', /100,000/, '3,600 seconds'],
-  ['ja', /100,000/, '3,600 seconds'],
-  ['fr', /100\s000/, /3\s600 seconds/],
-  ['ru', /100\s000/, /3\s600 seconds/],
-  ['vi', /100\.000/, '3.600 seconds'],
+  ['ja', /100,000/, /3,600\s秒/],
+  ['fr', /100\s000/, /3\s600\ssecondes/],
+  ['ru', /100\s000/, /3\s600\sсекунд/],
+  ['vi', /100\.000/, /3\.600\sgiây/],
   ['invalid_locale', /100,000/, '3,600 seconds'],
 ] as const)(
   'renders cache statistics and TTL with the project language code %s and updates formatting after a language switch',
@@ -1042,7 +1042,7 @@ it.each([
 
     await waitFor(() => expect(status).toHaveTextContent(/2\s*\/\s*100\s000/))
     expect(
-      within(table).getByRole('cell', { name: /3\s600 seconds/ })
+      within(table).getByRole('cell', { name: /3\s600\ssecondes/ })
     ).toBeVisible()
     expect(api.patch).not.toHaveBeenCalled()
   }

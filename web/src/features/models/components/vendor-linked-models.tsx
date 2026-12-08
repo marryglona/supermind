@@ -187,11 +187,7 @@ export function VendorLinkedModels({
           'Linked records are counted once. Matching rules show their covered models separately.'
         )}
       </p>
-      <DataTableBulkActions
-        table={table}
-        entityName={t('model')}
-        placement='inline'
-      >
+      <DataTableBulkActions table={table} placement='inline'>
         <Button
           size='sm'
           variant='outline'

@@ -220,7 +220,10 @@ export function SubscriptionsMutateDrawer({
         typeof res.data === 'object' &&
         res.data
       ) {
-        const created = res.data as { product_id: string; product_name: string }
+        const created = res.data as {
+          product_id: string
+          product_name: string
+        }
         form.setValue('waffo_pancake_product_id', created.product_id, {
           shouldDirty: true,
         })
@@ -298,7 +301,7 @@ export function SubscriptionsMutateDrawer({
           >
             {/* Basic Info */}
             <SideDrawerSection>
-              <h3 className='flex items-center gap-2 text-sm font-medium'>
+              <h3 className='text-ui flex items-center gap-2 font-mono font-semibold'>
                 <IconBadge tone='neutral' size='xs'>
                   <SlidersHorizontalIcon />
                 </IconBadge>
@@ -558,7 +561,7 @@ export function SubscriptionsMutateDrawer({
 
             {/* Duration Settings */}
             <SideDrawerSection>
-              <h3 className='flex items-center gap-2 text-sm font-medium'>
+              <h3 className='text-ui flex items-center gap-2 font-mono font-semibold'>
                 <IconBadge tone='neutral' size='xs'>
                   <CalendarCheckIcon />
                 </IconBadge>
@@ -642,7 +645,7 @@ export function SubscriptionsMutateDrawer({
 
             {/* Quota Reset */}
             <SideDrawerSection>
-              <h3 className='flex items-center gap-2 text-sm font-medium'>
+              <h3 className='text-ui flex items-center gap-2 font-mono font-semibold'>
                 <IconBadge tone='neutral' size='xs'>
                   <ArrowsClockwiseIcon />
                 </IconBadge>
@@ -707,7 +710,7 @@ export function SubscriptionsMutateDrawer({
 
             {/* Payment Config */}
             <SideDrawerSection>
-              <h3 className='flex items-center gap-2 text-sm font-medium'>
+              <h3 className='text-ui flex items-center gap-2 font-mono font-semibold'>
                 <IconBadge tone='neutral' size='xs'>
                   <CreditCardIcon />
                 </IconBadge>

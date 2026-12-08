@@ -46,7 +46,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { toIntlLocale } from '@/i18n/languages'
-import { formatNumber } from '@/lib/format'
+import { formatNumber, formatUnitCount } from '@/lib/format'
 
 import { policyLabel } from '../../request-policies/policy-label'
 import type { AffinityRule, CacheStats, SessionMode } from './types'
@@ -196,7 +196,7 @@ export function SessionRulesTable(props: SessionRulesTableProps) {
           cell: (rule) => (
             <TruncatedCell tabIndex={0}>
               {rule.ttl_seconds > 0
-                ? `${formatNumber(rule.ttl_seconds, locale)} ${t('seconds')}`
+                ? formatUnitCount(rule.ttl_seconds, 'second', locale)
                 : t('Global default')}
             </TruncatedCell>
           ),

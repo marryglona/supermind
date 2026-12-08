@@ -81,7 +81,7 @@ export function DataTableBulkActions<TData>({
 
   return (
     <>
-      <BulkActionsToolbar table={table} entityName='API key'>
+      <BulkActionsToolbar table={table}>
         <Tooltip>
           <TooltipTrigger
             render={

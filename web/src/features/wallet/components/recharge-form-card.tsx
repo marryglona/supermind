@@ -497,7 +497,7 @@ export function RechargeFormCard({
             <InfoIcon aria-hidden='true' />
             <AlertDescription>
               {t(
-                'Online topup is not enabled. Please use redemption code or contact administrator.'
+                'Online top-up is turned off. Redeem a code or contact your administrator.'
               )}
             </AlertDescription>
           </Alert>

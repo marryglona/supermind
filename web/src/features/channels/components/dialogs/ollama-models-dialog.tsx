@@ -471,7 +471,9 @@ export function OllamaModelsDialog({
           <div className='space-y-3'>
             <div className='flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
               <div>
-                <p className='text-sm font-medium'>{t('Local models')}</p>
+                <p className='text-ui font-mono font-semibold'>
+                  {t('Local models')}
+                </p>
                 <p className='text-muted-foreground text-xs'>
                   {t('Select models and apply to channel models list.')}
                 </p>

@@ -22,6 +22,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 @theme {
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: 1rem;
+  /* The interface voice (controls, labels, menu items) and the panel title.
+   * Whole-pixel line heights: a fractional one (13 px inheriting the 20/14
+   * ratio of text-sm is 18.57 px) lifts the text about a pixel above the
+   * middle of a button. Register new sizes in `cn` (lib/utils.ts) too. */
+  --text-ui: 0.8125rem;
+  --text-ui--line-height: 1.125rem;
+  --text-title: 0.9375rem;
+  --text-title--line-height: 1.25rem;
 
   /* Fixed radii: controls 6px, panels 8px, overlays 10px. */
   --radius-sm: 0.25rem;

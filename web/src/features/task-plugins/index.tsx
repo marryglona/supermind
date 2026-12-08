@@ -103,7 +103,7 @@ export function TaskPlugins() {
             />
             <Label
               htmlFor='task-plugin-enabled-switch'
-              className='hidden text-sm font-normal sm:inline'
+              className='hidden sm:inline'
             >
               {t('Enable plugins')}
             </Label>

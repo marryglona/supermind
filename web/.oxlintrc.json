@@ -75,6 +75,7 @@
     "prefer-object-has-own": "warn",
     "prefer-object-spread": "warn",
     "prefer-template": "warn",
+    "project/heading-type-scale": "error",
     "project/intl-locale": "error",
     "project/no-faded-text": "error",
     "project/no-raw-palette": "error",

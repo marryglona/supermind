@@ -51,9 +51,7 @@ export function FailReasonDialog({
       <ScrollArea className='max-h-[500px] pr-4'>
         <div className='space-y-4 py-4'>
           <div className='space-y-2'>
-            <Label className='text-sm font-semibold'>
-              {t('Error Message')}
-            </Label>
+            <Label>{t('Error Message')}</Label>
             <div className='bg-muted/50 border-destructive-border relative rounded-md border p-3'>
               <Button
                 variant='ghost'

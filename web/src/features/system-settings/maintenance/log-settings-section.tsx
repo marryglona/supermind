@@ -133,7 +133,10 @@ export function LogSettingsSection(props: LogSettingsSectionProps) {
             aria-labelledby={recordingTitleId}
             className='flex min-w-0 flex-col gap-4'
           >
-            <h4 id={recordingTitleId} className='font-medium'>
+            <h4
+              id={recordingTitleId}
+              className='text-ui font-mono font-semibold'
+            >
               {t('Log recording')}
             </h4>
             <FormField
@@ -168,7 +171,7 @@ export function LogSettingsSection(props: LogSettingsSectionProps) {
             aria-labelledby={searchTitleId}
             className='flex min-w-0 flex-col gap-4'
           >
-            <h4 id={searchTitleId} className='font-medium'>
+            <h4 id={searchTitleId} className='text-ui font-mono font-semibold'>
               {t('Log search and export')}
             </h4>
             <SettingsFormGrid>
@@ -228,7 +231,10 @@ export function LogSettingsSection(props: LogSettingsSectionProps) {
             aria-labelledby={taskHistoryTitleId}
             className='flex min-w-0 flex-col gap-4'
           >
-            <h4 id={taskHistoryTitleId} className='font-medium'>
+            <h4
+              id={taskHistoryTitleId}
+              className='text-ui font-mono font-semibold'
+            >
               {t('System task records')}
             </h4>
             <SettingsFormGrid>

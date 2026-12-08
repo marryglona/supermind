@@ -149,7 +149,7 @@ export function ModelPricingPanel(props: {
               aria-label={t('Current Billing')}
               className='bg-muted/30 flex min-w-0 flex-col gap-3 rounded-xl border p-3 sm:p-4'
             >
-              <h3 className='text-sm font-semibold'>
+              <h3 className='text-ui font-mono font-semibold'>
                 {!effectivePricing.billing_usage_schema &&
                 entry.plugin_variants?.length ? (
                   <>{t('Default price')} · </>

@@ -42,7 +42,9 @@ export function PluginRelayRoutes(props: { routes: TaskPluginRelayRoute[] }) {
   const { t } = useTranslation()
   return (
     <div className='space-y-3'>
-      <h3 className='text-sm font-semibold'>{t('Forwarded routes')}</h3>
+      <h3 className='text-ui font-mono font-semibold'>
+        {t('Forwarded routes')}
+      </h3>
       <ul className='divide-y'>
         {props.routes.map((route) => {
           const labelKey = converterLabelKey(route.converter)

@@ -168,12 +168,14 @@ export function PluginEndpoints(props: {
 
   return (
     <div className='space-y-3'>
-      <h3 className='text-sm font-semibold'>{props.title ?? t('Endpoints')}</h3>
+      <h3 className='text-ui font-mono font-semibold'>
+        {props.title ?? t('Endpoints')}
+      </h3>
       {claims.length === 0 &&
       routes.length === 0 &&
       !props.protocolsNote &&
       !props.routesNote ? (
-        <p className='text-muted-foreground text-sm'>{t('Not declared')}</p>
+        <p className='text-muted-foreground text-xs'>{t('Not declared')}</p>
       ) : null}
       {props.protocolsNote}
       {claims.length > 0 && (

@@ -704,7 +704,7 @@ function PresetSection({ applyPreset }: PresetSectionProps) {
                 className='h-7 text-xs'
                 onClick={() => applyPreset(preset)}
               >
-                {preset.label}
+                {t(preset.label)}
               </Button>
             ))}
           </div>
@@ -836,7 +836,9 @@ function CostEstimator({
       className='bg-muted/30 space-y-3 rounded-md border p-3'
     >
       <div className='space-y-1'>
-        <h4 className='text-sm font-medium'>{t('Token estimator')}</h4>
+        <h4 className='text-ui font-mono font-semibold'>
+          {t('Token estimator')}
+        </h4>
         <p className='text-muted-foreground text-xs'>
           {t(
             'Enter token counts to preview the estimated cost (excluding group multipliers).'
@@ -1321,7 +1323,7 @@ export const TieredPricingEditor = memo(function TieredPricingEditor({
         {editorMode === 'visual' && (
           <div className='space-y-3 border-t pt-3'>
             <div className='space-y-1'>
-              <h4 className='text-sm font-medium'>
+              <h4 className='text-ui font-mono font-semibold'>
                 {t('Request rule pricing')}
               </h4>
               <p className='text-muted-foreground text-xs'>
@@ -1362,7 +1364,6 @@ export const TieredPricingEditor = memo(function TieredPricingEditor({
                 <Button
                   variant='outline'
                   size='sm'
-                  className='h-9 w-36 justify-center'
                   onClick={() =>
                     handleRuleGroupsChange([
                       ...requestRuleGroups,
@@ -1370,7 +1371,7 @@ export const TieredPricingEditor = memo(function TieredPricingEditor({
                     ])
                   }
                 >
-                  <PlusIcon className='mr-2 size-4' />
+                  <PlusIcon data-icon='inline-start' />
                   {t('Add rule group')}
                 </Button>
               </>

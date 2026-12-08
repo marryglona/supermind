@@ -361,7 +361,7 @@ test('mobile view controls stay available with the filter panel collapsed', asyn
   expect(screen.getByRole('button', { name: 'Drag mode' })).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Table view' }))
   expect(await screen.findByRole('table')).toBeVisible()
-  await user.click(screen.getByRole('button', { name: 'View' }))
+  await user.click(screen.getByRole('button', { name: 'Columns' }))
   expect(
     await screen.findByRole('menuitemcheckbox', { name: 'Weight' })
   ).toBeVisible()

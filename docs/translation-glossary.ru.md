@@ -40,12 +40,12 @@ This section provides standard Russian translations for key project terminology 
 | Администратор | Admin User | Системный администратор |
 | Обычный пользователь | Normal User | Пользователь со стандартными привилегиями |
 
-## Пополнение и обмен (Recharge & Redemption)
+## Пополнение и активация кодов (Recharge & Redemption)
 
 | Русский | Английский | Описание |
 |--------|-----------|----------|
 | Пополнение | Top Up | Добавление квоты на аккаунт |
-| Код купона | Redemption Code | Код, который можно обменять на квоту |
+| Код активации | Redemption Code | Код, который активируют, чтобы пополнить квоту. Действие Redeem — «Активировать» |
 
 ## Управление каналами (Channel Management)
 
@@ -97,7 +97,7 @@ This section provides standard Russian translations for key project terminology 
 
 - **Вывод (Completion)**: Содержимое вывода модели
 - **Коэффициент (Ratio)**: Множитель для расчета цены
-- **Код купона (Redemption Code)**: Используется вместо "Код обмена" для большей точности
+- **Код активации (Redemption Code)**: Используется вместо «Код обмена», «Код погашения» и «Промокод»; промокоды — это отдельная сущность Stripe (Promotion codes)
 - **Поставщик (Provider/Vendor)**: Организация или сервис, предоставляющий API или AI-модели
 
 ---

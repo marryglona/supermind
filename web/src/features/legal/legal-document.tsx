@@ -77,8 +77,8 @@ export function LegalDocument({
                 <FileXIcon className='text-muted-foreground size-5' />
               </div>
               <div className='space-y-1'>
-                <CardTitle className='text-lg font-semibold'>{title}</CardTitle>
-                <p className='text-muted-foreground text-sm'>
+                <CardTitle>{title}</CardTitle>
+                <p className='text-muted-foreground text-ui'>
                   {data?.message || emptyMessage}
                 </p>
               </div>

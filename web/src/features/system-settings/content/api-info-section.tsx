@@ -370,7 +370,13 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
                   <div
                     className={`size-4 rounded-full ${getColorClass(apiInfo.color)}`}
                   />
-                  <span className='text-sm capitalize'>{apiInfo.color}</span>
+                  <span className='text-sm'>
+                    {t(
+                      colorOptions.find(
+                        (option) => option.value === apiInfo.color
+                      )?.label ?? apiInfo.color
+                    )}
+                  </span>
                 </div>
               ),
             },
@@ -480,7 +486,7 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
                           <div
                             className={`size-4 rounded-full ${getBgColorClass(option.value)}`}
                           />
-                          {option.label}
+                          {t(option.label)}
                         </div>
                       ),
                     }))}
@@ -500,7 +506,7 @@ export function ApiInfoSection({ enabled, data }: ApiInfoSectionProps) {
                               <div
                                 className={`size-4 rounded-full ${getBgColorClass(option.value)}`}
                               />
-                              {option.label}
+                              {t(option.label)}
                             </div>
                           </SelectItem>
                         ))}

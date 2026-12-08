@@ -44,11 +44,11 @@ export function CompleteStep({ status, values }: CompleteStepProps) {
   return (
     <div className='flex flex-col gap-5'>
       <div className='flex flex-col gap-1.5'>
-        <h2 className='flex items-center gap-2 text-lg font-semibold tracking-tight'>
+        <h2 className='text-title flex items-center gap-2 font-mono font-medium'>
           <CheckCircleIcon className='text-success size-5' aria-hidden='true' />
           {t('Ready to initialize')}
         </h2>
-        <p className='text-muted-foreground max-w-lg text-sm text-pretty'>
+        <p className='text-muted-foreground text-ui max-w-lg text-pretty'>
           {t(
             'Double check the configuration below. Your system will be locked until initialization is complete.'
           )}

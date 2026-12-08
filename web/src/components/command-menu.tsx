@@ -87,29 +87,41 @@ export function CommandMenu() {
                         {navItem.icon ? (
                           <navItem.icon className='text-muted-foreground size-4' />
                         ) : (
-                          <ArrowRightIcon className='text-subtle-foreground size-3' />
+                          <ArrowRightIcon className='text-subtle-foreground size-4' />
                         )}
-                        {navItem.title}
+                        <span className='min-w-0 truncate'>
+                          {navItem.title}
+                        </span>
                       </CommandItem>
                     )
                   }
 
-                  return navItem.items?.map((subItem) => (
-                    <CommandItem
-                      key={`${navItem.title}-${subItem.url}`}
-                      value={`${navItem.title}-${subItem.url}`}
-                      onSelect={() => {
-                        runCommand(() => navigate({ to: subItem.url }))
-                      }}
-                    >
-                      {subItem.icon ? (
-                        <subItem.icon className='text-muted-foreground size-4' />
-                      ) : (
-                        <ArrowRightIcon className='text-subtle-foreground size-3' />
-                      )}
-                      {navItem.title} <CaretRightIcon /> {subItem.title}
-                    </CommandItem>
-                  ))
+                  // A page inside a sidebar section reads "Section › Page" on
+                  // one line, and the search matches both names.
+                  const SectionIcon = navItem.icon ?? ArrowRightIcon
+                  return navItem.items?.map((subItem) => {
+                    const ItemIcon = subItem.icon ?? SectionIcon
+                    return (
+                      <CommandItem
+                        key={`${navItem.title}-${subItem.url}`}
+                        value={`${navItem.title} ${subItem.title}`}
+                        onSelect={() => {
+                          runCommand(() => navigate({ to: subItem.url }))
+                        }}
+                      >
+                        <ItemIcon className='text-muted-foreground size-4' />
+                        <span className='flex min-w-0 items-center gap-1.5'>
+                          <span className='text-muted-foreground min-w-0 shrink-[3] truncate'>
+                            {navItem.title}
+                          </span>
+                          <CaretRightIcon className='text-subtle-foreground size-3' />
+                          <span className='min-w-0 truncate'>
+                            {subItem.title}
+                          </span>
+                        </span>
+                      </CommandItem>
+                    )
+                  })
                 })}
               </CommandGroup>
             ))}
