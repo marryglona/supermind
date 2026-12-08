@@ -32,24 +32,31 @@ export function ChartViewport(props: {
   emptyMessage?: string
   children: ReactNode
   className?: string
+  /**
+   * Fill the parent's height in every state, so a chart that loads or turns
+   * out empty takes the same room as the chart itself.
+   */
+  fill?: boolean
 }) {
   const { t } = useTranslation()
+  // Each state is its own element (keys), so one that replaces another is
+  // drawn new rather than moved.
   let content = props.children
   if (props.error) {
     content = (
-      <div role='alert'>
+      <div key='error' role='alert'>
         <ErrorState className='min-h-36' title={t('Failed to load')} />
       </div>
     )
   } else if (props.loading) {
     content = (
-      <div role='status'>
+      <div key='loading' role='status'>
         <LoadingState className='min-h-36' />
       </div>
     )
   } else if (props.empty) {
     content = (
-      <div role='status'>
+      <div key='empty' role='status'>
         <EmptyState
           compact
           icon={ChartLineUpIcon}
@@ -65,11 +72,25 @@ export function ChartViewport(props: {
       aria-label={props.label}
       className={cn(
         'min-w-0 bg-background/30',
-        showChart && 'h-72 p-2 sm:h-96 sm:p-4',
-        showChart && props.className
+        props.fill && cn('flex h-full flex-col', props.className),
+        showChart &&
+          !props.fill &&
+          cn('h-72 p-2 sm:h-96 sm:p-4', props.className)
       )}
     >
-      {content}
+      {props.fill ? (
+        // One box of the same size in every state; only what it holds changes.
+        <div
+          className={cn(
+            'min-h-0 flex-1',
+            !showChart && 'flex flex-col justify-center'
+          )}
+        >
+          {content}
+        </div>
+      ) : (
+        content
+      )}
     </div>
   )
 }

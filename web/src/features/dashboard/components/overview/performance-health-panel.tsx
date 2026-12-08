@@ -23,7 +23,7 @@ import { useTranslation } from 'react-i18next'
 import { ErrorState } from '@/components/error-state'
 import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
 import { Skeleton } from '@/components/ui/skeleton'
-import { getDashboardPerfMetricsSummary } from '@/features/performance-metrics/api'
+import { performanceSummaryQueryOptions } from '@/features/dashboard/lib/overview-queries'
 import {
   formatLatency,
   formatThroughput,
@@ -31,23 +31,13 @@ import {
   getSuccessRateDotClass,
   getSuccessRateTextClass,
 } from '@/features/performance-metrics/lib/format'
-import { requireServerSuccess } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 
-const PERFORMANCE_WINDOW_HOURS = 24
 const TOP_MODEL_LIMIT = 6
 
 export function PerformanceHealthPanel() {
   const { t } = useTranslation()
-  const metricsQuery = useQuery({
-    queryKey: ['dashboard-perf-metrics-summary', PERFORMANCE_WINDOW_HOURS],
-    queryFn: async () =>
-      requireServerSuccess(
-        await getDashboardPerfMetricsSummary(PERFORMANCE_WINDOW_HOURS)
-      ),
-    staleTime: 60 * 1000,
-    retry: false,
-  })
+  const metricsQuery = useQuery(performanceSummaryQueryOptions)
 
   const models = useMemo(
     () => metricsQuery.data?.data.models ?? [],
