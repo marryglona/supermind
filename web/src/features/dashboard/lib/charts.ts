@@ -15,6 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import dayjs from 'dayjs'
+
 import { MAX_CHART_TREND_POINTS } from '@/features/dashboard/constants'
 import type {
   QuotaDataItem,
@@ -182,7 +184,11 @@ function moneyAxes(maxUsd: number, quotaPerValue: number) {
   ]
 }
 
-function renderQuotaCompat(rawQuota: number, digits = 4): string {
+/**
+ * Quota as money with a fixed number of decimals (the smallest step when a
+ * non-zero amount would round to zero), or as a plain count in token mode.
+ */
+export function renderQuotaCompat(rawQuota: number, digits = 4): string {
   const { config, meta } = getCurrencyDisplay()
   if (meta.kind === 'tokens') return rawQuota.toLocaleString()
   const usd = rawQuota / config.quotaPerUnit
@@ -197,14 +203,17 @@ function renderQuotaCompat(rawQuota: number, digits = 4): string {
 }
 
 /**
- * Process and aggregate chart data
+ * Process and aggregate chart data. With a `window` (Unix seconds), the time
+ * axis holds every bucket from its start to its end, empty ones included,
+ * so a fixed period such as the overview's last 24 hours keeps its shape.
  */
 export function processChartData(
   data: QuotaDataItem[],
   timeGranularity: TimeGranularity = 'day',
   t?: TFunction,
   chartCornerRadius?: number,
-  colors: DashboardChartColors = UNTHEMED_CHART_COLORS
+  colors: DashboardChartColors = UNTHEMED_CHART_COLORS,
+  window?: { start: number; end: number }
 ): ProcessedChartData {
   const tt: TFunction = t ?? ((x) => x)
   const otherLabel = tt('Other')
@@ -385,6 +394,23 @@ export function processChartData(
     })
   })
 
+  if (window) {
+    const unit = timeGranularity
+    const last = dayjs.unix(window.end)
+    // Step from the window's own start: an hourly window starts on the UTC
+    // hour, which is not a local hour in every time zone.
+    for (
+      let bucket = dayjs.unix(window.start);
+      !bucket.isAfter(last);
+      bucket = bucket.add(1, unit)
+    ) {
+      const timeKey = formatChartTime(bucket.unix(), timeGranularity)
+      if (!timeTimestamps.has(timeKey)) {
+        timeTimestamps.set(timeKey, bucket.unix())
+      }
+    }
+  }
+
   const allModels = [...modelTotalsMap.keys()]
   const sortedTimes = [...timeTimestamps]
     .sort((a, b) => a[1] - b[1])
@@ -424,7 +450,7 @@ export function processChartData(
     // Preserve sparse historical measurements outside the short padded window.
     return times.every((time) => padded.includes(time)) ? padded : times
   }
-  const chartTimes = fillTimePoints(sortedTimes)
+  const chartTimes = window ? sortedTimes : fillTimePoints(sortedTimes)
 
   // The open period is drawn hatched (bars) or dashed (lines) and named so
   // in the tooltip.

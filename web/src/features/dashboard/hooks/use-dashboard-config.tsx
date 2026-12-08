@@ -23,12 +23,8 @@ import {
   UploadSimpleIcon,
   GaugeIcon,
   LightningIcon,
-  FlameIcon,
-  TrendUpIcon,
-  PulseIcon,
   type Icon as PhosphorIcon,
 } from '@phosphor-icons/react'
-import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { IconBadgeTone } from '@/components/ui/icon-badge'
@@ -107,44 +103,6 @@ export function useModelStatCardsConfig(): ModelStatCardConfig[] {
       iconTone: 'warning',
       getValue: (stat, timeRangeMinutes = 1) =>
         safeDivide(stat?.tpm ?? 0, timeRangeMinutes),
-    },
-  ]
-}
-
-export function useSummaryCardsConfig(totals: {
-  todayUsageDisplay: ReactNode
-  usedDisplay: ReactNode
-  requestCountDisplay: ReactNode
-  currencyLabel: string
-  currencyEnabled: boolean
-}) {
-  const { t } = useTranslation()
-
-  return [
-    {
-      key: 'todayUsage',
-      title: t('Last 24h usage'),
-      value: totals.todayUsageDisplay,
-      description: totals.currencyEnabled
-        ? `${t('Consumed in the last 24 hours')} (${totals.currencyLabel})`
-        : t('Consumed in the last 24 hours'),
-      icon: FlameIcon,
-    },
-    {
-      key: 'usage',
-      title: t('Historical Usage'),
-      value: totals.usedDisplay,
-      description: totals.currencyEnabled
-        ? `${t('Total consumed')} (${totals.currencyLabel})`
-        : t('Total consumed quota'),
-      icon: TrendUpIcon,
-    },
-    {
-      key: 'requests',
-      title: t('Request Count'),
-      value: totals.requestCountDisplay,
-      description: t('Total requests made'),
-      icon: PulseIcon,
     },
   ]
 }

@@ -22,9 +22,8 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { IconBadge } from '@/components/ui/icon-badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { getUptimeStatus } from '@/features/dashboard/api'
+import { uptimeQueryOptions } from '@/features/dashboard/lib/overview-queries'
 import type { UptimeMonitor } from '@/features/dashboard/types'
-import { requireServerSuccess } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 
 import { PanelWrapper } from '../ui/panel-wrapper'
@@ -55,13 +54,7 @@ function MonitorState(props: { status: number }) {
 
 export function UptimePanel() {
   const { t } = useTranslation()
-  const query = useQuery({
-    queryKey: ['dashboard', 'uptime'],
-    queryFn: async () => requireServerSuccess(await getUptimeStatus()).data,
-    staleTime: 60_000,
-    retry: false,
-    meta: { redirectOn500: false },
-  })
+  const query = useQuery(uptimeQueryOptions)
   const groups = query.data ?? []
 
   return (

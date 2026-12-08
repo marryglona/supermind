@@ -368,3 +368,93 @@ describe('the period that holds the present', () => {
     expect(left?.label?.formatMethod?.(9000)).toBe('$0.018')
   })
 })
+
+describe('a fixed window', () => {
+  const at = (time: string) => new Date(time).getTime() / 1000
+  const row = (time: string, quota: number): QuotaDataItem => ({
+    created_at: at(time),
+    model_name: 'model-a',
+    username: 'alice',
+    quota,
+    count: 1,
+  })
+
+  test('holds every hour from the start to the open one, empty ones included', () => {
+    const result = processChartData(
+      [row('2025-06-01T10:00:00', 500000), row('2025-06-01T12:00:00', 500000)],
+      'hour',
+      undefined,
+      undefined,
+      undefined,
+      { start: at('2025-06-01T08:00:00'), end: at('2025-06-01T12:40:00') }
+    )
+    const values: Array<{ Time: string; rawQuota: number }> =
+      result.spec_line.data[0].values
+
+    expect(values.map((value) => value.Time)).toEqual([
+      '06-01 08:00',
+      '06-01 09:00',
+      '06-01 10:00',
+      '06-01 11:00',
+      '06-01 12:00',
+    ])
+    expect(values.map((value) => value.rawQuota / 500000)).toEqual([
+      0, 0, 1, 0, 1,
+    ])
+  })
+
+  test('steps from a start on the UTC hour in a zone half an hour off it', () => {
+    const zone = process.env.TZ
+    process.env.TZ = 'Asia/Kolkata'
+    try {
+      const utc = (time: string) => Date.parse(`${time}Z`) / 1000
+      const stamped = (time: string): QuotaDataItem => ({
+        created_at: utc(time),
+        model_name: 'model-a',
+        username: 'alice',
+        quota: 500000,
+        count: 1,
+      })
+      const result = processChartData(
+        [stamped('2025-06-01T08:00:00'), stamped('2025-06-01T10:00:00')],
+        'hour',
+        undefined,
+        undefined,
+        undefined,
+        // 13:30 to 16:10 in India.
+        { start: utc('2025-06-01T08:00:00'), end: utc('2025-06-01T10:40:00') }
+      )
+      const values: Array<{ Time: string; rawQuota: number }> =
+        result.spec_line.data[0].values
+
+      // Each row lands in its own bar; no bar is left that no row can fill.
+      expect(values.map((value) => value.Time)).toEqual([
+        '06-01 13:00',
+        '06-01 14:00',
+        '06-01 15:00',
+      ])
+      expect(values.map((value) => value.rawQuota / 500000)).toEqual([1, 0, 1])
+    } finally {
+      if (zone === undefined) delete process.env.TZ
+      else process.env.TZ = zone
+    }
+  })
+
+  test('is not padded out to seven points when it is shorter', () => {
+    const result = processChartData(
+      [row('2025-06-01T10:00:00', 500000)],
+      'day',
+      undefined,
+      undefined,
+      undefined,
+      { start: at('2025-05-30T00:00:00'), end: at('2025-06-01T12:40:00') }
+    )
+    const values: Array<{ Time: string }> = result.spec_line.data[0].values
+
+    expect(values.map((value) => value.Time)).toEqual([
+      '05-30',
+      '05-31',
+      '06-01',
+    ])
+  })
+})

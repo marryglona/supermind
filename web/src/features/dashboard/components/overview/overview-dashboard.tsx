@@ -15,93 +15,252 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { PlusIcon } from '@phosphor-icons/react'
+import { useQuery } from '@tanstack/react-query'
+import { getRouteApi, Link } from '@tanstack/react-router'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { SectionPageLayout } from '@/components/layout'
+import { FadeIn } from '@/components/page-transition'
+import { buttonVariants } from '@/components/ui/button'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useConsoleSetup } from '@/features/dashboard/hooks/use-console-setup'
 import {
-  CardStaggerContainer,
-  CardStaggerItem,
-} from '@/components/page-transition'
+  availableOverviewPeriods,
+  DEFAULT_OVERVIEW_PERIOD,
+  nextWindowTick,
+  type OverviewPeriod,
+  overviewWindow,
+} from '@/features/dashboard/lib/overview'
+import {
+  overviewUsageQueryOptions,
+  performanceSummaryQueryOptions,
+  recentRequestsQueryOptions,
+  uptimeQueryOptions,
+} from '@/features/dashboard/lib/overview-queries'
+import { useStatus } from '@/hooks/use-status'
 import { ROLE } from '@/lib/roles'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
-import { useDashboardContentVisibility } from '../../hooks/use-status-data'
+import {
+  useAnnouncements,
+  useApiInfo,
+  useFAQ,
+} from '../../hooks/use-status-data'
 import { AnnouncementsPanel } from './announcements-panel'
 import { ApiInfoPanel } from './api-info-panel'
+import { ConsoleSetupPanel } from './console-setup-panel'
 import { FAQPanel } from './faq-panel'
+import { ModelSpendPanel } from './model-spend-panel'
+import { OverviewKpis } from './overview-kpis'
 import { PerformanceHealthPanel } from './performance-health-panel'
-import { SummaryCards } from './summary-cards'
+import { RecentRequestsPanel } from './recent-requests-panel'
+import { SpendChartPanel } from './spend-chart-panel'
 import { UptimePanel } from './uptime-panel'
 
+const route = getRouteApi('/_authenticated/dashboard/$section')
+
+const PERIOD_LABELS: Record<OverviewPeriod, string> = {
+  '24h': '24 hours',
+  '7d': '7 days',
+  '30d': '30 days',
+}
+
+function firstAnswerPending(query: {
+  isLoading: boolean
+  failureCount: number
+}) {
+  return query.isLoading && query.failureCount === 0
+}
+
+/**
+ * The time the overview's window is taken at, in Unix seconds. It moves on
+ * at each hour (`nextWindowTick`), so a page left open keeps up with the
+ * clock; in between, the newest hour keeps counting in place.
+ */
+function useWindowClock() {
+  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000))
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setNow(Math.floor(Date.now() / 1000)),
+      (nextWindowTick(now) - now) * 1000
+    )
+    return () => clearTimeout(timer)
+  }, [now])
+  return now
+}
+
+/**
+ * The console's first screen: the balance and the period's usage, spend by
+ * model over time, the latest requests, and for a super admin what is left
+ * to set up. A content panel (announcements, FAQ, API addresses, uptime,
+ * performance) shows only when it has something to show.
+ */
 export function OverviewDashboard() {
   const { t } = useTranslation()
-  const user = useAuthStore((state) => state.auth.user)
-  const {
-    apiInfo: showApiInfoPanel,
-    announcements: showAnnouncementsPanel,
-    faq: showFAQPanel,
-    uptimeKuma: showUptimePanel,
-  } = useDashboardContentVisibility()
+  const search = route.useSearch()
+  const navigate = route.useNavigate()
+  const role = useAuthStore((state) => state.auth.user?.role)
+  const isAdmin = Boolean(role && role >= ROLE.ADMIN)
+  const isSuperAdmin = role === ROLE.SUPER_ADMIN
+  const { status, error: statusError } = useStatus()
 
-  const isAdmin = Boolean(user?.role && user.role >= ROLE.ADMIN)
-  const showMainColumn = isAdmin || showAnnouncementsPanel || showFAQPanel
-  const showSideColumn = showUptimePanel || showApiInfoPanel
-  const showContentPanels = showMainColumn || showSideColumn
+  const periods = availableOverviewPeriods(status?.log_max_range_days)
+  const period =
+    search.period && periods.includes(search.period)
+      ? search.period
+      : DEFAULT_OVERVIEW_PERIOD
+  const now = useWindowClock()
+  const window = useMemo(() => overviewWindow(period, now), [period, now])
+  const statsOff = status?.enable_data_export === false
+  // Usage is read once the status says statistics are on (or the status
+  // could not be read), so a server with them off is not asked for it.
+  const usageReadable = (status != null || statusError != null) && !statsOff
+
+  // Every read starts here at once; the panels read the same cache entries.
+  const usage = useQuery({
+    ...overviewUsageQueryOptions(period, window),
+    enabled: usageReadable,
+  })
+  const previousUsage = useQuery({
+    ...overviewUsageQueryOptions(period, window.previous),
+    enabled: usageReadable,
+  })
+  const recentRequests = useQuery(recentRequestsQueryOptions)
+  const setup = useConsoleSetup(isSuperAdmin)
+  const uptimeOn = Boolean(status) && status?.uptime_kuma_enabled !== false
+  const uptime = useQuery({ ...uptimeQueryOptions, enabled: uptimeOn })
+  const performance = useQuery({
+    ...performanceSummaryQueryOptions,
+    enabled: isAdmin,
+  })
+  const announcements = useAnnouncements().items
+  const faq = useFAQ().items
+  const apiInfo = useApiInfo().items
+
+  // The blocks below the chart change shape with their data (the setup
+  // checklist takes a column, a panel shows only with content), so they wait
+  // for every first answer and then appear together, once. A read that
+  // failed stops holding them.
+  const lowerPending =
+    (!status && !statusError) ||
+    firstAnswerPending(recentRequests) ||
+    setup.pending ||
+    firstAnswerPending(uptime) ||
+    firstAnswerPending(performance)
+  const [lowerRevealed, setLowerRevealed] = useState(!lowerPending)
+  if (!lowerRevealed && !lowerPending) setLowerRevealed(true)
+
+  const showSetup = setup.items.some((item) => !item.done)
+  const showPerformance =
+    isAdmin && (performance.data?.data.models.length ?? 0) > 0
+  const showUptime = uptimeOn && (uptime.data?.length ?? 0) > 0
+  const showMainColumn =
+    showPerformance || announcements.length > 0 || faq.length > 0
+  const showSideColumn = showUptime || apiInfo.length > 0
+
+  const handlePeriodChange = (value: string) => {
+    const next = value as OverviewPeriod
+    void navigate({
+      search: (prev) => ({
+        ...prev,
+        period: next === DEFAULT_OVERVIEW_PERIOD ? undefined : next,
+      }),
+      replace: true,
+    })
+  }
 
   return (
     <SectionPageLayout>
       <SectionPageLayout.Title>{t('Overview')}</SectionPageLayout.Title>
+      <SectionPageLayout.Actions>
+        {periods.length > 1 && (
+          <Tabs value={period} onValueChange={handlePeriodChange}>
+            <TabsList aria-label={t('Time range')}>
+              {periods.map((option) => (
+                <TabsTrigger
+                  key={option}
+                  value={option}
+                  className='px-2.5 text-xs'
+                >
+                  {t(PERIOD_LABELS[option])}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+        )}
+        <Link
+          to='/wallet'
+          className={cn(
+            buttonVariants({
+              size: 'sm',
+              variant: 'outline',
+              className: 'max-sm:px-2',
+            })
+          )}
+        >
+          <PlusIcon aria-hidden='true' data-icon='inline-start' />
+          <span className='max-sm:sr-only'>{t('Add Funds')}</span>
+        </Link>
+      </SectionPageLayout.Actions>
       <SectionPageLayout.Content>
         <div className='flex flex-col gap-4'>
-          <SummaryCards />
-
-          {showContentPanels && (
-            <CardStaggerContainer className='grid grid-cols-1 items-start gap-4 lg:grid-cols-3'>
-              {showMainColumn && (
-                <div
-                  className={cn(
-                    'flex min-w-0 flex-col gap-4',
-                    showSideColumn ? 'lg:col-span-2' : 'lg:col-span-3'
+          <OverviewKpis
+            period={period}
+            window={window}
+            usage={usage}
+            previousUsage={previousUsage}
+            statsOff={statsOff}
+          />
+          <div className='grid gap-4 xl:grid-cols-3'>
+            <SpendChartPanel
+              className='xl:col-span-2'
+              period={period}
+              window={window}
+              usage={usage}
+              statsOff={statsOff}
+            />
+            <ModelSpendPanel usage={usage} statsOff={statsOff} />
+          </div>
+          {lowerRevealed && (
+            <FadeIn className='flex flex-col gap-4'>
+              <div className='grid items-start gap-4 xl:grid-cols-3'>
+                <RecentRequestsPanel
+                  className={showSetup ? 'xl:col-span-2' : 'xl:col-span-3'}
+                  query={recentRequests}
+                />
+                {showSetup && <ConsoleSetupPanel items={setup.items} />}
+              </div>
+              {(showMainColumn || showSideColumn) && (
+                <div className='grid items-start gap-4 xl:grid-cols-3'>
+                  {showMainColumn && (
+                    <div
+                      className={cn(
+                        'flex min-w-0 flex-col gap-4',
+                        showSideColumn ? 'xl:col-span-2' : 'xl:col-span-3'
+                      )}
+                    >
+                      {showPerformance && <PerformanceHealthPanel />}
+                      {announcements.length > 0 && <AnnouncementsPanel />}
+                      {faq.length > 0 && <FAQPanel />}
+                    </div>
                   )}
-                >
-                  {isAdmin && (
-                    <CardStaggerItem>
-                      <PerformanceHealthPanel />
-                    </CardStaggerItem>
-                  )}
-                  {showAnnouncementsPanel && (
-                    <CardStaggerItem>
-                      <AnnouncementsPanel />
-                    </CardStaggerItem>
-                  )}
-                  {showFAQPanel && (
-                    <CardStaggerItem>
-                      <FAQPanel />
-                    </CardStaggerItem>
+                  {showSideColumn && (
+                    <div
+                      className={cn(
+                        'flex min-w-0 flex-col gap-4',
+                        !showMainColumn && 'xl:col-span-3'
+                      )}
+                    >
+                      {showUptime && <UptimePanel />}
+                      {apiInfo.length > 0 && <ApiInfoPanel />}
+                    </div>
                   )}
                 </div>
               )}
-              {showSideColumn && (
-                <div
-                  className={cn(
-                    'flex min-w-0 flex-col gap-4',
-                    !showMainColumn && 'lg:col-span-3'
-                  )}
-                >
-                  {showUptimePanel && (
-                    <CardStaggerItem>
-                      <UptimePanel />
-                    </CardStaggerItem>
-                  )}
-                  {showApiInfoPanel && (
-                    <CardStaggerItem>
-                      <ApiInfoPanel />
-                    </CardStaggerItem>
-                  )}
-                </div>
-              )}
-            </CardStaggerContainer>
+            </FadeIn>
           )}
         </div>
       </SectionPageLayout.Content>
