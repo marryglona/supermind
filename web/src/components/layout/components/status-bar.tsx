@@ -20,11 +20,13 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
+import { HtmlContent } from '@/components/html-content'
 import { useStatus } from '@/hooks/use-status'
 import { toIntlLocale } from '@/i18n/languages'
 import { resolveApiAddress } from '@/lib/api-address'
 import { formatUptime } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { useSystemConfigStore } from '@/stores/system-config-store'
 
 type Connection = 'online' | 'offline' | 'unreachable'
 
@@ -63,7 +65,9 @@ function displayAddress(address: string): string {
  * IDE-style status bar under the workspace. It only shows what the app
  * already knows: whether `/api/status` answered on its last check (and
  * whether the browser is online), the API address to configure clients with,
- * and how long the server has been running.
+ * how long the server has been running, and the admin footer text and docs
+ * link (System Info settings) on one line between them, so the desktop
+ * workspace ends in a single bar.
  */
 export function StatusBar(props: { className?: string }) {
   const { t, i18n } = useTranslation()
@@ -71,6 +75,8 @@ export function StatusBar(props: { className?: string }) {
   const online = useSyncExternalStore(subscribeOnline, isOnline, isOnline)
   const now = useMinuteClock()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
+  const footerHtml = useSystemConfigStore((s) => s.config.footerHtml?.trim())
+  const docsLink = useSystemConfigStore((s) => s.config.docsLink?.trim())
 
   let connection: Connection = 'online'
   if (!online) connection = 'offline'
@@ -114,8 +120,26 @@ export function StatusBar(props: { className?: string }) {
       >
         <span className='truncate'>{displayAddress(address)}</span>
       </CopyButton>
+      <div className='flex min-w-0 flex-1 justify-center'>
+        {footerHtml && (
+          <HtmlContent
+            content={footerHtml}
+            className='text-subtle-foreground [&_a:hover]:text-foreground text-2xs w-auto min-w-0 truncate font-mono leading-none [&_*]:my-0 [&_*]:inline [&_a]:text-inherit [&_a]:underline-offset-2 [&_img]:h-3 [&_img]:w-auto [&_img]:align-middle'
+          />
+        )}
+      </div>
+      {docsLink && (
+        <a
+          href={docsLink}
+          target='_blank'
+          rel='noopener noreferrer'
+          className='hover:text-foreground focus-ring shrink-0 rounded-sm px-1 lowercase underline-offset-2 hover:underline'
+        >
+          {t('Docs')}
+        </a>
+      )}
       {uptime && (
-        <span className='ms-auto shrink-0 px-1 tabular-nums'>
+        <span className='shrink-0 px-1 tabular-nums'>
           <span className='lowercase'>{t('Uptime')}</span> {uptime}
         </span>
       )}

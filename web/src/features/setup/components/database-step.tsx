@@ -15,7 +15,11 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Database, HardDrive, Server } from 'lucide-react'
+import {
+  DatabaseIcon,
+  HardDriveIcon,
+  HardDrivesIcon,
+} from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { StatusBadge } from '@/components/status-badge'
@@ -101,13 +105,13 @@ export function DatabaseStep({ status }: DatabaseStepProps) {
           variant={meta?.variant ?? 'info'}
           className='shrink-0 cursor-default'
           copyable={false}
-          icon={Database}
+          icon={DatabaseIcon}
         />
       </div>
 
       {status?.database_type === 'sqlite' && (
         <Alert tone='warning'>
-          <HardDrive aria-hidden='true' />
+          <HardDriveIcon aria-hidden='true' />
           <AlertTitle>{t('Persist your data file')}</AlertTitle>
           <AlertDescription>
             <p>
@@ -133,7 +137,7 @@ export function DatabaseStep({ status }: DatabaseStepProps) {
 
       {status?.database_type === 'mysql' && (
         <Alert tone='success'>
-          <Server aria-hidden='true' />
+          <HardDrivesIcon aria-hidden='true' />
           <AlertTitle>{t('MySQL detected')}</AlertTitle>
           <AlertDescription>
             {t(
@@ -145,7 +149,7 @@ export function DatabaseStep({ status }: DatabaseStepProps) {
 
       {status?.database_type === 'postgres' && (
         <Alert tone='info'>
-          <Server aria-hidden='true' />
+          <HardDrivesIcon aria-hidden='true' />
           <AlertTitle>{t('PostgreSQL detected')}</AlertTitle>
           <AlertDescription>
             {t(

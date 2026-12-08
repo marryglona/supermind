@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { ArrowRightLeft, Plus } from 'lucide-react'
+import { ArrowsLeftRightIcon, PlusIcon } from '@phosphor-icons/react'
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -358,7 +358,7 @@ export function MultiSelect(props: MultiSelectProps) {
                           aria-hidden='true'
                           className='text-muted-foreground inline-flex shrink-0'
                         >
-                          <ArrowRightLeft className='size-3' />
+                          <ArrowsLeftRightIcon className='size-3' />
                         </span>
                       )}
                     </ComboboxChip>
@@ -430,7 +430,7 @@ export function MultiSelect(props: MultiSelectProps) {
                 >
                   {isCreate ? (
                     <>
-                      <Plus
+                      <PlusIcon
                         className='text-muted-foreground'
                         aria-hidden='true'
                       />

@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { ArrowCounterClockwiseIcon, XIcon } from '@phosphor-icons/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { RotateCcw, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -200,7 +200,7 @@ function PluginDetailContent(props: { plugin: TaskPluginListItem }) {
           />
         }
       >
-        <X aria-hidden='true' />
+        <XIcon aria-hidden='true' />
       </SheetClose>
       <SheetHeader className='shrink-0 gap-2 border-b p-4 pr-12 sm:p-6 sm:pr-14'>
         <SheetTitle className='flex min-w-0 items-start gap-3'>
@@ -355,7 +355,7 @@ function PluginDetailContent(props: { plugin: TaskPluginListItem }) {
                         disabled={version.active || activateMutation.isPending}
                         onClick={() => activateMutation.mutate(version.version)}
                       >
-                        <RotateCcw />
+                        <ArrowCounterClockwiseIcon />
                         {t('Activate / Roll back')}
                       </Button>
                     </TableCell>

@@ -15,7 +15,11 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Loader2, Mail, Webhook } from 'lucide-react'
+import {
+  CircleNotchIcon,
+  EnvelopeIcon,
+  WebhooksLogoIcon,
+} from '@phosphor-icons/react'
 import { useState, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -44,9 +48,9 @@ import { NOTIFICATION_METHODS } from '../../constants'
 import { normalizeUserSettings } from '../../lib/user-settings'
 import type { UserProfile, NotifyType } from '../../types'
 
-const NOTIFICATION_ICONS: Record<NotifyType, typeof Mail> = {
-  email: Mail,
-  webhook: Webhook,
+const NOTIFICATION_ICONS: Record<NotifyType, typeof EnvelopeIcon> = {
+  email: EnvelopeIcon,
+  webhook: WebhooksLogoIcon,
 }
 
 // ============================================================================
@@ -306,7 +310,7 @@ export function NotificationTab({
       {/* Save Button */}
       <div className='flex justify-end'>
         <Button onClick={handleSave} disabled={loading}>
-          {loading && <Loader2 className='mr-2 size-4 animate-spin' />}
+          {loading && <CircleNotchIcon className='mr-2 size-4 animate-spin' />}
           {loading ? t('Saving...') : t('Save Settings')}
         </Button>
       </div>

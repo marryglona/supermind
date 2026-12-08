@@ -15,8 +15,11 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import {
+  ArrowSquareOutIcon,
+  ClockCounterClockwiseIcon,
+} from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
-import { ExternalLink, History } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/empty-state'
@@ -74,7 +77,7 @@ export function PluginChangelogPanel(props: PluginChangelogPanelProps) {
             rel='noopener noreferrer'
             className='text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-xs'
           >
-            <ExternalLink className='size-3.5' aria-hidden='true' />
+            <ArrowSquareOutIcon className='size-3.5' aria-hidden='true' />
             {t('View changelog source')}
           </a>
         }
@@ -93,7 +96,7 @@ export function PluginChangelogPanel(props: PluginChangelogPanelProps) {
   if (!query.data) {
     return (
       <EmptyState
-        icon={History}
+        icon={ClockCounterClockwiseIcon}
         className='min-h-48'
         title={t('No changelog for this version.')}
       />
@@ -122,7 +125,7 @@ export function PluginChangelogPanel(props: PluginChangelogPanelProps) {
           rel='noopener noreferrer'
           className='text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-xs'
         >
-          <ExternalLink className='size-3.5' aria-hidden='true' />
+          <ArrowSquareOutIcon className='size-3.5' aria-hidden='true' />
           {t('View changelog source')}
         </a>
       </div>

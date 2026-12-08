@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { CircleNotchIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Loader2, AlertCircle } from 'lucide-react'
 import { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -193,7 +193,7 @@ export function TagBatchEditDialog({
             </Button>
             <Button onClick={handleSave} disabled={isSaving}>
               {isSaving ? (
-                <Loader2 className='mr-2 size-4 animate-spin' />
+                <CircleNotchIcon className='mr-2 size-4 animate-spin' />
               ) : null}
               {isSaving ? t('Saving...') : t('Save Changes')}
             </Button>
@@ -203,12 +203,12 @@ export function TagBatchEditDialog({
     >
       {isLoading ? (
         <div className='flex items-center justify-center py-12'>
-          <Loader2 className='text-muted-foreground size-8 animate-spin' />
+          <CircleNotchIcon className='text-muted-foreground size-8 animate-spin' />
         </div>
       ) : (
         <div className='space-y-4 py-4'>
           <Alert>
-            <AlertCircle className='size-4' />
+            <WarningCircleIcon className='size-4' />
             <AlertDescription>
               {t(
                 'All edits are overwrite operations. Leave fields empty to keep current values unchanged.'

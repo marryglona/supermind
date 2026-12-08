@@ -8,19 +8,19 @@ These conventions apply to developers and AI assistants working on the frontend.
 
 ### Technology stack
 
-| Category             | Tools                                                          |
-| -------------------- | -------------------------------------------------------------- |
-| Package manager      | Bun                                                            |
-| Framework            | React 19, TypeScript                                           |
-| Data and requests    | @tanstack/react-query, axios, Zustand                          |
-| Routing              | @tanstack/react-router                                         |
-| Tables and lists     | @tanstack/react-table, @tanstack/react-virtual                 |
-| Internationalization | i18next, react-i18next, i18next-browser-languagedetector       |
-| Dates                | Day.js                                                         |
-| UI and styling       | Base UI, Lucide, Tailwind CSS, clsx / class-variance-authority |
-| Forms                | React Hook Form, Zod                                           |
-| Charts               | @visactor/vchart, @visactor/react-vchart                       |
-| Utilities            | qrcode.react, oxfmt, oxlint, vitest (optional)                 |
+| Category             | Tools                                                            |
+| -------------------- | ---------------------------------------------------------------- |
+| Package manager      | Bun                                                              |
+| Framework            | React 19, TypeScript                                             |
+| Data and requests    | @tanstack/react-query, axios, Zustand                            |
+| Routing              | @tanstack/react-router                                           |
+| Tables and lists     | @tanstack/react-table, @tanstack/react-virtual                   |
+| Internationalization | i18next, react-i18next, i18next-browser-languagedetector         |
+| Dates                | Day.js                                                           |
+| UI and styling       | Base UI, Phosphor, Tailwind CSS, clsx / class-variance-authority |
+| Forms                | React Hook Form, Zod                                             |
+| Charts               | @visactor/vchart, @visactor/react-vchart                         |
+| Utilities            | qrcode.react, oxfmt, oxlint, vitest (optional)                   |
 
 Reuse project components and behavior first (see [3.3 Components](#33-components)). If none fits, evaluate installed dependencies and mature, well-maintained open-source libraries. Implement your own only when reuse, composition, and reasonable extensions still fall short; explain the missing capability.
 
@@ -174,9 +174,9 @@ Common starting points (not an exhaustive inventory):
 - Radius: `rounded-md` for controls, `rounded-lg` for panels, `rounded-xl` for overlays. Shadows belong to floating layers only, except the brand glow (`--glow`), which `focus-field` and the `glow-brand` utility on the main button use. No backdrop blur.
 - Decorative backgrounds and glows come only from the named utilities in `src/styles/index.css`: `dot-grid` for the canvas (`SidebarInset`, the auth layout, setup, error pages), `halo` for the soft brand halo of those entry screens (`--halo-at` moves its center), `corners` for brand corner marks on the one panel a screen is about (the sign-in and setup forms, the dashboard balance; the panel must not clip its overflow), and `glow-brand`. Do not write ad hoc gradients or colored shadows, and do not name a utility `bg-*`: `tailwind-merge` reads it as a background color and drops `bg-background`. The light theme sets `--glow` to transparent, so the glow and the halo show only in the dark theme.
 - Motion: `--motion-feedback` (160 ms) for hover and press, `--motion-enter` (220 ms) for entrances, and `--motion-signature` (600 ms) with `--ease-out-expo` for the signature motions (`MOTION_TRANSITION.signature` in `lib/motion.ts`). The signature motions are the sign-in headline decrypting once a session (`DecryptText`), metrics counting up when they first appear (`CountUp`), rows the usage logs have not shown before rising in (`useRowEntrance` from `@/components/data-table`; at most 8, 60 ms apart; the row ids must name the record, not its position), the `_` caret after the headline a screen opens on (`TerminalCaret`, `motion-safe:animate-caret`), and the block caret at the end of a streaming chat answer. Animate only `transform` and `opacity`. Each one stops under `prefers-reduced-motion`, and assistive technology reads the final text, never an intermediate frame.
-- Type: Geist Mono (`font-mono`) is the interface voice and Geist (the body font) is for reading. The primitives already set it: buttons, toggles, tabs, labels, inputs and selects, menu and command items, badges, card, dialog, alert, panel and settings section titles, table headers, toast titles, and sidebar entries use `font-mono` at 13 px (`text-[0.8125rem]`), titles at 15 px, and the page title (`SectionPageLayout`) at 18 px; the headline a screen opens on (the sign-in pitch at 52 px, the setup title, the empty chat, an error code) is mono as well. Descriptions, hints, table cells, and chat answers stay in the body font. Numbers, keys, and IDs use `font-mono`, data columns `tabular-nums`. `text-2xs` (11 px) is the smallest size. Do not name a size utility `text-*` beyond Tailwind's scale: `tailwind-merge` reads an unknown `text-*` as a color.
-- App shell: the active sidebar entry gets the `brand-subtle` fill and one brand bar that glides between entries (a shared motion `layoutId`, `MOTION_TRANSITION.indicator`, instant under reduced motion); sidebar group labels read as code comments (`// general`). The header path comes from the sidebar navigation (`getNavTrail`), so a page shows there once it is in the sidebar. The desktop status bar shows only data the app already has (the last `/api/status` check, the API address, server uptime); add nothing to it that needs a new request.
-- Icons are Lucide, sized with `size-*`. Provider logos (`@lobehub/icons`) and admin-configured icons (`react-icon-by-name`) are the only other sources.
+- Type: Geist Mono (`font-mono`) is the interface voice and Geist (the body font) is for reading. The primitives already set it: buttons, toggles, tabs, labels, inputs and selects, menu and command items, badges, card, dialog, alert, panel and settings section titles, table headers, and toast titles use `font-mono` at 13 px (`text-[0.8125rem]`), sidebar entries at 14 px (`text-sm`), titles at 15 px, and the page title (`SectionPageLayout`) at 18 px; the headline a screen opens on (the sign-in pitch at 52 px, the setup title, the empty chat, an error code) is mono as well. Descriptions, hints, table cells, and chat answers stay in the body font. Numbers, keys, and IDs use `font-mono`, data columns `tabular-nums`. `text-2xs` (11 px) is the smallest size. Do not name a size utility `text-*` beyond Tailwind's scale: `tailwind-merge` reads an unknown `text-*` as a color.
+- App shell: the active sidebar entry gets the `brand-subtle` fill and one brand bar that glides between entries (a shared motion `layoutId`, `MOTION_TRANSITION.indicator`, instant under reduced motion); sidebar group labels are small uppercase captions in `subtle-foreground` (`SidebarGroupLabel`), with no `//` prefix. The admin footer (`footer_html`) and the docs link sit in the desktop status bar; `SiteFooter` shows them as their own row only on a phone, where the status bar is hidden. The header path comes from the sidebar navigation (`getNavTrail`), so a page shows there once it is in the sidebar. The desktop status bar shows only data the app already has (the last `/api/status` check, the API address, server uptime); add nothing to it that needs a new request.
+- Icons are Phosphor (`@phosphor-icons/react`), imported by their `…Icon` names and sized with `size-*`. The default weight is Regular; sidebar navigation entries use `weight='duotone'`; `weight='bold'` and `weight='fill'` replace stroke widths and fill classes. The root `IconContext` in `main.tsx` makes every icon 24 px unless sized and `aria-hidden`; an icon that carries meaning on its own passes `aria-hidden={false}` and `alt`. Provider logos (`@lobehub/icons`) and admin-configured icons (`react-icon-by-name`) are the only other sources.
 
 ### 3.11 File organization
 
@@ -255,3 +255,4 @@ Common starting points (not an exhaustive inventory):
 - **2026-12-08:** "Hacker IDE" redesign, stage 3: the app shell (gliding active marker and `//` group labels in the sidebar, header path, desktop status bar, mono page titles, search field with a shortcut hint); sections 3.10 and 3.12 record the shell rules and the ⌘K / Ctrl+K command menu shortcut.
 - **2026-12-08:** "Hacker IDE" redesign, stage 4: key screens (auth and setup canvas with the `halo` and `corners` utilities, decrypting sign-in headline and request example, large mono error codes, dashboard metrics counting up, streaming caret and terminal prompt in the chat, usage log rows rising in with a status dot); section 3.10 records the decorative utilities and the motion tokens and signature motions.
 - **2026-12-08:** "Hacker IDE" redesign, stage 5: polish after a sweep of every console page at 1280 px in both themes; faded secondary text becomes `subtle-foreground` (AA on every surface) and section 3.10 forbids fading text tokens, checked by the `project/no-faded-text` lint rule.
+- **2026-12-08:** "Hacker IDE" redesign, stage 6: Phosphor replaces Lucide (Duotone in the sidebar navigation, Regular elsewhere), sidebar group labels lose the `//` prefix and become uppercase captions, sidebar entries grow to 14 px, and the admin footer moves into the desktop status bar; section 3.10 records the icon and shell rules.

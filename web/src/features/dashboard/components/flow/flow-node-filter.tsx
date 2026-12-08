@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Filter, X } from 'lucide-react'
+import { FunnelIcon, XIcon } from '@phosphor-icons/react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -112,7 +112,7 @@ export function FlowNodeFilterControl(props: FlowNodeFilterControlProps) {
               />
             }
           >
-            <Filter data-icon='inline-start' aria-hidden='true' />
+            <FunnelIcon data-icon='inline-start' aria-hidden='true' />
             {selectedCount > 0 ? t('Selected nodes') : t('All nodes')}
             {selectedCount > 0 && (
               <Badge className='rounded-sm px-1'>{selectedCount}</Badge>
@@ -210,7 +210,7 @@ export function FlowNodeFilterControl(props: FlowNodeFilterControlProps) {
                 props.onRemoveNode({ kind: option.kind, id: option.id })
               }
             >
-              <X aria-hidden='true' />
+              <XIcon aria-hidden='true' />
             </button>
           </Badge>
         ))}

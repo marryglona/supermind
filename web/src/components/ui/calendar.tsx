@@ -15,7 +15,11 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
+import {
+  CaretDownIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+} from '@phosphor-icons/react'
 import * as React from 'react'
 import {
   DayPicker,
@@ -162,17 +166,19 @@ function Calendar({
         Chevron: ({ className, orientation, ...props }) => {
           if (orientation === 'left') {
             return (
-              <ChevronLeft className={cn('size-4', className)} {...props} />
+              <CaretLeftIcon className={cn('size-4', className)} {...props} />
             )
           }
 
           if (orientation === 'right') {
             return (
-              <ChevronRight className={cn('size-4', className)} {...props} />
+              <CaretRightIcon className={cn('size-4', className)} {...props} />
             )
           }
 
-          return <ChevronDown className={cn('size-4', className)} {...props} />
+          return (
+            <CaretDownIcon className={cn('size-4', className)} {...props} />
+          )
         },
         DayButton: ({ ...props }) => (
           <CalendarDayButton locale={locale} {...props} />

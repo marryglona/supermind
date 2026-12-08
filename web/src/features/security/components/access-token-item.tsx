@@ -15,7 +15,11 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { History, Pencil, Trash2 } from 'lucide-react'
+import {
+  ClockCounterClockwiseIcon,
+  PencilSimpleIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { DataTableRowActionMenu } from '@/components/data-table/core/row-action-menu'
@@ -109,13 +113,13 @@ export function AccessTokenItem(props: AccessTokenItemProps) {
         >
           {t('Edit')}
           <DropdownMenuShortcut>
-            <Pencil size={16} />
+            <PencilSimpleIcon size={16} />
           </DropdownMenuShortcut>
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => props.onShowRecords(token)}>
           {t('Access records')}
           <DropdownMenuShortcut>
-            <History size={16} />
+            <ClockCounterClockwiseIcon size={16} />
           </DropdownMenuShortcut>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
@@ -126,7 +130,7 @@ export function AccessTokenItem(props: AccessTokenItemProps) {
         >
           {t('Revoke')}
           <DropdownMenuShortcut>
-            <Trash2 size={16} />
+            <TrashIcon size={16} />
           </DropdownMenuShortcut>
         </DropdownMenuItem>
       </DataTableRowActionMenu>

@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { CaretRightIcon, KeyIcon } from '@phosphor-icons/react'
 import { flexRender, type Cell } from '@tanstack/react-table'
-import { ChevronRight, KeyRound } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -234,7 +234,7 @@ export function CommonLogMobileCard<TData>(props: {
                 <StatusBadge
                   label={field.value}
                   copyable={false}
-                  icon={KeyRound}
+                  icon={KeyIcon}
                   className='border-border/60 bg-muted/30 text-foreground max-w-full rounded-md border px-1.5 py-0.5 text-sm'
                 />
               )
@@ -319,7 +319,7 @@ export function CommonLogMobileCard<TData>(props: {
             contentCell.column.columnDef.cell,
             contentCell.getContext()
           )}
-          <ChevronRight
+          <CaretRightIcon
             aria-hidden='true'
             className='text-muted-foreground pointer-events-none absolute top-4 right-0 size-4'
           />

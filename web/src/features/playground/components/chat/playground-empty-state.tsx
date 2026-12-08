@@ -16,11 +16,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import {
-  BarChartIcon,
-  CodeSquareIcon,
+  ChartBarIcon,
+  CodeBlockIcon,
   GraduationCapIcon,
-  NotepadTextIcon,
-} from 'lucide-react'
+  NotepadIcon,
+} from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { TerminalCaret } from '@/components/terminal-caret'
@@ -31,9 +31,9 @@ type PlaygroundEmptyStateProps = {
 }
 
 const starterPrompts = [
-  { icon: BarChartIcon, text: 'Analyze data' },
-  { icon: NotepadTextIcon, text: 'Summarize text' },
-  { icon: CodeSquareIcon, text: 'Code' },
+  { icon: ChartBarIcon, text: 'Analyze data' },
+  { icon: NotepadIcon, text: 'Summarize text' },
+  { icon: CodeBlockIcon, text: 'Code' },
   { icon: GraduationCapIcon, text: 'Get advice' },
 ]
 

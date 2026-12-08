@@ -15,7 +15,12 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { AlertTriangle, CheckCircle2, ChevronDown, Info } from 'lucide-react'
+import {
+  WarningIcon,
+  CheckCircleIcon,
+  CaretDownIcon,
+  InfoIcon,
+} from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
@@ -71,11 +76,11 @@ export function PluginIntegrityCheck(props: PluginIntegrityCheckProps) {
       >
         {status === 'pending' && <Spinner />}
         {status === 'verified' && (
-          <CheckCircle2 className='text-success' aria-hidden='true' />
+          <CheckCircleIcon className='text-success' aria-hidden='true' />
         )}
-        {status === 'failed' && <AlertTriangle aria-hidden='true' />}
+        {status === 'failed' && <WarningIcon aria-hidden='true' />}
         {(status === 'unavailable' || status === 'missing') && (
-          <Info aria-hidden='true' />
+          <InfoIcon aria-hidden='true' />
         )}
         <AlertTitle>{label}</AlertTitle>
         <AlertDescription className='text-xs leading-relaxed'>
@@ -103,7 +108,7 @@ export function PluginIntegrityCheck(props: PluginIntegrityCheckProps) {
             }
           >
             {t('Integrity hash')}
-            <ChevronDown
+            <CaretDownIcon
               className='size-3 transition-transform group-aria-expanded:rotate-180'
               aria-hidden='true'
             />

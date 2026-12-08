@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { ChevronRight } from 'lucide-react'
+import { CaretRightIcon } from '@phosphor-icons/react'
 import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -366,7 +366,7 @@ export function ModelMappingBatchDialog(props: ModelMappingBatchDialogProps) {
                     className='grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-2'
                   >
                     <span className='min-w-0 wrap-anywhere'>{pair.from}</span>
-                    <ChevronRight
+                    <CaretRightIcon
                       className='size-3.5 shrink-0'
                       aria-hidden='true'
                     />

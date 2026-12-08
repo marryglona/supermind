@@ -15,7 +15,12 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { ArrowDown, ArrowUp, GripVertical, Undo2 } from 'lucide-react'
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  DotsSixVerticalIcon,
+  ArrowUUpLeftIcon,
+} from '@phosphor-icons/react'
 import { useContext, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -75,7 +80,7 @@ export function ChannelPriorityHandle(props: { id: number }) {
           onPointerDown={(event) => controls.start(event, props.id)}
           onKeyDown={(event) => controls.keyDown(event, props.id)}
         >
-          <GripVertical className='size-4' aria-hidden />
+          <DotsSixVerticalIcon className='size-4' aria-hidden />
         </Button>
       </TooltipTrigger>
       <TooltipContent>{hint}</TooltipContent>
@@ -132,9 +137,9 @@ export function ChannelSortControl(props: {
         onClick={() => props.onChange(props.field, !props.desc)}
       >
         {props.desc ? (
-          <ArrowDown aria-hidden className='size-4' />
+          <ArrowDownIcon aria-hidden className='size-4' />
         ) : (
-          <ArrowUp aria-hidden className='size-4' />
+          <ArrowUpIcon aria-hidden className='size-4' />
         )}
       </Button>
     </ButtonGroup>
@@ -198,7 +203,7 @@ export function ChannelPriorityModeToggle(props: {
               }
             }}
           >
-            <GripVertical className='size-4' aria-hidden />
+            <DotsSixVerticalIcon className='size-4' aria-hidden />
             {props.active ? t('Finish reordering') : t('Drag mode')}
           </Button>
         </TooltipTrigger>
@@ -265,7 +270,7 @@ export function ChannelPriorityStatus(props: {
           disabled={order.active || order.saving}
           onClick={() => void order.restore()}
         >
-          <Undo2 className='size-3.5' aria-hidden />
+          <ArrowUUpLeftIcon className='size-3.5' aria-hidden />
           {t('Undo')}
         </Button>
       )}

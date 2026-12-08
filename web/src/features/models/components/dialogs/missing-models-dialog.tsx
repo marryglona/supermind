@@ -15,8 +15,13 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import {
+  CaretLeftIcon,
+  CaretRightIcon,
+  PlusIcon,
+  MagnifyingGlassIcon,
+} from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -159,7 +164,7 @@ export function MissingModelsDialog({
               {t('Showing')} {displayStart}-{displayEnd} {t('of')} {totalItems}
             </div>
             <div className='relative w-48'>
-              <Search className='text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2' />
+              <MagnifyingGlassIcon className='text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2' />
               <Input
                 value={searchTerm}
                 onChange={(event) => {
@@ -177,7 +182,7 @@ export function MissingModelsDialog({
             <Empty className='border'>
               <EmptyHeader>
                 <EmptyMedia variant='icon'>
-                  <Search className='size-5' />
+                  <MagnifyingGlassIcon className='size-5' />
                 </EmptyMedia>
                 <EmptyTitle>{t('No matches found')}</EmptyTitle>
                 <EmptyDescription>
@@ -205,7 +210,7 @@ export function MissingModelsDialog({
                       className='flex-shrink-0 gap-1'
                       onClick={() => handleConfigureModel(modelName)}
                     >
-                      <Plus className='size-4' />
+                      <PlusIcon className='size-4' />
                       Configure
                     </Button>
                   </div>
@@ -231,7 +236,7 @@ export function MissingModelsDialog({
                       disabled={currentPage === 1}
                       aria-label={t('Previous page')}
                     >
-                      <ChevronLeft className='size-4' />
+                      <CaretLeftIcon className='size-4' />
                     </Button>
                     <Button
                       variant='outline'
@@ -243,7 +248,7 @@ export function MissingModelsDialog({
                       disabled={currentPage === totalPages}
                       aria-label={t('Next page')}
                     >
-                      <ChevronRight className='size-4' />
+                      <CaretRightIcon className='size-4' />
                     </Button>
                   </div>
                 )}

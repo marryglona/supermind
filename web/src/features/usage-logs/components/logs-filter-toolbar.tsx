@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { CaretDownIcon, CircleNotchIcon } from '@phosphor-icons/react'
 import type { Table } from '@tanstack/react-table'
-import { ChevronDown, Loader2 } from 'lucide-react'
 import { useState, type ComponentProps, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -129,7 +129,7 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
           {activeAdvancedCount}
         </Badge>
       )}
-      <ChevronDown
+      <CaretDownIcon
         className={cn(
           'size-3.5 transition-transform duration-200',
           advancedOpen && 'rotate-180'
@@ -178,7 +178,9 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
                 disabled={props.searchLoading}
                 aria-busy={props.searchLoading}
               >
-                {props.searchLoading && <Loader2 className='animate-spin' />}
+                {props.searchLoading && (
+                  <CircleNotchIcon className='animate-spin' />
+                )}
                 {t('Search')}
               </Button>
               {props.actionEnd}
@@ -231,7 +233,9 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
                 onClick={handleMobileSearch}
                 disabled={props.searchLoading}
               >
-                {props.searchLoading && <Loader2 className='animate-spin' />}
+                {props.searchLoading && (
+                  <CircleNotchIcon className='animate-spin' />
+                )}
                 {t('Search')}
               </Button>
             </DrawerFooter>
@@ -280,7 +284,9 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
             onClick={props.onSearch}
             disabled={props.searchLoading}
           >
-            {props.searchLoading && <Loader2 className='animate-spin' />}
+            {props.searchLoading && (
+              <CircleNotchIcon className='animate-spin' />
+            )}
             {t('Search')}
           </Button>
           {props.actionEnd}

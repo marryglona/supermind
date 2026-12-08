@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { CircleNotchIcon } from '@phosphor-icons/react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Loader2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -90,7 +90,9 @@ export function CopyChannelDialog({
             {t('Cancel')}
           </Button>
           <Button onClick={handleCopy} disabled={isCopying}>
-            {isCopying && <Loader2 className='mr-2 size-4 animate-spin' />}
+            {isCopying && (
+              <CircleNotchIcon className='mr-2 size-4 animate-spin' />
+            )}
             {isCopying ? t('Copying...') : t('Copy Channel')}
           </Button>
         </>

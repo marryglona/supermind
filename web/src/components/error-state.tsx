@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { AlertTriangle, type LucideIcon } from 'lucide-react'
+import { WarningIcon, type Icon as PhosphorIcon } from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -32,7 +32,7 @@ import {
 import { cn } from '@/lib/utils'
 
 interface ErrorStateProps {
-  icon?: LucideIcon
+  icon?: PhosphorIcon
   title?: string
   description?: string
   onRetry?: () => void
@@ -42,7 +42,7 @@ interface ErrorStateProps {
 
 export function ErrorState(props: ErrorStateProps) {
   const { t } = useTranslation()
-  const Icon = props.icon ?? AlertTriangle
+  const Icon = props.icon ?? WarningIcon
 
   return (
     <FadeIn>

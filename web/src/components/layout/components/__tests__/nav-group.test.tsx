@@ -91,3 +91,9 @@ test('shows no indicator when the page is not in the group', async () => {
 
   expect(indicators()).toHaveLength(0)
 })
+
+test('labels the group with its name alone', async () => {
+  await renderNavigationAt('/dashboard/overview')
+
+  expect(screen.getByText('General')).toHaveTextContent(/^General$/)
+})

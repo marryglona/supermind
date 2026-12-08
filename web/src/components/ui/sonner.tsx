@@ -18,12 +18,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 'use client'
 
 import {
-  CircleCheck,
-  CircleX,
-  Info,
-  LoaderCircle,
-  TriangleAlert,
-} from 'lucide-react'
+  CheckCircleIcon,
+  XCircleIcon,
+  InfoIcon,
+  CircleNotchIcon,
+  WarningIcon,
+} from '@phosphor-icons/react'
 import { Toaster as Sonner, type ToasterProps } from 'sonner'
 
 import { useTheme } from '@/context/theme-provider'
@@ -37,11 +37,11 @@ const Toaster = (props: ToasterProps) => {
       className='toaster group'
       toastOptions={{ classNames: { title: 'font-mono' } }}
       icons={{
-        success: <CircleCheck className='text-success size-4' />,
-        info: <Info className='text-info size-4' />,
-        warning: <TriangleAlert className='text-warning-text size-4' />,
-        error: <CircleX className='text-destructive size-4' />,
-        loading: <LoaderCircle className='size-4 animate-spin' />,
+        success: <CheckCircleIcon className='text-success size-4' />,
+        info: <InfoIcon className='text-info size-4' />,
+        warning: <WarningIcon className='text-warning-text size-4' />,
+        error: <XCircleIcon className='text-destructive size-4' />,
+        loading: <CircleNotchIcon className='size-4 animate-spin' />,
       }}
       style={
         {

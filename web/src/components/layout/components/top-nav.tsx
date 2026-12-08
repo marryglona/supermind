@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { ListIcon } from '@phosphor-icons/react'
 import { Link } from '@tanstack/react-router'
-import { Menu } from 'lucide-react'
 import { useMemo } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -59,7 +59,7 @@ export function TopNav({ className, links, ...props }: TopNavProps) {
           <DropdownMenuTrigger
             render={<Button size='icon' variant='outline' className='size-7' />}
           >
-            <Menu />
+            <ListIcon />
           </DropdownMenuTrigger>
           <DropdownMenuContent side='bottom' align='start'>
             {normalizedLinks.map(

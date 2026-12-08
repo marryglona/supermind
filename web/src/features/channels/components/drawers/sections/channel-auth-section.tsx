@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { KeyRound } from 'lucide-react'
+import { KeyIcon } from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -29,7 +29,7 @@ export function ChannelAuthSection(props: ChannelAuthSectionProps) {
   return (
     <div className='border-border/60 flex flex-col gap-3 border-t pt-4'>
       <div className='flex items-center gap-2'>
-        <KeyRound
+        <KeyIcon
           className='text-muted-foreground size-3.5'
           aria-hidden='true'
         />

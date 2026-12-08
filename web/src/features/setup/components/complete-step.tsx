@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { CheckCircle2 } from 'lucide-react'
+import { CheckCircleIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { StatusBadge } from '@/components/status-badge'
@@ -45,7 +45,7 @@ export function CompleteStep({ status, values }: CompleteStepProps) {
     <div className='flex flex-col gap-5'>
       <div className='flex flex-col gap-1.5'>
         <h2 className='flex items-center gap-2 text-lg font-semibold tracking-tight'>
-          <CheckCircle2 className='text-success size-5' aria-hidden='true' />
+          <CheckCircleIcon className='text-success size-5' aria-hidden='true' />
           {t('Ready to initialize')}
         </h2>
         <p className='text-muted-foreground max-w-lg text-sm text-pretty'>

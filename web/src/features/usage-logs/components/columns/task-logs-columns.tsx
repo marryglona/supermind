@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { EyeIcon } from '@phosphor-icons/react'
 import type { ColumnDef } from '@tanstack/react-table'
-import { Eye } from 'lucide-react'
 /* eslint-disable react-refresh/only-export-components */
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -56,7 +56,7 @@ function TaskDetailsCell(props: {
           className='text-foreground inline-flex items-center gap-1 text-xs font-medium hover:underline'
           onClick={() => setDialogOpen(true)}
         >
-          <Eye className='size-3' aria-hidden='true' />
+          <EyeIcon className='size-3' aria-hidden='true' />
           {t('View details')}
         </button>
         {props.log.fail_reason ? (

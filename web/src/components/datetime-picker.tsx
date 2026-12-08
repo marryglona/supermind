@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { ChevronDownIcon } from 'lucide-react'
+import { CaretDownIcon } from '@phosphor-icons/react'
 import * as React from 'react'
 import { enUS, fr, ja, ru, vi } from 'react-day-picker/locale'
 import { useTranslation } from 'react-i18next'
@@ -125,7 +125,7 @@ export function DateTimePicker({
           }
         >
           {date ? dayjs(date).format('YYYY-MM-DD') : placeholderText}
-          <ChevronDownIcon className='size-4 opacity-50' />
+          <CaretDownIcon className='size-4 opacity-50' />
         </PopoverTrigger>
         <PopoverContent className='w-auto overflow-hidden p-0' align='start'>
           <Calendar

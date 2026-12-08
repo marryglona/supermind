@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { HelpCircle } from 'lucide-react'
+import { QuestionIcon } from '@phosphor-icons/react'
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -66,7 +66,7 @@ export function PricingCurrencySelector(props: {
               variant='ghost'
               aria-label={t('About pricing currency')}
             >
-              <HelpCircle aria-hidden='true' />
+              <QuestionIcon aria-hidden='true' />
             </Button>
           }
         >

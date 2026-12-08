@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { AlertTriangle } from 'lucide-react'
+import { WarningIcon } from '@phosphor-icons/react'
 import { lazy, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -88,7 +88,7 @@ export function StatusCodeRiskDialog({
       onOpenChange={onOpenChange}
       title={
         <>
-          <AlertTriangle className='size-5' />
+          <WarningIcon className='size-5' />
           {t('High-risk operation confirmation')}
         </>
       }

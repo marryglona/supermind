@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { ChartBarIcon, TrophyIcon } from '@phosphor-icons/react'
 import { VChart } from '@visactor/react-vchart'
-import { BarChart3, Trophy } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -161,7 +161,7 @@ export function ModelsSection(props: ModelsSectionProps) {
       <header className='flex flex-wrap items-center justify-between gap-4 border-b px-5 py-4'>
         <div className='min-w-0 flex-1'>
           <h2 className='text-foreground inline-flex items-center gap-2 text-base font-semibold'>
-            <BarChart3
+            <ChartBarIcon
               aria-hidden='true'
               className='text-muted-foreground size-4'
             />
@@ -205,7 +205,7 @@ export function ModelsSection(props: ModelsSectionProps) {
       <div className='border-t'>
         <header className='px-5 pt-4 pb-2'>
           <h3 className='text-foreground inline-flex items-center gap-2 text-sm font-semibold'>
-            <Trophy
+            <TrophyIcon
               aria-hidden='true'
               className='text-muted-foreground size-3.5'
             />

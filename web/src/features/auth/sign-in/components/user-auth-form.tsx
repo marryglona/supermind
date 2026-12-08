@@ -16,8 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { zodResolver } from '@hookform/resolvers/zod'
+import { CircleNotchIcon, SignInIcon } from '@phosphor-icons/react'
 import { Link } from '@tanstack/react-router'
-import { Loader2, LogIn } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -206,7 +206,11 @@ export function UserAuthForm({
               className='mt-2 w-full'
               disabled={isLoading}
             >
-              {isLoading ? <Loader2 className='animate-spin' /> : <LogIn />}
+              {isLoading ? (
+                <CircleNotchIcon className='animate-spin' />
+              ) : (
+                <SignInIcon />
+              )}
               {t('Sign in')}
             </Button>
 

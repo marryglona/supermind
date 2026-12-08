@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { WarningIcon, DownloadSimpleIcon } from '@phosphor-icons/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, Download } from 'lucide-react'
 import { lazy, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -234,7 +234,7 @@ function MarketplaceInstallContent(
               }
               onClick={() => installMutation.mutate()}
             >
-              <Download />
+              <DownloadSimpleIcon />
               {confirmLabel}
             </Button>
           )}
@@ -389,7 +389,7 @@ function MarketplaceInstallContent(
 
       {sourceKind === 'official' && (
         <Alert tone='warning' className='py-2'>
-          <AlertTriangle />
+          <WarningIcon />
           <AlertDescription className='text-foreground/80 text-xs leading-relaxed'>
             {t(
               'Plugins can access channel credentials. Review the source and differences before installing.'

@@ -15,9 +15,16 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import {
+  EyeIcon,
+  EyeSlashIcon,
+  TrashIcon,
+  CopyIcon,
+  BuildingsIcon,
+  LinkBreakIcon,
+} from '@phosphor-icons/react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Table } from '@tanstack/react-table'
-import { Eye, EyeOff, Trash2, Copy, Building2, Unlink } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -134,7 +141,7 @@ export function DataTableBulkActions<TData>({
             setVendorOperation({ action: 'assign', model_ids: selectedIds })
           }
         >
-          <Building2 />
+          <BuildingsIcon />
         </Button>
         <Button
           variant='outline'
@@ -155,7 +162,7 @@ export function DataTableBulkActions<TData>({
             })
           }
         >
-          <Unlink />
+          <LinkBreakIcon />
         </Button>
         <Tooltip>
           <TooltipTrigger
@@ -171,7 +178,7 @@ export function DataTableBulkActions<TData>({
               />
             }
           >
-            <Eye />
+            <EyeIcon />
             <span className='sr-only'>
               {t('Show selected models in model square')}
             </span>
@@ -201,7 +208,7 @@ export function DataTableBulkActions<TData>({
               />
             }
           >
-            <EyeOff />
+            <EyeSlashIcon />
             <span className='sr-only'>
               {t('Hide selected models from model square')}
             </span>
@@ -230,7 +237,7 @@ export function DataTableBulkActions<TData>({
               />
             }
           >
-            <Copy />
+            <CopyIcon />
             <span className='sr-only'>{t('Copy model names')}</span>
           </TooltipTrigger>
           <TooltipContent>
@@ -252,7 +259,7 @@ export function DataTableBulkActions<TData>({
               />
             }
           >
-            <Trash2 />
+            <TrashIcon />
             <span className='sr-only'>{t('Delete selected models')}</span>
           </TooltipTrigger>
           <TooltipContent>

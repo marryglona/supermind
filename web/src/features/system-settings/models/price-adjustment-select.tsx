@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { ArrowLeftRight } from 'lucide-react'
+import { ArrowsLeftRightIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { DataTableRowActionMenu } from '@/components/data-table'
@@ -77,7 +77,7 @@ export function PriceAdjustmentSelect(props: {
             disabled={props.disabled}
             title={current?.label}
           >
-            <ArrowLeftRight aria-hidden='true' className='size-4' />
+            <ArrowsLeftRightIcon aria-hidden='true' className='size-4' />
             {adjusted && (
               <span>
                 {props.value === 'divide' ? '÷' : '×'} {rate}

@@ -15,9 +15,9 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { TrashIcon } from '@phosphor-icons/react'
 import { useMutation } from '@tanstack/react-query'
 import type { Table } from '@tanstack/react-table'
-import { Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -113,7 +113,7 @@ export function DataTableBulkActions(props: DataTableBulkActionsProps) {
               />
             }
           >
-            <Trash2 aria-hidden='true' />
+            <TrashIcon aria-hidden='true' />
           </TooltipTrigger>
           <TooltipContent>
             {t('Delete selected redemption codes')}

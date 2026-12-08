@@ -16,11 +16,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import {
-  ArrowDownRight,
-  ArrowUpRight,
-  TrendingDown,
-  TrendingUp,
-} from 'lucide-react'
+  ArrowDownRightIcon,
+  ArrowUpRightIcon,
+  TrendDownIcon,
+  TrendUpIcon,
+} from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { getLobeIcon } from '@/lib/lobe-icon'
@@ -45,7 +45,7 @@ export function PulseSection(props: PulseSectionProps) {
       <PulseCard
         title={t('Trending up')}
         description={t('Models climbing the leaderboard')}
-        icon={<TrendingUp className='text-success size-4' />}
+        icon={<TrendUpIcon className='text-success size-4' />}
       >
         {props.movers.length === 0 ? (
           <PulseEmpty label={t('No notable climbers right now')} />
@@ -61,7 +61,7 @@ export function PulseSection(props: PulseSectionProps) {
       <PulseCard
         title={t('Trending down')}
         description={t('Models losing positions')}
-        icon={<TrendingDown className='text-destructive size-4' />}
+        icon={<TrendDownIcon className='text-destructive size-4' />}
       >
         {props.droppers.length === 0 ? (
           <PulseEmpty label={t('No notable drops right now')} />
@@ -132,9 +132,9 @@ function MoverRow(props: { row: RankingMover; intent: 'up' | 'down' }) {
         )}
       >
         {props.intent === 'up' ? (
-          <ArrowUpRight className='size-3' />
+          <ArrowUpRightIcon className='size-3' />
         ) : (
-          <ArrowDownRight className='size-3' />
+          <ArrowDownRightIcon className='size-3' />
         )}
         {Math.abs(props.row.rank_delta)}
       </span>

@@ -15,7 +15,11 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { AlertCircle, AlertTriangle, Settings } from 'lucide-react'
+import {
+  WarningCircleIcon,
+  WarningIcon,
+  GearSixIcon,
+} from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -62,7 +66,7 @@ export function MessageError({
 
     return (
       <Alert tone='warning' className={className}>
-        <AlertTriangle />
+        <WarningIcon />
         <AlertTitle>{t('Model Price Not Configured')}</AlertTitle>
         <AlertDescription className='flex flex-col items-start gap-2'>
           <p>{content}</p>
@@ -72,7 +76,7 @@ export function MessageError({
               size='sm'
               onClick={() => window.open(MODEL_PRICING_SETTINGS_PATH, '_blank')}
             >
-              <Settings />
+              <GearSixIcon />
               {t('Go to Settings')}
             </Button>
           )}
@@ -84,7 +88,7 @@ export function MessageError({
 
   return (
     <Alert tone='danger' className={className}>
-      <AlertCircle />
+      <WarningCircleIcon />
       <AlertTitle>{t('Error')}</AlertTitle>
       <AlertDescription className='flex flex-col items-start gap-2'>
         <p>

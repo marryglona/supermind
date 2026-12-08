@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { CircleAlert } from 'lucide-react'
+import { WarningCircleIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -199,7 +199,9 @@ export function StreamTpsCell(props: StreamTpsCellProps) {
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger
-                render={<CircleAlert className='text-destructive size-3' />}
+                render={
+                  <WarningCircleIcon className='text-destructive size-3' />
+                }
               />
               <TooltipContent>
                 <div className='space-y-0.5 text-xs'>

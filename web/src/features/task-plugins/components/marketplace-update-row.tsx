@@ -15,7 +15,11 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { ArrowRight, CheckCircle2, CircleAlert } from 'lucide-react'
+import {
+  ArrowRightIcon,
+  CheckCircleIcon,
+  WarningCircleIcon,
+} from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -59,7 +63,7 @@ export function MarketplaceUpdateRow(props: {
   if (result?.status === 'updated') {
     action = (
       <span className='text-success'>
-        <CheckCircle2 />
+        <CheckCircleIcon />
         {t('Updated successfully')}
       </span>
     )
@@ -68,7 +72,7 @@ export function MarketplaceUpdateRow(props: {
   } else if (result) {
     action = (
       <span className='text-destructive'>
-        <CircleAlert />
+        <WarningCircleIcon />
         {t('Failed')}
       </span>
     )
@@ -109,7 +113,7 @@ export function MarketplaceUpdateRow(props: {
           <span className='text-muted-foreground'>
             v{item.installed.meta.version}
           </span>
-          <ArrowRight
+          <ArrowRightIcon
             aria-hidden='true'
             className='text-muted-foreground size-3'
           />

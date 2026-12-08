@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { ChevronDown, RotateCcw } from 'lucide-react'
+import { CaretDownIcon, ArrowCounterClockwiseIcon } from '@phosphor-icons/react'
 import { memo, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -125,7 +125,7 @@ function FilterSection(props: FilterSectionProps) {
         <span className='text-foreground text-sm font-semibold'>
           {props.title}
         </span>
-        <ChevronDown className='text-muted-foreground size-4 transition-transform group-data-[panel-open]:rotate-180' />
+        <CaretDownIcon className='text-muted-foreground size-4 transition-transform group-data-[panel-open]:rotate-180' />
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className='flex flex-wrap gap-1.5'>
@@ -272,7 +272,7 @@ export const PricingSidebar = memo(function PricingSidebar(
           onClick={props.onClearFilters}
           disabled={!props.hasActiveFilters}
         >
-          <RotateCcw />
+          <ArrowCounterClockwiseIcon />
           {t('Reset')}
         </Button>
       </div>

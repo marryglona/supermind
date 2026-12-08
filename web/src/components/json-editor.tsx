@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Code, Table, Plus, Trash2 } from 'lucide-react'
+import { CodeIcon, TableIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react'
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -196,12 +196,12 @@ export function JsonEditor({
           >
             {mode === 'visual' ? (
               <>
-                <Code className='mr-2 size-4' />
+                <CodeIcon className='mr-2 size-4' />
                 {t('JSON Mode')}
               </>
             ) : (
               <>
-                <Table className='mr-2 size-4' />
+                <TableIcon className='mr-2 size-4' />
                 {t('Visual Mode')}
               </>
             )}
@@ -260,7 +260,7 @@ export function JsonEditor({
                     disabled={disabled}
                     className='size-10'
                   >
-                    <Trash2 className='size-4' aria-hidden='true' />
+                    <TrashIcon className='size-4' aria-hidden='true' />
                   </Button>
                 </div>
               ))}
@@ -278,7 +278,7 @@ export function JsonEditor({
             disabled={disabled}
             className='w-full'
           >
-            <Plus className='mr-2 size-4' />
+            <PlusIcon className='mr-2 size-4' />
             {t('Add Row')}
           </Button>
         </div>

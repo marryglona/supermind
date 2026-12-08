@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { ChevronDown } from 'lucide-react'
+import { CaretDownIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@/components/ui/badge'
@@ -91,7 +91,7 @@ export function PluginModelList(props: PluginModelListProps) {
           >
             {props.collapsedLabel ??
               t('More models ({{count}})', { count: hidden.length })}
-            <ChevronDown className='size-3 shrink-0' aria-hidden='true' />
+            <CaretDownIcon className='size-3 shrink-0' aria-hidden='true' />
           </CollapsibleTrigger>
           <CollapsibleContent>
             <div className='flex flex-wrap gap-1.5 pt-2'>

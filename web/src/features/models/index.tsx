@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { PlusIcon } from '@phosphor-icons/react'
 import { getRouteApi, useNavigate } from '@tanstack/react-router'
-import { Plus } from 'lucide-react'
 import { useCallback, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -86,7 +86,7 @@ function ModelsContent() {
           setOpen('create-vendor')
         }}
       >
-        <Plus className='size-4' />
+        <PlusIcon className='size-4' />
         {t('Add Vendor')}
       </Button>
     )

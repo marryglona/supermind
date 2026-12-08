@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { CircleNotchIcon } from '@phosphor-icons/react'
 import { getRouteApi } from '@tanstack/react-router'
-import { Loader2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -166,7 +166,7 @@ export function ExportLogsDialog() {
             disabled={!canExport}
             aria-busy={exporting}
           >
-            {exporting && <Loader2 className='animate-spin' />}
+            {exporting && <CircleNotchIcon className='animate-spin' />}
             {t('Export')}
           </Button>
         </>

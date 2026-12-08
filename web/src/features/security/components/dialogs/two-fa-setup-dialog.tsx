@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Loader2 } from 'lucide-react'
+import { CircleNotchIcon } from '@phosphor-icons/react'
 import { QRCodeSVG } from 'qrcode.react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -92,7 +92,7 @@ export function TwoFASetupDialog(props: TwoFASetupDialogProps) {
               disabled={props.initializing || props.loading || !code}
             >
               {props.loading && (
-                <Loader2 className='mr-2 size-4 animate-spin' />
+                <CircleNotchIcon className='mr-2 size-4 animate-spin' />
               )}
               {props.loading ? t('Enabling...') : t('Enable 2FA')}
             </Button>

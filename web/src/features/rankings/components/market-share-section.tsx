@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { ChartPieIcon } from '@phosphor-icons/react'
 import { VChart } from '@visactor/react-vchart'
-import { PieChart } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -176,7 +176,7 @@ export function MarketShareSection(props: MarketShareSectionProps) {
         {/* Chart block ----------------------------------------------------- */}
         <header className='px-5 py-4'>
           <h2 className='text-foreground inline-flex items-center gap-2 text-base font-semibold'>
-            <PieChart
+            <ChartPieIcon
               aria-hidden='true'
               className='text-muted-foreground size-4'
             />

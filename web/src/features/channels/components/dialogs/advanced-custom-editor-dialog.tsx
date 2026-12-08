@@ -16,23 +16,23 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import {
-  ArrowDown,
-  ArrowDownToLine,
-  ArrowRight,
-  ArrowUp,
-  Check,
-  ChevronDown,
-  ChevronRight,
-  CircleDollarSign,
-  Code2,
-  Info,
-  ListTree,
-  Plus,
-  Send,
-  Shuffle,
-  Trash2,
-  type LucideIcon,
-} from 'lucide-react'
+  ArrowDownIcon,
+  ArrowLineDownIcon,
+  ArrowRightIcon,
+  ArrowUpIcon,
+  CheckIcon,
+  CaretDownIcon,
+  CaretRightIcon,
+  CurrencyCircleDollarIcon,
+  CodeIcon,
+  InfoIcon,
+  TreeStructureIcon,
+  PlusIcon,
+  PaperPlaneTiltIcon,
+  ShuffleIcon,
+  TrashIcon,
+  type Icon as PhosphorIcon,
+} from '@phosphor-icons/react'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -215,16 +215,16 @@ export function RouteModeBadges(props: { routes: AdvancedCustomRoute[] }) {
           className='max-w-full'
         >
           {item.converter === 'none' ? (
-            <ArrowRight aria-hidden='true' />
+            <ArrowRightIcon aria-hidden='true' />
           ) : (
-            <Shuffle aria-hidden='true' />
+            <ShuffleIcon aria-hidden='true' />
           )}
           <span className='truncate'>{t(item.label)}</span>
         </Badge>
       ))}
       {hasPassThrough ? (
         <Badge appearance='outline' className='max-w-full'>
-          <Send aria-hidden='true' />
+          <PaperPlaneTiltIcon aria-hidden='true' />
           <span className='truncate'>{t('Pass-through')}</span>
         </Badge>
       ) : null}
@@ -693,7 +693,7 @@ export function AdvancedCustomEditorDialog({
             {t('Cancel')}
           </Button>
           <Button type='button' onClick={saveConfig}>
-            <Check data-icon='inline-start' />
+            <CheckIcon data-icon='inline-start' />
             {t('Save changes')}
           </Button>
         </>
@@ -707,26 +707,26 @@ export function AdvancedCustomEditorDialog({
         <div className='border-b px-4 py-3'>
           <TabsList className='grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-4'>
             <TabsTrigger value='forwarding'>
-              <ListTree className='size-4' aria-hidden='true' />
+              <TreeStructureIcon className='size-4' aria-hidden='true' />
               {t('Forwarding Routes')}
               <Badge appearance='outline'>{routeRows.length}</Badge>
             </TabsTrigger>
             <TabsTrigger value='models'>
-              <ListTree className='size-4' aria-hidden='true' />
+              <TreeStructureIcon className='size-4' aria-hidden='true' />
               {t('Model List')}
               <Badge appearance='outline'>
                 {modelListRoute ? t('Configured') : t('Not configured')}
               </Badge>
             </TabsTrigger>
             <TabsTrigger value='balance'>
-              <CircleDollarSign className='size-4' aria-hidden='true' />
+              <CurrencyCircleDollarIcon className='size-4' aria-hidden='true' />
               {t('Balance Query')}
               <Badge appearance='outline'>
                 {balanceRoute ? t('Configured') : t('Not configured')}
               </Badge>
             </TabsTrigger>
             <TabsTrigger value='json'>
-              <Code2 className='size-4' aria-hidden='true' />
+              <CodeIcon className='size-4' aria-hidden='true' />
               {t('Full JSON')}
             </TabsTrigger>
           </TabsList>
@@ -840,12 +840,12 @@ export function AdvancedCustomEditorDialog({
                   }
                 >
                   {expandedRouteGroups.has(routeGroup.incomingPath) ? (
-                    <ChevronDown
+                    <CaretDownIcon
                       className='size-4 shrink-0'
                       aria-hidden='true'
                     />
                   ) : (
-                    <ChevronRight
+                    <CaretRightIcon
                       className='size-4 shrink-0'
                       aria-hidden='true'
                     />
@@ -1005,7 +1005,7 @@ function ManagementRouteEditor({
           type='button'
           onClick={() => onChange(createAdvancedCustomManagementRoute(path))}
         >
-          <Plus data-icon='inline-start' />
+          <PlusIcon data-icon='inline-start' />
           {t('Add management route')}
         </Button>
       </div>
@@ -1042,7 +1042,7 @@ function ManagementRouteEditor({
           size='sm'
           onClick={() => onChange(null)}
         >
-          <Trash2 data-icon='inline-start' />
+          <TrashIcon data-icon='inline-start' />
           {t('Delete')}
         </Button>
       </div>
@@ -1226,7 +1226,7 @@ function RouteGroupEditor({
               size='sm'
               onClick={onAddRoute}
             >
-              <Plus data-icon='inline-start' aria-hidden='true' />
+              <PlusIcon data-icon='inline-start' aria-hidden='true' />
               {t('Add split')}
             </Button>
           ) : null}
@@ -1428,26 +1428,26 @@ function RouteEditor({
           <div className='flex shrink-0 items-center gap-1 lg:hidden'>
             <TooltipIconButton
               label={t('Move route up')}
-              icon={ArrowUp}
+              icon={ArrowUpIcon}
               disabled={!canMoveUp}
               onClick={onMoveUp}
             />
             <TooltipIconButton
               label={t('Move route down')}
-              icon={ArrowDown}
+              icon={ArrowDownIcon}
               disabled={!canMoveDown}
               onClick={onMoveDown}
             />
             {catchAllOutOfOrder ? (
               <TooltipIconButton
                 label={t('Move fallback to end')}
-                icon={ArrowDownToLine}
+                icon={ArrowLineDownIcon}
                 onClick={onMoveCatchAllToEnd}
               />
             ) : null}
             <TooltipIconButton
               label={t('Delete')}
-              icon={Trash2}
+              icon={TrashIcon}
               onClick={onRemove}
             />
           </div>
@@ -1627,26 +1627,26 @@ function RouteEditor({
         <div className='hidden items-center justify-end gap-1 lg:flex'>
           <TooltipIconButton
             label={t('Move route up')}
-            icon={ArrowUp}
+            icon={ArrowUpIcon}
             disabled={!canMoveUp}
             onClick={onMoveUp}
           />
           <TooltipIconButton
             label={t('Move route down')}
-            icon={ArrowDown}
+            icon={ArrowDownIcon}
             disabled={!canMoveDown}
             onClick={onMoveDown}
           />
           {catchAllOutOfOrder ? (
             <TooltipIconButton
               label={t('Move fallback to end')}
-              icon={ArrowDownToLine}
+              icon={ArrowLineDownIcon}
               onClick={onMoveCatchAllToEnd}
             />
           ) : null}
           <TooltipIconButton
             label={t('Delete')}
-            icon={Trash2}
+            icon={TrashIcon}
             onClick={onRemove}
           />
         </div>
@@ -1719,7 +1719,7 @@ function PassThroughHelpPopover() {
           />
         }
       >
-        <Info className='size-3.5' aria-hidden='true' />
+        <InfoIcon className='size-3.5' aria-hidden='true' />
       </PopoverTrigger>
       <PopoverContent
         align='start'
@@ -1754,7 +1754,7 @@ function ModelRuleHelpPopover() {
           />
         }
       >
-        <Info className='size-3.5' aria-hidden='true' />
+        <InfoIcon className='size-3.5' aria-hidden='true' />
       </PopoverTrigger>
       <PopoverContent
         align='start'
@@ -1799,7 +1799,7 @@ function TooltipIconButton({
   onClick,
 }: {
   label: string
-  icon: LucideIcon
+  icon: PhosphorIcon
   disabled?: boolean
   onClick: () => void
 }) {

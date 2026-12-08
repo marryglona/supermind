@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Search } from 'lucide-react'
+import { MagnifyingGlassIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -32,7 +32,7 @@ export function EmptyState(props: EmptyStateProps) {
 
   return (
     <div className='flex min-h-[320px] flex-col items-center justify-center rounded-lg border border-dashed px-6 py-12 text-center'>
-      <Search className='text-subtle-foreground mb-3 size-10' />
+      <MagnifyingGlassIcon className='text-subtle-foreground mb-3 size-10' />
 
       <h3 className='text-foreground mb-1 text-base font-semibold'>
         {t('No models found')}

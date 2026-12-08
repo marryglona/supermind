@@ -15,8 +15,13 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import {
+  PencilSimpleIcon,
+  PowerIcon,
+  ProhibitIcon,
+  ArrowCounterClockwiseIcon,
+} from '@phosphor-icons/react'
 import type { Row } from '@tanstack/react-table'
-import { Pencil, Power, PowerOff, RotateCcw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -67,7 +72,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
             />
           }
         >
-          <Pencil />
+          <PencilSimpleIcon />
         </TooltipTrigger>
         <TooltipContent>{t('Edit')}</TooltipContent>
       </Tooltip>
@@ -83,7 +88,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
             />
           }
         >
-          <RotateCcw />
+          <ArrowCounterClockwiseIcon />
         </TooltipTrigger>
         <TooltipContent>{t('Reset subscription quota')}</TooltipContent>
       </Tooltip>
@@ -104,7 +109,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
             />
           }
         >
-          {isEnabled ? <PowerOff /> : <Power />}
+          {isEnabled ? <ProhibitIcon /> : <PowerIcon />}
         </TooltipTrigger>
         <TooltipContent>{toggleLabel}</TooltipContent>
       </Tooltip>

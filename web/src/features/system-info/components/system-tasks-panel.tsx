@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
-import { RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { ErrorState } from '@/components/error-state'
@@ -91,7 +91,7 @@ export function SystemTasksPanel() {
             disabled={tasksQuery.isFetching}
             aria-label={t('Refresh')}
           >
-            <RefreshCw
+            <ArrowsClockwiseIcon
               data-icon='inline-start'
               className={cn('size-3.5', refreshing && 'animate-spin')}
               aria-hidden='true'

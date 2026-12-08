@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { CaretRightIcon } from '@phosphor-icons/react'
 import { Link, useLocation } from '@tanstack/react-router'
-import { ChevronRight } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import { type ReactNode, useState, useEffect } from 'react'
 
@@ -65,11 +65,7 @@ export function NavGroup({ title, items }: NavGroupProps) {
 
   return (
     <SidebarGroup className='px-2 pt-3 pb-1.5 first:pt-2'>
-      <SidebarGroupLabel className='mb-1 h-5'>
-        {/* Group names read as code comments; the slashes are decoration. */}
-        <span aria-hidden='true'>//</span>
-        {title}
-      </SidebarGroupLabel>
+      <SidebarGroupLabel className='mb-1 h-5'>{title}</SidebarGroupLabel>
       <SidebarMenu className='gap-0.5'>
         {items.map((item) => {
           const key = `${item.title}-${item.url || item.type}`
@@ -153,7 +149,7 @@ function SidebarMenuLink({ item, href }: { item: NavLink; href: string }) {
           />
         }
       >
-        {item.icon && <item.icon className='shrink-0' />}
+        {item.icon && <item.icon weight='duotone' className='shrink-0' />}
         <span className='min-w-0 flex-1 truncate'>{item.title}</span>
         {item.badge && <NavBadge>{item.badge}</NavBadge>}
       </SidebarMenuButton>
@@ -196,10 +192,10 @@ function SidebarMenuCollapsible({
         className='group/collapsible-trigger'
         render={<SidebarMenuButton tooltip={item.title} />}
       >
-        {item.icon && <item.icon className='shrink-0' />}
+        {item.icon && <item.icon weight='duotone' className='shrink-0' />}
         <span className='min-w-0 flex-1 truncate'>{item.title}</span>
         {item.badge && <NavBadge>{item.badge}</NavBadge>}
-        <ChevronRight className='ms-auto size-4 shrink-0 transition-transform duration-200 group-data-[panel-open]/collapsible-trigger:rotate-90' />
+        <CaretRightIcon className='ms-auto size-4 shrink-0 transition-transform duration-200 group-data-[panel-open]/collapsible-trigger:rotate-90' />
       </CollapsibleTrigger>
       <CollapsibleContent className='CollapsibleContent'>
         <SidebarMenuSub>
@@ -237,7 +233,7 @@ function SidebarMenuSubLink({
           />
         }
       >
-        {item.icon && <item.icon className='shrink-0' />}
+        {item.icon && <item.icon weight='duotone' className='shrink-0' />}
         <span className='line-clamp-2 min-w-0 flex-1'>{item.title}</span>
         {item.badge && <NavBadge>{item.badge}</NavBadge>}
       </SidebarMenuSubButton>
@@ -266,10 +262,10 @@ function SidebarMenuCollapsedDropdown({
             <SidebarMenuButton tooltip={item.title} isActive={isActive} />
           }
         >
-          {item.icon && <item.icon className='shrink-0' />}
+          {item.icon && <item.icon weight='duotone' className='shrink-0' />}
           <span className='min-w-0 flex-1 truncate'>{item.title}</span>
           {item.badge && <NavBadge>{item.badge}</NavBadge>}
-          <ChevronRight className='ms-auto size-4 shrink-0 transition-transform duration-200 group-data-[popup-open]/dropdown-trigger:rotate-90' />
+          <CaretRightIcon className='ms-auto size-4 shrink-0 transition-transform duration-200 group-data-[popup-open]/dropdown-trigger:rotate-90' />
         </DropdownMenuTrigger>
         <DropdownMenuContent side='right' align='start' sideOffset={4}>
           <DropdownMenuGroup>
@@ -287,7 +283,7 @@ function SidebarMenuCollapsedDropdown({
                   />
                 }
               >
-                {sub.icon && <sub.icon />}
+                {sub.icon && <sub.icon weight='duotone' />}
                 <span className='max-w-52 text-wrap'>{sub.title}</span>
                 {sub.badge && (
                   <span className='ms-auto text-xs'>{sub.badge}</span>

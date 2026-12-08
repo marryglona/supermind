@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Calendar as CalendarIcon } from 'lucide-react'
+import { CalendarBlankIcon as CalendarIcon } from '@phosphor-icons/react'
 import { enUS, fr, ja, ru, vi } from 'react-day-picker/locale'
 import { useTranslation } from 'react-i18next'
 

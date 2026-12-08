@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Plus, Search } from 'lucide-react'
+import { PlusIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
 import { useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -123,7 +123,7 @@ export function RateLimitVisualEditor({
     <div className='space-y-4'>
       <div className='flex items-center gap-4'>
         <div className='relative flex-1'>
-          <Search className='text-muted-foreground absolute top-2.5 left-2.5 size-4' />
+          <MagnifyingGlassIcon className='text-muted-foreground absolute top-2.5 left-2.5 size-4' />
           <Input
             placeholder={t('Search group names...')}
             value={searchText}
@@ -132,7 +132,7 @@ export function RateLimitVisualEditor({
           />
         </div>
         <Button onClick={handleAdd}>
-          <Plus className='mr-2 size-4' />
+          <PlusIcon className='mr-2 size-4' />
           {t('Add group')}
         </Button>
       </div>

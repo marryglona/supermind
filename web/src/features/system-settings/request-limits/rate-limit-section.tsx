@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Code2, Palette } from 'lucide-react'
+import { CodeIcon, PaletteIcon } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -246,12 +246,12 @@ export function RateLimitSection({ defaultValues }: RateLimitSectionProps) {
                   >
                     {useVisualEditor ? (
                       <>
-                        <Code2 className='mr-2 size-4' />
+                        <CodeIcon className='mr-2 size-4' />
                         {t('JSON Mode')}
                       </>
                     ) : (
                       <>
-                        <Palette className='mr-2 size-4' />
+                        <PaletteIcon className='mr-2 size-4' />
                         {t('Visual Mode')}
                       </>
                     )}

@@ -15,6 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { IconContext, type IconProps } from '@phosphor-icons/react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider, createRouter } from '@tanstack/react-router'
 import { StrictMode } from 'react'
@@ -37,6 +38,11 @@ import './styles/index.css'
 // Ensure VChart theme is initialized before any chart mounts (prevents white default theme flash)
 // VChart theme is driven by our ThemeProvider (html.light/html.dark) via per-chart `theme` prop.
 initializeFrontendCache()
+
+// Icons render at 24 px unless a size-* class or parent rule sizes them, and
+// are decorative: screen readers skip them. An icon that carries meaning on
+// its own passes aria-hidden={false} and an alt text.
+const iconDefaults: IconProps = { size: 24, 'aria-hidden': true }
 
 const queryClient = createAppQueryClient(() => {
   void router.navigate({ to: '/500' })
@@ -88,7 +94,9 @@ if (!rootElement.innerHTML) {
     <StrictMode>
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
-          <RouterProvider router={router} />
+          <IconContext.Provider value={iconDefaults}>
+            <RouterProvider router={router} />
+          </IconContext.Provider>
         </ThemeProvider>
       </QueryClientProvider>
     </StrictMode>

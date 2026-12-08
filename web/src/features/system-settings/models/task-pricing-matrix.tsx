@@ -15,7 +15,11 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { AlertTriangle, ChevronDown, PaintBucket } from 'lucide-react'
+import {
+  WarningIcon,
+  CaretDownIcon,
+  PaintBucketIcon,
+} from '@phosphor-icons/react'
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -128,7 +132,7 @@ function FillColumnPopover(props: FillColumnPopoverProps) {
           />
         }
       >
-        <PaintBucket aria-hidden='true' />
+        <PaintBucketIcon aria-hidden='true' />
       </PopoverTrigger>
       <PopoverContent align='end' className='w-56'>
         <PopoverHeader>
@@ -367,7 +371,7 @@ function TaskMatrixTable(props: TaskMatrixTableProps) {
                         />
                       }
                     >
-                      <AlertTriangle aria-hidden='true' />
+                      <WarningIcon aria-hidden='true' />
                       <span className='sr-only'>
                         {t('This combination will be billed as free.')}
                       </span>
@@ -428,7 +432,7 @@ function TaskMatrixGroup(props: TaskMatrixGroupProps) {
           </span>
           {!props.allRowsFree && freeCount > 0 ? (
             <span className='text-warning-text inline-flex items-center gap-1 text-xs'>
-              <AlertTriangle aria-hidden='true' />
+              <WarningIcon aria-hidden='true' />
               {freeCount}
               <span className='sr-only'>
                 {t('This combination will be billed as free.')}
@@ -441,7 +445,7 @@ function TaskMatrixGroup(props: TaskMatrixGroupProps) {
             </span>
           ) : null}
         </span>
-        <ChevronDown
+        <CaretDownIcon
           className={cn(
             'text-muted-foreground size-4 shrink-0 transition-transform',
             props.open && 'rotate-180'
@@ -510,7 +514,7 @@ export function TaskPricingMatrix(props: TaskPricingMatrixProps) {
       <div ref={containerRef} className='flex flex-col gap-3'>
         {allRowsFree ? (
           <Alert tone='warning'>
-            <AlertTriangle aria-hidden='true' />
+            <WarningIcon aria-hidden='true' />
             <AlertDescription className='text-xs text-current'>
               {t(
                 'All combinations are priced at zero. Matching requests will be billed as free.'

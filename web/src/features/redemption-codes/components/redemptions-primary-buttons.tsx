@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Plus, Trash2 } from 'lucide-react'
+import { PlusIcon, TrashIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -63,11 +63,11 @@ export function RedemptionsPrimaryButtons() {
           variant='outline'
           onClick={() => setShowDeleteInvalidConfirm(true)}
         >
-          <Trash2 className='text-destructive size-4' />
+          <TrashIcon className='text-destructive size-4' />
           {t('Delete Invalid')}
         </Button>
         <Button onClick={() => setOpen('create')}>
-          <Plus className='size-4' />
+          <PlusIcon className='size-4' />
           {t('Create Code')}
         </Button>
       </div>

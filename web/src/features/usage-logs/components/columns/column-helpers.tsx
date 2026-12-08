@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { LightningIcon } from '@phosphor-icons/react'
 import type { ColumnDef } from '@tanstack/react-table'
-import { Zap } from 'lucide-react'
 /* eslint-disable react-refresh/only-export-components */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -54,7 +54,7 @@ export function CacheTooltip({
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger
-          render={<Zap className={`size-3 flex-shrink-0 ${color}`} />}
+          render={<LightningIcon className={`size-3 flex-shrink-0 ${color}`} />}
         />
         <TooltipContent side='top'>
           <p className='text-xs'>

@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { AlertTriangle, Route } from 'lucide-react'
+import { WarningIcon, PathIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
@@ -133,14 +133,14 @@ export function ModelBadge(props: ModelBadgeProps) {
       <ModelBadgeContent {...props} copyable={false} />
       {mismatch && (
         <StatusBadge
-          icon={AlertTriangle}
+          icon={WarningIcon}
           label={responseModelLabel}
           variant='warning'
           copyable={false}
         />
       )}
       {!mismatch && props.actualModel && (
-        <Route
+        <PathIcon
           className='text-muted-foreground size-3 shrink-0'
           aria-hidden='true'
         />
@@ -213,7 +213,7 @@ export function ResponseModelDetails(props: {
     <div className='min-w-0 space-y-2'>
       {mismatch && (
         <StatusBadge
-          icon={AlertTriangle}
+          icon={WarningIcon}
           label={t('Response model: {{model}}', {
             model: props.observation.returned_model,
           })}

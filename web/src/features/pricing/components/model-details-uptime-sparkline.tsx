@@ -15,7 +15,11 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Activity, AlertCircle, CheckCircle2 } from 'lucide-react'
+import {
+  PulseIcon,
+  WarningCircleIcon,
+  CheckCircleIcon,
+} from '@phosphor-icons/react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -157,15 +161,15 @@ export function UptimeStatusRow(props: {
     return 'major'
   }, [summary.uptime_pct])
 
-  let StatusIcon = AlertCircle
+  let StatusIcon = WarningCircleIcon
   let statusColour = 'text-destructive'
   let statusLabel = t('Significant outages detected')
   if (status === 'operational') {
-    StatusIcon = CheckCircle2
+    StatusIcon = CheckCircleIcon
     statusColour = 'text-success'
     statusLabel = t('All systems operational')
   } else if (status === 'minor') {
-    StatusIcon = Activity
+    StatusIcon = PulseIcon
     statusColour = 'text-success'
     statusLabel = t('Minor blips in the last 30 days')
   } else if (status === 'degraded') {

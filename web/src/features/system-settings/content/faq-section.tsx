@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Plus, Trash2, Save } from 'lucide-react'
+import { PlusIcon, TrashIcon, FloppyDiskIcon } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -238,7 +238,7 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <div className='flex flex-wrap items-center gap-2'>
             <Button onClick={handleAdd} size='sm'>
-              <Plus className='mr-2 size-4' />
+              <PlusIcon className='mr-2 size-4' />
               {t('Add FAQ')}
             </Button>
             <Button
@@ -247,7 +247,7 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
               variant='destructive'
               disabled={selectedIds.length === 0}
             >
-              <Trash2 className='mr-2 size-4' />
+              <TrashIcon className='mr-2 size-4' />
               {t('Delete (')}
               {selectedIds.length})
             </Button>
@@ -257,7 +257,7 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
               variant='secondary'
               disabled={!hasChanges || updateOption.isPending}
             >
-              <Save className='mr-2 size-4' />
+              <FloppyDiskIcon className='mr-2 size-4' />
               {updateOption.isPending ? t('Saving...') : t('Save Settings')}
             </Button>
           </div>

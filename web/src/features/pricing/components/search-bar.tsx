@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Search, X } from 'lucide-react'
+import { MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -35,7 +35,7 @@ export function SearchBar(props: SearchBarProps) {
 
   return (
     <div className={cn('relative', props.className)}>
-      <Search className='text-subtle-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2' />
+      <MagnifyingGlassIcon className='text-subtle-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2' />
       <Input
         onKeyDown={(event) => {
           if (event.key === 'Escape') event.currentTarget.blur()
@@ -55,7 +55,7 @@ export function SearchBar(props: SearchBarProps) {
           className='text-muted-foreground hover:text-foreground absolute top-1/2 right-1 size-6 -translate-y-1/2'
           aria-label={t('Clear search')}
         >
-          <X className='size-4' />
+          <XIcon className='size-4' />
         </Button>
       )}
     </div>

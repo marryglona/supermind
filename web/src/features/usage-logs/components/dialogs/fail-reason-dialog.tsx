@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Copy, Check } from 'lucide-react'
+import { CopyIcon, CheckIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
@@ -63,9 +63,9 @@ export function FailReasonDialog({
                 title={t('Copy to clipboard')}
               >
                 {copiedText === failReason ? (
-                  <Check className='text-success size-4' />
+                  <CheckIcon className='text-success size-4' />
                 ) : (
-                  <Copy className='size-4' />
+                  <CopyIcon className='size-4' />
                 )}
               </Button>
               <p className='overflow-wrap-anywhere text-destructive pr-10 text-sm leading-relaxed break-all whitespace-pre-wrap'>

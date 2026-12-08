@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Shield, Wrench } from 'lucide-react'
+import { ShieldIcon, WrenchIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
@@ -165,7 +165,7 @@ export function TaskDetailsDialog(props: TaskDetailsDialogProps) {
         {props.isAdmin ? (
           <DetailSection
             label={t('Admin Only')}
-            icon={<Shield className='text-info size-3.5' />}
+            icon={<ShieldIcon className='text-info size-3.5' />}
           >
             <DetailRow
               label={t('User')}
@@ -222,7 +222,7 @@ export function TaskDetailsDialog(props: TaskDetailsDialogProps) {
         {props.isRoot && props.log.root_info ? (
           <DetailSection
             label={t('Root Diagnostics')}
-            icon={<Wrench className='text-warning-text size-3.5' />}
+            icon={<WrenchIcon className='text-warning-text size-3.5' />}
           >
             {runtime ? (
               <>

@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Search } from 'lucide-react'
+import { MagnifyingGlassIcon } from '@phosphor-icons/react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -216,7 +216,7 @@ export function UpstreamRatioSyncTable(props: UpstreamRatioSyncTableProps) {
         <div className='flex shrink-0 flex-wrap items-center gap-2'>
           {props.toolbar}
           <div className='relative min-w-40 flex-1 sm:max-w-72'>
-            <Search
+            <MagnifyingGlassIcon
               className='text-muted-foreground absolute top-1/2 left-2 size-4 -translate-y-1/2'
               aria-hidden
             />

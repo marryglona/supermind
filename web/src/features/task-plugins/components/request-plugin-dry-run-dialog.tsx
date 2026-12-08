@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { PlayIcon } from '@phosphor-icons/react'
 import { useMutation } from '@tanstack/react-query'
-import { Play } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -254,7 +254,7 @@ function DryRunForm(props: RequestPluginDryRunDialogProps) {
           {mutation.isPending ? (
             <Spinner aria-hidden='true' />
           ) : (
-            <Play aria-hidden='true' />
+            <PlayIcon aria-hidden='true' />
           )}
           {t('Run')}
         </Button>

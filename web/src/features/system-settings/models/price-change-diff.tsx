@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Undo2 } from 'lucide-react'
+import { ArrowUUpLeftIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
@@ -248,7 +248,7 @@ export function PriceChangeCard(props: { row: ModelRow; onUndo: () => void }) {
           className='-my-1'
           onClick={props.onUndo}
         >
-          <Undo2 data-icon='inline-start' />
+          <ArrowUUpLeftIcon data-icon='inline-start' />
           {t('Undo changes')}
         </Button>
       </div>

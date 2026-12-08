@@ -121,11 +121,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     touch-action: manipulation;
   }
 
-  /* One stroke weight for every interface icon. */
-  .lucide {
-    stroke-width: 1.75;
-  }
-
   /* Prevent focus zoom on mobile devices */
   @media screen and (max-width: 767px) {
     input,

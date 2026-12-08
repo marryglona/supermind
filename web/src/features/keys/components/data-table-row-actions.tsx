@@ -15,17 +15,17 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import type { Row } from '@tanstack/react-table'
 import {
-  Trash2,
-  Edit,
-  Power,
-  PowerOff,
-  ArrowRightLeft,
-  Copy,
-  Link,
-  Loader2,
-} from 'lucide-react'
+  TrashIcon,
+  PencilSimpleIcon,
+  PowerIcon,
+  ProhibitIcon,
+  ArrowsLeftRightIcon,
+  CopyIcon,
+  LinkIcon,
+  CircleNotchIcon,
+} from '@phosphor-icons/react'
+import type { Row } from '@tanstack/react-table'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -108,11 +108,11 @@ export function DataTableRowActions<TData>({
     }
   }
 
-  let statusIcon = <Power className='size-4' />
+  let statusIcon = <PowerIcon className='size-4' />
   if (isTogglingStatus) {
-    statusIcon = <Loader2 className='size-4 animate-spin' />
+    statusIcon = <CircleNotchIcon className='size-4 animate-spin' />
   } else if (isEnabled) {
-    statusIcon = <PowerOff className='size-4' />
+    statusIcon = <ProhibitIcon className='size-4' />
   }
 
   return (
@@ -153,7 +153,7 @@ export function DataTableRowActions<TData>({
             />
           }
         >
-          <Edit />
+          <PencilSimpleIcon />
         </TooltipTrigger>
         <TooltipContent>{t('Edit')}</TooltipContent>
       </Tooltip>
@@ -174,7 +174,7 @@ export function DataTableRowActions<TData>({
         >
           {t('Copy Key')}
           <DropdownMenuShortcut>
-            <Copy size={16} />
+            <CopyIcon size={16} />
           </DropdownMenuShortcut>
         </DropdownMenuItem>
         <DropdownMenuItem
@@ -192,7 +192,7 @@ export function DataTableRowActions<TData>({
         >
           {t('Copy Connection Info')}
           <DropdownMenuShortcut>
-            <Link size={16} />
+            <LinkIcon size={16} />
           </DropdownMenuShortcut>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
@@ -207,7 +207,7 @@ export function DataTableRowActions<TData>({
         >
           {t('CC Switch')}
           <DropdownMenuShortcut>
-            <ArrowRightLeft size={16} />
+            <ArrowsLeftRightIcon size={16} />
           </DropdownMenuShortcut>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
@@ -220,7 +220,7 @@ export function DataTableRowActions<TData>({
         >
           {t('Delete')}
           <DropdownMenuShortcut>
-            <Trash2 size={16} />
+            <TrashIcon size={16} />
           </DropdownMenuShortcut>
         </DropdownMenuItem>
       </DataTableRowActionMenu>

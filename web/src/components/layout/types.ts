@@ -15,6 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import type { Icon } from '@phosphor-icons/react'
 import type { LinkProps } from '@tanstack/react-router'
 import type { TFunction } from 'i18next'
 
@@ -24,7 +25,7 @@ import type { TFunction } from 'i18next'
 type BaseNavItem = {
   title: string
   badge?: string
-  icon?: React.ElementType
+  icon?: Icon
   activeUrls?: (LinkProps['to'] | (string & {}))[]
   configUrls?: (LinkProps['to'] | (string & {}))[]
   /**

@@ -15,9 +15,9 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { EyeIcon, EyeSlashIcon, TrashIcon } from '@phosphor-icons/react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Row } from '@tanstack/react-table'
-import { Eye, EyeOff, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -92,7 +92,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           <DropdownMenuItem onClick={handleToggleStatus}>
             {toggleLabel}
             <DropdownMenuShortcut>
-              {isEnabled ? <EyeOff size={16} /> : <Eye size={16} />}
+              {isEnabled ? <EyeSlashIcon size={16} /> : <EyeIcon size={16} />}
             </DropdownMenuShortcut>
           </DropdownMenuItem>
           <DropdownMenuItem
@@ -104,7 +104,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           >
             {t('Delete')}
             <DropdownMenuShortcut>
-              <Trash2 size={16} />
+              <TrashIcon size={16} />
             </DropdownMenuShortcut>
           </DropdownMenuItem>
         </DataTableRowActionMenu>

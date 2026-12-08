@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Info } from 'lucide-react'
+import { InfoIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { SectionPageLayout } from '@/components/layout'
@@ -38,7 +38,7 @@ function SubscriptionsContent() {
         <SectionPageLayout.Actions>
           <div className='flex items-center gap-2'>
             <Alert className='hidden px-3 py-2 sm:flex'>
-              <Info className='size-4' />
+              <InfoIcon className='size-4' />
               <AlertDescription className='text-xs'>
                 {t(
                   'Stripe/Creem requires creating products on the third-party platform and entering the ID'

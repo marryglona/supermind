@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Check, Copy, Loader2 } from 'lucide-react'
+import { CheckIcon, CopyIcon, CircleNotchIcon } from '@phosphor-icons/react'
 import { useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -73,13 +73,13 @@ export function ApiKeyCell({ apiKey }: { apiKey: ApiKey }) {
     if (ok) markKeyCopied(apiKey.id)
   }, [resolvedFullKey, resolveRealKey, apiKey.id, markKeyCopied])
 
-  let copyIcon = <Copy className='size-3.5' />
+  let copyIcon = <CopyIcon className='size-3.5' />
   let copyTooltip = t('Copy API key')
   if (isLoading) {
-    copyIcon = <Loader2 className='size-3.5 animate-spin' />
+    copyIcon = <CircleNotchIcon className='size-3.5 animate-spin' />
     copyTooltip = t('Loading...')
   } else if (isCopied) {
-    copyIcon = <Check className='text-success size-3.5' />
+    copyIcon = <CheckIcon className='text-success size-3.5' />
     copyTooltip = t('Copied!')
   }
 
@@ -97,7 +97,7 @@ export function ApiKeyCell({ apiKey }: { apiKey: ApiKey }) {
             <p className='text-muted-foreground text-xs'>{t('Full API Key')}</p>
             {isLoading ? (
               <div className='flex items-center gap-2 py-2'>
-                <Loader2 className='size-3.5 animate-spin' />
+                <CircleNotchIcon className='size-3.5 animate-spin' />
                 <span className='text-muted-foreground text-xs'>
                   {t('Loading...')}
                 </span>

@@ -25,6 +25,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { getStatus } from '@/lib/api'
+import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { StatusBar } from '../status-bar'
 
@@ -62,6 +63,9 @@ afterEach(() => {
   vi.mocked(getStatus).mockReset()
   onlineManager.setOnline(true)
   window.localStorage.clear()
+  useSystemConfigStore
+    .getState()
+    .setConfig({ footerHtml: undefined, docsLink: undefined })
 })
 
 test('shows the gateway online, the API address host and the server uptime', async () => {
@@ -116,4 +120,25 @@ test('copies the full API address without a trailing slash', async () => {
   )
 
   expect(await navigator.clipboard.readText()).toBe('https://api.example.com')
+})
+
+test('carries the admin footer text and the docs link on its one line', async () => {
+  statusWith({})
+  useSystemConfigStore.getState().setConfig({
+    footerHtml:
+      '<p>© 2026 Acme · <a href="https://acme.example/terms">Terms</a></p><script>window.pwned = true</script>',
+    docsLink: 'https://docs.example.com',
+  })
+  const bar = renderStatusBar()
+
+  expect(bar).toHaveTextContent('© 2026 Acme · Terms')
+  expect(within(bar).getByRole('link', { name: 'Terms' })).toHaveAttribute(
+    'href',
+    'https://acme.example/terms'
+  )
+  expect(bar.querySelector('script')).toBeNull()
+  const docs = within(bar).getByRole('link', { name: 'Docs' })
+  expect(docs).toHaveAttribute('href', 'https://docs.example.com')
+  expect(docs).toHaveAttribute('target', '_blank')
+  expect(await within(bar).findByText('Uptime')).toBeInTheDocument()
 })

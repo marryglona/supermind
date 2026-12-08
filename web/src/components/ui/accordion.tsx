@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { Accordion as AccordionPrimitive } from '@base-ui/react/accordion'
-import { ChevronDown, ChevronUp } from 'lucide-react'
+import { CaretDownIcon, CaretUpIcon } from '@phosphor-icons/react'
 
 import { cn } from '@/lib/utils'
 
@@ -56,11 +56,11 @@ function AccordionTrigger({
         {...props}
       >
         {children}
-        <ChevronDown
+        <CaretDownIcon
           data-slot='accordion-trigger-icon'
           className='pointer-events-none shrink-0 group-aria-expanded/accordion-trigger:hidden'
         />
-        <ChevronUp
+        <CaretUpIcon
           data-slot='accordion-trigger-icon'
           className='pointer-events-none hidden shrink-0 group-aria-expanded/accordion-trigger:inline'
         />

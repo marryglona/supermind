@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Pencil, Trash2 } from 'lucide-react'
+import { PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -46,7 +46,7 @@ export function StaticRowActions(props: StaticRowActionsProps) {
         disabled={props.editDisabled}
         aria-label={props.editLabel}
       >
-        <Pencil />
+        <PencilSimpleIcon />
       </Button>
       {props.onDelete && (
         <DataTableRowActionMenu ariaLabel={props.menuLabel}>
@@ -57,7 +57,7 @@ export function StaticRowActions(props: StaticRowActionsProps) {
           >
             {props.deleteLabel}
             <DropdownMenuShortcut>
-              <Trash2 size={16} />
+              <TrashIcon size={16} />
             </DropdownMenuShortcut>
           </DropdownMenuItem>
         </DataTableRowActionMenu>

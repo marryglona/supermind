@@ -15,9 +15,9 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { SignOutIcon, DeviceMobileIcon } from '@phosphor-icons/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { LogOut, Smartphone } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -132,7 +132,7 @@ export function LoginSessionsCard() {
       <Empty>
         <EmptyHeader>
           <EmptyMedia variant='icon'>
-            <Smartphone />
+            <DeviceMobileIcon />
           </EmptyMedia>
           <EmptyTitle>{t('Unable to load login sessions')}</EmptyTitle>
           <EmptyDescription>
@@ -153,7 +153,7 @@ export function LoginSessionsCard() {
       <Empty>
         <EmptyHeader>
           <EmptyMedia variant='icon'>
-            <Smartphone />
+            <DeviceMobileIcon />
           </EmptyMedia>
           <EmptyTitle>{t('No active login sessions')}</EmptyTitle>
         </EmptyHeader>
@@ -188,7 +188,7 @@ export function LoginSessionsCard() {
               disabled={!hasOtherSessions || revokeOthersMutation.isPending}
               onClick={() => setConfirmOthers(true)}
             >
-              <LogOut data-icon='inline-start' />
+              <SignOutIcon data-icon='inline-start' />
               {t('Sign out other sessions')}
             </Button>
           </CardAction>

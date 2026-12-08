@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Plus, Trash2 } from 'lucide-react'
+import { PlusIcon, TrashIcon } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -356,7 +356,7 @@ export function RuleEditorDialog(props: Props) {
                 setKeySources((prev) => [...prev, createKeySourceRow()])
               }
             >
-              <Plus className='mr-1 size-3' />
+              <PlusIcon className='mr-1 size-3' />
               {t('Add')}
             </Button>
           </div>
@@ -424,7 +424,7 @@ export function RuleEditorDialog(props: Props) {
                     setKeySources((prev) => prev.filter((_, i) => i !== idx))
                   }
                 >
-                  <Trash2 className='size-4' />
+                  <TrashIcon className='size-4' />
                 </Button>
               </div>
             ))}

@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { MagnifyingGlassIcon } from '@phosphor-icons/react'
 import type { ColumnDef, RowSelectionState } from '@tanstack/react-table'
-import { Search } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -336,7 +336,7 @@ export function ChannelSelectorDialog({
       <div className='flex h-full min-h-0 flex-col gap-4 overflow-hidden'>
         <div className='flex shrink-0 items-center gap-2'>
           <div className='relative flex-1'>
-            <Search className='text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2' />
+            <MagnifyingGlassIcon className='text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2' />
             <Input
               placeholder={t('Search by name or URL...')}
               value={search}

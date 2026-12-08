@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { CreditCardIcon, BankIcon } from '@phosphor-icons/react'
 import i18next from 'i18next'
-import { CreditCard, Landmark } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { IconAlipay, IconWeChat, IconStripe } from '@/assets/brand-icons'
@@ -93,7 +93,7 @@ export function getPaymentIcon(
   }
 
   if (!paymentType) {
-    return <CreditCard className={className} />
+    return <CreditCardIcon className={className} />
   }
 
   switch (paymentType) {
@@ -120,14 +120,14 @@ export function getPaymentIcon(
       )
     case PAYMENT_TYPES.CREEM:
       return (
-        <Landmark
+        <BankIcon
           className={className}
           style={{ color: PAYMENT_ICON_COLORS[PAYMENT_TYPES.CREEM] }}
         />
       )
     case PAYMENT_TYPES.WAFFO:
       return (
-        <CreditCard
+        <CreditCardIcon
           className={className}
           style={{ color: PAYMENT_ICON_COLORS[PAYMENT_TYPES.WAFFO] }}
         />
@@ -154,6 +154,6 @@ export function getPaymentIcon(
         </span>
       )
     default:
-      return <CreditCard className={className} />
+      return <CreditCardIcon className={className} />
   }
 }

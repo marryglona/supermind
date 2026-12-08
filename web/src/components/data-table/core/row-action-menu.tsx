@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { MoreHorizontal } from 'lucide-react'
+import { DotsThreeIcon } from '@phosphor-icons/react'
 import * as React from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -46,7 +46,7 @@ export function DataTableRowActionMenu(props: DataTableRowActionMenuProps) {
               size='icon'
               className='data-popup-open:bg-muted'
             >
-              <MoreHorizontal aria-hidden='true' />
+              <DotsThreeIcon aria-hidden='true' />
             </Button>
           )
         }

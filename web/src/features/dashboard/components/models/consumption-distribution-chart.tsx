@@ -15,8 +15,12 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import {
+  ChartLineIcon,
+  ChartBarIcon,
+  CardholderIcon,
+} from '@phosphor-icons/react'
 import { VChart } from '@visactor/react-vchart'
-import { AreaChart, BarChart3, WalletCards } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -48,10 +52,10 @@ interface ConsumptionDistributionChartProps {
 
 const CHART_TYPE_ICONS: Record<
   ConsumptionDistributionChartType,
-  typeof BarChart3
+  typeof ChartBarIcon
 > = {
-  bar: BarChart3,
-  area: AreaChart,
+  bar: ChartBarIcon,
+  area: ChartLineIcon,
 }
 
 export function ConsumptionDistributionChart(
@@ -95,7 +99,7 @@ export function ConsumptionDistributionChart(
       <header className='flex flex-wrap items-center justify-between gap-3 border-b p-4 sm:px-5'>
         <div className='flex items-center gap-2'>
           <IconBadge tone='neutral' size='sm'>
-            <WalletCards />
+            <CardholderIcon />
           </IconBadge>
           <div>
             <h3 className='text-sm font-semibold'>{t('Quota Distribution')}</h3>

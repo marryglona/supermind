@@ -15,7 +15,12 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Ban, Plus, RotateCcw, Trash2 } from 'lucide-react'
+import {
+  ProhibitIcon,
+  PlusIcon,
+  ArrowCounterClockwiseIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -270,7 +275,7 @@ export function UserSubscriptionsDialog(props: Props) {
                 onClick={handleCreate}
                 disabled={creating || !selectedPlanId}
               >
-                <Plus className='mr-1 size-4' />
+                <PlusIcon className='mr-1 size-4' />
                 {t('Add subscription')}
               </Button>
             </div>
@@ -386,7 +391,7 @@ export function UserSubscriptionsDialog(props: Props) {
                         >
                           {t('Reset quota')}
                           <DropdownMenuShortcut>
-                            <RotateCcw size={16} />
+                            <ArrowCounterClockwiseIcon size={16} />
                           </DropdownMenuShortcut>
                         </DropdownMenuItem>
                         <DropdownMenuItem
@@ -400,7 +405,7 @@ export function UserSubscriptionsDialog(props: Props) {
                         >
                           {t('Invalidate')}
                           <DropdownMenuShortcut>
-                            <Ban size={16} />
+                            <ProhibitIcon size={16} />
                           </DropdownMenuShortcut>
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
@@ -415,7 +420,7 @@ export function UserSubscriptionsDialog(props: Props) {
                         >
                           {t('Delete')}
                           <DropdownMenuShortcut>
-                            <Trash2 size={16} />
+                            <TrashIcon size={16} />
                           </DropdownMenuShortcut>
                         </DropdownMenuItem>
                       </DataTableRowActionMenu>

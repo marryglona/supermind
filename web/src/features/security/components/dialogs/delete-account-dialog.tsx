@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { WarningIcon } from '@phosphor-icons/react'
 import { useNavigate } from '@tanstack/react-router'
-import { AlertTriangle } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -92,7 +92,7 @@ export function DeleteAccountDialog(props: DeleteAccountDialogProps) {
         handleConfirm={handleDelete}
       >
         <Alert tone='danger'>
-          <AlertTriangle className='size-4' />
+          <WarningIcon className='size-4' />
           <AlertDescription>
             {t('Warning: This action is permanent and irreversible!')}
           </AlertDescription>

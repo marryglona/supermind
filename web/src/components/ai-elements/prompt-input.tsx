@@ -18,17 +18,17 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 /* eslint-disable react-refresh/only-export-components */
 'use client'
 
-import type { ChatStatus, FileUIPart } from 'ai'
 import {
   ImageIcon,
-  Loader2Icon,
-  MicIcon,
+  CircleNotchIcon,
+  MicrophoneIcon,
   PaperclipIcon,
   PlusIcon,
-  SendIcon,
+  PaperPlaneTiltIcon,
   SquareIcon,
   XIcon,
-} from 'lucide-react'
+} from '@phosphor-icons/react'
+import type { ChatStatus, FileUIPart } from 'ai'
 import { nanoid } from 'nanoid'
 import {
   type ChangeEvent,
@@ -1023,10 +1023,10 @@ export const PromptInputSubmit = ({
   ...props
 }: PromptInputSubmitProps) => {
   const { t } = useTranslation()
-  let Icon = <SendIcon className='size-4' />
+  let Icon = <PaperPlaneTiltIcon className='size-4' />
 
   if (status === 'submitted') {
-    Icon = <Loader2Icon className='size-4 animate-spin' />
+    Icon = <CircleNotchIcon className='size-4 animate-spin' />
   } else if (status === 'streaming') {
     Icon = <SquareIcon className='size-4' />
   } else if (status === 'error') {
@@ -1203,7 +1203,7 @@ export const PromptInputSpeechButton = ({
       onClick={toggleListening}
       {...props}
     >
-      <MicIcon className='size-4' />
+      <MicrophoneIcon className='size-4' />
     </PromptInputButton>
   )
 }

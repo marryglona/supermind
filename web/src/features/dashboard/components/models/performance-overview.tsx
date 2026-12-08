@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { GaugeIcon, HeartbeatIcon, TimerIcon } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
-import { Gauge, HeartPulse, Timer } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -90,7 +90,7 @@ export function PerformanceOverview() {
         {/* Title */}
         <div className='flex items-center gap-1.5'>
           <IconBadge tone='neutral' size='xs'>
-            <HeartPulse />
+            <HeartbeatIcon />
           </IconBadge>
           <span className='text-xs font-semibold whitespace-nowrap'>
             {t('Performance health')}
@@ -113,7 +113,7 @@ export function PerformanceOverview() {
         ) : (
           <div className='flex flex-wrap items-center gap-x-5 gap-y-2'>
             <InlineMetric
-              icon={HeartPulse}
+              icon={HeartbeatIcon}
               label={t('Success rate')}
               value={formatUptimePct(summary?.success_rate ?? Number.NaN)}
               valueClassName={getSuccessRateTextClass(
@@ -122,13 +122,13 @@ export function PerformanceOverview() {
               tone='neutral'
             />
             <InlineMetric
-              icon={Timer}
+              icon={TimerIcon}
               label={t('Average latency')}
               value={formatLatency(summary?.avg_latency_ms ?? 0)}
               tone='neutral'
             />
             <InlineMetric
-              icon={Gauge}
+              icon={GaugeIcon}
               label={t('Throughput')}
               value={formatThroughput(summary?.avg_tps ?? 0)}
               tone='neutral'

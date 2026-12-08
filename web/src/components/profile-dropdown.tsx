@@ -15,8 +15,14 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import {
+  UserIcon,
+  WalletIcon,
+  SignOutIcon,
+  GearSixIcon,
+  ShieldCheckIcon,
+} from '@phosphor-icons/react'
 import { useNavigate } from '@tanstack/react-router'
-import { User, Wallet, LogOut, Settings, ShieldCheck } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -108,21 +114,21 @@ export function ProfileDropdown() {
 
           {isVisible('/profile') && (
             <DropdownMenuItem onClick={() => navigate({ to: '/profile' })}>
-              <User className='size-4' />
+              <UserIcon className='size-4' />
               {t('Profile')}
             </DropdownMenuItem>
           )}
 
           {isVisible('/security') && (
             <DropdownMenuItem onClick={() => navigate({ to: '/security' })}>
-              <ShieldCheck className='size-4' />
+              <ShieldCheckIcon className='size-4' />
               {t('Security')}
             </DropdownMenuItem>
           )}
 
           {isVisible('/wallet') && (
             <DropdownMenuItem onClick={() => navigate({ to: '/wallet' })}>
-              <Wallet className='size-4' />
+              <WalletIcon className='size-4' />
               {t('Wallet')}
             </DropdownMenuItem>
           )}
@@ -136,7 +142,7 @@ export function ProfileDropdown() {
                 })
               }
             >
-              <Settings className='size-4' />
+              <GearSixIcon className='size-4' />
               {t('System Settings')}
             </DropdownMenuItem>
           )}
@@ -144,7 +150,7 @@ export function ProfileDropdown() {
           <DropdownMenuSeparator />
 
           <DropdownMenuItem variant='destructive' onClick={() => setOpen(true)}>
-            <LogOut className='size-4' />
+            <SignOutIcon className='size-4' />
             {t('Sign out')}
           </DropdownMenuItem>
         </DropdownMenuContent>

@@ -16,13 +16,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import {
-  ChevronRight,
-  Gauge,
-  KeyRound,
-  ScrollText,
-  Sigma,
-  Zap,
-} from 'lucide-react'
+  CaretRightIcon,
+  GaugeIcon,
+  KeyIcon,
+  ScrollIcon,
+  SigmaIcon,
+  LightningIcon,
+} from '@phosphor-icons/react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { BundledLanguage } from 'shiki/bundle/web'
@@ -497,7 +497,7 @@ function CodeSamplesSection(props: {
 
   return (
     <section>
-      <SectionTitle icon={ScrollText}>{t('Code samples')}</SectionTitle>
+      <SectionTitle icon={ScrollIcon}>{t('Code samples')}</SectionTitle>
 
       <div className='flex flex-wrap items-center gap-2'>
         {endpoints.length > 1 && (
@@ -563,7 +563,7 @@ function SupportedParametersSection(props: { model: PricingModel }) {
 
   return (
     <section>
-      <SectionTitle icon={Sigma}>{t('Supported parameters')}</SectionTitle>
+      <SectionTitle icon={SigmaIcon}>{t('Supported parameters')}</SectionTitle>
       <StaticDataTable
         className={tableStyles.sectionContainer}
         headerRowClassName={tableStyles.mutedHeaderRow}
@@ -670,7 +670,7 @@ function RateLimitsSection(props: { model: PricingModel }) {
 
   return (
     <section>
-      <SectionTitle icon={Gauge}>{t('Rate limits')}</SectionTitle>
+      <SectionTitle icon={GaugeIcon}>{t('Rate limits')}</SectionTitle>
       <StaticDataTable
         className={tableStyles.sectionContainer}
         headerRowClassName={tableStyles.mutedHeaderRow}
@@ -725,9 +725,9 @@ function AuthSection() {
   const { t } = useTranslation()
   return (
     <section>
-      <SectionTitle icon={KeyRound}>{t('Authentication')}</SectionTitle>
+      <SectionTitle icon={KeyIcon}>{t('Authentication')}</SectionTitle>
       <div className='bg-muted/20 flex items-start gap-2 rounded-lg border p-3'>
-        <ChevronRight className='text-muted-foreground mt-0.5 size-3.5 shrink-0' />
+        <CaretRightIcon className='text-muted-foreground mt-0.5 size-3.5 shrink-0' />
         <div className='space-y-1.5 text-xs leading-relaxed'>
           <p>
             {t('All requests must include')}{' '}
@@ -787,4 +787,4 @@ function SectionTitle(props: {
 }
 
 // Re-export so the parent can keep its own SectionTitle if it wants:
-export { Zap as ApiTabIcon }
+export { LightningIcon as ApiTabIcon }

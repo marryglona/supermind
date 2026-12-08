@@ -26,6 +26,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 
+import { ThemeProvider } from '@/context/theme-provider'
 import { api } from '@/lib/api'
 
 import { SetupWizard } from '../setup-wizard'
@@ -51,7 +52,9 @@ it('sends one setup request when Initialize system is double-clicked', async () 
   const user = userEvent.setup()
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <RouterProvider router={router} />
+      <ThemeProvider>
+        <RouterProvider router={router} />
+      </ThemeProvider>
     </QueryClientProvider>
   )
   await user.click(await screen.findByRole('button', { name: 'Next' }))

@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { ChevronDown } from 'lucide-react'
+import { CaretDownIcon } from '@phosphor-icons/react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -286,7 +286,7 @@ export function PluginEndpoints(props: {
                 {t('Legacy addresses ({{count}})', {
                   count: legacyRoutes.length,
                 })}
-                <ChevronDown
+                <CaretDownIcon
                   className='size-3 transition-transform group-aria-expanded:rotate-180'
                   aria-hidden='true'
                 />

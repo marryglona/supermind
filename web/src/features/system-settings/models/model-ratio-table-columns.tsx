@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { ArrowUUpLeftIcon } from '@phosphor-icons/react'
 import type { ColumnDef } from '@tanstack/react-table'
-import { Undo2 } from 'lucide-react'
 
 import { DataTableColumnHeader } from '@/components/data-table/core/column-header'
 import { StaticRowActions } from '@/components/data-table/static/static-row-actions'
@@ -188,7 +188,7 @@ export function buildModelRatioColumns({
                 size='sm'
                 onClick={() => onRestore(row.original.name)}
               >
-                <Undo2 data-icon='inline-start' />
+                <ArrowUUpLeftIcon data-icon='inline-start' />
                 {t('Undo')}
               </Button>
             </div>

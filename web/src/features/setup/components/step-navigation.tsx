@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { CheckCircle2, Loader2 } from 'lucide-react'
+import { CheckCircleIcon, CircleNotchIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -62,12 +62,12 @@ export function StepNavigation({
           <Button type='button' onClick={onSubmit} disabled={isSubmitting}>
             {isSubmitting ? (
               <>
-                <Loader2 className='animate-spin' />
+                <CircleNotchIcon className='animate-spin' />
                 {t('Initializing…')}
               </>
             ) : (
               <>
-                <CheckCircle2 />
+                <CheckCircleIcon />
                 {t('Initialize system')}
               </>
             )}

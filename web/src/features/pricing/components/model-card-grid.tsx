@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { memo, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -125,7 +125,7 @@ export const ModelCardGrid = memo(function ModelCardGrid(
               disabled={currentPage <= 1}
               className='gap-1.5'
             >
-              <ChevronLeft className='size-4' />
+              <CaretLeftIcon className='size-4' />
               {t('Previous page')}
             </Button>
             <Button
@@ -139,7 +139,7 @@ export const ModelCardGrid = memo(function ModelCardGrid(
               className='gap-1.5'
             >
               {t('Next page')}
-              <ChevronRight className='size-4' />
+              <CaretRightIcon className='size-4' />
             </Button>
           </div>
         </div>

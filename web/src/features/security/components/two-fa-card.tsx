@@ -15,7 +15,11 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Shield, AlertTriangle, RefreshCw } from 'lucide-react'
+import {
+  ShieldIcon,
+  WarningIcon,
+  ArrowsClockwiseIcon,
+} from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { StatusBadge } from '@/components/status-badge'
@@ -98,7 +102,7 @@ export function TwoFACard({ loading: pageLoading }: TwoFACardProps) {
             <div className='flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between xl:flex-col 2xl:flex-row'>
               <div className='flex min-w-0 flex-1 items-start gap-4'>
                 <IconBadge tone='neutral' size='sm'>
-                  <Shield />
+                  <ShieldIcon />
                 </IconBadge>
                 <div className='min-w-0 space-y-1'>
                   <div className='flex flex-wrap items-center gap-2'>
@@ -156,7 +160,7 @@ export function TwoFACard({ loading: pageLoading }: TwoFACardProps) {
                   className='flex-1'
                   onClick={() => dialogs.open('backup')}
                 >
-                  <RefreshCw className='mr-2 size-4' />
+                  <ArrowsClockwiseIcon className='mr-2 size-4' />
                   {t('Regenerate Backup Codes')}
                 </Button>
                 <Button
@@ -164,7 +168,7 @@ export function TwoFACard({ loading: pageLoading }: TwoFACardProps) {
                   className='flex-1'
                   onClick={() => dialogs.open('disable')}
                 >
-                  <AlertTriangle className='mr-2 size-4' />
+                  <WarningIcon className='mr-2 size-4' />
                   {t('Disable 2FA')}
                 </Button>
               </div>

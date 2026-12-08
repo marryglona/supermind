@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Mail, Send } from 'lucide-react'
+import { EnvelopeIcon, PaperPlaneTiltIcon } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -157,7 +157,7 @@ export function AccountBindings({ profile, onUpdate }: AccountBindingsProps) {
     {
       id: 'email',
       label: t('Email'),
-      icon: Mail,
+      icon: EnvelopeIcon,
       value: profile.email,
       isBound: Boolean(profile.email),
       // A bound address stays visible even when mail delivery is off.
@@ -167,7 +167,7 @@ export function AccountBindings({ profile, onUpdate }: AccountBindingsProps) {
     {
       id: 'telegram',
       label: t('Telegram'),
-      icon: Send,
+      icon: PaperPlaneTiltIcon,
       value: (profile as unknown as Record<string, unknown>).telegram_id as
         | string
         | undefined,

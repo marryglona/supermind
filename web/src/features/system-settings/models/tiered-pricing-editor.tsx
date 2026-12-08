@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Copy, Plus, Trash2 } from 'lucide-react'
+import { CopyIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react'
 import {
   memo,
   useCallback,
@@ -536,7 +536,7 @@ function RuleConditionRow({
         aria-label={t('Remove condition')}
         className='ml-auto'
       >
-        <Trash2 className='text-destructive size-4' />
+        <TrashIcon className='text-destructive size-4' />
       </Button>
       {condition.source === SOURCE_TIME && condition.mode === MATCH_RANGE && (
         <p className='text-muted-foreground w-full text-xs'>
@@ -597,7 +597,7 @@ function RuleGroupCard({
           onClick={onRemove}
           aria-label={t('Remove rule group')}
         >
-          <Trash2 className='text-destructive size-4' />
+          <TrashIcon className='text-destructive size-4' />
         </Button>
       </div>
 
@@ -624,7 +624,7 @@ function RuleGroupCard({
             size='sm'
             onClick={() => handleAddCondition(false)}
           >
-            <Plus className='mr-1 size-3' />
+            <PlusIcon className='mr-1 size-3' />
             {t('Add param/header')}
           </Button>
           <Button
@@ -632,7 +632,7 @@ function RuleGroupCard({
             size='sm'
             onClick={() => handleAddCondition(true)}
           >
-            <Plus className='mr-1 size-3' />
+            <PlusIcon className='mr-1 size-3' />
             {t('Add time condition')}
           </Button>
         </div>
@@ -1075,7 +1075,7 @@ function LlmPromptHelper({ modelName }: LlmPromptHelperProps) {
           <Button variant='ghost' size='sm' className='h-7 px-2 text-xs' />
         }
       >
-        <Copy className='mr-1.5 size-3' />
+        <CopyIcon className='mr-1.5 size-3' />
         {t('LLM prompt helper')}
       </CollapsibleTrigger>
       <CollapsibleContent className='mt-2'>
@@ -1092,7 +1092,7 @@ function LlmPromptHelper({ modelName }: LlmPromptHelperProps) {
               className='ml-3 shrink-0'
               onClick={handleCopy}
             >
-              <Copy className='mr-1.5 size-3' />
+              <CopyIcon className='mr-1.5 size-3' />
               {t('Copy prompt')}
             </Button>
           </div>
@@ -1370,7 +1370,7 @@ export const TieredPricingEditor = memo(function TieredPricingEditor({
                     ])
                   }
                 >
-                  <Plus className='mr-2 size-4' />
+                  <PlusIcon className='mr-2 size-4' />
                   {t('Add rule group')}
                 </Button>
               </>

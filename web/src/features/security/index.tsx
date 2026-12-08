@@ -117,9 +117,7 @@ export function Security() {
   return (
     <SectionPageLayout>
       <SectionPageLayout.Title>{t('Security')}</SectionPageLayout.Title>
-      <SectionPageLayout.Content>
-        <div className='mx-auto w-full max-w-7xl'>{content}</div>
-      </SectionPageLayout.Content>
+      <SectionPageLayout.Content>{content}</SectionPageLayout.Content>
     </SectionPageLayout>
   )
 }

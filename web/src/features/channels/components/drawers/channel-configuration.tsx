@@ -15,7 +15,11 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Check, CircleAlert, CircleDashed } from 'lucide-react'
+import {
+  CheckIcon,
+  WarningCircleIcon,
+  CircleDashedIcon,
+} from '@phosphor-icons/react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -56,21 +60,21 @@ export function ChannelConfigurationStatusIndicator(props: {
   const { t } = useTranslation()
   if (props.status === 'idle' && !props.required) return null
   let label = t('Incomplete')
-  let StatusIcon = CircleDashed
+  let StatusIcon = CircleDashedIcon
   let iconColor = 'text-warning-text'
   if (props.status === 'error') {
     label = t('Error')
-    StatusIcon = CircleAlert
+    StatusIcon = WarningCircleIcon
     iconColor = 'text-destructive'
   }
   if (props.status === 'ready') {
     label = t('Ready')
-    StatusIcon = Check
+    StatusIcon = CheckIcon
     iconColor = 'text-success'
   }
   if (props.status === 'configured') {
     label = t('Configured')
-    StatusIcon = Check
+    StatusIcon = CheckIcon
     iconColor = 'text-success'
   }
   return (

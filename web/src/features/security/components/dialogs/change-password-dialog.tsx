@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Loader2 } from 'lucide-react'
+import { CircleNotchIcon } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -186,7 +186,9 @@ export function ChangePasswordDialog(props: ChangePasswordDialogProps) {
               form='change-password-form'
               disabled={security.pending}
             >
-              {security.pending && <Loader2 className='size-4 animate-spin' />}
+              {security.pending && (
+                <CircleNotchIcon className='size-4 animate-spin' />
+              )}
               {title}
             </Button>
           </>

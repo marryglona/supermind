@@ -16,14 +16,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import {
-  Copy,
-  Check,
-  RefreshCw,
-  ChevronDown,
-  ChevronUp,
-  RotateCcw,
-  AlertTriangle,
-} from 'lucide-react'
+  CopyIcon,
+  CheckIcon,
+  ArrowsClockwiseIcon,
+  CaretDownIcon,
+  CaretUpIcon,
+  ArrowCounterClockwiseIcon,
+  WarningIcon,
+} from '@phosphor-icons/react'
 /*
 Copyright (C) 2023-2026 SuperMind
 
@@ -614,7 +614,7 @@ function InfoField(props: {
             aria-label={t('Copy')}
             onClick={() => copyToClipboard(text)}
           >
-            {hasCopied ? <Check className='text-success' /> : <Copy />}
+            {hasCopied ? <CheckIcon className='text-success' /> : <CopyIcon />}
           </Button>
         ) : null}
       </div>
@@ -818,7 +818,7 @@ function ResetCreditsPanel(props: {
           onClick={props.onRefresh}
           disabled={props.isLoading}
         >
-          <RefreshCw data-icon='inline-start' />
+          <ArrowsClockwiseIcon data-icon='inline-start' />
           {t('Refresh details')}
         </Button>
       </div>
@@ -840,14 +840,14 @@ function ResetCreditsPanel(props: {
           disabled={!canReset || props.isLoading || props.isResetting}
           className='shrink-0'
         >
-          <RotateCcw data-icon='inline-start' />
+          <ArrowCounterClockwiseIcon data-icon='inline-start' />
           {props.isResetting ? t('Resetting...') : t('Apply reset')}
         </Button>
       </div>
 
       {!canReset ? (
         <Alert>
-          <AlertTriangle />
+          <WarningIcon />
           <AlertTitle>{t('No reset credits available')}</AlertTitle>
           <AlertDescription>
             {t('The reset request stays disabled until a credit is available.')}
@@ -857,7 +857,7 @@ function ResetCreditsPanel(props: {
 
       {props.resetSuccessMessage ? (
         <Alert className='border-success/40 bg-success/10 text-success'>
-          <Check />
+          <CheckIcon />
           <AlertTitle>{t('Reset completed')}</AlertTitle>
           <AlertDescription>{props.resetSuccessMessage}</AlertDescription>
         </Alert>
@@ -865,7 +865,7 @@ function ResetCreditsPanel(props: {
 
       {props.resetErrorMessage ? (
         <Alert tone='danger'>
-          <AlertTriangle />
+          <WarningIcon />
           <AlertTitle>{t('Reset failed')}</AlertTitle>
           <AlertDescription>{props.resetErrorMessage}</AlertDescription>
         </Alert>
@@ -1097,7 +1097,7 @@ export function CodexUsageDialog({
                   onClick={onRefresh}
                   disabled={Boolean(isRefreshing)}
                 >
-                  <RefreshCw data-icon='inline-start' />
+                  <ArrowsClockwiseIcon data-icon='inline-start' />
                   {t('Refresh')}
                 </Button>
               </CardAction>
@@ -1183,9 +1183,9 @@ export function CodexUsageDialog({
               </div>
             </div>
             {showResetCredits ? (
-              <ChevronUp className='text-muted-foreground mt-0.5 shrink-0' />
+              <CaretUpIcon className='text-muted-foreground mt-0.5 shrink-0' />
             ) : (
-              <ChevronDown className='text-muted-foreground mt-0.5 shrink-0' />
+              <CaretDownIcon className='text-muted-foreground mt-0.5 shrink-0' />
             )}
           </CollapsibleTrigger>
           <CollapsibleContent className='border-t'>
@@ -1265,9 +1265,9 @@ export function CodexUsageDialog({
           >
             <div className='text-sm font-medium'>{t('Raw JSON')}</div>
             {showRawJson ? (
-              <ChevronUp className='text-muted-foreground size-4' />
+              <CaretUpIcon className='text-muted-foreground size-4' />
             ) : (
-              <ChevronDown className='text-muted-foreground size-4' />
+              <CaretDownIcon className='text-muted-foreground size-4' />
             )}
           </CollapsibleTrigger>
           <CollapsibleContent>
@@ -1281,9 +1281,12 @@ export function CodexUsageDialog({
                   disabled={!rawJsonText}
                 >
                   {copiedText === rawJsonText ? (
-                    <Check data-icon='inline-start' className='text-success' />
+                    <CheckIcon
+                      data-icon='inline-start'
+                      className='text-success'
+                    />
                   ) : (
-                    <Copy data-icon='inline-start' />
+                    <CopyIcon data-icon='inline-start' />
                   )}
                   {t('Copy')}
                 </Button>

@@ -15,7 +15,12 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import {
+  PencilSimpleIcon,
+  PlusIcon,
+  MagnifyingGlassIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
 import { useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -147,7 +152,7 @@ export function CreemProductsVisualEditor({
     <div className='space-y-4'>
       <div className='flex flex-col gap-3 sm:flex-row sm:items-center'>
         <div className='relative flex-1'>
-          <Search className='text-muted-foreground absolute top-2.5 left-2.5 size-4' />
+          <MagnifyingGlassIcon className='text-muted-foreground absolute top-2.5 left-2.5 size-4' />
           <Input
             placeholder={t('Search products...')}
             value={searchText}
@@ -164,7 +169,7 @@ export function CreemProductsVisualEditor({
           }}
           className='flex-1 sm:flex-none'
         >
-          <Plus className='size-4 sm:mr-2' />
+          <PlusIcon className='size-4 sm:mr-2' />
           <span className='sm:inline'>{t('Add product')}</span>
         </Button>
       </div>
@@ -256,7 +261,7 @@ export function CreemProductsVisualEditor({
                         handleEdit(product)
                       }}
                     >
-                      <Pencil className='size-4' />
+                      <PencilSimpleIcon className='size-4' />
                     </Button>
                     <Button
                       type='button'
@@ -268,7 +273,7 @@ export function CreemProductsVisualEditor({
                         handleDelete(product)
                       }}
                     >
-                      <Trash2 className='size-4' />
+                      <TrashIcon className='size-4' />
                     </Button>
                   </div>
                 </div>

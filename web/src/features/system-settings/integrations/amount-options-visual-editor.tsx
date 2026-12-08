@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Plus, X } from 'lucide-react'
+import { PlusIcon, XIcon } from '@phosphor-icons/react'
 import { useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -124,7 +124,7 @@ export function AmountOptionsVisualEditor({
                   className='hover:bg-muted-foreground/20 size-auto p-0.5'
                   aria-label={t('Remove ${{amount}}', { amount })}
                 >
-                  <X className='size-3.5' />
+                  <XIcon className='size-3.5' />
                 </Button>
               </StatusBadge>
             ))}
@@ -158,7 +158,7 @@ export function AmountOptionsVisualEditor({
           disabled={!newAmount || Number.parseFloat(newAmount) <= 0}
           className='w-full sm:w-auto'
         >
-          <Plus className='size-4 sm:mr-2' />
+          <PlusIcon className='size-4 sm:mr-2' />
           <span className='sm:inline'>{t('Add')}</span>
         </Button>
       </div>

@@ -15,7 +15,12 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Loader2, Send, UserRound, type LucideIcon } from 'lucide-react'
+import {
+  CircleNotchIcon,
+  PaperPlaneTiltIcon,
+  UserCircleIcon,
+  type Icon as PhosphorIcon,
+} from '@phosphor-icons/react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -28,11 +33,11 @@ type OAuthCallbackScreenProps = {
 
 type ProviderMeta = {
   label: string
-  Icon: LucideIcon | ((props: { className?: string }) => React.JSX.Element)
+  Icon: PhosphorIcon | ((props: { className?: string }) => React.JSX.Element)
 }
 
 const providerDictionary: Record<string, ProviderMeta> = {
-  telegram: { label: 'Telegram', Icon: Send },
+  telegram: { label: 'Telegram', Icon: PaperPlaneTiltIcon },
 }
 
 export function OAuthCallbackScreen({
@@ -45,7 +50,7 @@ export function OAuthCallbackScreen({
     return (
       providerDictionary[normalized] || {
         label: 'account',
-        Icon: UserRound,
+        Icon: UserCircleIcon,
       }
     )
   }, [provider])
@@ -93,7 +98,7 @@ export function OAuthCallbackScreen({
 
         <div className='flex flex-col gap-4 text-center'>
           <div className='flex items-center justify-center gap-2 text-sm font-medium'>
-            <Loader2 className='size-4 animate-spin' />
+            <CircleNotchIcon className='size-4 animate-spin' />
             <span>{t('Processing OAuth response...')}</span>
           </div>
           <p className='text-muted-foreground text-sm'>{secondaryNote}</p>

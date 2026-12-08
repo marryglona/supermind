@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { AlertTriangle } from 'lucide-react'
+import { WarningIcon } from '@phosphor-icons/react'
 import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -82,7 +82,7 @@ export function TwoFADisableDialog(props: TwoFADisableDialogProps) {
         handleConfirm={handleDisable}
       >
         <Alert tone='danger'>
-          <AlertTriangle className='size-4' />
+          <WarningIcon className='size-4' />
           <AlertDescription>
             {t('Warning: Disabling 2FA will make your account less secure.')}
           </AlertDescription>

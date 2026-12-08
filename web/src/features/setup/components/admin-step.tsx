@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { ShieldCheck } from 'lucide-react'
+import { ShieldCheckIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { useWatch, type UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -55,7 +55,7 @@ export function AdminStep({ form, rootInitialized }: AdminStepProps) {
   if (rootInitialized) {
     return (
       <Alert tone='info'>
-        <ShieldCheck aria-hidden='true' />
+        <ShieldCheckIcon aria-hidden='true' />
         <AlertDescription>
           {t(
             'The administrator account is already initialized. You can keep your existing credentials and continue to the next step.'

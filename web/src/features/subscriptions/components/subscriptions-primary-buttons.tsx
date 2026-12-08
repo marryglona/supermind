@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Plus } from 'lucide-react'
+import { PlusIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -28,7 +28,7 @@ export function SubscriptionsPrimaryButtons() {
   return (
     <div className='flex gap-2'>
       <Button onClick={() => setOpen('create')}>
-        <Plus className='size-4' />
+        <PlusIcon className='size-4' />
         {t('Create Plan')}
       </Button>
     </div>

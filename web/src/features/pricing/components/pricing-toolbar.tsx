@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { ArrowUpDown, Check, Filter } from 'lucide-react'
+import { ArrowsDownUpIcon, CheckIcon, FunnelIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -95,7 +95,7 @@ export function PricingToolbar(props: PricingToolbarProps) {
             onClick={() => setMobileFiltersOpen(true)}
             className='gap-1.5 xl:hidden'
           >
-            <Filter className='size-4' />
+            <FunnelIcon className='size-4' />
             {t('Filter')}
             {props.activeFilterCount > 0 && (
               <Badge className='text-2xs ml-0.5 size-5 justify-center p-0'>
@@ -159,7 +159,7 @@ export function PricingToolbar(props: PricingToolbarProps) {
                 />
               }
             >
-              <ArrowUpDown className='size-3.5' />
+              <ArrowsDownUpIcon className='size-3.5' />
               <span>{sortLabels[props.sortBy as SortOption] || t('Sort')}</span>
             </DropdownMenuTrigger>
             <DropdownMenuContent align='end' className='w-44'>
@@ -170,7 +170,7 @@ export function PricingToolbar(props: PricingToolbarProps) {
                     onClick={() => props.onSortChange(value)}
                     className='gap-2'
                   >
-                    <Check
+                    <CheckIcon
                       className={cn(
                         'size-4 shrink-0',
                         props.sortBy === value ? 'opacity-100' : 'opacity-0'

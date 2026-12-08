@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { CalendarDays } from 'lucide-react'
+import { CalendarDotsIcon } from '@phosphor-icons/react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -135,7 +135,7 @@ export function CompactDateTimeRangePicker({
           />
         }
       >
-        <CalendarDays className='text-muted-foreground size-4 shrink-0' />
+        <CalendarDotsIcon className='text-muted-foreground size-4 shrink-0' />
         <span className='hidden truncate sm:block'>{label}</span>
         <span className='min-w-0 [overflow-wrap:anywhere] whitespace-normal sm:hidden'>
           {mobileLabel}

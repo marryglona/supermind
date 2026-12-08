@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Loader2 } from 'lucide-react'
+import { CircleNotchIcon } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -220,7 +220,7 @@ export function EmailBindDialog(props: EmailBindDialogProps) {
                 disabled={security.pending}
               >
                 {security.pending && (
-                  <Loader2 className='size-4 animate-spin' />
+                  <CircleNotchIcon className='size-4 animate-spin' />
                 )}
                 {t(flow ? 'Confirm email' : 'Continue')}
               </Button>

@@ -15,17 +15,17 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import {
+  WarningIcon,
+  CaretDownIcon,
+  CaretRightIcon,
+  ListNumbersIcon,
+  ShuffleIcon,
+  SlidersHorizontalIcon,
+} from '@phosphor-icons/react'
 /* eslint-disable react-refresh/only-export-components */
 import { useQueryClient } from '@tanstack/react-query'
 import type { ColumnDef } from '@tanstack/react-table'
-import {
-  AlertTriangle,
-  ChevronDown,
-  ChevronRight,
-  ListOrdered,
-  Shuffle,
-  SlidersHorizontal,
-} from 'lucide-react'
 import { useState, useMemo, useContext, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -544,7 +544,7 @@ export function BalanceCell({ channel }: { channel: Channel }) {
     <StatusBadge
       label={remainingBadgeLabel}
       variant={remainingBadgeVariant}
-      icon={sensitiveVisible && detail?.error ? AlertTriangle : undefined}
+      icon={sensitiveVisible && detail?.error ? WarningIcon : undefined}
       size='sm'
       copyable={false}
       showDot={false}
@@ -739,9 +739,9 @@ export function useChannelsColumns(
                   onClick={row.getToggleExpandedHandler()}
                 >
                   {row.getIsExpanded() ? (
-                    <ChevronDown className='size-4' />
+                    <CaretDownIcon className='size-4' />
                   ) : (
-                    <ChevronRight className='size-4' />
+                    <CaretRightIcon className='size-4' />
                   )}
                 </Button>
                 <div className='flex items-center gap-1.5'>
@@ -776,7 +776,7 @@ export function useChannelsColumns(
                       <Tooltip>
                         <TooltipTrigger
                           render={
-                            <AlertTriangle className='text-warning-text size-3.5 flex-shrink-0' />
+                            <WarningIcon className='text-warning-text size-3.5 flex-shrink-0' />
                           }
                         />
                         <TooltipContent side='top'>
@@ -792,7 +792,7 @@ export function useChannelsColumns(
                       <Tooltip>
                         <TooltipTrigger
                           render={
-                            <SlidersHorizontal className='text-info size-3.5 flex-shrink-0' />
+                            <SlidersHorizontalIcon className='text-info size-3.5 flex-shrink-0' />
                           }
                         />
                         <TooltipContent side='top'>
@@ -853,7 +853,7 @@ export function useChannelsColumns(
           const isMultiKey = isMultiKeyChannel(channel)
           const multiKeyMode = channel.channel_info?.multi_key_mode ?? 'random'
           const MultiKeyModeIcon =
-            multiKeyMode === 'random' ? Shuffle : ListOrdered
+            multiKeyMode === 'random' ? ShuffleIcon : ListNumbersIcon
           const multiKeyTooltip =
             multiKeyMode === 'random'
               ? t('Multi-key: Random rotation')

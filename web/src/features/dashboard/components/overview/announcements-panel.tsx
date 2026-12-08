@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Megaphone } from 'lucide-react'
+import { MegaphoneIcon } from '@phosphor-icons/react'
 import { memo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -61,7 +61,7 @@ export function AnnouncementsPanel() {
       title={
         <span className='flex items-center gap-2'>
           <IconBadge tone='neutral' size='sm'>
-            <Megaphone />
+            <MegaphoneIcon />
           </IconBadge>
           {t('Announcements')}
         </span>

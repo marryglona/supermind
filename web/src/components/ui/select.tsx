@@ -18,7 +18,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 'use client'
 
 import { Select as SelectPrimitive } from '@base-ui/react/select'
-import { Check, ChevronDown, ChevronUp, ChevronsUpDown } from 'lucide-react'
+import {
+  CheckIcon,
+  CaretDownIcon,
+  CaretUpIcon,
+  CaretUpDownIcon,
+} from '@phosphor-icons/react'
 import * as React from 'react'
 
 import { FIELD_SURFACE } from '@/components/ui/control-styles'
@@ -70,7 +75,7 @@ function SelectTrigger({
       {children}
       <SelectPrimitive.Icon
         render={
-          <ChevronsUpDown className='text-subtle-foreground pointer-events-none size-4' />
+          <CaretUpDownIcon className='text-subtle-foreground pointer-events-none size-4' />
         }
       />
     </SelectPrimitive.Trigger>
@@ -171,7 +176,7 @@ function SelectItem({
           <span className='pointer-events-none absolute right-2 flex size-4 items-center justify-center' />
         }
       >
-        <Check className='pointer-events-none' />
+        <CheckIcon className='pointer-events-none' />
       </SelectPrimitive.ItemIndicator>
     </SelectPrimitive.Item>
   )
@@ -203,7 +208,7 @@ function SelectScrollUpButton({
       )}
       {...props}
     >
-      <ChevronUp />
+      <CaretUpIcon />
     </SelectPrimitive.ScrollUpArrow>
   )
 }
@@ -221,7 +226,7 @@ function SelectScrollDownButton({
       )}
       {...props}
     >
-      <ChevronDown />
+      <CaretDownIcon />
     </SelectPrimitive.ScrollDownArrow>
   )
 }

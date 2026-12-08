@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Database, type LucideIcon } from 'lucide-react'
+import { DatabaseIcon, type Icon as PhosphorIcon } from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -31,7 +31,7 @@ import {
 import { cn } from '@/lib/utils'
 
 interface EmptyStateProps {
-  icon?: LucideIcon
+  icon?: PhosphorIcon
   title?: string
   description?: string
   action?: ReactNode
@@ -43,7 +43,7 @@ interface EmptyStateProps {
 
 export function EmptyState(props: EmptyStateProps) {
   const { t } = useTranslation()
-  const Icon = props.icon ?? Database
+  const Icon = props.icon ?? DatabaseIcon
 
   return (
     <FadeIn>

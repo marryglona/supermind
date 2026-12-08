@@ -15,8 +15,14 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import {
+  ArrowRightIcon,
+  CaretRightIcon,
+  LaptopIcon,
+  MoonIcon,
+  SunIcon,
+} from '@phosphor-icons/react'
 import { useNavigate } from '@tanstack/react-router'
-import { ArrowRight, ChevronRight, Laptop, Moon, Sun } from 'lucide-react'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -81,7 +87,7 @@ export function CommandMenu() {
                         {navItem.icon ? (
                           <navItem.icon className='text-muted-foreground size-4' />
                         ) : (
-                          <ArrowRight className='text-subtle-foreground size-3' />
+                          <ArrowRightIcon className='text-subtle-foreground size-3' />
                         )}
                         {navItem.title}
                       </CommandItem>
@@ -99,9 +105,9 @@ export function CommandMenu() {
                       {subItem.icon ? (
                         <subItem.icon className='text-muted-foreground size-4' />
                       ) : (
-                        <ArrowRight className='text-subtle-foreground size-3' />
+                        <ArrowRightIcon className='text-subtle-foreground size-3' />
                       )}
-                      {navItem.title} <ChevronRight /> {subItem.title}
+                      {navItem.title} <CaretRightIcon /> {subItem.title}
                     </CommandItem>
                   ))
                 })}
@@ -110,16 +116,16 @@ export function CommandMenu() {
             <CommandSeparator />
             <CommandGroup heading={t('Theme')}>
               <CommandItem onSelect={() => runCommand(() => setTheme('light'))}>
-                <Sun /> <span>{t('Light')}</span>
+                <SunIcon /> <span>{t('Light')}</span>
               </CommandItem>
               <CommandItem onSelect={() => runCommand(() => setTheme('dark'))}>
-                <Moon className='scale-90' />
+                <MoonIcon className='scale-90' />
                 <span>{t('Dark')}</span>
               </CommandItem>
               <CommandItem
                 onSelect={() => runCommand(() => setTheme('system'))}
               >
-                <Laptop />
+                <LaptopIcon />
                 <span>{t('System')}</span>
               </CommandItem>
             </CommandGroup>

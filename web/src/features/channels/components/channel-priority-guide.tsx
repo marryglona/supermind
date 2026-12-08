@@ -16,13 +16,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import {
-  ArrowDownToLine,
-  CircleHelp,
-  Layers,
-  Pause,
-  Play,
-  RotateCcw,
-} from 'lucide-react'
+  ArrowLineDownIcon,
+  QuestionIcon,
+  StackIcon,
+  PauseIcon,
+  PlayIcon,
+  ArrowCounterClockwiseIcon,
+} from '@phosphor-icons/react'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -73,7 +73,7 @@ export function ChannelPriorityGuide(props: {
           aria-label={t('Drag mode help')}
           title={t('Drag mode help')}
         >
-          <CircleHelp className='size-4' aria-hidden />
+          <QuestionIcon className='size-4' aria-hidden />
         </Button>
       }
       footerClassName='flex-row items-center justify-between sm:justify-between'
@@ -89,7 +89,7 @@ export function ChannelPriorityGuide(props: {
                 setPlayback((value) => value + 1)
               }}
             >
-              <RotateCcw className='size-4' aria-hidden />
+              <ArrowCounterClockwiseIcon className='size-4' aria-hidden />
               {t('Replay drag demo')}
             </Button>
             {!reduced && (
@@ -104,9 +104,9 @@ export function ChannelPriorityGuide(props: {
                 onClick={() => setPlaying((value) => !value)}
               >
                 {playing ? (
-                  <Pause className='size-4' aria-hidden />
+                  <PauseIcon className='size-4' aria-hidden />
                 ) : (
-                  <Play className='size-4' aria-hidden />
+                  <PlayIcon className='size-4' aria-hidden />
                 )}
               </Button>
             )}
@@ -132,14 +132,14 @@ export function ChannelPriorityGuide(props: {
             value='same'
             className='data-active:text-signal h-auto min-h-9 px-2 py-2 text-xs whitespace-normal'
           >
-            <Layers className='size-4 shrink-0' aria-hidden />
+            <StackIcon className='size-4 shrink-0' aria-hidden />
             <span>{t('Join the same priority tier')}</span>
           </TabsTrigger>
           <TabsTrigger
             value='insert'
             className='data-active:text-warning-text h-auto min-h-9 px-2 py-2 text-xs whitespace-normal'
           >
-            <ArrowDownToLine className='size-4 shrink-0' aria-hidden />
+            <ArrowLineDownIcon className='size-4 shrink-0' aria-hidden />
             <span>{t('Insert a new priority tier')}</span>
           </TabsTrigger>
         </TabsList>

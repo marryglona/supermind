@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Languages, Check } from 'lucide-react'
+import { TranslateIcon, CheckIcon } from '@phosphor-icons/react'
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -55,7 +55,7 @@ export function LanguageSwitcher() {
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger render={<Button variant='ghost' size='icon' />}>
-        <Languages className='size-[1.2rem]' />
+        <TranslateIcon className='size-[1.2rem]' />
         <span className='sr-only'>{t('Change language')}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end'>
@@ -65,7 +65,7 @@ export function LanguageSwitcher() {
             onClick={() => handleChangeLanguage(lang.code)}
           >
             {lang.label}
-            <Check
+            <CheckIcon
               size={14}
               className={cn(
                 'ms-auto',

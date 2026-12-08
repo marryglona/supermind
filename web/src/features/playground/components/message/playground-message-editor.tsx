@@ -15,7 +15,12 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Check, RotateCcw, Send, X } from 'lucide-react'
+import {
+  CheckIcon,
+  ArrowCounterClockwiseIcon,
+  PaperPlaneTiltIcon,
+  XIcon,
+} from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -110,7 +115,7 @@ export function PlaygroundMessageEditor({
           size='icon-sm'
           type='button'
         >
-          <Send className='size-4' />
+          <PaperPlaneTiltIcon className='size-4' />
         </Button>
       )}
 
@@ -122,7 +127,7 @@ export function PlaygroundMessageEditor({
         type='button'
         variant={showSaveAndSubmit ? 'ghost' : 'default'}
       >
-        <Check className='size-4' />
+        <CheckIcon className='size-4' />
       </Button>
 
       {hasChanged && (
@@ -133,7 +138,7 @@ export function PlaygroundMessageEditor({
           type='button'
           variant='ghost'
         >
-          <RotateCcw className='size-4' />
+          <ArrowCounterClockwiseIcon className='size-4' />
         </Button>
       )}
 
@@ -144,7 +149,7 @@ export function PlaygroundMessageEditor({
         type='button'
         variant='ghost'
       >
-        <X className='size-4' />
+        <XIcon className='size-4' />
       </Button>
     </>
   )

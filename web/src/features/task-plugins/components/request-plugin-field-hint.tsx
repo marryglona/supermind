@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Info } from 'lucide-react'
+import { InfoIcon } from '@phosphor-icons/react'
 
 import {
   Tooltip,
@@ -42,7 +42,7 @@ export function RequestPluginFieldHint(props: { text?: string }) {
             />
           }
         >
-          <Info aria-hidden='true' className='size-3.5' />
+          <InfoIcon aria-hidden='true' className='size-3.5' />
         </TooltipTrigger>
         <TooltipContent className='max-w-64'>{props.text}</TooltipContent>
       </Tooltip>

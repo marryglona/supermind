@@ -19,6 +19,7 @@ import { render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { useAuthStore, type AuthUser } from '@/stores/auth-store'
+import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { AuthenticatedLayout } from '../authenticated-layout'
 
@@ -46,6 +47,9 @@ beforeEach(() => {
 
 afterEach(() => {
   useAuthStore.getState().auth.reset()
+  useSystemConfigStore
+    .getState()
+    .setConfig({ footerHtml: undefined, docsLink: undefined })
 })
 
 function renderLayout() {
@@ -98,4 +102,15 @@ test('ends the workspace column with the status bar, below the main region, on d
   expect(column.lastElementChild).toBe(statusBar)
   expect(screen.getByRole('main')).not.toContainElement(statusBar)
   expect(statusBar).toHaveClass('hidden', 'md:flex')
+})
+
+test('shows the admin footer as its own row only on a phone, where the status bar is hidden', () => {
+  useSystemConfigStore.getState().setConfig({ footerHtml: '© 2026 Acme' })
+  renderLayout()
+
+  const footer = screen
+    .getByText('© 2026 Acme')
+    .closest('footer') as HTMLElement
+  expect(footer).not.toHaveAccessibleName('Status bar')
+  expect(footer).toHaveClass('md:hidden')
 })

@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { PlusIcon, TrashIcon } from '@phosphor-icons/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -152,7 +152,7 @@ export function MarketplaceSourcesDialog(props: MarketplaceSourcesDialogProps) {
                   )
                 }
               >
-                <Trash2 />
+                <TrashIcon />
               </Button>
             </div>
           </div>
@@ -185,7 +185,7 @@ export function MarketplaceSourcesDialog(props: MarketplaceSourcesDialogProps) {
           ])
         }
       >
-        <Plus />
+        <PlusIcon />
         {t('Add source')}
       </Button>
       <Alert>

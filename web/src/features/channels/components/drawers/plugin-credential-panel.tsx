@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { KeyIcon, SignInIcon, UserPlusIcon } from '@phosphor-icons/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { KeyRound, LogIn, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -84,7 +84,7 @@ export function PluginCredentialPanel(props: PluginCredentialPanelProps) {
   // A single-key channel replaces its account, or adds one and becomes a
   // multi-key channel.
   const canSwitch = loggedIn && !props.multiKey
-  const LoginIcon = loggedIn ? UserPlus : LogIn
+  const LoginIcon = loggedIn ? UserPlusIcon : SignInIcon
 
   let list
   if (query.isPending) {
@@ -101,7 +101,7 @@ export function PluginCredentialPanel(props: PluginCredentialPanelProps) {
   } else if (items.length === 0) {
     list = (
       <EmptyState
-        icon={KeyRound}
+        icon={KeyIcon}
         title={t('Not logged in')}
         description={t('Log in to start using this channel.')}
         bordered
@@ -147,7 +147,7 @@ export function PluginCredentialPanel(props: PluginCredentialPanelProps) {
               disabled={props.disabled}
               onClick={() => props.onLogin(null)}
             >
-              <LogIn data-icon='inline-start' />
+              <SignInIcon data-icon='inline-start' />
               {t('Switch account')}
             </Button>
           )}

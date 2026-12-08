@@ -15,7 +15,13 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Code, ListPlus, Plus, Table, Trash2 } from 'lucide-react'
+import {
+  CodeIcon,
+  ListPlusIcon,
+  PlusIcon,
+  TableIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
 import {
   useEffect,
   useEffectEvent,
@@ -382,11 +388,11 @@ export function ModelMappingEditor(props: ModelMappingEditorProps) {
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <TabsList>
             <TabsTrigger value='visual'>
-              <Table className='size-4' aria-hidden='true' />
+              <TableIcon className='size-4' aria-hidden='true' />
               {t('Visual')}
             </TabsTrigger>
             <TabsTrigger value='json'>
-              <Code className='size-4' aria-hidden='true' />
+              <CodeIcon className='size-4' aria-hidden='true' />
               {t('JSON')}
             </TabsTrigger>
           </TabsList>
@@ -399,7 +405,7 @@ export function ModelMappingEditor(props: ModelMappingEditorProps) {
                 onClick={props.onBatchAdd}
                 disabled={props.disabled || Boolean(jsonError)}
               >
-                <ListPlus aria-hidden='true' />
+                <ListPlusIcon aria-hidden='true' />
                 {t('Batch Add')}
               </Button>
             )}
@@ -503,7 +509,7 @@ export function ModelMappingEditor(props: ModelMappingEditorProps) {
                     className='size-10'
                     aria-label={t('Delete mapping')}
                   >
-                    <Trash2 className='size-4' aria-hidden='true' />
+                    <TrashIcon className='size-4' aria-hidden='true' />
                   </Button>
                 </div>
               ))}
@@ -528,7 +534,7 @@ export function ModelMappingEditor(props: ModelMappingEditorProps) {
             disabled={props.disabled}
             className='w-full'
           >
-            <Plus className='mr-2 size-4' />
+            <PlusIcon className='mr-2 size-4' />
             {t('Add Mapping')}
           </Button>
         </TabsContent>

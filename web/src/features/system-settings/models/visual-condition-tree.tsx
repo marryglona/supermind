@@ -15,7 +15,12 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { FolderPlus, Plus, Ungroup, Trash2 } from 'lucide-react'
+import {
+  FolderPlusIcon,
+  PlusIcon,
+  SelectionSlashIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { DataTableRowActionMenu } from '@/components/data-table'
@@ -166,16 +171,16 @@ function ConditionActions(props: ConditionProps & { group: boolean }) {
               />
             }
           >
-            <Plus aria-hidden='true' className='size-3.5' />
+            <PlusIcon aria-hidden='true' className='size-3.5' />
             {t('Add')}
           </DropdownMenuTrigger>
           <DropdownMenuContent align='end' className='w-48'>
             <DropdownMenuItem onClick={() => addCondition(false)}>
-              <Plus aria-hidden='true' />
+              <PlusIcon aria-hidden='true' />
               {t('Add condition')}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => addCondition(true)}>
-              <FolderPlus aria-hidden='true' />
+              <FolderPlusIcon aria-hidden='true' />
               {t('Add condition group')}
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -187,11 +192,11 @@ function ConditionActions(props: ConditionProps & { group: boolean }) {
         {!props.group && (
           <>
             <DropdownMenuItem onClick={() => addCondition(false)}>
-              <Plus aria-hidden='true' />
+              <PlusIcon aria-hidden='true' />
               {t('Add condition')}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => addCondition(true)}>
-              <FolderPlus aria-hidden='true' />
+              <FolderPlusIcon aria-hidden='true' />
               {t('Add condition group')}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
@@ -206,7 +211,7 @@ function ConditionActions(props: ConditionProps & { group: boolean }) {
             )
           }
         >
-          <Ungroup aria-hidden='true' />
+          <SelectionSlashIcon aria-hidden='true' />
           {node.kind === 'not' ? t('Remove negation') : t('Negate condition')}
         </DropdownMenuItem>
         {range && (node.kind === 'all' || node.kind === 'any') && (
@@ -228,7 +233,7 @@ function ConditionActions(props: ConditionProps & { group: boolean }) {
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant='destructive' onClick={props.onRemove}>
-              <Trash2 aria-hidden='true' />
+              <TrashIcon aria-hidden='true' />
               {t('Remove condition')}
             </DropdownMenuItem>
           </>

@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Wand2 } from 'lucide-react'
+import { MagicWandIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -131,7 +131,7 @@ export function RequestPluginConfigForm(props: RequestPluginConfigFormProps) {
                     disabled={props.disabled}
                     onClick={() => setVisualField(name)}
                   >
-                    <Wand2 aria-hidden='true' />
+                    <MagicWandIcon aria-hidden='true' />
                     {t('Visual edit')}
                   </Button>
                 )

@@ -15,17 +15,17 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import type { TFunction } from 'i18next'
 import {
-  Box,
-  Route,
-  CreditCard,
-  Layout,
-  Settings,
-  Shield,
-  ShieldAlert,
-  Wrench,
-} from 'lucide-react'
+  CubeIcon,
+  PathIcon,
+  CreditCardIcon,
+  LayoutIcon,
+  GearSixIcon,
+  ShieldIcon,
+  ShieldWarningIcon,
+  WrenchIcon,
+} from '@phosphor-icons/react'
+import type { TFunction } from 'i18next'
 
 import { getAuthSectionNavItems } from '@/features/system-settings/auth/section-registry.tsx'
 import { getBillingSectionNavItems } from '@/features/system-settings/billing/section-registry.tsx'
@@ -56,17 +56,17 @@ function getSystemSettingsNavGroups(
       items: [
         {
           title: t('Site & Branding'),
-          icon: Settings,
+          icon: GearSixIcon,
           items: getSiteSectionNavItems(t),
         },
         {
           title: t('Authentication'),
-          icon: Shield,
+          icon: ShieldIcon,
           items: getAuthSectionNavItems(t),
         },
         {
           title: t('Billing & Payment'),
-          icon: CreditCard,
+          icon: CreditCardIcon,
           badge: badges.modelPricing,
           items: getBillingSectionNavItems(t, {
             'model-pricing': badges.modelPricing,
@@ -74,27 +74,27 @@ function getSystemSettingsNavGroups(
         },
         {
           title: t('Models'),
-          icon: Box,
+          icon: CubeIcon,
           items: getModelsSectionNavItems(t),
         },
         {
           title: t('Request policies'),
-          icon: Route,
+          icon: PathIcon,
           items: getPolicySectionNavItems(t),
         },
         {
           title: t('Security & Limits'),
-          icon: ShieldAlert,
+          icon: ShieldWarningIcon,
           items: getSecuritySectionNavItems(t),
         },
         {
           title: t('Console Content'),
-          icon: Layout,
+          icon: LayoutIcon,
           items: getContentSectionNavItems(t),
         },
         {
           title: t('Operations'),
-          icon: Wrench,
+          icon: WrenchIcon,
           items: getOperationsSectionNavItems(t),
         },
       ],

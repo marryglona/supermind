@@ -15,8 +15,16 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import {
+  EnvelopeIcon,
+  PaperPlaneTiltIcon,
+  LinkSimpleIcon,
+  LinkBreakIcon,
+  CircleNotchIcon,
+  EyeIcon,
+  EyeSlashIcon,
+} from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
-import { Mail, Send, Link2, Unlink, Loader2, Eye, EyeOff } from 'lucide-react'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -75,14 +83,14 @@ const BUILTIN_BINDINGS: ReadonlyArray<BuiltinBinding> = [
     key: 'email',
     field: 'email',
     label: 'Email',
-    icon: <Mail className='size-4' />,
+    icon: <EnvelopeIcon className='size-4' />,
     statusKey: null,
   },
   {
     key: 'telegram',
     field: 'telegram_id',
     label: 'Telegram',
-    icon: <Send className='size-4' />,
+    icon: <PaperPlaneTiltIcon className='size-4' />,
     statusKey: 'telegram_oauth',
   },
 ]
@@ -193,7 +201,7 @@ export function UserBindingDialog(props: Props) {
         onOpenChange={props.onOpenChange}
         title={
           <>
-            <Link2 className='size-5' />
+            <LinkSimpleIcon className='size-5' />
             {t('Account Binding Management')}
           </>
         }
@@ -206,7 +214,7 @@ export function UserBindingDialog(props: Props) {
       >
         {loading || statusLoading ? (
           <div className='flex items-center justify-center py-8'>
-            <Loader2 className='text-muted-foreground size-6 animate-spin' />
+            <CircleNotchIcon className='text-muted-foreground size-6 animate-spin' />
           </div>
         ) : (
           <div className='space-y-3'>
@@ -229,9 +237,9 @@ export function UserBindingDialog(props: Props) {
                     }
                   >
                     {showBoundOnly ? (
-                      <Eye className='size-3.5' />
+                      <EyeIcon className='size-3.5' />
                     ) : (
-                      <EyeOff className='size-3.5' />
+                      <EyeSlashIcon className='size-3.5' />
                     )}
                     {showBoundOnly ? t('Show All') : t('Bound Only')}
                   </TooltipTrigger>
@@ -298,7 +306,7 @@ export function UserBindingDialog(props: Props) {
                             )
                           }
                         >
-                          <Unlink className='size-3.5' />
+                          <LinkBreakIcon className='size-3.5' />
                         </Button>
                       )}
                     </div>

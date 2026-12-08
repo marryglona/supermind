@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Shield, Trash2 } from 'lucide-react'
+import { ShieldIcon, TrashIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -47,12 +47,12 @@ export function AccountActionCard(props: AccountActionCardProps) {
           ? 'Add a password after verifying your identity'
           : 'Update your password to keep your account secure'
       ),
-      icon: Shield,
+      icon: ShieldIcon,
     },
     delete: {
       title: t('Delete Account'),
       description: t('Permanently delete your account and all data'),
-      icon: Trash2,
+      icon: TrashIcon,
     },
   }
   const action = actions[props.action]

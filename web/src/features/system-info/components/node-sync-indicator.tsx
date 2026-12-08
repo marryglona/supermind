@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { CircleAlert, CircleCheck } from 'lucide-react'
+import { WarningCircleIcon, CheckCircleIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -46,7 +46,7 @@ const STATE_TEXT_CLASS_NAME: Record<NodeSyncState, string> = {
 
 function NodeSyncStateIcon(props: { state: NodeSyncState }) {
   if (props.state === 'failed') {
-    return <CircleAlert data-icon='inline-start' aria-hidden='true' />
+    return <WarningCircleIcon data-icon='inline-start' aria-hidden='true' />
   }
   if (props.state === 'updating') {
     return (
@@ -58,7 +58,7 @@ function NodeSyncStateIcon(props: { state: NodeSyncState }) {
     )
   }
   return (
-    <CircleCheck
+    <CheckCircleIcon
       data-icon='inline-start'
       className='text-success'
       aria-hidden='true'

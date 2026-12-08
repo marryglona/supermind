@@ -15,7 +15,11 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { ArrowRightLeft, ChevronDown, Info } from 'lucide-react'
+import {
+  ArrowsLeftRightIcon,
+  CaretDownIcon,
+  InfoIcon,
+} from '@phosphor-icons/react'
 import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -104,7 +108,7 @@ function ModelCategory(props: ModelCategoryProps) {
           <span className='text-muted-foreground ml-auto text-xs'>
             {selectedCount} / {props.models.length}
           </span>
-          <ChevronDown className='size-4' aria-hidden='true' />
+          <CaretDownIcon className='size-4' aria-hidden='true' />
         </CollapsibleTrigger>
       </div>
       <CollapsibleContent className='border-t px-3 py-2'>
@@ -147,7 +151,7 @@ function ModelCategory(props: ModelCategoryProps) {
                 <Tooltip>
                   <TooltipTrigger
                     render={
-                      <Info className='text-warning-text size-3.5 shrink-0' />
+                      <InfoIcon className='text-warning-text size-3.5 shrink-0' />
                     }
                   />
                   <TooltipContent>
@@ -165,7 +169,7 @@ function ModelCategory(props: ModelCategoryProps) {
                   title={t('Set up redirect')}
                   onClick={() => props.onRedirectModel?.(model)}
                 >
-                  <ArrowRightLeft aria-hidden='true' />
+                  <ArrowsLeftRightIcon aria-hidden='true' />
                 </Button>
               )}
             </div>

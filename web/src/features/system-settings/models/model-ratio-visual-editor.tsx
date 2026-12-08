@@ -15,6 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { CopyIcon, PlusIcon } from '@phosphor-icons/react'
 import type {
   ColumnFiltersState,
   OnChangeFn,
@@ -23,7 +24,6 @@ import type {
   VisibilityState,
   SortingState,
 } from '@tanstack/react-table'
-import { Copy, Plus } from 'lucide-react'
 import {
   useState,
   useMemo,
@@ -622,7 +622,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
             preActions={
               filterMode === 'unset' ? undefined : (
                 <Button onClick={handleAdd}>
-                  <Plus data-icon='inline-start' />
+                  <PlusIcon data-icon='inline-start' />
                   {t('Add model')}
                 </Button>
               )
@@ -721,7 +721,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
               </p>
               {filterMode !== 'unset' && (
                 <Button variant='outline' onClick={handleAdd}>
-                  <Plus data-icon='inline-start' />
+                  <PlusIcon data-icon='inline-start' />
                   {t('Add model')}
                 </Button>
               )}
@@ -732,7 +732,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
 
       <DataTableBulkActions table={table} entityName={t('model')}>
         <Button size='sm' disabled={!editData} onClick={handleBatchCopy}>
-          <Copy data-icon='inline-start' />
+          <CopyIcon data-icon='inline-start' />
           {editData
             ? t('Copy {{name}} pricing', { name: editData.name })
             : t('Open a source model first')}

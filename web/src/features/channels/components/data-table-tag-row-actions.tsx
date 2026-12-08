@@ -15,9 +15,13 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import {
+  PowerIcon,
+  ProhibitIcon,
+  PencilSimpleIcon,
+} from '@phosphor-icons/react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Row } from '@tanstack/react-table'
-import { Power, PowerOff, Pencil, Edit } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { DataTableRowActionMenu } from '@/components/data-table/core/row-action-menu'
@@ -80,7 +84,7 @@ export function DataTableTagRowActions({ row }: DataTableTagRowActionsProps) {
             />
           }
         >
-          <Edit />
+          <PencilSimpleIcon />
         </TooltipTrigger>
         <TooltipContent>{t('Edit Tag')}</TooltipContent>
       </Tooltip>
@@ -90,7 +94,7 @@ export function DataTableTagRowActions({ row }: DataTableTagRowActionsProps) {
         <DropdownMenuItem onClick={handleBatchEdit}>
           {t('Batch Edit')}
           <DropdownMenuShortcut>
-            <Pencil size={16} />
+            <PencilSimpleIcon size={16} />
           </DropdownMenuShortcut>
         </DropdownMenuItem>
 
@@ -100,7 +104,7 @@ export function DataTableTagRowActions({ row }: DataTableTagRowActionsProps) {
         <DropdownMenuItem onClick={handleEnableAll}>
           {t('Enable All')}
           <DropdownMenuShortcut>
-            <Power size={16} />
+            <PowerIcon size={16} />
           </DropdownMenuShortcut>
         </DropdownMenuItem>
 
@@ -108,7 +112,7 @@ export function DataTableTagRowActions({ row }: DataTableTagRowActionsProps) {
         <DropdownMenuItem onClick={handleDisableAll}>
           {t('Disable All')}
           <DropdownMenuShortcut>
-            <PowerOff size={16} />
+            <ProhibitIcon size={16} />
           </DropdownMenuShortcut>
         </DropdownMenuItem>
       </DataTableRowActionMenu>

@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { ArrowDownToLine, Layers } from 'lucide-react'
+import { ArrowLineDownIcon, StackIcon } from '@phosphor-icons/react'
 import { useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -69,9 +69,9 @@ export function ChannelPriorityDropHint(props: {
         className='h-auto min-h-7 w-full justify-start gap-2 rounded-lg px-2.5 py-1.5 text-sm leading-snug whitespace-normal'
       >
         {joining ? (
-          <Layers aria-hidden className='shrink-0' />
+          <StackIcon aria-hidden className='shrink-0' />
         ) : (
-          <ArrowDownToLine aria-hidden className='shrink-0' />
+          <ArrowLineDownIcon aria-hidden className='shrink-0' />
         )}
         <span>
           {joining

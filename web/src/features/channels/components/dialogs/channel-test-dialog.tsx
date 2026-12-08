@@ -15,22 +15,22 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import {
+  CheckIcon,
+  CheckCircleIcon,
+  CopyIcon,
+  GaugeIcon,
+  InfoIcon,
+  CircleNotchIcon,
+  GearSixIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
 import { useQueryClient } from '@tanstack/react-query'
 import type {
   ColumnDef,
   RowSelectionState,
   Table as TanStackTable,
 } from '@tanstack/react-table'
-import {
-  Check,
-  CheckCircle2,
-  Copy,
-  Gauge,
-  Info,
-  Loader2,
-  Settings,
-  Trash2,
-} from 'lucide-react'
 import {
   type ChangeEvent,
   useCallback,
@@ -964,9 +964,9 @@ function ChannelTestDialogContent({
                 }
               >
                 {isTestingModel ? (
-                  <Loader2 className='size-4 animate-spin' />
+                  <CircleNotchIcon className='size-4 animate-spin' />
                 ) : (
-                  <Gauge className='size-4' />
+                  <GaugeIcon className='size-4' />
                 )}
               </TooltipTrigger>
               <TooltipContent>{t('Test Connection')}</TooltipContent>
@@ -1091,7 +1091,7 @@ function ChannelTestDialogContent({
                           size='sm'
                           onClick={handleSelectSuccessfulModels}
                         >
-                          <CheckCircle2 data-icon='inline-start' />
+                          <CheckCircleIcon data-icon='inline-start' />
                           {t('Select successful models ({{count}})', {
                             count: successModels.length,
                           })}
@@ -1103,7 +1103,7 @@ function ChannelTestDialogContent({
                           size='sm'
                           onClick={() => setIsDeleteFailedDialogOpen(true)}
                         >
-                          <Trash2 data-icon='inline-start' />
+                          <TrashIcon data-icon='inline-start' />
                           {t('Delete failed models ({{count}})', {
                             count: failedModels.length,
                           })}
@@ -1204,7 +1204,7 @@ function TestStatusCell({ result }: { result?: TestResult }) {
   if (result.status === 'testing') {
     return (
       <StatusBadge variant='info' copyable={false}>
-        <Loader2 className='size-3.5 shrink-0 animate-spin' />
+        <CircleNotchIcon className='size-3.5 shrink-0 animate-spin' />
         <span className='min-w-0 truncate leading-normal'>
           {t('Testing...')}
         </span>
@@ -1239,7 +1239,7 @@ function TestResultCell({
   if (result.status === 'testing') {
     return (
       <div className='text-muted-foreground flex min-w-0 items-center gap-2 text-sm'>
-        <Loader2 className='size-4 shrink-0 animate-spin' />
+        <CircleNotchIcon className='size-4 shrink-0 animate-spin' />
         <span className='truncate'>{t('Testing...')}</span>
       </div>
     )
@@ -1301,7 +1301,7 @@ function FailureResultContent({
               window.open('/system-settings/billing/model-pricing', '_blank')
             }
           >
-            <Settings className='mr-1 size-3 shrink-0' />
+            <GearSixIcon className='mr-1 size-3 shrink-0' />
             {t('Go to Settings')}
           </Button>
         )}
@@ -1313,7 +1313,7 @@ function FailureResultContent({
             aria-haspopup='dialog'
             onClick={() => onOpenDetails({ model, summary, details })}
           >
-            <Info className='mr-1 size-3 shrink-0' />
+            <InfoIcon className='mr-1 size-3 shrink-0' />
             {t('Details')}
           </Button>
         )}
@@ -1382,9 +1382,9 @@ function FailureDetailsSheet({
                 onClick={() => copyToClipboard(details.details)}
               >
                 {copiedText === details.details ? (
-                  <Check className='text-success mr-2 size-4' />
+                  <CheckIcon className='text-success mr-2 size-4' />
                 ) : (
-                  <Copy className='mr-2 size-4' />
+                  <CopyIcon className='mr-2 size-4' />
                 )}
                 {t('Copy')}
               </Button>
@@ -1419,7 +1419,7 @@ function TestModelsBulkActions({ table }: { table: TanStackTable<ModelRow> }) {
             />
           }
         >
-          <Copy data-icon='inline-start' />
+          <CopyIcon data-icon='inline-start' />
           {t('Copy selected models')}
         </TooltipTrigger>
         <TooltipContent>

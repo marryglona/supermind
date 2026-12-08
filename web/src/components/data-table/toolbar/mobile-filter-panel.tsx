@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { ChevronDown } from 'lucide-react'
+import { CaretDownIcon } from '@phosphor-icons/react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -73,7 +73,7 @@ export function DataTableMobileFilterPanel(
             />
           }
         >
-          <ChevronDown
+          <CaretDownIcon
             aria-hidden='true'
             className={cn(
               'transition-transform duration-200',

@@ -24,11 +24,17 @@ import {
 } from '@tanstack/react-router'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 
+import { ThemeProvider } from '@/context/theme-provider'
 import { api } from '@/lib/api'
 
 import { SetupWizard } from '../setup-wizard'
+
+afterEach(() => {
+  localStorage.clear()
+  document.documentElement.classList.remove('dark', 'light')
+})
 
 it('moves the current-step announcement to the administrator step after Next', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({
@@ -45,7 +51,9 @@ it('moves the current-step announcement to the administrator step after Next', a
   const user = userEvent.setup()
   render(
     <QueryClientProvider client={client}>
-      <RouterProvider router={router} />
+      <ThemeProvider>
+        <RouterProvider router={router} />
+      </ThemeProvider>
     </QueryClientProvider>
   )
   const next = await screen.findByRole('button', { name: 'Next' })
@@ -91,7 +99,9 @@ it('rules the steps off with a hairline and marks only the current one with the 
   })
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <RouterProvider router={router} />
+      <ThemeProvider>
+        <RouterProvider router={router} />
+      </ThemeProvider>
     </QueryClientProvider>
   )
   await screen.findByRole('button', { name: 'Next' })
@@ -103,4 +113,37 @@ it('rules the steps off with a hairline and marks only the current one with the 
     expect(step).toHaveClass('border-t-2')
     expect(step).not.toHaveClass('border-brand')
   }
+})
+
+it('lets the administrator pick the theme before the first login, beside the language', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: {
+      success: true,
+      data: { status: false, root_init: false, database_type: 'sqlite' },
+    },
+  })
+  const router = createRouter({
+    routeTree: createRootRoute({ component: SetupWizard }),
+    history: createMemoryHistory({ initialEntries: ['/'] }),
+  })
+  const user = userEvent.setup()
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ThemeProvider>
+        <RouterProvider router={router} />
+      </ThemeProvider>
+    </QueryClientProvider>
+  )
+  await screen.findByRole('button', { name: 'Next' })
+  const language = screen.getByRole('button', { name: 'Change language' })
+  const theme = screen.getByRole('button', { name: 'Toggle theme' })
+  expect(theme.parentElement).toBe(language.parentElement)
+
+  await user.click(theme)
+  await user.click(await screen.findByRole('menuitem', { name: 'Dark' }))
+  expect(document.documentElement).toHaveClass('dark')
+
+  await user.click(theme)
+  await user.click(await screen.findByRole('menuitem', { name: 'Light' }))
+  expect(document.documentElement).not.toHaveClass('dark')
 })

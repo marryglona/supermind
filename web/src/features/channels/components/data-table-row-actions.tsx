@@ -15,24 +15,24 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import {
+  DotsThreeIcon,
+  StackIcon,
+  PencilSimpleIcon,
+  PlugsConnectedIcon,
+  GaugeIcon,
+  CurrencyDollarIcon,
+  DownloadSimpleIcon,
+  CopyIcon,
+  PowerIcon,
+  ProhibitIcon,
+  KeyIcon,
+  TrashIcon,
+  ArrowsClockwiseIcon,
+  CircleNotchIcon,
+} from '@phosphor-icons/react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Row } from '@tanstack/react-table'
-import {
-  MoreHorizontal,
-  Boxes,
-  Pencil,
-  PlugZap,
-  Gauge,
-  DollarSign,
-  Download,
-  Copy,
-  Power,
-  PowerOff,
-  Key,
-  Trash2,
-  RefreshCw,
-  Loader2,
-} from 'lucide-react'
 import { useContext, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -158,11 +158,11 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
     }
   }
 
-  let statusIcon = <Power className='size-4' />
+  let statusIcon = <PowerIcon className='size-4' />
   if (isTogglingStatus) {
-    statusIcon = <Loader2 className='size-4 animate-spin' />
+    statusIcon = <CircleNotchIcon className='size-4 animate-spin' />
   } else if (isEnabled) {
-    statusIcon = <PowerOff className='size-4' />
+    statusIcon = <ProhibitIcon className='size-4' />
   }
 
   return (
@@ -182,7 +182,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
               />
             }
           >
-            <Pencil className='size-4' />
+            <PencilSimpleIcon className='size-4' />
           </TooltipTrigger>
           <TooltipContent>{t('Edit')}</TooltipContent>
         </Tooltip>
@@ -201,9 +201,9 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           }
         >
           {isTesting ? (
-            <Loader2 className='size-4 animate-spin' />
+            <CircleNotchIcon className='size-4 animate-spin' />
           ) : (
-            <Gauge className='size-4' />
+            <GaugeIcon className='size-4' />
           )}
         </TooltipTrigger>
         <TooltipContent>{t('Test Connection')}</TooltipContent>
@@ -224,7 +224,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
               />
             }
           >
-            <PlugZap className='size-4' />
+            <PlugsConnectedIcon className='size-4' />
           </TooltipTrigger>
           <TooltipContent>{t('Test Channel Connection')}</TooltipContent>
         </Tooltip>
@@ -263,7 +263,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
             />
           }
         >
-          <MoreHorizontal className='size-4' />
+          <DotsThreeIcon className='size-4' />
           <span className='sr-only'>{t('Open menu')}</span>
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end' className='w-48'>
@@ -271,7 +271,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
             <DropdownMenuItem onClick={handleEdit}>
               {t('Edit')}
               <DropdownMenuShortcut>
-                <Pencil size={16} />
+                <PencilSimpleIcon size={16} />
               </DropdownMenuShortcut>
             </DropdownMenuItem>
           )}
@@ -280,7 +280,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           <DropdownMenuItem onClick={handleTest}>
             {t('Test Connection')}
             <DropdownMenuShortcut>
-              <PlugZap size={16} />
+              <PlugsConnectedIcon size={16} />
             </DropdownMenuShortcut>
           </DropdownMenuItem>
 
@@ -289,7 +289,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
             <DropdownMenuItem onClick={handleQueryBalance}>
               {t('Query Balance')}
               <DropdownMenuShortcut>
-                <DollarSign size={16} />
+                <CurrencyDollarIcon size={16} />
               </DropdownMenuShortcut>
             </DropdownMenuItem>
           )}
@@ -298,7 +298,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           <DropdownMenuItem onClick={handleFetchModels}>
             {t('Fetch Models')}
             <DropdownMenuShortcut>
-              <Download size={16} />
+              <DownloadSimpleIcon size={16} />
             </DropdownMenuShortcut>
           </DropdownMenuItem>
 
@@ -309,7 +309,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
             >
               {t('Upstream Updates')}
               <DropdownMenuShortcut>
-                <RefreshCw size={16} />
+                <ArrowsClockwiseIcon size={16} />
               </DropdownMenuShortcut>
             </DropdownMenuItem>
           )}
@@ -319,7 +319,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
             <DropdownMenuItem onClick={handleManageOllamaModels}>
               {t('Manage Ollama Models')}
               <DropdownMenuShortcut>
-                <Boxes size={16} />
+                <StackIcon size={16} />
               </DropdownMenuShortcut>
             </DropdownMenuItem>
           )}
@@ -333,7 +333,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           >
             {t('Copy Channel')}
             <DropdownMenuShortcut>
-              <Copy size={16} />
+              <CopyIcon size={16} />
             </DropdownMenuShortcut>
           </DropdownMenuItem>
           {!canEditSensitive && (
@@ -347,7 +347,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
             <DropdownMenuItem onClick={handleManageKeys}>
               {t('Manage Keys')}
               <DropdownMenuShortcut>
-                <Key size={16} />
+                <KeyIcon size={16} />
               </DropdownMenuShortcut>
             </DropdownMenuItem>
           )}
@@ -366,7 +366,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           >
             {t('Delete')}
             <DropdownMenuShortcut>
-              <Trash2 size={16} />
+              <TrashIcon size={16} />
             </DropdownMenuShortcut>
           </DropdownMenuItem>
         </DropdownMenuContent>
