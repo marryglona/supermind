@@ -250,6 +250,8 @@ export interface ProcessedChartData {
 export interface ProcessedUserChartData {
   spec_user_rank: VChartSpec
   spec_user_trend: VChartSpec
+  /** Spend of the ranked users over the period, in the display currency. */
+  totalQuotaDisplay: string
 }
 
 // ============================================================================

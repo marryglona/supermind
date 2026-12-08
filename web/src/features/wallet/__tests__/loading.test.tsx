@@ -18,11 +18,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ReactNode } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 
+import { useSelfQuery } from '@/hooks/use-self-query'
 import { api } from '@/lib/api'
 import { formatQuota } from '@/lib/format'
 import { STATUS_QUERY_KEY } from '@/lib/status-query'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { Wallet } from '..'
 import { formatCurrency } from '../lib'
@@ -57,7 +60,8 @@ function deferred<T>() {
 // Every endpoint answers at once unless the test passes a promise for it.
 function renderWallet(
   overrides: Record<string, unknown> = {},
-  retry: false | number = false
+  retry: false | number = false,
+  besideWallet: ReactNode = null
 ) {
   const responses: Record<string, unknown> = {
     '/api/status': { show_wallet_referrals: true },
@@ -80,6 +84,7 @@ function renderWallet(
   render(
     <QueryClientProvider client={queryClient}>
       <Wallet />
+      {besideWallet}
     </QueryClientProvider>
   )
 }
@@ -94,7 +99,20 @@ afterEach(async () => {
   await queryClient?.cancelQueries()
   queryClient?.clear()
   vi.restoreAllMocks()
+  useAuthStore.getState().auth.setUser(null)
 })
+
+// Reads the balance the way the account button at the foot of the sidebar does.
+function SidebarBalance() {
+  const selfQuery = useSelfQuery({ staleTime: 30 * 1000 })
+  return <output aria-label='Sidebar balance'>{selfQuery.data?.quota}</output>
+}
+
+function balanceReads() {
+  return vi
+    .mocked(api.get)
+    .mock.calls.filter(([url]) => url === '/api/user/self').length
+}
 
 test('the cards wait for every first answer and then appear together', async () => {
   const plans = deferred<unknown>()
@@ -283,4 +301,46 @@ test('the funding card opens at the minimum amount, never at 0', async () => {
 
   await act(async () => price.resolve(String(PRICE)))
   expect(await screen.findByText(formatCurrency(PRICE))).toBeVisible()
+})
+
+test('the wallet and the sidebar share one balance read, before and after a redemption', async () => {
+  useAuthStore.getState().auth.setUser({ id: 1, username: 'u', role: 1 })
+  renderWallet({}, false, <SidebarBalance />)
+  await screen.findByRole('heading', { name: 'Add Funds' })
+  expect(screen.getByLabelText('Sidebar balance')).toHaveTextContent(
+    String(BALANCE)
+  )
+  expect(balanceReads()).toBe(1)
+
+  const answerAtOnce = vi.mocked(api.get).getMockImplementation()
+  vi.mocked(api.get).mockImplementation(async (url, config) =>
+    url === '/api/user/self'
+      ? {
+          data: {
+            success: true,
+            data: {
+              quota: BALANCE_AFTER_REDEMPTION,
+              used_quota: 0,
+              request_count: 0,
+            },
+          },
+        }
+      : answerAtOnce?.(url, config)
+  )
+  vi.spyOn(api, 'post').mockResolvedValue({
+    data: { success: true, data: REDEEMED },
+  })
+  await userEvent.type(
+    screen.getByPlaceholderText('Enter your redemption code'),
+    'CODE'
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Redeem' }))
+
+  await vi.waitFor(() =>
+    expect(screen.getByLabelText('Sidebar balance')).toHaveTextContent(
+      String(BALANCE_AFTER_REDEMPTION)
+    )
+  )
+  expect(screen.getByText(formatQuota(BALANCE_AFTER_REDEMPTION))).toBeVisible()
+  expect(balanceReads()).toBe(2)
 })

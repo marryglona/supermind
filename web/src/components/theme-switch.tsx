@@ -28,9 +28,40 @@ import {
 import { useTheme } from '@/context/theme-provider'
 import { cn } from '@/lib/utils'
 
-export function ThemeSwitch() {
+/** Light, dark, and system theme as menu items, with a check on the current one. */
+export function ThemeMenuItems() {
   const { t } = useTranslation()
   const { theme, setTheme } = useTheme()
+
+  return (
+    <>
+      <DropdownMenuItem onClick={() => setTheme('light')}>
+        {t('Light')}
+        <CheckIcon
+          size={14}
+          className={cn('ms-auto', theme !== 'light' && 'hidden')}
+        />
+      </DropdownMenuItem>
+      <DropdownMenuItem onClick={() => setTheme('dark')}>
+        {t('Dark')}
+        <CheckIcon
+          size={14}
+          className={cn('ms-auto', theme !== 'dark' && 'hidden')}
+        />
+      </DropdownMenuItem>
+      <DropdownMenuItem onClick={() => setTheme('system')}>
+        {t('System')}
+        <CheckIcon
+          size={14}
+          className={cn('ms-auto', theme !== 'system' && 'hidden')}
+        />
+      </DropdownMenuItem>
+    </>
+  )
+}
+
+export function ThemeSwitch() {
+  const { t } = useTranslation()
 
   return (
     <DropdownMenu modal={false}>
@@ -43,27 +74,7 @@ export function ThemeSwitch() {
         <span className='sr-only'>{t('Toggle theme')}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end'>
-        <DropdownMenuItem onClick={() => setTheme('light')}>
-          {t('Light')}{' '}
-          <CheckIcon
-            size={14}
-            className={cn('ms-auto', theme !== 'light' && 'hidden')}
-          />
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setTheme('dark')}>
-          {t('Dark')}
-          <CheckIcon
-            size={14}
-            className={cn('ms-auto', theme !== 'dark' && 'hidden')}
-          />
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setTheme('system')}>
-          {t('System')}
-          <CheckIcon
-            size={14}
-            className={cn('ms-auto', theme !== 'system' && 'hidden')}
-          />
-        </DropdownMenuItem>
+        <ThemeMenuItems />
       </DropdownMenuContent>
     </DropdownMenu>
   )

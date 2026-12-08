@@ -15,12 +15,16 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import type { QuotaDataItem } from '@/features/dashboard/types'
 import type { TimeGranularity } from '@/lib/time'
 
-import { processChartData, processUserChartData } from '../charts'
+import {
+  moneyTickDecimals,
+  processChartData,
+  processUserChartData,
+} from '../charts'
 
 const cases: Array<{
   granularity: TimeGranularity
@@ -169,7 +173,10 @@ describe('dashboard chart colours', () => {
   const colors = {
     series,
     other: 'rgba(9, 9, 9, 1.00)',
+    neutral: 'rgba(5, 5, 5, 1.00)',
     text: 'rgba(0, 0, 0, 1.00)',
+    grid: 'rgba(7, 7, 7, 1.00)',
+    surface: 'rgba(8, 8, 8, 1.00)',
   }
   const usage = (
     model: string,
@@ -188,26 +195,97 @@ describe('dashboard chart colours', () => {
     usage('medium', 'carol', 5000),
   ]
 
-  test('gives models the theme series colours by rank, repeats them at half strength, and keeps Other neutral', () => {
+  test('gives the model that spent the most the accent and steps the rest down through the neutral', () => {
     const result = processChartData(data, 'day', undefined, undefined, colors)
 
     expect(result.spec_area.color).toEqual({
       type: 'ordinal',
       domain: ['large', 'medium', 'small'],
-      range: [series[0], series[1], 'rgba(1, 1, 1, 0.5)'],
-      specified: { Other: colors.other },
+      range: [series[0], 'rgba(5, 5, 5, 0.62)', 'rgba(5, 5, 5, 0.44)'],
+      specified: { Other: 'rgba(5, 5, 5, 0.14)' },
     })
     expect(result.spec_pie.color).toEqual(result.spec_area.color)
+    expect(result.spec_line.color).toEqual(result.spec_area.color)
   })
 
-  test('gives the top users the theme series colours in ranking order', () => {
+  test('stacks every bar in overall rank so the leader sits on the baseline', () => {
+    const later = (model: string, quota: number): QuotaDataItem => ({
+      ...usage(model, 'alice', quota),
+      created_at: new Date('2025-06-02T12:00:00').getTime() / 1000,
+    })
+    // On the second day "small" outspends "large", yet keeps its place.
+    const result = processChartData(
+      [...data, later('small', 8000), later('large', 100)],
+      'day',
+      undefined,
+      undefined,
+      colors
+    )
+    const values = (
+      result.spec_line.data as Array<{
+        values: Array<{ Time: string; Model: string }>
+      }>
+    )[0].values
+    const days = [...new Set(values.map((row) => row.Time))]
+
+    expect(days.length).toBeGreaterThan(1)
+    for (const day of days) {
+      expect(
+        values.filter((row) => row.Time === day).map((row) => row.Model)
+      ).toEqual(['large', 'small', 'medium'])
+    }
+  })
+
+  test('labels the spend axes in the display currency', () => {
+    const result = processChartData(data, 'day', undefined, undefined, colors)
+    const axes = result.spec_line.axes as Array<{
+      orient: string
+      label?: { formatMethod?: (value: number) => string }
+    }>
+    const left = axes.find((axis) => axis.orient === 'left')
+
+    // The bar reaches $0.03, so every tick carries three decimals.
+    expect(left?.label?.formatMethod?.(0.01)).toBe('$0.010')
+  })
+
+  test.each([
+    [0, 2],
+    [0.0004, 4],
+    [0.004, 4],
+    [0.03, 3],
+    [0.85, 2],
+    [12, 2],
+    [99, 2],
+    [100, 0],
+    [2500, 0],
+  ])('ticks a spend axis up to %s with %s decimals', (max, decimals) => {
+    expect(moneyTickDecimals(max)).toBe(decimals)
+  })
+
+  test('leaves the chart name to the panel, not the canvas', () => {
+    const result = processChartData(data, 'day', undefined, undefined, colors)
+    const users = processUserChartData(data, 'day', undefined, 10, colors)
+
+    for (const spec of [
+      result.spec_pie,
+      result.spec_model_line,
+      result.spec_rank_bar,
+      users.spec_user_rank,
+      users.spec_user_trend,
+    ]) {
+      expect(spec.title).toBeUndefined()
+    }
+    expect(users.totalQuotaDisplay).toBe('$0.03')
+  })
+
+  test('gives the user who spent the most the accent and the rest the neutral steps', () => {
     const result = processUserChartData(data, 'day', undefined, 10, colors)
 
     expect(result.spec_user_rank.color).toEqual({
       specified: {
         bob: series[0],
-        carol: series[1],
-        alice: 'rgba(1, 1, 1, 0.5)',
+        carol: 'rgba(5, 5, 5, 0.62)',
+        alice: 'rgba(5, 5, 5, 0.44)',
       },
     })
   })
@@ -219,5 +297,74 @@ describe('dashboard chart colours', () => {
       type: 'ordinal',
       domain: ['large', 'medium', 'small'],
     })
+  })
+})
+
+describe('the period that holds the present', () => {
+  const hourly = (hour: number, quota: number): QuotaDataItem => ({
+    created_at:
+      new Date(`2025-06-01T${String(hour).padStart(2, '0')}:00:00`).getTime() /
+      1000,
+    model_name: 'model-a',
+    username: 'alice',
+    quota,
+    count: 1,
+  })
+  const data = [hourly(10, 9000), hourly(11, 8000), hourly(12, 1000)]
+  type Style = Record<string, (datum: Record<string, unknown>) => unknown>
+  type Spec = {
+    bar?: { style: Style }
+    line?: { style: Style }
+    tooltip: {
+      dimension: { title: { value: (datum: object) => string } }
+    }
+  }
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  test('hatches the open hour, dashes the line into it and names it in the tooltip', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2025-06-01T12:40:00'))
+    const result = processChartData(data, 'hour', (key) => key)
+    const bar = result.spec_line as Spec
+    const trend = result.spec_model_line as Spec
+    const open = { Time: '06-01 12:00' }
+    const closed = { Time: '06-01 11:00' }
+
+    expect(bar.bar?.style.texture(open)).toBe('bias-rl')
+    expect(bar.bar?.style.texture(closed)).toBeUndefined()
+    expect(trend.line?.style.lineDash(open)).toEqual([4, 4])
+    expect(trend.line?.style.lineDash(closed)).toEqual([0])
+    expect(bar.tooltip.dimension.title.value(open)).toBe(
+      '06-01 12:00 · still counting'
+    )
+    expect(bar.tooltip.dimension.title.value(closed)).toBe('06-01 11:00')
+  })
+
+  test('draws every period whole once the last one has closed', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2025-06-01T13:05:00'))
+    const result = processChartData(data, 'hour', (key) => key)
+    const bar = result.spec_line as Spec
+
+    expect(bar.bar?.style.texture({ Time: '06-01 12:00' })).toBeUndefined()
+    expect(bar.tooltip.dimension.title.value({ Time: '06-01 12:00' })).toBe(
+      '06-01 12:00'
+    )
+  })
+
+  test('ticks the user spend trend in currency, not in raw quota', () => {
+    const result = processUserChartData(data, 'hour')
+    const axes = result.spec_user_trend.axes as Array<{
+      orient: string
+      label?: { formatMethod?: (value: number) => string }
+    }>
+    const left = axes.find((axis) => axis.orient === 'left')
+
+    // The trend is drawn in raw quota; 9,000 is $0.018 at the default rate,
+    // and the busiest hour sets three decimals.
+    expect(left?.label?.formatMethod?.(9000)).toBe('$0.018')
   })
 })

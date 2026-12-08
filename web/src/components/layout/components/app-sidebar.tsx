@@ -23,10 +23,12 @@ import {
 } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 
+import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarHeader,
   SidebarRail,
 } from '@/components/ui/sidebar'
@@ -97,6 +99,12 @@ export function AppSidebar() {
             </motion.div>
           </AnimatePresence>
         </SidebarContent>
+
+        {/* The account, with language and theme in its menu, sits at the
+            foot, so the header is left to the page. */}
+        <SidebarFooter className='border-t p-2'>
+          <ProfileDropdown variant='sidebar' />
+        </SidebarFooter>
 
         <SidebarRail />
       </nav>

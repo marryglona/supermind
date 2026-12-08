@@ -23,7 +23,11 @@ import type {
 } from '@/features/dashboard/types'
 import { getCurrencyDisplay } from '@/lib/currency'
 import { formatChartTime, type TimeGranularity } from '@/lib/time'
-import { chartSeriesColors, type ChartColors } from '@/lib/use-chart-theme'
+import {
+  accentSeriesColors,
+  withAlpha,
+  type ChartColors,
+} from '@/lib/use-chart-theme'
 
 type TFunction = (key: string) => string
 type TooltipLineItem = {
@@ -37,14 +41,145 @@ type TooltipLineItem = {
   shapeSize?: number
 }
 
-type DashboardChartColors = Pick<ChartColors, 'series' | 'other' | 'text'>
+type DashboardChartColors = Pick<
+  ChartColors,
+  'series' | 'other' | 'neutral' | 'text' | 'grid' | 'surface'
+>
 
 // Without resolved theme colours the series fall to the registered chart
 // theme; these only cover marks a spec has to colour itself.
 const UNTHEMED_CHART_COLORS: DashboardChartColors = {
   series: [],
   other: 'gray',
+  neutral: 'gray',
   text: 'gray',
+  grid: '',
+  surface: '',
+}
+
+/** Strength of the neutral for an aggregated "Other" series: the faintest. */
+const OTHER_SERIES_ALPHA = 0.14
+
+/**
+ * The chart look the dashboard shares, in the accent scheme: `colorFor`
+ * gives the leader of a ranked list the accent and the rest the neutral
+ * steps, `separator` parts stacked segments with a hairline of the card,
+ * hovering a legend entry brings its series forward, and the crosshair
+ * marks the period under the pointer.
+ */
+function dashboardChartLook(colors: DashboardChartColors) {
+  const themed = colors.series.length > 0
+  const other = themed
+    ? withAlpha(colors.neutral, OTHER_SERIES_ALPHA)
+    : colors.other
+  const accent = themed ? colors.series[0] : undefined
+  return {
+    other,
+    /**
+     * Mark states for a hovered legend entry: its series takes the accent
+     * and the others fade. `paint` names the property the mark draws with.
+     */
+    focusStates(paint: 'fill' | 'stroke') {
+      return {
+        highlight: accent ? { [paint]: accent } : {},
+        blur: paint === 'fill' ? { fillOpacity: 0.25 } : { strokeOpacity: 0.2 },
+      }
+    },
+    colorFor(ranked: string[], otherLabel: string) {
+      return themed
+        ? {
+            type: 'ordinal',
+            domain: ranked,
+            range: accentSeriesColors(
+              colors.series[0],
+              colors.neutral,
+              ranked.length
+            ),
+            specified: { [otherLabel]: other },
+          }
+        : { type: 'ordinal', domain: ranked }
+    },
+    separator: colors.surface ? { stroke: colors.surface, lineWidth: 1 } : {},
+    legendHighlight: {
+      interactions: [{ type: 'element-highlight-by-legend' }],
+    },
+    bandCrosshair: {
+      crosshair: {
+        xField: {
+          visible: true,
+          line: {
+            type: 'rect',
+            style: colors.grid ? { fill: colors.grid, fillOpacity: 0.5 } : {},
+          },
+        },
+      },
+    },
+    lineCrosshair: {
+      crosshair: {
+        xField: {
+          visible: true,
+          line: {
+            type: 'line',
+            style: colors.grid
+              ? { stroke: colors.grid, lineWidth: 1, lineDash: [0] }
+              : {},
+          },
+        },
+      },
+    },
+  }
+}
+
+/**
+ * The chart label of the period that holds the present, if the data reaches
+ * it: that period is still filling up, so a short bar or a fall there is not
+ * a drop. Hour and day labels name the period; a week label starts at its
+ * first record, so the week is open for seven days from there.
+ */
+function periodInProgress(
+  times: Map<string, number>,
+  granularity: TimeGranularity
+): string | undefined {
+  const last = [...times].sort((a, b) => a[1] - b[1]).at(-1)
+  if (!last) return undefined
+  const [label, start] = last
+  const now = Date.now() / 1000
+  const open =
+    granularity === 'week'
+      ? now < start + 7 * 86400
+      : formatChartTime(now, granularity) === label
+  return open ? label : undefined
+}
+
+/**
+ * Decimals for the ticks of a money axis whose largest value is `maxUsd`:
+ * every tick takes the same count, enough to tell the smallest step apart
+ * (two for cents, up to four for fractions of a cent, none past 100).
+ */
+export function moneyTickDecimals(maxUsd: number): number {
+  if (!(maxUsd > 0)) return 2
+  if (maxUsd >= 100) return 0
+  return Math.min(4, Math.max(2, Math.ceil(-Math.log10(maxUsd)) + 1))
+}
+
+/**
+ * The axes of a spend chart over time, ticked in the display currency.
+ * `quotaPerValue` turns an axis value into raw quota: the quota per unit
+ * for a chart drawn in USD, 1 for one drawn in raw quota.
+ */
+function moneyAxes(maxUsd: number, quotaPerValue: number) {
+  const decimals = moneyTickDecimals(maxUsd)
+  return [
+    { orient: 'bottom', type: 'band' },
+    {
+      orient: 'left',
+      type: 'linear',
+      label: {
+        formatMethod: (value: number) =>
+          renderQuotaCompat((Number(value) || 0) * quotaPerValue, decimals),
+      },
+    },
+  ]
 }
 
 function renderQuotaCompat(rawQuota: number, digits = 4): string {
@@ -73,6 +208,7 @@ export function processChartData(
 ): ProcessedChartData {
   const tt: TFunction = t ?? ((x) => x)
   const otherLabel = tt('Other')
+  const look = dashboardChartLook(colors)
 
   const formatInt = (value: number) =>
     Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(value)
@@ -150,11 +286,6 @@ export function processChartData(
         padAngle: 0.6,
         valueField: 'value',
         categoryField: 'type',
-        title: {
-          visible: true,
-          text: tt('Call Count Distribution'),
-          subtext: tt('No data available'),
-        },
         legends: { visible: false },
         label: { visible: false },
         tooltip: {
@@ -188,10 +319,6 @@ export function processChartData(
         yField: 'Count',
         seriesField: 'Model',
         legends: { visible: true, selectMode: 'single' },
-        title: {
-          visible: true,
-          text: tt('Call Trend'),
-        },
       },
       spec_rank_bar: {
         type: 'bar',
@@ -199,11 +326,7 @@ export function processChartData(
         xField: 'Model',
         yField: 'Count',
         seriesField: 'Model',
-        legends: { visible: true, selectMode: 'single' },
-        title: {
-          visible: true,
-          text: tt('Call Count Ranking'),
-        },
+        legends: { visible: false },
       },
       totalQuotaDisplay: formatQuotaTotal(0),
       totalCountDisplay: formatInt(0),
@@ -267,27 +390,17 @@ export function processChartData(
     .sort((a, b) => a[1] - b[1])
     .map(([time]) => time)
   const sortedModels = [...allModels].sort()
-  // The largest models take the distinct hues; the remainder stays neutral.
+  // The model that spent the most leads in the accent; the rest step down
+  // through the neutral in rank order.
   const modelColorDomain = [...modelTotalsMap.entries()]
     .sort(
       ([nameA, a], [nameB, b]) =>
         b.quota - a.quota || nameA.localeCompare(nameB)
     )
     .map(([model]) => model)
-  const otherTooltipColor = colors.other
-  const modelColor =
-    colors.series.length > 0
-      ? {
-          type: 'ordinal',
-          domain: modelColorDomain,
-          range: chartSeriesColors(
-            colors.series,
-            modelColorDomain.length,
-            colors.other
-          ),
-          specified: { [otherLabel]: colors.other },
-        }
-      : { type: 'ordinal', domain: modelColorDomain }
+  const modelRank = new Map(modelColorDomain.map((model, i) => [model, i]))
+  const otherTooltipColor = look.other
+  const modelColor = look.colorFor(modelColorDomain, otherLabel)
 
   // Pad time points if too few (default 7 points)
   const MAX_TREND_POINTS = MAX_CHART_TREND_POINTS
@@ -312,6 +425,18 @@ export function processChartData(
     return times.every((time) => padded.includes(time)) ? padded : times
   }
   const chartTimes = fillTimePoints(sortedTimes)
+
+  // The open period is drawn hatched (bars) or dashed (lines) and named so
+  // in the tooltip.
+  const openPeriod = periodInProgress(timeTimestamps, timeGranularity)
+  const isInProgress = (datum: Record<string, unknown>) =>
+    openPeriod !== undefined && datum?.Time === openPeriod
+  const periodTitle = {
+    value: (datum: Record<string, unknown>) =>
+      isInProgress(datum)
+        ? `${String(datum.Time)} · ${tt('still counting')}`
+        : String(datum?.Time ?? ''),
+  }
 
   const totalTimes = [...modelTotalsMap.values()].reduce(
     (sum, x) => sum + (Number(x.count) || 0),
@@ -356,7 +481,10 @@ export function processChartData(
     })
 
     const timeSum = timeData.reduce((sum, item) => sum + item.rawQuota, 0)
-    timeData.sort((a, b) => b.rawQuota - a.rawQuota)
+    // Stack in overall rank so the leader sits on the baseline in every bar.
+    timeData.sort(
+      (a, b) => (modelRank.get(a.Model) ?? 0) - (modelRank.get(b.Model) ?? 0)
+    )
     timeData = timeData.map((item) => ({ ...item, TimeSum: timeSum }))
     lineValues.push(...timeData)
   })
@@ -465,6 +593,24 @@ export function processChartData(
     rankValues = allRankValues
   }
 
+  const maxOf = (values: number[]) => values.reduce((a, b) => Math.max(a, b), 0)
+  const stackedAxes = moneyAxes(
+    maxOf(lineValues.map((row) => row.TimeSum)) / quotaPerUnit,
+    quotaPerUnit
+  )
+  const areaAxes = moneyAxes(
+    maxOf(areaValues.map((row) => row.rawQuota)) / quotaPerUnit,
+    quotaPerUnit
+  )
+  const countAxes = [
+    { orient: 'bottom', type: 'band' },
+    {
+      orient: 'left',
+      type: 'linear',
+      label: { formatMethod: (value: number) => formatInt(value) },
+    },
+  ]
+
   return {
     spec_pie: {
       type: 'pie',
@@ -480,15 +626,13 @@ export function processChartData(
         state: {
           hover: { outerRadius: 0.85, stroke: colors.text, lineWidth: 1 },
           selected: { outerRadius: 0.85, stroke: colors.text, lineWidth: 1 },
+          ...look.focusStates('fill'),
         },
-      },
-      title: {
-        visible: true,
-        text: tt('Call Count Distribution'),
       },
       legends: { visible: true, orient: 'left' },
       label: { visible: true },
       color: modelColor,
+      ...look.legendHighlight,
       tooltip: {
         mark: {
           content: [
@@ -512,22 +656,28 @@ export function processChartData(
       stack: true,
       legends: { visible: true, selectMode: 'single' },
       color: modelColor,
+      axes: stackedAxes,
+      ...look.bandCrosshair,
+      ...look.legendHighlight,
       bar: {
+        style: {
+          ...look.separator,
+          texture: (datum: Record<string, unknown>) =>
+            isInProgress(datum) ? 'bias-rl' : undefined,
+          textureColor: colors.surface || undefined,
+          textureSize: 6,
+          texturePadding: 0,
+        },
         state: {
           hover: { stroke: colors.text, lineWidth: 1 },
+          ...look.focusStates('fill'),
         },
       },
       tooltip: {
-        mark: {
-          content: [
-            {
-              key: (datum: Record<string, unknown>) => datum?.Model,
-              value: (datum: Record<string, unknown>) =>
-                formatQuotaValue(Number(datum?.rawQuota) || 0),
-            },
-          ],
-        },
+        // The breakdown of the period under the pointer, not one segment.
+        mark: { visible: false },
         dimension: {
+          title: periodTitle,
           content: [
             {
               key: (datum: Record<string, unknown>) => datum?.Model,
@@ -550,17 +700,14 @@ export function processChartData(
       stack: false,
       legends: { visible: true, selectMode: 'single' },
       color: modelColor,
+      axes: areaAxes,
+      ...look.lineCrosshair,
+      ...look.legendHighlight,
       tooltip: {
-        mark: {
-          content: [
-            {
-              key: (datum: Record<string, unknown>) => datum?.Model,
-              value: (datum: Record<string, unknown>) =>
-                formatQuotaValue(Number(datum?.rawQuota) || 0),
-            },
-          ],
-        },
+        // The breakdown of the period under the pointer, not one segment.
+        mark: { visible: false },
         dimension: {
+          title: periodTitle,
           content: [
             {
               key: (datum: Record<string, unknown>) => datum?.Model,
@@ -575,15 +722,27 @@ export function processChartData(
       },
       area: {
         style: {
-          fillOpacity: 0.08,
+          // Only the accent fills; the context series stay lines.
+          fillOpacity: (datum: Record<string, unknown>) =>
+            datum?.Model === modelColorDomain[0] ? 0.08 : 0,
           curveType: 'monotone',
+        },
+        state: {
+          highlight: {
+            ...look.focusStates('fill').highlight,
+            fillOpacity: 0.08,
+          },
+          blur: { fillOpacity: 0 },
         },
       },
       line: {
         style: {
           lineWidth: 2,
           curveType: 'monotone',
+          lineDash: (datum: Record<string, unknown>) =>
+            isInProgress(datum) ? [4, 4] : [0],
         },
+        state: look.focusStates('stroke'),
       },
       point: { visible: false },
       background: { fill: 'transparent' },
@@ -598,21 +757,14 @@ export function processChartData(
       stack: false,
       legends: { visible: true, selectMode: 'single' },
       color: modelColor,
-      title: {
-        visible: true,
-        text: tt('Call Trend'),
-      },
+      axes: countAxes,
+      ...look.lineCrosshair,
+      ...look.legendHighlight,
       tooltip: {
-        mark: {
-          content: [
-            {
-              key: (datum: Record<string, unknown>) => datum?.Model,
-              value: (datum: Record<string, unknown>) =>
-                formatInt(Number(datum?.Count) || 0),
-            },
-          ],
-        },
+        // The breakdown of the period under the pointer, not one segment.
+        mark: { visible: false },
         dimension: {
+          title: periodTitle,
           content: [
             {
               key: (datum: Record<string, unknown>) => datum?.Model,
@@ -653,15 +805,27 @@ export function processChartData(
       },
       area: {
         style: {
-          fillOpacity: 0.08,
+          // Only the accent fills; the context series stay lines.
+          fillOpacity: (datum: Record<string, unknown>) =>
+            datum?.Model === modelColorDomain[0] ? 0.08 : 0,
           curveType: 'monotone',
+        },
+        state: {
+          highlight: {
+            ...look.focusStates('fill').highlight,
+            fillOpacity: 0.08,
+          },
+          blur: { fillOpacity: 0 },
         },
       },
       line: {
         style: {
           lineWidth: 2,
           curveType: 'monotone',
+          lineDash: (datum: Record<string, unknown>) =>
+            isInProgress(datum) ? [4, 4] : [0],
         },
+        state: look.focusStates('stroke'),
       },
       point: { visible: false },
       background: { fill: 'transparent' },
@@ -673,12 +837,19 @@ export function processChartData(
       xField: 'Model',
       yField: 'Count',
       seriesField: 'Model',
-      legends: { visible: true, selectMode: 'single' },
+      // The axis names every bar, so a legend would only repeat it.
+      legends: { visible: false },
+      barMaxWidth: 48,
       color: modelColor,
-      title: {
-        visible: true,
-        text: tt('Call Count Ranking'),
-      },
+      axes: [
+        { orient: 'bottom', type: 'band' },
+        {
+          orient: 'left',
+          type: 'linear',
+          label: { formatMethod: (value: number) => formatInt(value) },
+        },
+      ],
+      ...look.bandCrosshair,
       bar: {
         state: {
           hover: { stroke: colors.text, lineWidth: 1 },
@@ -713,6 +884,7 @@ export function processUserChartData(
   const tt: TFunction = t ?? ((x) => x)
   const { config } = getCurrencyDisplay()
   const quotaPerUnit = config.quotaPerUnit
+  const look = dashboardChartLook(colors)
 
   const formatVal = (raw: number) => renderQuotaCompat(raw, 2)
 
@@ -724,11 +896,6 @@ export function processUserChartData(
       yField: 'User',
       seriesField: 'User',
       direction: 'horizontal',
-      title: {
-        visible: true,
-        text: tt('User Consumption Ranking'),
-        subtext: tt('No data available'),
-      },
       legends: { visible: false },
       background: { fill: 'transparent' },
     },
@@ -738,15 +905,11 @@ export function processUserChartData(
       xField: 'Time',
       yField: 'rawQuota',
       seriesField: 'User',
-      title: {
-        visible: true,
-        text: tt('User Consumption Trend'),
-        subtext: tt('No data available'),
-      },
       legends: { visible: true, selectMode: 'single' },
       point: { visible: false },
       background: { fill: 'transparent' },
     },
+    totalQuotaDisplay: formatVal(0),
   }
 
   if (!data || data.length === 0) return emptyResult
@@ -769,10 +932,12 @@ export function processUserChartData(
     Usage: Number((quota / quotaPerUnit).toFixed(4)),
   }))
 
-  const userColors = chartSeriesColors(
-    colors.series,
-    topUsers.length,
-    colors.other
+  // The user who spent the most leads in the accent; the rest step down
+  // through the neutral in rank order.
+  const userColors = accentSeriesColors(
+    colors.series[0] ?? '',
+    colors.neutral,
+    topUsers.length
   )
   const userColor =
     userColors.length > 0
@@ -802,6 +967,7 @@ export function processUserChartData(
     map.set(user, (map.get(user) || 0) + (Number(item.quota) || 0))
   })
 
+  const openPeriod = periodInProgress(timeTimestamps, timeGranularity)
   const sortedTimePoints = [...timeTimestamps]
     .sort((a, b) => a[1] - b[1])
     .map(([time]) => time)
@@ -832,11 +998,8 @@ export function processUserChartData(
       yField: 'User',
       seriesField: 'User',
       direction: 'horizontal',
-      title: {
-        visible: true,
-        text: tt('User Consumption Ranking'),
-        subtext: `${tt('Total:')} ${formatVal(totalQuota)}`,
-      },
+      // A short ranking keeps bars of a readable thickness.
+      barMaxWidth: 28,
       legends: { visible: false },
       bar: {
         state: { hover: { stroke: colors.text, lineWidth: 1 } },
@@ -888,32 +1051,16 @@ export function processUserChartData(
       yField: 'rawQuota',
       seriesField: 'User',
       stack: false,
-      title: {
-        visible: true,
-        text: tt('User Consumption Trend'),
-        subtext: `${tt('Total:')} ${formatVal(totalQuota)}`,
-      },
       legends: { visible: true, selectMode: 'single' },
-      axes: [
-        { orient: 'bottom', type: 'band' },
-        {
-          orient: 'left',
-          type: 'linear',
-          label: {
-            formatMethod: (value: number) => formatVal(value),
-          },
-        },
-      ],
+      axes: moneyAxes(
+        trendValues.reduce((max, row) => Math.max(max, row.Usage), 0),
+        1
+      ),
+      ...look.lineCrosshair,
+      ...look.legendHighlight,
       tooltip: {
-        mark: {
-          content: [
-            {
-              key: (datum: Record<string, unknown>) => datum?.User,
-              value: (datum: Record<string, unknown>) =>
-                formatVal(Number(datum?.rawQuota) || 0),
-            },
-          ],
-        },
+        // The breakdown of the period under the pointer, not one segment.
+        mark: { visible: false },
         dimension: {
           content: [
             {
@@ -947,20 +1094,35 @@ export function processUserChartData(
       },
       area: {
         style: {
-          fillOpacity: 0.15,
+          // Only the accent fills; the context series stay lines.
+          fillOpacity: (datum: Record<string, unknown>) =>
+            datum?.User === topUsers[0] ? 0.15 : 0,
           curveType: 'monotone',
+        },
+        state: {
+          highlight: {
+            ...look.focusStates('fill').highlight,
+            fillOpacity: 0.15,
+          },
+          blur: { fillOpacity: 0 },
         },
       },
       line: {
         style: {
           lineWidth: 2,
           curveType: 'monotone',
+          lineDash: (datum: Record<string, unknown>) =>
+            openPeriod !== undefined && datum?.Time === openPeriod
+              ? [4, 4]
+              : [0],
         },
+        state: look.focusStates('stroke'),
       },
       point: { visible: false },
       ...userColor,
       background: { fill: 'transparent' },
       animation: true,
     },
+    totalQuotaDisplay: formatVal(totalQuota),
   }
 }

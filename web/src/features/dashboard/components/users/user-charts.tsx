@@ -33,10 +33,7 @@ import {
   saveGranularity,
   processUserChartData,
 } from '@/features/dashboard/lib'
-import type {
-  ProcessedUserChartData,
-  UserChartsFilters,
-} from '@/features/dashboard/types'
+import type { UserChartsFilters } from '@/features/dashboard/types'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { getRollingDateRange, type TimeGranularity } from '@/lib/time'
 import { useChartTheme } from '@/lib/use-chart-theme'
@@ -47,7 +44,7 @@ import { ChartViewport } from '../ui/chart-viewport'
 const USER_CHARTS: {
   value: string
   labelKey: string
-  specKey: keyof ProcessedUserChartData
+  specKey: 'spec_user_rank' | 'spec_user_trend'
 }[] = [
   {
     value: 'rank',
@@ -220,7 +217,14 @@ export function UserCharts(props: UserChartsProps) {
                 <IconBadge tone='neutral' size='sm'>
                   <UsersIcon />
                 </IconBadge>
-                <h3 className='text-ui font-semibold'>{t(chart.labelKey)}</h3>
+                <div>
+                  <h3 className='text-ui font-semibold'>{t(chart.labelKey)}</h3>
+                  {!isPending && !isError && (
+                    <span className='text-muted-foreground font-mono text-xs tabular-nums'>
+                      {t('Total:')} {chartData.totalQuotaDisplay}
+                    </span>
+                  )}
+                </div>
               </div>
 
               <ChartViewport

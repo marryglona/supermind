@@ -27,6 +27,8 @@ export type ChartColors = {
   series: string[]
   /** Neutral for an aggregated remainder such as "Other". */
   other: string
+  /** Neutral the context series step down from (`accentSeriesColors`). */
+  neutral: string
   text: string
   axis: string
   grid: string
@@ -42,6 +44,7 @@ const SERIES_SLOTS = 8
 const EMPTY_CHART_COLORS: ChartColors = {
   series: [],
   other: '',
+  neutral: '',
   text: '',
   axis: '',
   grid: '',
@@ -70,17 +73,44 @@ export function chartSeriesColors(
     const color = series[index % series.length]
     const tier = Math.floor(index / series.length)
     if (tier === 0) return color
-    return tier === 1 ? atHalfStrength(color) : rest
+    return tier === 1 ? withAlpha(color, 0.5) : rest
   })
 }
 
-function atHalfStrength(color: string): string {
+/**
+ * Strengths of the neutral for the context series, strongest first. Each
+ * step stays apart from its neighbours on the card in both themes; past the
+ * last step they repeat, and the chart's tooltip names every series.
+ */
+const NEUTRAL_STEPS = [0.62, 0.44, 0.3, 0.2]
+
+/**
+ * Colours for `count` series ranked by size in the accent scheme: the
+ * leader takes `accent` and the rest step down through `neutral`, so one
+ * series carries the story and the others read as context.
+ */
+export function accentSeriesColors(
+  accent: string,
+  neutral: string,
+  count: number
+): string[] {
+  if (!accent) return []
+  return Array.from({ length: count }, (_, index) =>
+    index === 0
+      ? accent
+      : withAlpha(neutral, NEUTRAL_STEPS[(index - 1) % NEUTRAL_STEPS.length])
+  )
+}
+
+export function withAlpha(color: string, alpha: number): string {
   const channels = color
     .match(/^rgba?\(([^)]+)\)$/)?.[1]
     .split(',')
     .slice(0, 3)
     .map((channel) => channel.trim())
-  return channels?.length === 3 ? `rgba(${channels.join(', ')}, 0.5)` : color
+  return channels?.length === 3
+    ? `rgba(${channels.join(', ')}, ${alpha})`
+    : color
 }
 
 /**
@@ -115,6 +145,7 @@ function readChartColors(): ChartColors {
       read(`--chart-${index + 1}`)
     ),
     other: read('--subtle-foreground'),
+    neutral: read('--muted-foreground'),
     text: read('--foreground'),
     axis: read('--chart-axis'),
     grid: read('--chart-grid'),

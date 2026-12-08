@@ -47,6 +47,8 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar'
 import { MOTION_TRANSITION } from '@/lib/motion'
+import { cn } from '@/lib/utils'
+import { useSidebarGroupsStore } from '@/stores/sidebar-groups-store'
 
 import { checkIsActive } from '../lib/url-utils'
 import type {
@@ -56,49 +58,101 @@ import type {
 } from '../types'
 
 /**
- * Sidebar navigation group component
- * Renders a group of navigation items, supporting regular links and collapsible submenus
+ * Sidebar navigation group: a label and its entries. The label folds the
+ * group away and the sidebar remembers that per group id; the group opens
+ * again when the user reaches one of its pages. A group whose single entry
+ * repeats the group name shows no label, and the icon-only sidebar shows
+ * every entry.
  */
-export function NavGroup({ title, items }: NavGroupProps) {
+export function NavGroup({ id, title, items }: NavGroupProps) {
   const { state, isMobile } = useSidebar()
   const href = useLocation({ select: (location) => location.href })
+  const pathname = useLocation({ select: (location) => location.pathname })
+  const groupId = id || title
+  const isCollapsed = useSidebarGroupsStore((store) =>
+    store.collapsed.includes(groupId)
+  )
+  const setGroupOpen = useSidebarGroupsStore((store) => store.setGroupOpen)
+  const hasActivePage = items.some((item) => checkIsActive(href, item))
+  const repeatsOnlyEntry = items.length === 1 && items[0]?.title === title
+  const isIconOnly = state === 'collapsed' && !isMobile
+  const isOpen = isIconOnly || repeatsOnlyEntry || !isCollapsed
+
+  // Reaching a page of a folded group, from the command menu or a link,
+  // opens the group so the current page stays visible. It runs on each new
+  // page, not on a filter change, so a group folded on its own page stays
+  // folded.
+  useEffect(() => {
+    if (hasActivePage) setGroupOpen(groupId, true)
+  }, [pathname, hasActivePage, groupId, setGroupOpen])
 
   return (
-    <SidebarGroup className='px-2 pt-3 pb-1.5 first:pt-2'>
-      <SidebarGroupLabel className='mb-1 h-5'>{title}</SidebarGroupLabel>
-      <SidebarMenu className='gap-0.5'>
-        {items.map((item) => {
-          const key = `${item.title}-${item.url || item.type}`
+    <Collapsible
+      open={isOpen}
+      onOpenChange={(open) => setGroupOpen(groupId, open)}
+      // The icon-only sidebar hides the label and shows every entry, so the
+      // label leaves the tab order there.
+      disabled={isIconOnly}
+      render={<SidebarGroup className='px-2 pt-3 pb-1.5 first:pt-2' />}
+    >
+      {!repeatsOnlyEntry && (
+        <SidebarGroupLabel
+          className='group/group-label hover:text-muted-foreground mb-1 h-6 w-full justify-between'
+          tabIndex={isIconOnly ? -1 : undefined}
+          render={<CollapsibleTrigger />}
+        >
+          <span className='truncate'>{title}</span>
+          <span className='flex shrink-0 items-center gap-1'>
+            {!isOpen && (
+              <span aria-hidden='true' className='font-mono tabular-nums'>
+                {items.length}
+              </span>
+            )}
+            <CaretRightIcon
+              className={cn(
+                'size-3! transition-[transform,opacity] duration-(--motion-feedback)',
+                isOpen &&
+                  'rotate-90 opacity-0 group-hover/group-label:opacity-100 group-focus-visible/group-label:opacity-100'
+              )}
+            />
+          </span>
+        </SidebarGroupLabel>
+      )}
+      <CollapsibleContent className='CollapsibleContent'>
+        <SidebarMenu className='gap-0.5'>
+          {items.map((item) => {
+            const key = `${item.title}-${item.url || item.type}`
 
-          // If no sub-items, render regular link
-          if (!item.items) {
-            return (
-              <SidebarMenuLink key={key} item={item as NavLink} href={href} />
-            )
-          }
+            // If no sub-items, render regular link
+            if (!item.items) {
+              return (
+                <SidebarMenuLink key={key} item={item as NavLink} href={href} />
+              )
+            }
 
-          // In collapsed state on non-mobile, render dropdown menu
-          if (state === 'collapsed' && !isMobile) {
+            // In collapsed state on non-mobile, render dropdown menu
+            if (state === 'collapsed' && !isMobile) {
+              return (
+                <SidebarMenuCollapsedDropdown
+                  key={key}
+                  item={item as NavCollapsible}
+                  href={href}
+                />
+              )
+            }
+
+            // Render collapsible menu
             return (
-              <SidebarMenuCollapsedDropdown
+              <SidebarMenuCollapsible
                 key={key}
                 item={item as NavCollapsible}
                 href={href}
               />
             )
-          }
-
-          // Render collapsible menu
-          return (
-            <SidebarMenuCollapsible
-              key={key}
-              item={item as NavCollapsible}
-              href={href}
-            />
-          )
-        })}
-      </SidebarMenu>
-    </SidebarGroup>
+          })}
+        </SidebarMenu>
+      </CollapsibleContent>
+    </Collapsible>
   )
 }
 
@@ -149,7 +203,7 @@ function SidebarMenuLink({ item, href }: { item: NavLink; href: string }) {
           />
         }
       >
-        {item.icon && <item.icon weight='duotone' className='shrink-0' />}
+        {item.icon && <item.icon className='shrink-0' />}
         <span className='min-w-0 flex-1 truncate'>{item.title}</span>
         {item.badge && <NavBadge>{item.badge}</NavBadge>}
       </SidebarMenuButton>
@@ -192,7 +246,7 @@ function SidebarMenuCollapsible({
         className='group/collapsible-trigger'
         render={<SidebarMenuButton tooltip={item.title} />}
       >
-        {item.icon && <item.icon weight='duotone' className='shrink-0' />}
+        {item.icon && <item.icon className='shrink-0' />}
         <span className='min-w-0 flex-1 truncate'>{item.title}</span>
         {item.badge && <NavBadge>{item.badge}</NavBadge>}
         <CaretRightIcon className='ms-auto size-4 shrink-0 transition-transform duration-200 group-data-[panel-open]/collapsible-trigger:rotate-90' />
@@ -233,7 +287,7 @@ function SidebarMenuSubLink({
           />
         }
       >
-        {item.icon && <item.icon weight='duotone' className='shrink-0' />}
+        {item.icon && <item.icon className='shrink-0' />}
         <span className='line-clamp-2 min-w-0 flex-1'>{item.title}</span>
         {item.badge && <NavBadge>{item.badge}</NavBadge>}
       </SidebarMenuSubButton>
@@ -262,7 +316,7 @@ function SidebarMenuCollapsedDropdown({
             <SidebarMenuButton tooltip={item.title} isActive={isActive} />
           }
         >
-          {item.icon && <item.icon weight='duotone' className='shrink-0' />}
+          {item.icon && <item.icon className='shrink-0' />}
           <span className='min-w-0 flex-1 truncate'>{item.title}</span>
           {item.badge && <NavBadge>{item.badge}</NavBadge>}
           <CaretRightIcon className='ms-auto size-4 shrink-0 transition-transform duration-200 group-data-[popup-open]/dropdown-trigger:rotate-90' />
@@ -283,7 +337,7 @@ function SidebarMenuCollapsedDropdown({
                   />
                 }
               >
-                {sub.icon && <sub.icon weight='duotone' />}
+                {sub.icon && <sub.icon />}
                 <span className='max-w-52 text-wrap'>{sub.title}</span>
                 {sub.badge && (
                   <span className='ms-auto text-xs'>{sub.badge}</span>
