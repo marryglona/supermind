@@ -18,7 +18,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { PlusIcon } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, Link } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { SectionPageLayout } from '@/components/layout'
@@ -29,6 +29,7 @@ import { useConsoleSetup } from '@/features/dashboard/hooks/use-console-setup'
 import {
   availableOverviewPeriods,
   DEFAULT_OVERVIEW_PERIOD,
+  nextWindowTick,
   type OverviewPeriod,
   overviewWindow,
 } from '@/features/dashboard/lib/overview'
@@ -75,6 +76,23 @@ function firstAnswerPending(query: {
 }
 
 /**
+ * The time the overview's window is taken at, in Unix seconds. It moves on
+ * at each hour (`nextWindowTick`), so a page left open keeps up with the
+ * clock; in between, the newest hour keeps counting in place.
+ */
+function useWindowClock() {
+  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000))
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setNow(Math.floor(Date.now() / 1000)),
+      (nextWindowTick(now) - now) * 1000
+    )
+    return () => clearTimeout(timer)
+  }, [now])
+  return now
+}
+
+/**
  * The console's first screen: the balance and the period's usage, spend by
  * model over time, the latest requests, and for a super admin what is left
  * to set up. A content panel (announcements, FAQ, API addresses, uptime,
@@ -94,12 +112,8 @@ export function OverviewDashboard() {
     search.period && periods.includes(search.period)
       ? search.period
       : DEFAULT_OVERVIEW_PERIOD
-  // The window is fixed when the period is chosen; the newest bar keeps
-  // counting until the page is opened again.
-  const window = useMemo(
-    () => overviewWindow(period, Math.floor(Date.now() / 1000)),
-    [period]
-  )
+  const now = useWindowClock()
+  const window = useMemo(() => overviewWindow(period, now), [period, now])
   const statsOff = status?.enable_data_export === false
   // Usage is read once the status says statistics are on (or the status
   // could not be read), so a server with them off is not asked for it.
@@ -107,11 +121,11 @@ export function OverviewDashboard() {
 
   // Every read starts here at once; the panels read the same cache entries.
   const usage = useQuery({
-    ...overviewUsageQueryOptions(window),
+    ...overviewUsageQueryOptions(period, window),
     enabled: usageReadable,
   })
   const previousUsage = useQuery({
-    ...overviewUsageQueryOptions(window.previous),
+    ...overviewUsageQueryOptions(period, window.previous),
     enabled: usageReadable,
   })
   const recentRequests = useQuery(recentRequestsQueryOptions)
@@ -131,6 +145,7 @@ export function OverviewDashboard() {
   // for every first answer and then appear together, once. A read that
   // failed stops holding them.
   const lowerPending =
+    (!status && !statusError) ||
     firstAnswerPending(recentRequests) ||
     setup.pending ||
     firstAnswerPending(uptime) ||
@@ -202,6 +217,7 @@ export function OverviewDashboard() {
           <div className='grid gap-4 xl:grid-cols-3'>
             <SpendChartPanel
               className='xl:col-span-2'
+              period={period}
               window={window}
               usage={usage}
               statsOff={statsOff}

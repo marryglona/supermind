@@ -94,13 +94,15 @@ function deferred<T>() {
   return { promise, resolve }
 }
 
-function usageFor(start: number) {
+// Windows taken at NOW answer with the fixtures; any other window (the clock
+// has moved on) answers with `later`.
+function usageFor(start: number, later: unknown) {
   for (const period of ['24h', '7d', '30d'] as OverviewPeriod[]) {
     const window = overviewWindow(period, NOW.getTime() / 1000)
     if (start === window.start) return CURRENT_USAGE
     if (start === window.previous.start) return PREVIOUS_USAGE
   }
-  return []
+  return later
 }
 
 let queryClient: QueryClient | undefined
@@ -108,8 +110,10 @@ let queryClient: QueryClient | undefined
 // Every endpoint answers at once unless the test passes a promise for it.
 async function renderOverview(options: {
   role: number
-  status?: Record<string, unknown> | Promise<never>
+  status?: Record<string, unknown> | Promise<unknown>
+  self?: Promise<unknown>
   recentLogs?: Promise<unknown>
+  laterUsage?: Promise<unknown>
   path?: string
 }) {
   useAuthStore
@@ -118,11 +122,11 @@ async function renderOverview(options: {
   vi.spyOn(api, 'get').mockImplementation(async (url, config) => {
     const answer = async () => {
       if (url === '/api/status') return options.status ?? {}
-      if (url === '/api/user/self') return { quota: BALANCE }
+      if (url === '/api/user/self') return options.self ?? { quota: BALANCE }
       if (url === '/api/data/self') {
         const params = (config as { params: { start_timestamp: number } })
           .params
-        return usageFor(params.start_timestamp)
+        return usageFor(params.start_timestamp, options.laterUsage ?? [])
       }
       if (url.startsWith('/api/log/self?')) {
         return options.recentLogs ?? { items: [RECENT_LOG], total: 1 }
@@ -381,4 +385,71 @@ test('a status that cannot be read does not hold the figures or the blocks below
   expect(
     screen.getByRole('heading', { name: 'Console setup', level: 2 })
   ).toBeVisible()
+})
+
+test('a page left open moves its window on with the clock, without blanking the figures', async () => {
+  vi.useFakeTimers({
+    toFake: ['Date', 'setTimeout', 'clearTimeout'],
+    shouldAdvanceTime: true,
+  })
+  vi.setSystemTime(NOW)
+  const later = deferred<unknown>()
+  await renderOverview({ role: ROLE.USER, laterUsage: later.promise })
+  await kpi('Spend').findByText('+100% vs previous 24 hours')
+
+  // 18:40:20 becomes 19:00:01: a new hour opens.
+  await act(() => vi.advanceTimersByTimeAsync((19 * 60 + 41) * 1000))
+
+  // The moved window and the one before it are read; the 24 hours now start
+  // an hour later.
+  const starts = reads((url) => url === '/api/data/self').map(
+    ([, config]) =>
+      (config as { params: { start_timestamp: number } }).params.start_timestamp
+  )
+  expect(starts).toHaveLength(4)
+  expect(starts).toContain(at('2026-12-07T20:00:00'))
+  // The last window's figures stay while the moved one loads.
+  expect(kpi('Spend').getByText(formatQuota(400_000))).toBeInTheDocument()
+  expect(
+    screen.getByText('Spend', { selector: 'dt' }).closest('dl')
+  ).toHaveAttribute('aria-busy', 'false')
+
+  await act(async () => later.resolve([]))
+
+  expect(await kpi('Spend').findByText(formatQuota(0))).toBeInTheDocument()
+})
+
+test('without a balance the balance says so and states no runway', async () => {
+  const self = Promise.reject(new Error('offline'))
+  self.catch(() => undefined)
+  await renderOverview({ role: ROLE.USER, self })
+
+  await kpi('Spend').findByText('+100% vs previous 24 hours')
+  expect(kpi('Balance').getByText('Unavailable')).toBeInTheDocument()
+  const runway = screen
+    .getByText('Balance', { selector: 'dt' })
+    .parentElement?.querySelectorAll('dd')[1]
+  expect(runway).toBeEmptyDOMElement()
+})
+
+test('the blocks below the chart also wait for the status, which decides the content panels', async () => {
+  const status = deferred<unknown>()
+  await renderOverview({ role: ROLE.USER, status: status.promise })
+  await vi.waitFor(() =>
+    expect(reads((url) => url.startsWith('/api/log/self?'))).toHaveLength(1)
+  )
+  await act(async () => {})
+  expect(screen.queryByText('Recent requests')).not.toBeInTheDocument()
+
+  await act(async () =>
+    status.resolve({
+      faq_enabled: true,
+      faq: [{ id: 1, question: 'Q?', answer: 'A.' }],
+    })
+  )
+
+  expect(
+    await screen.findByRole('heading', { name: 'Recent requests', level: 2 })
+  ).toBeVisible()
+  expect(screen.getByText('Q?')).toBeVisible()
 })

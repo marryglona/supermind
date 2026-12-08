@@ -397,8 +397,10 @@ export function processChartData(
   if (window) {
     const unit = timeGranularity
     const last = dayjs.unix(window.end)
+    // Step from the window's own start: an hourly window starts on the UTC
+    // hour, which is not a local hour in every time zone.
     for (
-      let bucket = dayjs.unix(window.start).startOf(unit);
+      let bucket = dayjs.unix(window.start);
       !bucket.isAfter(last);
       bucket = bucket.add(1, unit)
     ) {

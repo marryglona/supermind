@@ -58,22 +58,31 @@ export interface OverviewWindow {
   days: number
 }
 
+const HOUR_SECONDS = 3600
+
 /**
  * The window a period covers at `now` (Unix seconds): 24 whole hours or
  * 7 and 30 whole days, the last one still open, so every bar of the chart is
  * a full hour or day. The previous window has the same length, so a change
  * compares like with like while the current hour or day is still counting.
+ *
+ * Hours start on the UTC hour, where the server stamps its usage rows, so in
+ * a time zone half an hour off UTC the oldest hour is not cut in two. Days
+ * start at local midnight.
  */
 export function overviewWindow(
   period: OverviewPeriod,
   now: number
 ): OverviewWindow {
   const { days, granularity } = PERIOD_SHAPE[period]
-  const start = dayjs
-    .unix(now)
-    .startOf(granularity)
-    .subtract(granularity === 'hour' ? 23 : days - 1, granularity)
-    .unix()
+  const start =
+    granularity === 'hour'
+      ? Math.floor(now / HOUR_SECONDS) * HOUR_SECONDS - 23 * HOUR_SECONDS
+      : dayjs
+          .unix(now)
+          .startOf('day')
+          .subtract(days - 1, 'day')
+          .unix()
   const elapsed = now - start
   return {
     start,
@@ -113,15 +122,27 @@ export function relativeChange(
 }
 
 /**
+ * When the window has to move on (Unix seconds): at the next UTC hour, when
+ * the server opens a new usage row, or at the next local hour if that comes
+ * first, since a day starts at local midnight.
+ */
+export function nextWindowTick(now: number): number {
+  return Math.min(
+    Math.floor(now / HOUR_SECONDS) * HOUR_SECONDS + HOUR_SECONDS,
+    dayjs.unix(now).startOf('hour').add(1, 'hour').unix()
+  )
+}
+
+/**
  * Days the balance lasts at the period's daily spend, or null when nothing
- * was spent in the period.
+ * was spent in the period or the balance is not known.
  */
 export function runwayDays(
   balance: number,
   spend: number,
   days: number
 ): number | null {
-  if (!(spend > 0) || !(days > 0)) return null
+  if (!Number.isFinite(balance) || !(spend > 0) || !(days > 0)) return null
   return Math.max(0, balance) / (spend / days)
 }
 

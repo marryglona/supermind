@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next'
 
 import { processChartData } from '@/features/dashboard/lib'
 import {
+  type OverviewPeriod,
   type OverviewWindow,
   rankModelSpend,
 } from '@/features/dashboard/lib/overview'
@@ -40,6 +41,7 @@ import { ChartViewport } from '../ui/chart-viewport'
  */
 export function SpendChartPanel(props: {
   className?: string
+  period: OverviewPeriod
   window: OverviewWindow
   usage: UseQueryResult<QuotaDataItem[]>
   statsOff: boolean
@@ -125,7 +127,7 @@ export function SpendChartPanel(props: {
         >
           {ready && (
             <VChart
-              key={[granularity, start, resolvedTheme].join('-')}
+              key={[props.period, resolvedTheme].join('-')}
               spec={{
                 ...chartData.spec_line,
                 legends: { visible: false },

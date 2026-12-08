@@ -160,9 +160,12 @@ export function OverviewKpis(props: {
   const runway = current
     ? runwayDays(balance, current.quota, props.window.days)
     : null
+  // Without a balance (it shows as unavailable) there is no runway to state.
   let runwayText: ReactNode = null
   let runwayTone: string | undefined
-  if (hasBalance && balance <= 0) {
+  if (!hasBalance) {
+    runwayText = null
+  } else if (balance <= 0) {
     runwayText = t('Balance depleted')
     runwayTone = 'text-destructive'
   } else if (props.statsOff || !current) {

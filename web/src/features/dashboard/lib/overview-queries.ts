@@ -26,19 +26,30 @@ import type { UsageLog } from '@/features/usage-logs/data/schema'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { getUptimeStatus, getUserQuotaDates } from '../api'
+import type { OverviewPeriod } from './overview'
 
 // The overview starts every read at once (see `OverviewDashboard`); panels
 // that show the same data read the same cache entries. A failed read shows a
 // toast and leaves its block in its fallback state rather than opening the
 // 500 page.
 
-/** The signed-in user's hourly usage rows between two Unix seconds. */
-export function overviewUsageQueryOptions(range: {
-  start: number
-  end: number
-}) {
+/**
+ * The signed-in user's hourly usage rows between two Unix seconds, for a
+ * window of `period` (or the one before it).
+ */
+export function overviewUsageQueryOptions(
+  period: OverviewPeriod,
+  range: { start: number; end: number }
+) {
   return queryOptions({
-    queryKey: ['dashboard', 'overview', 'usage', range.start, range.end],
+    queryKey: [
+      'dashboard',
+      'overview',
+      'usage',
+      period,
+      range.start,
+      range.end,
+    ],
     queryFn: async () =>
       requireServerSuccess(
         await getUserQuotaDates({
@@ -47,6 +58,11 @@ export function overviewUsageQueryOptions(range: {
         })
       ).data ?? [],
     staleTime: 60 * 1000,
+    // When the clock moves a period's window on, its rows stay until the
+    // moved window's arrive, so the page does not blink every hour. Another
+    // period waits for its own.
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[3] === period ? previous : undefined,
     meta: { redirectOn500: false },
   })
 }

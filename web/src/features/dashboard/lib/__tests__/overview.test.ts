@@ -16,10 +16,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import dayjs from 'dayjs'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import {
   availableOverviewPeriods,
+  nextWindowTick,
   overviewWindow,
   rankModelSpend,
   relativeChange,
@@ -89,6 +90,8 @@ describe('usage figures', () => {
     expect(runwayDays(1000, 100, 2)).toBe(20)
     expect(runwayDays(-5, 100, 1)).toBe(0)
     expect(runwayDays(1000, 0, 1)).toBeNull()
+    // A balance that could not be read has no runway.
+    expect(runwayDays(Number.NaN, 100, 1)).toBeNull()
   })
 })
 
@@ -120,5 +123,43 @@ describe('rankModelSpend', () => {
     expect(
       rankModelSpend([{ created_at: 1, model_name: 'a', quota: 5 }], 5).rest
     ).toBeNull()
+  })
+})
+
+describe('in a time zone half an hour off UTC', () => {
+  const utc = (time: string) => Date.parse(`${time}Z`) / 1000
+  let zone: string | undefined
+
+  beforeEach(() => {
+    zone = process.env.TZ
+    process.env.TZ = 'Asia/Kolkata'
+  })
+
+  afterEach(() => {
+    if (zone === undefined) delete process.env.TZ
+    else process.env.TZ = zone
+  })
+
+  it('starts the 24 hours on the UTC hour, where the server stamps its rows', () => {
+    // 19:10:20 in India.
+    const window = overviewWindow('24h', utc('2026-12-08T13:40:20'))
+
+    expect(window.start).toBe(utc('2026-12-07T14:00:00'))
+    expect(window.previous.end).toBe(utc('2026-12-07T13:59:59'))
+  })
+
+  it('starts the days at local midnight', () => {
+    const window = overviewWindow('7d', utc('2026-12-08T13:40:20'))
+
+    expect(window.start).toBe(utc('2026-12-01T18:30:00'))
+  })
+
+  it('moves on at the next UTC hour or local hour, whichever comes first', () => {
+    expect(nextWindowTick(utc('2026-12-08T13:40:20'))).toBe(
+      utc('2026-12-08T14:00:00')
+    )
+    expect(nextWindowTick(utc('2026-12-08T14:10:00'))).toBe(
+      utc('2026-12-08T14:30:00')
+    )
   })
 })
