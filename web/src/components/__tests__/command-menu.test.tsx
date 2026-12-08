@@ -22,9 +22,9 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterAll, afterEach, beforeAll, expect, test } from 'vitest'
+import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest'
 
 import { SearchProvider } from '@/context/search-provider'
 import { ROLE } from '@/lib/roles'
@@ -68,6 +68,7 @@ afterAll(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   useAuthStore.setState(useAuthStore.getInitialState(), true)
   window.localStorage.clear()
 })
@@ -101,37 +102,77 @@ async function renderCommandMenu(role: number, sidebarModulesAdmin = '') {
 
 async function searchEntriesFor(role: number, sidebarModulesAdmin = '') {
   await renderCommandMenu(role, sidebarModulesAdmin)
-  await userEvent.click(await screen.findByRole('button', { name: 'Search' }))
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Search or command' })
+  )
   const options = await screen.findAllByRole('option')
   return options.map((option) => option.textContent)
 }
 
-test('search stays keyboard reachable without reserving a browser shortcut', async () => {
+test('the search trigger announces the shortcut that opens the menu', () => {
   render(
     <SearchProvider>
       <Search />
     </SearchProvider>
   )
 
-  const trigger = screen.getByRole('button', { name: 'Search' })
-  expect(trigger).not.toHaveAttribute('aria-keyshortcuts')
-  expect(trigger).toHaveTextContent(/^Search$/)
-  for (const modifier of ['ctrlKey', 'metaKey']) {
-    const event = new KeyboardEvent('keydown', {
-      key: 'k',
-      [modifier]: true,
-      cancelable: true,
-    })
-    expect(document.dispatchEvent(event)).toBe(true)
-  }
-  expect(trigger).toHaveAttribute('title', 'Search')
-  await userEvent.tab()
-  expect(trigger).toHaveFocus()
+  const trigger = screen.getByRole('button', { name: 'Search or command' })
+  expect(trigger).toHaveAttribute('aria-keyshortcuts', 'Control+K')
+  expect(trigger).toHaveTextContent('Search or commandCtrl K')
+})
+
+test('Ctrl+K opens the command menu outside Apple devices', async () => {
+  await renderCommandMenu(ROLE.USER)
+  await screen.findByRole('button', { name: 'Search or command' })
+
+  await userEvent.keyboard('{Control>}k{/Control}')
+
+  expect(
+    await screen.findByRole('dialog', { name: 'Command' })
+  ).toBeInTheDocument()
+})
+
+test('on Apple devices ⌘K opens the command menu and closes it again', async () => {
+  vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel')
+  await renderCommandMenu(ROLE.USER)
+  await screen.findByRole('button', { name: 'Search or command' })
+
+  await userEvent.keyboard('{Meta>}k{/Meta}')
+  expect(
+    await screen.findByRole('dialog', { name: 'Command' })
+  ).toBeInTheDocument()
+
+  await userEvent.keyboard('{Meta>}k{/Meta}')
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog', { name: 'Command' })).toBeNull()
+  })
+})
+
+test('a Cyrillic keyboard layout opens the command menu with the K key', async () => {
+  await renderCommandMenu(ROLE.USER)
+  await screen.findByRole('button', { name: 'Search or command' })
+
+  const event = new KeyboardEvent('keydown', {
+    key: 'л',
+    code: 'KeyK',
+    ctrlKey: true,
+    cancelable: true,
+  })
+  act(() => {
+    window.dispatchEvent(event)
+  })
+
+  expect(event.defaultPrevented).toBe(true)
+  expect(
+    await screen.findByRole('dialog', { name: 'Command' })
+  ).toBeInTheDocument()
 })
 
 test('the menu title names the open dialog and is not on the page while closed', async () => {
   await renderCommandMenu(ROLE.USER)
-  const search = await screen.findByRole('button', { name: 'Search' })
+  const search = await screen.findByRole('button', {
+    name: 'Search or command',
+  })
   expect(
     screen.queryByText('Type a command or search...')
   ).not.toBeInTheDocument()

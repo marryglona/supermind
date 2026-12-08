@@ -93,7 +93,7 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
                     : 'min-w-0 flex-auto'
                 }
               >
-                <h1 className='text-xl leading-8 font-semibold tracking-tight wrap-anywhere'>
+                <h1 className='font-mono text-lg leading-8 font-semibold wrap-anywhere'>
                   {title}
                 </h1>
               </div>

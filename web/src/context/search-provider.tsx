@@ -15,7 +15,12 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { createContext, useContext, useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
+
+import {
+  COMMAND_MENU_SHORTCUT,
+  isPrimaryShortcut,
+} from '@/lib/keyboard-shortcut'
 
 type SearchContextType = {
   open: boolean
@@ -30,6 +35,19 @@ type SearchProviderProps = {
 
 export function SearchProvider({ children }: SearchProviderProps) {
   const [open, setOpen] = useState(false)
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat) return
+      if (!isPrimaryShortcut(event, COMMAND_MENU_SHORTCUT)) return
+      // The browser would otherwise move focus to its own search field.
+      event.preventDefault()
+      setOpen((current) => !current)
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [])
 
   return (
     <SearchContext.Provider value={{ open, setOpen }}>

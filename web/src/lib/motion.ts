@@ -31,6 +31,8 @@ export const MOTION_TRANSITION: Record<string, Transition> = {
   fast: { duration: DURATION.fast, ease: EASE_OUT_CUBIC },
   slow: { duration: DURATION.slow, ease: EASE_OUT_CUBIC },
   spring: { type: 'spring', damping: 20, stiffness: 300 },
+  /** The active-item marker gliding to the newly selected entry. */
+  indicator: { type: 'spring', duration: 0.22, bounce: 0.15 },
   none: { duration: DURATION.instant },
 }
 

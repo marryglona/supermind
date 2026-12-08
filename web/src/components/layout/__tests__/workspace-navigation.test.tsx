@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 
@@ -59,4 +59,19 @@ test('the sidebar toggle reports the current state when operated by keyboard', a
   await userEvent.tab()
   await userEvent.keyboard('{Enter}')
   expect(toggle).toHaveAttribute('aria-expanded', 'false')
+})
+
+test('Ctrl+B toggles the sidebar on a Cyrillic keyboard layout too', async () => {
+  render(
+    <SidebarProvider>
+      <SidebarTrigger />
+    </SidebarProvider>
+  )
+  const toggle = screen.getByRole('button', { name: 'Toggle Sidebar' })
+
+  await userEvent.keyboard('{Control>}b{/Control}')
+  expect(toggle).toHaveAttribute('aria-expanded', 'false')
+
+  fireEvent.keyDown(window, { key: 'и', code: 'KeyB', ctrlKey: true })
+  expect(toggle).toHaveAttribute('aria-expanded', 'true')
 })

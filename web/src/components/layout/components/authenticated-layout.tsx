@@ -26,6 +26,7 @@ import { useAuthStore } from '@/stores/auth-store'
 import { AppHeader } from './app-header'
 import { AppSidebar } from './app-sidebar'
 import { SiteFooter } from './site-footer'
+import { StatusBar } from './status-bar'
 
 type AuthenticatedLayoutProps = {
   children?: React.ReactNode
@@ -50,6 +51,8 @@ export function AuthenticatedLayout(props: AuthenticatedLayoutProps) {
             {props.children ?? <AnimatedOutlet />}
             <SiteFooter className='shrink-0' />
           </SidebarInset>
+          {/* Desktop only: on a phone the row would cost content height. */}
+          <StatusBar className='hidden md:flex' />
         </div>
       </SidebarProvider>
       <CommandMenu />
