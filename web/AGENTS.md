@@ -167,11 +167,12 @@ Common starting points (not an exhaustive inventory):
   - Surfaces, lowest to highest: `background` (canvas, sidebar), `card` (panel), `muted` / `secondary` (raised fill), `accent` (hover, active), `popover` (overlay). Lines: `border` (hairline), `border-strong` (overlays, outline buttons), `input` (control boundary).
   - Text: `foreground`, `muted-foreground`, `subtle-foreground`.
   - Status: `success`, `warning` (`warning-text` for text), `destructive`, `info`, each with a `-subtle` fill and a `-border`.
-  - Brand: `brand` marks the brand, the active navigation item, and selected or checked state; `signal` is its readable text form for links and focus (`ring`). `primary` is the neutral fill of the main button, not an accent.
+  - Brand: `brand` is the single accent. It fills the main button (`primary` is the same color), the active navigation item, and selected or checked state. Give a screen region one `primary` button; other actions use `outline`, `secondary`, or `ghost`. `signal` is the brand's readable text form for links and focus (`ring`).
   - Labels and charts: `chart-1` to `chart-8` (`chart-N-text` for text); code: `--syntax-*`.
 - Controls are 32 px high by default (`h-8`), with `sm` 28, `xs` 24, and `lg` 40. Use the size prop of the primitive instead of height classes.
 - Focus uses two utilities: `focus-ring` for buttons, tabs, and menu items, `focus-field` for fields. Do not add `ring-*` focus styles.
-- Radius: `rounded-md` for controls, `rounded-lg` for panels, `rounded-xl` for overlays. Shadows belong to floating layers only. No backdrop blur or decorative gradients.
+- Radius: `rounded-md` for controls, `rounded-lg` for panels, `rounded-xl` for overlays. Shadows belong to floating layers only, except the brand glow (`--glow`), which `focus-field` and the `glow-brand` utility on the main button use. No backdrop blur.
+- Decorative backgrounds and glows come only from the named utilities in `src/styles/index.css`: `dot-grid` for the canvas (`SidebarInset`, auth layout) and `glow-brand`. Do not write ad hoc gradients or colored shadows, and do not name a utility `bg-*`: `tailwind-merge` reads it as a background color and drops `bg-background`. The light theme sets `--glow` to transparent, so the glow shows only in the dark theme.
 - Type: `text-2xs` (11 px) is the smallest size; numbers, keys, IDs, and eyebrow labels use `font-mono`, data columns `tabular-nums`.
 - Icons are Lucide, sized with `size-*`. Provider logos (`@lobehub/icons`) and admin-configured icons (`react-icon-by-name`) are the only other sources.
 
@@ -246,3 +247,4 @@ Common starting points (not an exhaustive inventory):
 - **2026-06-21:** Added the section 3.2 lint requirement to fix errors in affected files before finishing changes.
 - **2026-09-06:** Clarified mandatory component searches, priority of business components, when new implementations are appropriate, where to look, and review requirements.
 - **2026-12-07:** Redesign: Lucide replaces Hugeicons, section 3.10 documents the theme tokens, control heights, focus utilities, and the raw palette lint rule, and the reuse table lists badges, panels, callouts, and charts.
+- **2026-12-08:** "Hacker IDE" redesign, stage 1: Neon Crimson palette, `primary` becomes the brand, Geist and Geist Mono replace Inter and JetBrains Mono, and section 3.10 allows the brand glow and the named `dot-grid` and `glow-brand` utilities.
