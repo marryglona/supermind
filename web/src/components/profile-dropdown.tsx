@@ -52,7 +52,7 @@ import {
 } from '@/components/ui/sidebar'
 import useDialogState from '@/hooks/use-dialog'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { SELF_QUERY_KEY, useSelfQuery } from '@/hooks/use-self-query'
+import { selfQueryOptions, useSelfQuery } from '@/hooks/use-self-query'
 import { useSidebarModuleVisibility } from '@/hooks/use-sidebar-config'
 import { useUserDisplay } from '@/hooks/use-user-display'
 import { getUserAvatarFallback, getUserAvatarStyle } from '@/lib/avatar'
@@ -247,7 +247,7 @@ function SidebarAccountTrigger(props: {
     () =>
       router.subscribe('onResolved', () => {
         void queryClient.refetchQueries({
-          queryKey: SELF_QUERY_KEY,
+          queryKey: selfQueryOptions.queryKey,
           stale: true,
           type: 'active',
         })

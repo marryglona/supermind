@@ -21,24 +21,21 @@ import {
   getPublicPlans,
   getSelfSubscriptionFull,
 } from '@/features/subscriptions/api'
-import { getSelf } from '@/lib/api'
+import { selfQueryOptions } from '@/hooks/use-self-query'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { getAffiliateCode } from '../api'
-import type { UserWalletData } from '../types'
 
 // The wallet page starts every read at once and shows its cards when the
 // first answers are in (see `Wallet`); the cards read the same cache entries.
 // A failed read shows a toast and leaves its card in its fallback state
 // rather than opening the 500 page.
 
+// The balance is the one the sidebar shows, so a top-up updates both.
 export const walletUserQueryOptions = queryOptions({
-  queryKey: ['wallet', 'user'],
-  queryFn: async (): Promise<UserWalletData | null> =>
-    (requireServerSuccess(await getSelf()).data as UserWalletData) ?? null,
+  ...selfQueryOptions,
   // Every request spends the balance: read it again on each visit.
   staleTime: 0,
-  meta: { redirectOn500: false },
 })
 
 export const subscriptionPlansQueryOptions = queryOptions({

@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { useQuery } from '@tanstack/react-query'
+import { queryOptions, useQuery } from '@tanstack/react-query'
 
 import { getSelf } from '@/lib/api'
 import { requireServerSuccess } from '@/lib/server-error-message'
@@ -24,17 +24,23 @@ import { useAuthStore } from '@/stores/auth-store'
 /**
  * The signed-in user as the server has it now. The user in the auth store is
  * a snapshot from sign-in, so balances and counters read from here. Every
- * caller shares one cache entry: a page that refetches also refreshes the
- * balance in the sidebar.
+ * reader shares this one cache entry (the sidebar, the overview, the wallet):
+ * a page that refetches it also refreshes the balance in the sidebar. The
+ * cache is cleared when the session changes, so the key needs no user id.
+ * A failed read shows a toast and leaves the last balance on screen rather
+ * than opening the 500 page from the sidebar.
  */
+export const selfQueryOptions = queryOptions({
+  queryKey: ['user', 'self'],
+  queryFn: async () => requireServerSuccess(await getSelf()).data ?? null,
+  meta: { redirectOn500: false },
+})
+
 export function useSelfQuery(options: { staleTime: number }) {
-  const userId = useAuthStore((state) => state.auth.user?.id)
+  const signedIn = useAuthStore((state) => state.auth.user != null)
   return useQuery({
-    queryKey: ['user', 'self', userId],
-    queryFn: async () => requireServerSuccess(await getSelf()).data,
+    ...selfQueryOptions,
     staleTime: options.staleTime,
-    enabled: userId != null,
+    enabled: signedIn,
   })
 }
-
-export const SELF_QUERY_KEY = ['user', 'self'] as const
