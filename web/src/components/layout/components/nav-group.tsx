@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import { Link, useLocation } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
+import { motion, useReducedMotion } from 'motion/react'
 import { type ReactNode, useState, useEffect } from 'react'
 
 import { Badge } from '@/components/ui/badge'
@@ -45,6 +46,7 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from '@/components/ui/sidebar'
+import { MOTION_TRANSITION } from '@/lib/motion'
 
 import { checkIsActive } from '../lib/url-utils'
 import type {
@@ -63,7 +65,11 @@ export function NavGroup({ title, items }: NavGroupProps) {
 
   return (
     <SidebarGroup className='px-2 pt-3 pb-1.5 first:pt-2'>
-      <SidebarGroupLabel className='mb-1 h-5'>{title}</SidebarGroupLabel>
+      <SidebarGroupLabel className='mb-1 h-5'>
+        {/* Group names read as code comments; the slashes are decoration. */}
+        <span aria-hidden='true'>//</span>
+        {title}
+      </SidebarGroupLabel>
       <SidebarMenu className='gap-0.5'>
         {items.map((item) => {
           const key = `${item.title}-${item.url || item.type}`
@@ -101,6 +107,27 @@ export function NavGroup({ title, items }: NavGroupProps) {
 }
 
 /**
+ * Brand bar on the active entry. Every entry renders it under one `layoutId`,
+ * so on navigation it glides from the old entry to the new one instead of
+ * jumping. It sits on the list item, outside the button's `overflow-hidden`,
+ * so the glide is not clipped.
+ */
+function ActiveIndicator() {
+  const shouldReduce = useReducedMotion()
+  return (
+    <motion.span
+      aria-hidden='true'
+      data-slot='nav-active-indicator'
+      layoutId='nav-active-indicator'
+      transition={
+        shouldReduce ? MOTION_TRANSITION.none : MOTION_TRANSITION.indicator
+      }
+      className='bg-brand pointer-events-none absolute inset-y-2 start-0 w-0.5 rounded-full'
+    />
+  )
+}
+
+/**
  * Navigation badge component
  */
 function NavBadge({ children }: { children: ReactNode }) {
@@ -112,10 +139,11 @@ function NavBadge({ children }: { children: ReactNode }) {
  */
 function SidebarMenuLink({ item, href }: { item: NavLink; href: string }) {
   const { isMobile, setOpenMobile } = useSidebar()
+  const isActive = checkIsActive(href, item)
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
-        isActive={checkIsActive(href, item)}
+        isActive={isActive}
         tooltip={item.title}
         render={
           <Link
@@ -129,6 +157,7 @@ function SidebarMenuLink({ item, href }: { item: NavLink; href: string }) {
         <span className='min-w-0 flex-1 truncate'>{item.title}</span>
         {item.badge && <NavBadge>{item.badge}</NavBadge>}
       </SidebarMenuButton>
+      {isActive && <ActiveIndicator />}
     </SidebarMenuItem>
   )
 }
@@ -143,7 +172,6 @@ function SidebarMenuCollapsible({
   item: NavCollapsible
   href: string
 }) {
-  const { isMobile, setOpenMobile } = useSidebar()
   // Check whether the current path matches a submenu item.
   const isSubItemActive = checkIsActive(href, item)
   // Initialize the controlled state from the current path.
@@ -176,26 +204,45 @@ function SidebarMenuCollapsible({
       <CollapsibleContent className='CollapsibleContent'>
         <SidebarMenuSub>
           {item.items.map((subItem) => (
-            <SidebarMenuSubItem key={subItem.title}>
-              <SidebarMenuSubButton
-                isActive={checkIsActive(href, subItem)}
-                render={
-                  <Link
-                    to={subItem.url}
-                    preload={isMobile ? false : undefined}
-                    onClick={() => setOpenMobile(false)}
-                  />
-                }
-              >
-                {subItem.icon && <subItem.icon className='shrink-0' />}
-                <span className='min-w-0 flex-1 truncate'>{subItem.title}</span>
-                {subItem.badge && <NavBadge>{subItem.badge}</NavBadge>}
-              </SidebarMenuSubButton>
-            </SidebarMenuSubItem>
+            <SidebarMenuSubLink
+              key={subItem.title}
+              item={subItem}
+              href={href}
+            />
           ))}
         </SidebarMenuSub>
       </CollapsibleContent>
     </Collapsible>
+  )
+}
+
+function SidebarMenuSubLink({
+  item,
+  href,
+}: {
+  item: NavCollapsible['items'][number]
+  href: string
+}) {
+  const { isMobile, setOpenMobile } = useSidebar()
+  const isActive = checkIsActive(href, item)
+  return (
+    <SidebarMenuSubItem>
+      <SidebarMenuSubButton
+        isActive={isActive}
+        render={
+          <Link
+            to={item.url}
+            preload={isMobile ? false : undefined}
+            onClick={() => setOpenMobile(false)}
+          />
+        }
+      >
+        {item.icon && <item.icon className='shrink-0' />}
+        <span className='min-w-0 flex-1 truncate'>{item.title}</span>
+        {item.badge && <NavBadge>{item.badge}</NavBadge>}
+      </SidebarMenuSubButton>
+      {isActive && <ActiveIndicator />}
+    </SidebarMenuSubItem>
   )
 }
 
@@ -209,16 +256,14 @@ function SidebarMenuCollapsedDropdown({
   item: NavCollapsible
   href: string
 }) {
+  const isActive = checkIsActive(href, item)
   return (
     <SidebarMenuItem>
       <DropdownMenu>
         <DropdownMenuTrigger
           className='group/dropdown-trigger'
           render={
-            <SidebarMenuButton
-              tooltip={item.title}
-              isActive={checkIsActive(href, item)}
-            />
+            <SidebarMenuButton tooltip={item.title} isActive={isActive} />
           }
         >
           {item.icon && <item.icon className='shrink-0' />}
@@ -252,6 +297,7 @@ function SidebarMenuCollapsedDropdown({
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
+      {isActive && <ActiveIndicator />}
     </SidebarMenuItem>
   )
 }

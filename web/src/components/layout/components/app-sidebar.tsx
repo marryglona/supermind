@@ -15,7 +15,12 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import {
+  AnimatePresence,
+  LayoutGroup,
+  motion,
+  useReducedMotion,
+} from 'motion/react'
 import { useTranslation } from 'react-i18next'
 
 import { Search } from '@/components/search'
@@ -64,7 +69,7 @@ export function AppSidebar() {
           <div className='flex h-(--app-header-height) shrink-0 items-center border-b px-2'>
             <SystemBrand />
           </div>
-          <Search className='mx-2 mt-2 hidden w-auto min-w-0 md:flex group-data-[collapsible=icon]:md:w-8 group-data-[collapsible=icon]:md:px-2 group-data-[collapsible=icon]:md:[&>span]:hidden' />
+          <Search className='mx-2 mt-2 hidden w-auto min-w-0 px-2.5 md:flex group-data-[collapsible=icon]:md:w-8 group-data-[collapsible=icon]:md:px-2 group-data-[collapsible=icon]:md:[&>kbd]:hidden group-data-[collapsible=icon]:md:[&>span]:hidden' />
           {view && <SidebarViewHeader view={view} />}
         </SidebarHeader>
 
@@ -82,9 +87,13 @@ export function AppSidebar() {
               transition={MOTION_TRANSITION.fast}
               className='flex flex-col'
             >
-              {navGroups.map((props) => (
-                <NavGroup key={props.id || props.title} {...props} />
-              ))}
+              {/* Scoped per view, so the active marker glides within a
+                  view and never flies across a view switch. */}
+              <LayoutGroup id={key}>
+                {navGroups.map((props) => (
+                  <NavGroup key={props.id || props.title} {...props} />
+                ))}
+              </LayoutGroup>
             </motion.div>
           </AnimatePresence>
         </SidebarContent>

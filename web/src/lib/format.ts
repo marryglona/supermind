@@ -277,6 +277,44 @@ export function formatUseTime(seconds: number): string {
   return `${minutes}m ${remainingSeconds.toFixed(0)}s`
 }
 
+const UPTIME_UNITS = [
+  ['day', 86400],
+  ['hour', 3600],
+  ['minute', 60],
+] as const
+
+/**
+ * Format an elapsed time as its two largest units, narrow and localized:
+ * "3d 4h", "4h 12m", "12m". A zero second unit is left out ("3d"), and less
+ * than a minute reads "0m".
+ *
+ * @param seconds - Elapsed seconds; negative values count as zero
+ * @param locales - Locale passed to Intl.NumberFormat
+ */
+export function formatUptime(
+  seconds: number,
+  locales?: Intl.LocalesArgument
+): string {
+  let rest = Math.max(0, Math.floor(seconds))
+  const parts: string[] = []
+  for (const [unit, size] of UPTIME_UNITS) {
+    const value = Math.floor(rest / size)
+    rest -= value * size
+    const leading = parts.length === 0
+    if (leading && value === 0 && unit !== 'minute') continue
+    if (!leading && value === 0) break
+    parts.push(
+      new Intl.NumberFormat(locales, {
+        style: 'unit',
+        unit,
+        unitDisplay: 'narrow',
+      }).format(value)
+    )
+    if (parts.length === 2) break
+  }
+  return parts.join(' ')
+}
+
 /**
  * Format timestamp to date input value (YYYY-MM-DDTHH:mm)
  */

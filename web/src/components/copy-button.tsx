@@ -34,7 +34,7 @@ interface CopyButtonProps {
   className?: string
   iconClassName?: string
   variant?: 'ghost' | 'outline' | 'default' | 'secondary' | 'destructive'
-  size?: 'default' | 'sm' | 'lg' | 'icon'
+  size?: 'default' | 'xs' | 'sm' | 'lg' | 'icon'
   tooltip?: string
   successTooltip?: string
   'aria-label'?: string

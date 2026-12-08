@@ -34,6 +34,12 @@ vi.mock('@/components/command-menu', () => ({
   CommandMenu: () => null,
 }))
 
+vi.mock('../status-bar', () => ({
+  StatusBar: (props: { className?: string }) => (
+    <footer aria-label='Status bar' className={props.className} />
+  ),
+}))
+
 beforeEach(() => {
   useAuthStore.getState().auth.setUser({ id: 1 } as AuthUser)
 })
@@ -82,4 +88,14 @@ test('bounds the main region so each page scrolls inside it', () => {
     'flex-1',
     'overflow-hidden'
   )
+})
+
+test('ends the workspace column with the status bar, below the main region, on desktop only', () => {
+  renderLayout()
+
+  const statusBar = screen.getByRole('contentinfo', { name: 'Status bar' })
+  const column = screen.getByRole('main').parentElement as HTMLElement
+  expect(column.lastElementChild).toBe(statusBar)
+  expect(screen.getByRole('main')).not.toContainElement(statusBar)
+  expect(statusBar).toHaveClass('hidden', 'md:flex')
 })

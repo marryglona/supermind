@@ -19,6 +19,11 @@ import { SearchIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { useSearch } from '@/context/search-provider'
+import {
+  COMMAND_MENU_SHORTCUT,
+  primaryShortcutAria,
+  primaryShortcutLabel,
+} from '@/lib/keyboard-shortcut'
 import { cn } from '@/lib/utils'
 
 import { Button } from './ui/button'
@@ -28,23 +33,37 @@ type SearchProps = {
   placeholder?: string
 }
 
+/**
+ * Opens the command menu. The label and the key hint are direct children, so
+ * a compact placement hides them with `[&>span]:hidden` and `[&>kbd]:hidden`
+ * and keeps the icon; the accessible name stays in `aria-label`.
+ */
 export function Search({ className = '', placeholder }: SearchProps) {
   const { t } = useTranslation()
   const { setOpen } = useSearch()
-  const resolvedPlaceholder = placeholder ?? t('Search')
+  const resolvedPlaceholder = placeholder ?? t('Search or command')
   return (
     <Button
       variant='outline'
       className={cn(
-        'text-muted-foreground w-full max-w-full justify-start gap-2 font-normal',
+        'text-muted-foreground w-full max-w-full justify-start gap-1.5 font-normal',
         className
       )}
       onClick={() => setOpen(true)}
       aria-label={resolvedPlaceholder}
+      aria-keyshortcuts={primaryShortcutAria(COMMAND_MENU_SHORTCUT)}
       title={resolvedPlaceholder}
     >
       <SearchIcon aria-hidden='true' size={16} />
-      <span>{resolvedPlaceholder}</span>
+      <span className='min-w-0 flex-1 truncate text-start'>
+        {resolvedPlaceholder}
+      </span>
+      <kbd
+        aria-hidden='true'
+        className='bg-muted text-subtle-foreground text-2xs ms-auto shrink-0 rounded-sm border px-0.5 font-mono leading-4'
+      >
+        {primaryShortcutLabel(COMMAND_MENU_SHORTCUT)}
+      </kbd>
     </Button>
   )
 }

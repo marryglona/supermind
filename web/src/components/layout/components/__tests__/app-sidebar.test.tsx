@@ -65,7 +65,9 @@ test('does not render the sidebar search trigger in the mobile drawer', async ()
     const sidebar = document.querySelector('[data-slot="sidebar"]')
     expect(sidebar).toBeTruthy()
     expect(
-      within(sidebar as HTMLElement).getByRole('button', { name: 'Search' })
+      within(sidebar as HTMLElement).getByRole('button', {
+        name: 'Search or command',
+      })
     ).toHaveClass('hidden', 'md:flex')
   })
 })
@@ -74,7 +76,9 @@ test('keeps the sidebar search trigger on desktop', async () => {
   renderSidebar()
 
   await waitFor(() => {
-    expect(screen.getAllByRole('button', { name: 'Search' })).toHaveLength(2)
+    expect(
+      screen.getAllByRole('button', { name: 'Search or command' })
+    ).toHaveLength(2)
   })
 })
 
@@ -85,6 +89,6 @@ test('places the sidebar content in a named navigation landmark', async () => {
   const sidebar = document.querySelector('[data-slot="sidebar"]')
   expect(sidebar).toContainElement(navigation)
   expect(
-    within(navigation).getByRole('button', { name: 'Search' })
+    within(navigation).getByRole('button', { name: 'Search or command' })
   ).toBeInTheDocument()
 })

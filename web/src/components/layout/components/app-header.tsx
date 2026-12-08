@@ -15,17 +15,21 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { useTranslation } from 'react-i18next'
+
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { NotificationPopover } from '@/components/notification-popover'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
+import { Separator } from '@/components/ui/separator'
 import { useNotifications } from '@/hooks/use-notifications'
 import { useTopNavLinks } from '@/hooks/use-top-nav-links'
 
 import { defaultTopNavLinks } from '../config/top-nav.config'
 import type { TopNavLink } from '../types'
 import { Header } from './header'
+import { HeaderBreadcrumbs } from './header-breadcrumbs'
 import { TopNav } from './top-nav'
 
 /**
@@ -62,7 +66,7 @@ type AppHeaderProps = {
    */
   showTopNav?: boolean
   /**
-   * Left content, overrides TopNav if provided
+   * Left content; replaces the location path when provided
    */
   leftContent?: React.ReactNode
   /**
@@ -99,18 +103,30 @@ export function AppHeader({
   const dynamicLinks = useTopNavLinks()
   const links = dynamicLinks.length > 0 ? dynamicLinks : navLinks
 
+  const { t } = useTranslation()
   // Notifications hook
   const notifications = useNotifications()
 
   return (
     <Header>
-      {leftContent && (
+      {leftContent ? (
         <div className='ms-2 flex items-center'>{leftContent}</div>
+      ) : (
+        <div className='hidden min-w-0 flex-1 items-center gap-3 sm:flex'>
+          <Separator
+            orientation='vertical'
+            className='data-vertical:h-4 data-vertical:self-center'
+          />
+          <HeaderBreadcrumbs />
+        </div>
       )}
 
       {rightContent ?? (
         <div className='ms-auto flex shrink-0 items-center gap-1 sm:gap-2'>
-          <Search className='size-8 shrink-0 justify-center px-0 sm:w-36 sm:justify-start sm:px-3 md:hidden max-sm:[&>span]:hidden' />
+          <Search
+            placeholder={t('Search')}
+            className='size-8 shrink-0 justify-center px-0 sm:w-36 sm:justify-start sm:px-3 md:hidden [&>kbd]:hidden max-sm:[&>span]:hidden'
+          />
           {showTopNav && (
             <div className='me-1 hidden lg:block'>
               <TopNav links={links} />
