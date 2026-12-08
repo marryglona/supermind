@@ -321,15 +321,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   --info-foreground: #03141a;
   --neutral: oklch(0.7 0.004 270);
   --neutral-foreground: #0e0f14;
-  --brand-subtle: color-mix(in oklab, var(--brand) 14%, var(--card));
-  --destructive-subtle: color-mix(
-    in oklab,
-    var(--destructive) 14%,
-    var(--card)
-  );
-  --success-subtle: color-mix(in oklab, var(--success) 14%, var(--card));
-  --warning-subtle: color-mix(in oklab, var(--warning) 14%, var(--card));
-  --info-subtle: color-mix(in oklab, var(--info) 14%, var(--card));
+  /* Tinted fills: 14% of the tone over the card, mixed in oklab. */
+  --brand-subtle: #2b1821;
+  --destructive-subtle: #2b1c1c;
+  --success-subtle: #182724;
+  --warning-subtle: #29231e;
+  --info-subtle: #19262e;
   --overlay-scrim: oklch(0 0 0 / 65%);
 
   --chart-1: var(--brand);
