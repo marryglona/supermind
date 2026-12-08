@@ -84,7 +84,7 @@ export function OAuthCallbackScreen({
             <Icon className='size-6' />
           </div>
           <div className='flex flex-col gap-2'>
-            <h1 className='text-center text-2xl font-semibold tracking-tight'>
+            <h1 className='text-center font-mono text-2xl font-semibold tracking-tight'>
               {headline}
             </h1>
             <p className='text-muted-foreground text-sm'>{description}</p>

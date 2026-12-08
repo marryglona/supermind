@@ -21,6 +21,7 @@ import { ArrowUpRight } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { CountUp } from '@/components/count-up'
 import { StaggerContainer, StaggerItem } from '@/components/page-transition'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -164,13 +165,6 @@ export function SummaryCards() {
     enabled: Boolean(user),
   })
 
-  const summaryValues = useMemo(() => {
-    return {
-      usedDisplay: formatQuota(usedQuota),
-      requestCountDisplay: formatNumber(requestCount),
-    }
-  }, [requestCount, usedQuota])
-
   const currencyEnabledFromStore = isCurrencyDisplayEnabled()
   const statusCurrencyFlag =
     typeof status?.display_in_currency === 'boolean'
@@ -212,7 +206,11 @@ export function SummaryCards() {
   const hasRecentUsage = usageTrendQuery.isSuccess
   const hasBalance = user?.quota != null
   const hasHealth = hasBalance && (remainQuota <= 0 || hasRecentUsage)
-  const todayUsageDisplay = hasRecentUsage ? formatQuota(recentUsage) : '—'
+  const todayUsageDisplay = hasRecentUsage ? (
+    <CountUp value={recentUsage} format={formatQuota} />
+  ) : (
+    '—'
+  )
   let runwayDisplay: string
   if (!hasHealth) {
     runwayDisplay = t('Unavailable')
@@ -231,7 +229,10 @@ export function SummaryCards() {
   }
 
   const items = useSummaryCardsConfig({
-    ...summaryValues,
+    usedDisplay: <CountUp value={usedQuota} format={formatQuota} />,
+    requestCountDisplay: (
+      <CountUp value={requestCount} format={(count) => formatNumber(count)} />
+    ),
     todayUsageDisplay,
     currencyEnabled,
     currencyLabel,
@@ -254,7 +255,7 @@ export function SummaryCards() {
   })
 
   return (
-    <section className='bg-card overflow-hidden rounded-lg border'>
+    <section className='bg-card corners rounded-lg border'>
       <div className='grid lg:grid-cols-[minmax(15rem,.42fr)_minmax(0,1fr)]'>
         <div className='flex min-w-0 flex-col justify-between gap-4 border-b p-5 sm:p-6 lg:border-r lg:border-b-0'>
           <div className='flex flex-wrap items-center justify-between gap-2'>
@@ -273,7 +274,11 @@ export function SummaryCards() {
           </div>
           <div>
             <div className='font-mono text-3xl font-semibold tracking-tight break-all tabular-nums sm:text-4xl'>
-              {hasBalance ? formatQuota(remainQuota) : '—'}
+              {hasBalance ? (
+                <CountUp value={remainQuota} format={formatQuota} />
+              ) : (
+                '—'
+              )}
             </div>
             <div className='text-muted-foreground mt-2 flex items-center gap-2 text-xs'>
               {t('Runway')}

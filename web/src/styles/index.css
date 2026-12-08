@@ -205,6 +205,61 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   box-shadow: 0 0 24px -4px var(--glow);
 }
 
+/* A soft brand halo over the canvas of an entry screen. It paints on a
+ * pseudo-element behind the content, so it adds to `dot-grid` instead of
+ * replacing its background; `--halo-at` moves its center. Like the glow it
+ * disappears in the light theme. */
+@utility halo {
+  position: relative;
+  isolation: isolate;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(
+      40rem 28rem at var(--halo-at, 50% 40%),
+      color-mix(in oklab, var(--glow) 40%, transparent),
+      transparent 70%
+    );
+  }
+}
+
+/* Brand corners on the one panel a screen is about (the sign-in form, the
+ * balance). They trace the panel's border at two opposite corners, so the
+ * panel must not clip its overflow. */
+@utility corners {
+  position: relative;
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    width: 0.75rem;
+    height: 0.75rem;
+    pointer-events: none;
+    border: 0 solid var(--brand);
+  }
+
+  &::before {
+    inset-block-start: -1px;
+    inset-inline-start: -1px;
+    border-block-start-width: 1px;
+    border-inline-start-width: 1px;
+    border-start-start-radius: inherit;
+  }
+
+  &::after {
+    inset-block-end: -1px;
+    inset-inline-end: -1px;
+    border-block-end-width: 1px;
+    border-inline-end-width: 1px;
+    border-end-end-radius: inherit;
+  }
+}
+
 @utility container {
   margin-inline: auto;
   padding-inline: 2rem;
@@ -322,6 +377,51 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 @media (prefers-reduced-motion: reduce) {
   [data-stream-fade] {
     animation: none;
+  }
+}
+
+@keyframes caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* A block caret after the last line of an answer that is still streaming.
+ * Code blocks and tables end without one. */
+[data-slot='response'][data-streaming]
+  > :is(p, h1, h2, h3, h4, h5, h6, blockquote):last-child::after,
+[data-slot='response'][data-streaming]
+  > :is(ul, ol):last-child
+  > li:last-child::after {
+  content: '';
+  display: inline-block;
+  width: 0.5em;
+  height: 1.1em;
+  margin-inline-start: 0.125em;
+  vertical-align: text-bottom;
+  background: var(--brand);
+  animation: var(--animate-caret);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot='response'][data-streaming] *::after {
+    animation: none;
+  }
+}
+
+/* Rows a table has not shown before rise into place, 60ms apart. The table
+ * marks at most eight of them with `data-row-enter` and their order. */
+@keyframes row-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-row-enter] {
+    animation: row-enter 450ms var(--ease-out-expo) both;
+    animation-delay: calc(var(--row-enter-order, 0) * 60ms);
   }
 }
 

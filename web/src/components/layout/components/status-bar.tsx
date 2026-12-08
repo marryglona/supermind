@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next'
 import { CopyButton } from '@/components/copy-button'
 import { useStatus } from '@/hooks/use-status'
 import { toIntlLocale } from '@/i18n/languages'
+import { resolveApiAddress } from '@/lib/api-address'
 import { formatUptime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -51,14 +52,6 @@ function useMinuteClock(): number {
     return () => window.clearInterval(id)
   }, [])
   return now
-}
-
-/** The address clients call: the configured server address, else this site. */
-function resolveApiAddress(serverAddress: unknown): string {
-  if (typeof serverAddress === 'string' && serverAddress.trim()) {
-    return serverAddress.trim().replace(/\/+$/, '')
-  }
-  return window.location.origin
 }
 
 /** The address without its scheme, as the bar prints it. */

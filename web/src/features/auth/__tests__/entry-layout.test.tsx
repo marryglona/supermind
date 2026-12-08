@@ -26,8 +26,14 @@ import { render, screen, within } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 
 import { ThemeProvider } from '@/context/theme-provider'
+import { getStatus } from '@/lib/api'
 
 import { AuthLayout } from '../auth-layout'
+
+vi.mock('@/lib/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api')>()),
+  getStatus: vi.fn(async () => ({})),
+}))
 
 vi.mock('@/hooks/use-system-config', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/hooks/use-system-config')>()),
@@ -113,4 +119,36 @@ it('names the home link with the gateway name it shows', async () => {
   // Speech input users say what they see: the accessible name must contain the visible name.
   expect(home).toHaveTextContent('Acme Gateway')
   expect(home).toHaveAccessibleName('Acme Gateway, go to home')
+})
+
+it('shows the gateway pitch as a terminal: a headline with a prompt caret and a request to the API address', async () => {
+  vi.mocked(getStatus).mockResolvedValue({
+    server_address: 'https://api.example.com/',
+  })
+  const router = createRouter({
+    routeTree: createRootRoute({
+      component: () => <AuthLayout>{null}</AuthLayout>,
+    }),
+    history: createMemoryHistory({ initialEntries: ['/'] }),
+  })
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ThemeProvider>
+        <RouterProvider router={router} />
+      </ThemeProvider>
+    </QueryClientProvider>
+  )
+  const aside = await screen.findByRole('complementary')
+  const headline = within(aside).getByText('One key. Every model.', {
+    exact: false,
+  })
+  expect(headline).toHaveTextContent('One key. Every model._')
+  expect(headline.querySelector('[aria-hidden="true"]')).toHaveTextContent('_')
+  const example = within(aside).getByRole('figure')
+  expect(example).toHaveTextContent('Example request')
+  expect(
+    await within(example).findByText(
+      'https://api.example.com/v1/chat/completions'
+    )
+  ).toBeVisible()
 })

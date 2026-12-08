@@ -109,3 +109,30 @@ it('is one field: the shared field focus treatment, and a solid footer under the
   expect(footer).toHaveClass('border-t')
   expect(footer).not.toHaveClass('backdrop-blur')
 })
+
+it('reads as a terminal line: a prompt mark that puts the cursor in the field and stays out of its name', async () => {
+  const user = userEvent.setup()
+  render(
+    <PlaygroundInput
+      config={DEFAULT_CONFIG}
+      groups={[]}
+      groupValue='default'
+      modelValue='gpt-4o'
+      models={[]}
+      onConfigChange={vi.fn()}
+      onGroupChange={vi.fn()}
+      onModelChange={vi.fn()}
+      onParameterEnabledChange={vi.fn()}
+      onSubmit={vi.fn()}
+      parameterEnabled={DEFAULT_PARAMETER_ENABLED}
+    />
+  )
+
+  const field = screen.getByRole('textbox', { name: 'Ask anything' })
+  const prompt = screen.getByText('>')
+  expect(prompt).toHaveAttribute('aria-hidden', 'true')
+
+  await user.click(prompt)
+
+  expect(field).toHaveFocus()
+})

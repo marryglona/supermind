@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -89,6 +89,7 @@ export function PlaygroundInput({
 }: PlaygroundInputProps) {
   const { t } = useTranslation()
   const [text, setText] = useState('')
+  const textareaId = useId()
 
   const handleSubmit = (message: PromptInputMessage) => {
     const submittableText = getSubmittableInputText(message, disabled)
@@ -119,18 +120,30 @@ export function PlaygroundInput({
             {(file) => <PromptInputAttachment data={file} />}
           </PromptInputAttachments>
         </PromptInputHeader>
-        <PromptInputTextarea
-          autoComplete='off'
-          aria-label={t('Ask anything')}
-          autoCorrect='off'
-          autoCapitalize='off'
-          spellCheck={false}
-          className='min-h-20 px-4 pt-3.5 pb-3 leading-6 md:min-h-24'
-          disabled={disabled}
-          onChange={(event) => setText(event.target.value)}
-          placeholder={t('Ask anything')}
-          value={text}
-        />
+        {/* A terminal prompt line: the `>` sits on the first line of text,
+            and a click on it puts the cursor in the field. */}
+        <div className='flex w-full min-w-0'>
+          <label
+            htmlFor={textareaId}
+            aria-hidden='true'
+            className='text-brand shrink-0 cursor-text ps-4 pt-3.5 font-mono text-sm leading-6 select-none'
+          >
+            &gt;
+          </label>
+          <PromptInputTextarea
+            id={textareaId}
+            autoComplete='off'
+            aria-label={t('Ask anything')}
+            autoCorrect='off'
+            autoCapitalize='off'
+            spellCheck={false}
+            className='min-h-20 ps-2.5 pe-4 pt-3.5 pb-3 leading-6 md:min-h-24'
+            disabled={disabled}
+            onChange={(event) => setText(event.target.value)}
+            placeholder={t('Ask anything')}
+            value={text}
+          />
+        </div>
 
         <PromptInputFooter className='border-t px-3 py-2'>
           <PlaygroundInputControls

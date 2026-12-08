@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import type { ReactNode } from 'react'
 
+import { TerminalCaret } from '@/components/terminal-caret'
 import { cn } from '@/lib/utils'
 
 interface ErrorPageProps {
@@ -30,16 +31,19 @@ interface ErrorPageProps {
 export function ErrorPage(props: ErrorPageProps) {
   const Title = props.status === undefined ? 'h1' : 'h2'
   return (
+    // The page brings its own canvas; inside the console it keeps the dot
+    // grid of the workspace it sits on instead of drawing a second one.
     <main
       className={cn(
-        'flex min-h-svh items-center justify-center px-4 py-10',
+        'dot-grid halo flex min-h-svh items-center justify-center px-4 py-10 in-data-[slot=sidebar-inset]:[background-image:none]',
         props.className
       )}
     >
       <div className='flex w-full max-w-md flex-col gap-3'>
         {props.status !== undefined && (
-          <h1 className='text-subtle-foreground font-mono text-sm font-medium tracking-[0.08em] tabular-nums'>
+          <h1 className='mb-2 font-mono text-7xl leading-none font-semibold tracking-[-0.04em] tabular-nums sm:text-8xl'>
             {props.status}
+            <TerminalCaret />
           </h1>
         )}
         <Title className='text-2xl font-semibold tracking-tight text-balance'>

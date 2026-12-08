@@ -26,6 +26,7 @@ import { toast } from 'sonner'
 import { ErrorState } from '@/components/error-state'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { LoadingState } from '@/components/loading-state'
+import { TerminalCaret } from '@/components/terminal-caret'
 import {
   Card,
   CardContent,
@@ -242,7 +243,7 @@ export function SetupWizard() {
   }
 
   return (
-    <div className='bg-background relative min-h-svh py-10'>
+    <div className='bg-background dot-grid halo relative min-h-svh py-10'>
       <div className='absolute top-4 right-4 sm:top-6 sm:right-6'>
         <LanguageSwitcher />
       </div>
@@ -262,8 +263,9 @@ export function SetupWizard() {
           {systemConfigLoading ? (
             <Skeleton className='h-7 w-40' />
           ) : (
-            <h1 className='text-2xl font-semibold tracking-tight'>
+            <h1 className='text-center font-mono text-2xl font-semibold tracking-tight'>
               {t('Initialize')} {systemName}
+              <TerminalCaret />
             </h1>
           )}
           <p className='text-muted-foreground text-center text-sm text-pretty'>
@@ -273,7 +275,7 @@ export function SetupWizard() {
           </p>
         </div>
 
-        <Card>
+        <Card className='corners overflow-visible'>
           <CardHeader className='border-b'>
             <CardTitle>{t('System setup wizard')}</CardTitle>
             <CardDescription>
