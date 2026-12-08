@@ -172,6 +172,11 @@ describe('security page migration', () => {
       'grid',
       'xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.46fr)]'
     )
+    // Like the other personal pages, the panels start under the page title:
+    // the only box that centers them on a wide screen also holds the title.
+    expect(verification.parentElement?.closest('.mx-auto')).toContainElement(
+      screen.getByRole('heading', { level: 1, name: 'Security' })
+    )
     const access = screen.getByRole('region', { name: 'Sessions & Access' })
     expect(within(access).getByText('Access tokens')).toBeVisible()
     expect(

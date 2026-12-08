@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { DatabaseIcon } from '@phosphor-icons/react'
 import type { Table as TanstackTable } from '@tanstack/react-table'
-import { Database } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { DISABLED_ROW_MOBILE } from '@/components/data-table'
@@ -86,7 +86,7 @@ export function RedemptionsMobileList(props: RedemptionsMobileListProps) {
         <Empty className='border-none p-0'>
           <EmptyHeader>
             <EmptyMedia variant='icon'>
-              <Database className='size-6' />
+              <DatabaseIcon className='size-6' />
             </EmptyMedia>
             <EmptyTitle>{t('No Redemption Codes Found')}</EmptyTitle>
             <EmptyDescription>

@@ -15,7 +15,11 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Zap, ExternalLink, Gauge } from 'lucide-react'
+import {
+  LightningIcon,
+  ArrowSquareOutIcon,
+  GaugeIcon,
+} from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
@@ -100,7 +104,7 @@ export function ApiInfoItemComponent(props: ApiInfoItemProps) {
             className='size-7 p-0'
             title={t('Test Latency')}
           >
-            <Zap
+            <LightningIcon
               className={cn('size-3.5', status.testing && 'animate-pulse')}
             />
           </Button>
@@ -112,7 +116,7 @@ export function ApiInfoItemComponent(props: ApiInfoItemProps) {
             className='hidden size-7 p-0 sm:inline-flex'
             title={t('External Speed Test')}
           >
-            <Gauge className='size-3.5' />
+            <GaugeIcon className='size-3.5' />
           </Button>
 
           <CopyButton
@@ -132,7 +136,7 @@ export function ApiInfoItemComponent(props: ApiInfoItemProps) {
             title={t('Open in New Tab')}
             render={<a href={item.url} target='_blank' rel='noreferrer' />}
           >
-            <ExternalLink className='size-3.5' />
+            <ArrowSquareOutIcon className='size-3.5' />
           </Button>
         </div>
       </div>

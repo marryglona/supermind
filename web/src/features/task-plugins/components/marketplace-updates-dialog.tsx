@@ -15,13 +15,13 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  ChevronDown,
-  CircleAlert,
-  ListRestart,
-  ShieldAlert,
-} from 'lucide-react'
+  CaretDownIcon,
+  WarningCircleIcon,
+  ArrowCounterClockwiseIcon,
+  ShieldWarningIcon,
+} from '@phosphor-icons/react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -198,7 +198,7 @@ export function MarketplaceUpdatesDialog(
               {busy ? (
                 <Spinner aria-hidden='true' />
               ) : (
-                <ListRestart aria-hidden='true' />
+                <ArrowCounterClockwiseIcon aria-hidden='true' />
               )}
               {busy ? t('Updating...') : confirmLabel}
             </Button>
@@ -227,7 +227,7 @@ export function MarketplaceUpdatesDialog(
       )}
       {mutation.isError && (
         <Alert tone='danger' role='alert'>
-          <CircleAlert />
+          <WarningCircleIcon />
           <AlertDescription>
             {marketplaceErrorMessage(mutation.error)}
           </AlertDescription>
@@ -263,7 +263,7 @@ export function MarketplaceUpdatesDialog(
               <Button variant='ghost' size='sm' className='group max-w-full' />
             }
           >
-            <ChevronDown
+            <CaretDownIcon
               aria-hidden='true'
               className='transition-transform group-aria-expanded:rotate-180'
             />
@@ -288,7 +288,10 @@ export function MarketplaceUpdatesDialog(
       )}
       {!finished && ready.length > 0 && (
         <div className='text-muted-foreground flex items-start gap-2 text-xs leading-relaxed'>
-          <ShieldAlert className='mt-0.5 size-4 shrink-0' aria-hidden='true' />
+          <ShieldWarningIcon
+            className='mt-0.5 size-4 shrink-0'
+            aria-hidden='true'
+          />
           <div>
             <p>
               {t(

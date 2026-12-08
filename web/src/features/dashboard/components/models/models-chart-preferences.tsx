@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Save, Settings2 } from 'lucide-react'
+import { FloppyDiskIcon, SlidersHorizontalIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -71,7 +71,7 @@ export function ModelsChartPreferences(props: ModelsChartPreferencesProps) {
       onOpenChange={handleOpenChange}
       trigger={
         <Button variant='outline' size='sm'>
-          <Settings2 className='mr-2 size-4' />
+          <SlidersHorizontalIcon className='mr-2 size-4' />
           {t('Preferences')}
         </Button>
       }
@@ -82,7 +82,7 @@ export function ModelsChartPreferences(props: ModelsChartPreferencesProps) {
       bodyClassName='grid gap-3'
       footer={
         <Button onClick={handleSave} type='button'>
-          <Save className='mr-2 size-4' />
+          <FloppyDiskIcon className='mr-2 size-4' />
           {t('Save Preferences')}
         </Button>
       }

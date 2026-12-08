@@ -15,7 +15,11 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { FileCode2, FolderOpen, Upload } from 'lucide-react'
+import {
+  FileCodeIcon,
+  FolderOpenIcon,
+  UploadSimpleIcon,
+} from '@phosphor-icons/react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -63,12 +67,15 @@ export function PluginSourcePicker(props: PluginSourcePickerProps) {
       }}
     >
       {props.fileName ? (
-        <FileCode2
+        <FileCodeIcon
           aria-hidden='true'
           className='text-muted-foreground size-5'
         />
       ) : (
-        <Upload aria-hidden='true' className='text-muted-foreground size-5' />
+        <UploadSimpleIcon
+          aria-hidden='true'
+          className='text-muted-foreground size-5'
+        />
       )}
       <div className='space-y-0.5'>
         <p className='text-sm font-medium'>
@@ -86,7 +93,7 @@ export function PluginSourcePicker(props: PluginSourcePickerProps) {
         size='sm'
         onClick={() => inputRef.current?.click()}
       >
-        <FolderOpen aria-hidden='true' />
+        <FolderOpenIcon aria-hidden='true' />
         {props.fileName ? t('Choose another file') : t('Choose file')}
       </Button>
       {/* sr-only rather than hidden so the label stays reachable to a

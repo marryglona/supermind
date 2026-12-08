@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { AlertTriangle } from 'lucide-react'
+import { WarningIcon } from '@phosphor-icons/react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -90,7 +90,7 @@ export function CommunityPluginReach(props: CommunityPluginReachProps) {
 
   return (
     <Alert tone='warning'>
-      <AlertTriangle />
+      <WarningIcon />
       <AlertTitle>{t('What this plugin can reach')}</AlertTitle>
       <AlertDescription className='text-foreground'>
         <ul className='list-disc space-y-0.5 pl-4 break-words'>

@@ -15,6 +15,11 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import {
+  EyeIcon,
+  EyeSlashIcon,
+  ArrowsClockwiseIcon,
+} from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import type {
@@ -24,7 +29,6 @@ import type {
   Row,
   ColumnDef,
 } from '@tanstack/react-table'
-import { Eye, EyeOff, RefreshCw } from 'lucide-react'
 import { useState, useMemo, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -604,9 +608,9 @@ export function ChannelsTable() {
                     }
                   >
                     {sensitiveVisible ? (
-                      <Eye aria-hidden />
+                      <EyeIcon aria-hidden />
                     ) : (
-                      <EyeOff aria-hidden />
+                      <EyeSlashIcon aria-hidden />
                     )}
                   </TooltipTrigger>
                   <TooltipContent>
@@ -626,7 +630,7 @@ export function ChannelsTable() {
                       />
                     }
                   >
-                    <RefreshCw
+                    <ArrowsClockwiseIcon
                       aria-hidden
                       className={cn(isFetching && 'animate-spin')}
                     />

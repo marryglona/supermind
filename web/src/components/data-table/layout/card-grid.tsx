@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { DatabaseIcon } from '@phosphor-icons/react'
 import type { Row, Table } from '@tanstack/react-table'
-import { Database } from 'lucide-react'
 /*
 Copyright (C) 2023-2026 SuperMind
 
@@ -162,7 +162,7 @@ export function DataTableCardGrid<TData>(props: DataTableCardGridProps<TData>) {
         <Empty className='border-none p-0'>
           <EmptyHeader>
             <EmptyMedia variant='icon'>
-              {props.emptyIcon ?? <Database className='size-6' />}
+              {props.emptyIcon ?? <DatabaseIcon className='size-6' />}
             </EmptyMedia>
             <EmptyTitle>{resolvedEmptyTitle}</EmptyTitle>
             <EmptyDescription>{resolvedEmptyDescription}</EmptyDescription>

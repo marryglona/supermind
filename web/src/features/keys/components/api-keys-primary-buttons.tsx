@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { ChevronDown, Globe, Plus } from 'lucide-react'
+import { CaretDownIcon, GlobeIcon, PlusIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
@@ -63,9 +63,9 @@ export function ApiKeysPrimaryButtons() {
     <div className='flex flex-wrap gap-2'>
       <Popover>
         <PopoverTrigger render={<Button variant='outline' />}>
-          <Globe aria-hidden='true' />
+          <GlobeIcon aria-hidden='true' />
           {t('API Addresses')}
-          <ChevronDown aria-hidden='true' />
+          <CaretDownIcon aria-hidden='true' />
         </PopoverTrigger>
         <PopoverContent
           align='end'
@@ -112,7 +112,7 @@ export function ApiKeysPrimaryButtons() {
         </PopoverContent>
       </Popover>
       <Button onClick={() => setOpen('create')}>
-        <Plus className='size-4' />
+        <PlusIcon className='size-4' />
         {t('Create API Key')}
       </Button>
     </div>

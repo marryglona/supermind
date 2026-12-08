@@ -16,15 +16,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import {
-  ArrowLeft,
-  Boxes,
-  Globe,
-  ListChecks,
-  Pencil,
-  Plug,
-  Sparkles,
-  Users,
-} from 'lucide-react'
+  ArrowLeftIcon,
+  StackIcon,
+  GlobeIcon,
+  ListChecksIcon,
+  PencilSimpleIcon,
+  PlugIcon,
+  SparkleIcon,
+  UsersIcon,
+} from '@phosphor-icons/react'
 import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -88,7 +88,7 @@ type InstanceScope = 'plugin' | 'all' | 'groups' | 'channels'
 
 const PLUGIN_SCOPE = {
   value: 'plugin',
-  icon: Sparkles,
+  icon: SparkleIcon,
   title: 'Where the plugin suggests',
   hint: 'The channels and models the plugin is made for, new ones included',
 } as const
@@ -96,19 +96,19 @@ const PLUGIN_SCOPE = {
 const SCOPES = [
   {
     value: 'all',
-    icon: Globe,
+    icon: GlobeIcon,
     title: 'All requests',
     hint: 'Whatever the group or channel',
   },
   {
     value: 'groups',
-    icon: Users,
+    icon: UsersIcon,
     title: 'Chosen groups',
     hint: 'Only requests from the groups you pick',
   },
   {
     value: 'channels',
-    icon: Plug,
+    icon: PlugIcon,
     title: 'Channels that add it',
     hint: 'Runs once a channel adds it in its settings',
   },
@@ -120,13 +120,13 @@ type ModelScope = 'all' | 'chosen'
 const MODEL_SCOPES = [
   {
     value: 'all',
-    icon: Boxes,
+    icon: StackIcon,
     title: 'All models',
     hint: 'Whatever model the request asks for',
   },
   {
     value: 'chosen',
-    icon: ListChecks,
+    icon: ListChecksIcon,
     title: 'Chosen models',
     hint: 'Only requests for the models you pick',
   },
@@ -140,7 +140,7 @@ function ScopeCards<Value extends string>(props: {
   value: Value
   options: readonly {
     value: Value
-    icon: typeof Globe
+    icon: typeof GlobeIcon
     title: string
     hint: string
   }[]
@@ -366,7 +366,7 @@ function InstanceEditorDialog(props: RequestPluginInstanceEditorProps) {
                 disabled={props.saving}
                 onClick={() => setRenaming(true)}
               >
-                <Pencil aria-hidden='true' />
+                <PencilSimpleIcon aria-hidden='true' />
               </Button>
             </>
           )}
@@ -400,7 +400,7 @@ function InstanceEditorDialog(props: RequestPluginInstanceEditorProps) {
                 disabled={props.saving}
                 onClick={() => setPluginKey('')}
               >
-                <ArrowLeft aria-hidden='true' />
+                <ArrowLeftIcon aria-hidden='true' />
                 {t('Other plugins')}
               </Button>
             )}

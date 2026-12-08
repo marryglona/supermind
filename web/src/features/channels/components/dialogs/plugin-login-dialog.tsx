@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { AlertCircle } from 'lucide-react'
+import { WarningCircleIcon } from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -125,7 +125,7 @@ export function PluginLoginDialog(props: PluginLoginDialogProps) {
   if (login.expired && !ended) {
     problem = (
       <Alert tone='danger'>
-        <AlertCircle />
+        <WarningCircleIcon />
         <AlertTitle>{t('The code has expired')}</AlertTitle>
         <AlertAction>
           <Button size='sm' variant='outline' onClick={login.restart}>
@@ -137,7 +137,7 @@ export function PluginLoginDialog(props: PluginLoginDialogProps) {
   } else if (failed) {
     problem = (
       <Alert tone='danger'>
-        <AlertCircle />
+        <WarningCircleIcon />
         <AlertTitle>{t('Login failed')}</AlertTitle>
         <AlertDescription>
           {getServerErrorMessage(login.state.error, t('Login failed'))}

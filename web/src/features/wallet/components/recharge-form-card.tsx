@@ -15,7 +15,12 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { ExternalLink, Info, Loader2, Receipt } from 'lucide-react'
+import {
+  ArrowSquareOutIcon,
+  InfoIcon,
+  CircleNotchIcon,
+  ReceiptIcon,
+} from '@phosphor-icons/react'
 import { useState, useEffect } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 
@@ -212,7 +217,7 @@ export function RechargeFormCard({
         {onOpenBilling ? (
           <CardAction>
             <Button variant='outline' size='sm' onClick={onOpenBilling}>
-              <Receipt />
+              <ReceiptIcon />
               {t('Order History')}
             </Button>
           </CardAction>
@@ -357,7 +362,7 @@ export function RechargeFormCard({
                             className='h-auto min-h-12 min-w-0 justify-start gap-2 px-3 py-2 text-left'
                           >
                             {paymentLoading === method.type ? (
-                              <Loader2 className='size-4 animate-spin' />
+                              <CircleNotchIcon className='size-4 animate-spin' />
                             ) : (
                               getPaymentIcon(
                                 method.type,
@@ -428,7 +433,7 @@ export function RechargeFormCard({
                           let methodIcon = getPaymentIcon('waffo')
                           if (paymentLoading === loadingKey) {
                             methodIcon = (
-                              <Loader2 className='size-4 animate-spin' />
+                              <CircleNotchIcon className='size-4 animate-spin' />
                             )
                           } else if (method.icon) {
                             methodIcon = (
@@ -489,7 +494,7 @@ export function RechargeFormCard({
           </div>
         ) : (
           <Alert>
-            <Info aria-hidden='true' />
+            <InfoIcon aria-hidden='true' />
             <AlertDescription>
               {t(
                 'Online topup is not enabled. Please use redemption code or contact administrator.'
@@ -526,7 +531,9 @@ export function RechargeFormCard({
               className='min-w-0'
             />
             <Button onClick={onRedeem} disabled={redeeming} variant='outline'>
-              {redeeming && <Loader2 className='mr-2 size-4 animate-spin' />}
+              {redeeming && (
+                <CircleNotchIcon className='mr-2 size-4 animate-spin' />
+              )}
               {t('Redeem')}
             </Button>
           </div>
@@ -540,7 +547,7 @@ export function RechargeFormCard({
                 className='inline-flex items-center gap-1 underline-offset-4 hover:underline'
               >
                 {t('Get one here')}
-                <ExternalLink className='size-3' />
+                <ArrowSquareOutIcon className='size-3' />
               </a>
             </p>
           )}

@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { HelpCircle } from 'lucide-react'
+import { QuestionIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -41,7 +41,7 @@ export function FAQPanel() {
       title={
         <span className='flex items-center gap-2'>
           <IconBadge tone='neutral' size='sm'>
-            <HelpCircle />
+            <QuestionIcon />
           </IconBadge>
           {t('FAQ')}
         </span>

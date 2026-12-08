@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { WarningCircleIcon } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
-import { AlertCircle } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -125,7 +125,7 @@ export function PluginLoginCallback(props: { pluginKey: string }) {
     content = (
       <>
         <Alert tone='danger'>
-          <AlertCircle />
+          <WarningCircleIcon />
           <AlertTitle>{t('Login failed')}</AlertTitle>
           <AlertDescription>
             {getServerErrorMessage(result.error, t('Login failed'))}

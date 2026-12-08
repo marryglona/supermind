@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Code2, Eye, HelpCircle } from 'lucide-react'
+import { CodeIcon, EyeIcon, QuestionIcon } from '@phosphor-icons/react'
 import { memo, useCallback, useState, type ReactNode } from 'react'
 import { useWatch, type UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -124,18 +124,18 @@ export const GroupRatioForm = memo(function GroupRatioForm({
             size='sm'
             onClick={() => setGuideOpen(true)}
           >
-            <HelpCircle className='mr-2 size-4' />
+            <QuestionIcon className='mr-2 size-4' />
             {t('Usage guide')}
           </Button>
           <Button variant='outline' size='sm' onClick={toggleEditMode}>
             {editMode === 'visual' ? (
               <>
-                <Code2 className='mr-2 size-4' />
+                <CodeIcon className='mr-2 size-4' />
                 {t('Switch to JSON')}
               </>
             ) : (
               <>
-                <Eye className='mr-2 size-4' />
+                <EyeIcon className='mr-2 size-4' />
                 {t('Switch to Visual')}
               </>
             )}

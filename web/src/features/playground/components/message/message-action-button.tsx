@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import type { LucideIcon } from 'lucide-react'
+import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -27,7 +27,7 @@ import {
 import { MESSAGE_ACTION_BUTTON_STYLES } from '../../constants'
 
 interface MessageActionButtonProps {
-  icon: LucideIcon
+  icon: PhosphorIcon
   label: string
   onClick: () => void
   disabled?: boolean

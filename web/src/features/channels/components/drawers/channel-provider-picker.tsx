@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Puzzle } from 'lucide-react'
+import { PuzzlePieceIcon } from '@phosphor-icons/react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -329,7 +329,10 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
                         title={option.extensionSummary}
                         className='text-muted-foreground flex min-w-0 items-center gap-1 text-xs'
                       >
-                        <Puzzle className='size-3' aria-hidden='true' />
+                        <PuzzlePieceIcon
+                          className='size-3'
+                          aria-hidden='true'
+                        />
                         <span className='truncate'>
                           {option.extensionNames}
                         </span>

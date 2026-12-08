@@ -15,7 +15,12 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { ChevronDown, ChevronUp, GripVertical, X } from 'lucide-react'
+import {
+  CaretDownIcon,
+  CaretUpIcon,
+  DotsSixVerticalIcon,
+  XIcon,
+} from '@phosphor-icons/react'
 import { Reorder, useDragControls } from 'motion/react'
 import type { KeyboardEvent, PointerEvent, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -71,7 +76,7 @@ export function AutoGroupOrderItem(props: AutoGroupOrderItemProps) {
         onPointerDown={handleDragStart}
         onKeyDown={handleDragKeyDown}
       >
-        <GripVertical aria-hidden='true' />
+        <DotsSixVerticalIcon aria-hidden='true' />
       </Button>
       {props.leading}
       <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2'>
@@ -92,7 +97,7 @@ export function AutoGroupOrderItem(props: AutoGroupOrderItemProps) {
           aria-label={t('Move {{group}} up', { group: props.group })}
           onClick={() => props.onMove(props.index, 'up')}
         >
-          <ChevronUp aria-hidden='true' />
+          <CaretUpIcon aria-hidden='true' />
         </Button>
         <Button
           type='button'
@@ -102,7 +107,7 @@ export function AutoGroupOrderItem(props: AutoGroupOrderItemProps) {
           aria-label={t('Move {{group}} down', { group: props.group })}
           onClick={() => props.onMove(props.index, 'down')}
         >
-          <ChevronDown aria-hidden='true' />
+          <CaretDownIcon aria-hidden='true' />
         </Button>
         <Button
           type='button'
@@ -111,7 +116,7 @@ export function AutoGroupOrderItem(props: AutoGroupOrderItemProps) {
           aria-label={t('Remove {{group}}', { group: props.group })}
           onClick={() => props.onRemove(props.value ?? props.group)}
         >
-          <X aria-hidden='true' />
+          <XIcon aria-hidden='true' />
         </Button>
       </div>
     </Reorder.Item>

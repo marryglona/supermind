@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { Combobox as ComboboxPrimitive } from '@base-ui/react'
-import { Check, ChevronDown, X } from 'lucide-react'
+import { CheckIcon, CaretDownIcon, XIcon } from '@phosphor-icons/react'
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -198,7 +198,7 @@ function ComboboxTrigger({
       {...props}
     >
       {children}
-      <ChevronDown className='text-muted-foreground pointer-events-none size-4' />
+      <CaretDownIcon className='text-muted-foreground pointer-events-none size-4' />
     </ComboboxPrimitive.Trigger>
   )
 }
@@ -211,7 +211,7 @@ function ComboboxClear({ className, ...props }: ComboboxPrimitive.Clear.Props) {
       className={cn(className)}
       {...props}
     >
-      <X className='pointer-events-none' />
+      <XIcon className='pointer-events-none' />
     </ComboboxPrimitive.Clear>
   )
 }
@@ -326,7 +326,7 @@ function ComboboxItem({
           <span className='pointer-events-none absolute right-2 flex size-4 items-center justify-center' />
         }
       >
-        <Check className='pointer-events-none' />
+        <CheckIcon className='pointer-events-none' />
       </ComboboxPrimitive.ItemIndicator>
     </ComboboxPrimitive.Item>
   )
@@ -431,7 +431,7 @@ function ComboboxChip({
           className='-ml-1 opacity-50 hover:opacity-100'
           data-slot='combobox-chip-remove'
         >
-          <X className='pointer-events-none' />
+          <XIcon className='pointer-events-none' />
         </ComboboxPrimitive.ChipRemove>
       )}
     </ComboboxPrimitive.Chip>

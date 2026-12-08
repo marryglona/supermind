@@ -15,7 +15,12 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Plus, MoreHorizontal, List, AlertCircle } from 'lucide-react'
+import {
+  PlusIcon,
+  DotsThreeIcon,
+  ListIcon,
+  WarningCircleIcon,
+} from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -65,7 +70,7 @@ export function ModelsPrimaryButtons() {
       )}
       {/* Create Model */}
       <Button onClick={handleCreateModel}>
-        <Plus className='size-4' />
+        <PlusIcon className='size-4' />
         {t('Add Model')}
       </Button>
 
@@ -76,13 +81,13 @@ export function ModelsPrimaryButtons() {
             <Button variant='outline' size='icon' aria-label={t('Open menu')} />
           }
         >
-          <MoreHorizontal className='size-4' />
+          <DotsThreeIcon className='size-4' />
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end' className='w-56'>
           <DropdownMenuItem onClick={handleMissingModels}>
             {t('Missing Models')}
             <DropdownMenuShortcut>
-              <AlertCircle className='size-4' />
+              <WarningCircleIcon className='size-4' />
             </DropdownMenuShortcut>
           </DropdownMenuItem>
 
@@ -91,7 +96,7 @@ export function ModelsPrimaryButtons() {
           <DropdownMenuItem onClick={handlePrefillGroups}>
             {t('Prefill Groups')}
             <DropdownMenuShortcut>
-              <List className='size-4' />
+              <ListIcon className='size-4' />
             </DropdownMenuShortcut>
           </DropdownMenuItem>
         </DropdownMenuContent>

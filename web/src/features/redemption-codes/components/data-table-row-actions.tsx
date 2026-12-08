@@ -15,8 +15,13 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import {
+  TrashIcon,
+  PencilSimpleIcon,
+  PowerIcon,
+  ProhibitIcon,
+} from '@phosphor-icons/react'
 import type { Row } from '@tanstack/react-table'
-import { Trash2, Edit, Power, PowerOff } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -98,7 +103,7 @@ export function DataTableRowActions<TData>({
             />
           }
         >
-          <Edit />
+          <PencilSimpleIcon />
         </TooltipTrigger>
         <TooltipContent>{t('Edit')}</TooltipContent>
       </Tooltip>
@@ -110,14 +115,14 @@ export function DataTableRowActions<TData>({
               <>
                 {t('Disable')}
                 <DropdownMenuShortcut>
-                  <PowerOff size={16} />
+                  <ProhibitIcon size={16} />
                 </DropdownMenuShortcut>
               </>
             ) : (
               <>
                 {t('Enable')}
                 <DropdownMenuShortcut>
-                  <Power size={16} />
+                  <PowerIcon size={16} />
                 </DropdownMenuShortcut>
               </>
             )}
@@ -133,7 +138,7 @@ export function DataTableRowActions<TData>({
         >
           {t('Delete')}
           <DropdownMenuShortcut>
-            <Trash2 size={16} />
+            <TrashIcon size={16} />
           </DropdownMenuShortcut>
         </DropdownMenuItem>
       </DataTableRowActionMenu>

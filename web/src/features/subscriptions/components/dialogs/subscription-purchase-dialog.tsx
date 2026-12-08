@@ -15,7 +15,11 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Crown, CalendarClock, Package } from 'lucide-react'
+import {
+  CrownIcon,
+  CalendarCheckIcon,
+  PackageIcon,
+} from '@phosphor-icons/react'
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -229,7 +233,7 @@ export function SubscriptionPurchaseDialog(props: Props) {
       onOpenChange={props.onOpenChange}
       title={
         <>
-          <Crown className='size-5' />
+          <CrownIcon className='size-5' />
           {t('Purchase Subscription')}
         </>
       }
@@ -253,7 +257,7 @@ export function SubscriptionPurchaseDialog(props: Props) {
               {t('Validity Period')}
             </span>
             <span className='flex items-center gap-1 text-sm'>
-              <CalendarClock className='size-3.5' />
+              <CalendarCheckIcon className='size-3.5' />
               {formatDuration(plan, t)}
             </span>
           </div>
@@ -270,7 +274,7 @@ export function SubscriptionPurchaseDialog(props: Props) {
               {t('Plan Quota')}
             </span>
             <span className='flex items-center gap-1 text-sm'>
-              <Package className='size-3.5' />
+              <PackageIcon className='size-3.5' />
               {totalAmount > 0 ? formatQuota(totalAmount) : t('Unlimited')}
             </span>
           </div>

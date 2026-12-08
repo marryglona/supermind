@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Loader2 } from 'lucide-react'
+import { CircleNotchIcon } from '@phosphor-icons/react'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -90,7 +90,7 @@ export function UserInfoDialog({
     >
       {isLoading && (
         <div className='flex items-center justify-center py-8'>
-          <Loader2 className='text-muted-foreground size-6 animate-spin' />
+          <CircleNotchIcon className='text-muted-foreground size-6 animate-spin' />
         </div>
       )}
       {!isLoading && userInfo && (

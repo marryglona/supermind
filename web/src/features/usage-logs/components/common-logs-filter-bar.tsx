@@ -15,10 +15,10 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { EyeIcon, EyeSlashIcon } from '@phosphor-icons/react'
 import { useQueryClient, useIsFetching, useQuery } from '@tanstack/react-query'
 import { useNavigate, getRouteApi } from '@tanstack/react-router'
 import type { Table } from '@tanstack/react-table'
-import { Eye, EyeOff } from 'lucide-react'
 import { useState, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -310,7 +310,7 @@ export function CommonLogsFilterBar<TData>(
           />
         }
       >
-        {sensitiveVisible ? <Eye /> : <EyeOff />}
+        {sensitiveVisible ? <EyeIcon /> : <EyeSlashIcon />}
       </TooltipTrigger>
       <TooltipContent>
         {sensitiveVisible ? t('Hide') : t('Show')}

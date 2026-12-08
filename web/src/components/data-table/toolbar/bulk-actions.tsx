@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { XIcon } from '@phosphor-icons/react'
 import type { Table } from '@tanstack/react-table'
-import { X } from 'lucide-react'
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -199,7 +199,7 @@ export function DataTableBulkActions<TData>({
                 />
               }
             >
-              <X />
+              <XIcon />
               <span className='sr-only'>{t('Clear selection')}</span>
             </TooltipTrigger>
             <TooltipContent>

@@ -16,15 +16,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import {
-  Check,
-  Copy,
-  Edit,
-  FileCode2,
-  MoreHorizontal,
-  RefreshCw,
-  Trash2,
-  type LucideIcon,
-} from 'lucide-react'
+  CheckIcon,
+  CopyIcon,
+  PencilSimpleIcon,
+  FileCodeIcon,
+  DotsThreeIcon,
+  ArrowsClockwiseIcon,
+  TrashIcon,
+  type Icon as PhosphorIcon,
+} from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -64,7 +64,7 @@ interface MessageActionsProps {
 type MessageActionItem = {
   className?: string
   disabled?: boolean
-  icon: LucideIcon
+  icon: PhosphorIcon
   label: string
   onClick: () => void
   variant?: 'default' | 'destructive'
@@ -110,7 +110,7 @@ export function MessageActions({
   if (hasContent) {
     actions.push({
       className: isCopied ? 'text-success' : '',
-      icon: isCopied ? Check : Copy,
+      icon: isCopied ? CheckIcon : CopyIcon,
       label: isCopied
         ? MESSAGE_ACTION_LABELS.COPIED
         : MESSAGE_ACTION_LABELS.COPY,
@@ -120,7 +120,7 @@ export function MessageActions({
 
   if (isAssistant && hasContent && !isLoading && onToggleSource) {
     actions.push({
-      icon: FileCode2,
+      icon: FileCodeIcon,
       label: isSourceVisible
         ? MESSAGE_ACTION_LABELS.SHOW_PREVIEW
         : MESSAGE_ACTION_LABELS.SHOW_SOURCE,
@@ -131,7 +131,7 @@ export function MessageActions({
   if ((isAssistant || isUser) && hasContent && !isLoading && onRegenerate) {
     actions.push({
       disabled: isGenerating,
-      icon: RefreshCw,
+      icon: ArrowsClockwiseIcon,
       label: MESSAGE_ACTION_LABELS.REGENERATE,
       onClick: handleRegenerate,
     })
@@ -140,7 +140,7 @@ export function MessageActions({
   if (hasContent && onEdit) {
     actions.push({
       disabled: isGenerating,
-      icon: Edit,
+      icon: PencilSimpleIcon,
       label: MESSAGE_ACTION_LABELS.EDIT,
       onClick: handleEdit,
     })
@@ -149,7 +149,7 @@ export function MessageActions({
   if (onDelete) {
     actions.push({
       disabled: isGenerating,
-      icon: Trash2,
+      icon: TrashIcon,
       label: MESSAGE_ACTION_LABELS.DELETE,
       onClick: handleDelete,
       variant: 'destructive',
@@ -190,7 +190,7 @@ export function MessageActions({
               />
             }
           >
-            <MoreHorizontal className='size-4' />
+            <DotsThreeIcon className='size-4' />
             <span className='sr-only'>{t('Open menu')}</span>
           </DropdownMenuTrigger>
           <DropdownMenuContent align='end' className='w-44'>

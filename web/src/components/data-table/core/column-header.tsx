@@ -15,13 +15,13 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import type { Column } from '@tanstack/react-table'
 import {
-  ArrowDown as ArrowDownIcon,
-  ArrowUp as ArrowUpIcon,
-  ChevronsUpDown as CaretSortIcon,
-  EyeOff as EyeNoneIcon,
-} from 'lucide-react'
+  ArrowDownIcon,
+  ArrowUpIcon,
+  CaretUpDownIcon as CaretSortIcon,
+  EyeSlashIcon as EyeNoneIcon,
+} from '@phosphor-icons/react'
+import type { Column } from '@tanstack/react-table'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'

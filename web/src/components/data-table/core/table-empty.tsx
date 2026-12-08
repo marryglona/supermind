@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Database } from 'lucide-react'
+import { DatabaseIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -77,7 +77,7 @@ export function TableEmpty({
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant='icon'>
-              {icon || <Database className='size-6' />}
+              {icon || <DatabaseIcon className='size-6' />}
             </EmptyMedia>
             <EmptyTitle>{resolvedTitle}</EmptyTitle>
             <EmptyDescription>{resolvedDescription}</EmptyDescription>

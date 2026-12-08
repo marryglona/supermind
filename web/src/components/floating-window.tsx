@@ -15,7 +15,12 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { ChevronsUpDown, GripHorizontal, Maximize2, X } from 'lucide-react'
+import {
+  CaretUpDownIcon,
+  DotsSixIcon,
+  ArrowsOutIcon,
+  XIcon,
+} from '@phosphor-icons/react'
 import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
@@ -375,7 +380,7 @@ export function FloatingWindow(props: FloatingWindowProps) {
           props.className
         )}
       >
-        <GripHorizontal
+        <DotsSixIcon
           className='text-muted-foreground size-3.5 shrink-0'
           aria-hidden='true'
         />
@@ -390,7 +395,7 @@ export function FloatingWindow(props: FloatingWindowProps) {
             setState((previous) => ({ ...previous, collapsed: false }))
           }
         >
-          <ChevronsUpDown aria-hidden='true' />
+          <CaretUpDownIcon aria-hidden='true' />
         </Button>
         <Button
           type='button'
@@ -399,7 +404,7 @@ export function FloatingWindow(props: FloatingWindowProps) {
           aria-label={t('Close panel')}
           onClick={props.onClose}
         >
-          <X aria-hidden='true' />
+          <XIcon aria-hidden='true' />
         </Button>
       </div>
     )
@@ -425,7 +430,7 @@ export function FloatingWindow(props: FloatingWindowProps) {
         {...dragHandleProps}
         className='border-border/70 flex cursor-move touch-none items-center gap-2 border-b px-4 py-3 select-none'
       >
-        <GripHorizontal
+        <DotsSixIcon
           className='text-muted-foreground size-3.5 shrink-0'
           aria-hidden='true'
         />
@@ -443,7 +448,7 @@ export function FloatingWindow(props: FloatingWindowProps) {
               setState((previous) => ({ ...previous, collapsed: true }))
             }
           >
-            <ChevronsUpDown aria-hidden='true' />
+            <CaretUpDownIcon aria-hidden='true' />
           </Button>
           <Button
             type='button'
@@ -452,7 +457,7 @@ export function FloatingWindow(props: FloatingWindowProps) {
             aria-label={t('Close panel')}
             onClick={props.onClose}
           >
-            <X aria-hidden='true' />
+            <XIcon aria-hidden='true' />
           </Button>
         </div>
       </header>
@@ -486,7 +491,7 @@ export function FloatingWindow(props: FloatingWindowProps) {
           onPointerCancel={handleResizeEnd}
         >
           {direction === 'se' && (
-            <Maximize2
+            <ArrowsOutIcon
               className='pointer-events-none size-4'
               aria-hidden='true'
             />

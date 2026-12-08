@@ -15,9 +15,9 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { SlidersHorizontalIcon } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { Settings2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { SectionPageLayout } from '@/components/layout'
@@ -71,7 +71,7 @@ export function Channels() {
           }
         >
           <span>{retryLabel}</span>
-          <Settings2 data-icon='inline-end' />
+          <SlidersHorizontalIcon data-icon='inline-end' />
         </TooltipTrigger>
         <TooltipContent>
           <p>{t('Retry Settings')}</p>

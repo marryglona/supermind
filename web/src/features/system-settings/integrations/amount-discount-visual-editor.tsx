@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { PencilSimpleIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react'
 import { useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -130,7 +130,7 @@ export function AmountDiscountVisualEditor({
           size='sm'
           className='w-full sm:w-auto'
         >
-          <Plus className='size-4 sm:mr-2' />
+          <PlusIcon className='size-4 sm:mr-2' />
           <span className='sm:inline'>{t('Add discount tier')}</span>
         </Button>
       </div>
@@ -224,7 +224,7 @@ export function AmountDiscountVisualEditor({
                         handleEdit(discount)
                       }}
                     >
-                      <Pencil className='size-4' />
+                      <PencilSimpleIcon className='size-4' />
                     </Button>
                     <Button
                       type='button'
@@ -236,7 +236,7 @@ export function AmountDiscountVisualEditor({
                         handleDelete(discount.amount)
                       }}
                     >
-                      <Trash2 className='size-4' />
+                      <TrashIcon className='size-4' />
                     </Button>
                   </div>
                 </div>

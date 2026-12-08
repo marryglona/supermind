@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Plus, X } from 'lucide-react'
+import { PlusIcon, XIcon } from '@phosphor-icons/react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -187,7 +187,7 @@ export function RequestPluginConfigModelValues(
                     )
                   }
                 >
-                  <X aria-hidden='true' />
+                  <XIcon aria-hidden='true' />
                 </Button>
               </div>
             )
@@ -213,7 +213,7 @@ export function RequestPluginConfigModelValues(
             ])
           }
         >
-          <Plus aria-hidden='true' />
+          <PlusIcon aria-hidden='true' />
           {t('Add model')}
         </Button>
       </div>

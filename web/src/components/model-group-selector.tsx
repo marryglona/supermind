@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { ChevronsUpDown, Check, CpuIcon } from 'lucide-react'
+import { CaretUpDownIcon, CheckIcon, CpuIcon } from '@phosphor-icons/react'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -192,7 +192,7 @@ export const ModelGroupSelector: React.FC<ModelGroupSelectorProps> = ({
       <span className='bg-muted text-muted-foreground text-2xs hidden max-w-20 shrink-0 rounded px-1.5 py-0.5 sm:inline-flex'>
         {currentGroup?.label || t('Group')}
       </span>
-      <ChevronsUpDown className='text-muted-foreground ml-auto size-3.5 shrink-0 opacity-60' />
+      <CaretUpDownIcon className='text-muted-foreground ml-auto size-3.5 shrink-0 opacity-60' />
     </Button>
   )
 
@@ -234,7 +234,7 @@ export const ModelGroupSelector: React.FC<ModelGroupSelectorProps> = ({
               <span className='min-w-0 truncate font-medium'>
                 {group.label}
               </span>
-              <Check
+              <CheckIcon
                 className={cn(
                   'size-3.5 shrink-0',
                   isSelected ? 'opacity-100' : 'opacity-0'
@@ -300,7 +300,7 @@ export const ModelGroupSelector: React.FC<ModelGroupSelectorProps> = ({
                 >
                   {model.label}
                 </span>
-                <Check
+                <CheckIcon
                   className={cn(
                     'size-3.5 shrink-0',
                     selectedModel === model.value ? 'opacity-100' : 'opacity-0'

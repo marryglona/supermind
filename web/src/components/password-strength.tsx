@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Check, X } from 'lucide-react'
+import { CheckIcon, XIcon } from '@phosphor-icons/react'
 import { motion, useReducedMotion } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -112,7 +112,7 @@ function PasswordRuleItem(props: PasswordRuleItemProps) {
           }}
           transition={transition}
         >
-          <Check className='size-2.5' strokeWidth={2.5} />
+          <CheckIcon className='size-2.5' weight='bold' />
         </motion.span>
       </span>
       <span className={cn(rule.met && 'text-foreground')}>{props.label}</span>
@@ -317,7 +317,7 @@ export function PasswordConfirmationStatus(
   if (state !== 'empty') {
     label = matches ? t('Passwords match') : t('Passwords do not match')
   }
-  const Icon = matches ? Check : X
+  const Icon = matches ? CheckIcon : XIcon
 
   return (
     <p
@@ -332,7 +332,7 @@ export function PasswordConfirmationStatus(
       )}
     >
       {state !== 'empty' && (
-        <Icon aria-hidden='true' className='size-3.5' strokeWidth={2.5} />
+        <Icon aria-hidden='true' className='size-3.5' weight='bold' />
       )}
       {label}
     </p>

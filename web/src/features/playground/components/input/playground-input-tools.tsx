@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { GlobeIcon, PaperclipIcon, Trash2Icon } from 'lucide-react'
+import { GlobeIcon, PaperclipIcon, TrashIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -138,7 +138,7 @@ export function PlaygroundInputTools({
                 onClick={() => setClearConfirmOpen(true)}
                 variant='ghost'
               >
-                <Trash2Icon size={16} />
+                <TrashIcon size={16} />
               </PromptInputButton>
             }
           />

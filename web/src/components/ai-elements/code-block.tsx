@@ -30,11 +30,11 @@ import {
 import { tags as highlightTags } from '@lezer/highlight'
 import {
   CheckIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
+  CaretDownIcon,
+  CaretRightIcon,
   CopyIcon,
-  DownloadIcon,
-} from 'lucide-react'
+  DownloadSimpleIcon,
+} from '@phosphor-icons/react'
 import {
   type ComponentProps,
   createContext,
@@ -553,9 +553,9 @@ export const CodeBlock = ({
                       variant='ghost'
                     >
                       {isCodeCollapsed ? (
-                        <ChevronRightIcon className='size-4' />
+                        <CaretRightIcon className='size-4' />
                       ) : (
-                        <ChevronDownIcon className='size-4' />
+                        <CaretDownIcon className='size-4' />
                       )}
                     </Button>
                   }
@@ -577,7 +577,7 @@ export const CodeBlock = ({
                     type='button'
                     variant='ghost'
                   >
-                    <DownloadIcon className='size-4' />
+                    <DownloadSimpleIcon className='size-4' />
                   </Button>
                 }
               />

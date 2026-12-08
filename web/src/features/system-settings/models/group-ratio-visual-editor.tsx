@@ -16,14 +16,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import {
-  AlertTriangle,
-  ChevronDown,
-  Search,
-  X,
-  Info,
-  Plus,
-  Trash2,
-} from 'lucide-react'
+  WarningIcon,
+  CaretDownIcon,
+  MagnifyingGlassIcon,
+  XIcon,
+  InfoIcon,
+  PlusIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
 import { Reorder } from 'motion/react'
 import {
   useState,
@@ -229,7 +229,7 @@ function UnknownGroupBadge() {
   const { t } = useTranslation()
   return (
     <StatusBadge variant='danger' copyable={false}>
-      <AlertTriangle className='mr-1 size-3' />
+      <WarningIcon className='mr-1 size-3' />
       {t('Not in pricing table')}
     </StatusBadge>
   )
@@ -595,7 +595,7 @@ function GroupPricingTable({
             </CardDescription>
           </div>
           <Button onClick={addRow} size='sm' className='sm:self-start'>
-            <Plus className='mr-2 size-4' />
+            <PlusIcon className='mr-2 size-4' />
             {t('Add group')}
           </Button>
         </div>
@@ -604,7 +604,7 @@ function GroupPricingTable({
         <div className='flex min-w-0 flex-col gap-4'>
           <InputGroup className='max-w-sm'>
             <InputGroupAddon>
-              <Search aria-hidden='true' />
+              <MagnifyingGlassIcon aria-hidden='true' />
             </InputGroupAddon>
             <InputGroupInput
               value={search}
@@ -619,7 +619,7 @@ function GroupPricingTable({
                   aria-label={t('Clear search')}
                   onClick={() => setSearch('')}
                 >
-                  <X aria-hidden='true' />
+                  <XIcon aria-hidden='true' />
                 </InputGroupButton>
               </InputGroupAddon>
             )}
@@ -752,7 +752,7 @@ function GroupPricingTable({
                       disabled={!row.name.trim()}
                       aria-label={t('Details')}
                     >
-                      <Info className='size-4' />
+                      <InfoIcon className='size-4' />
                     </Button>
                     <Button
                       variant='ghost'
@@ -760,7 +760,7 @@ function GroupPricingTable({
                       onClick={() => removeRow(row._id)}
                       aria-label={t('Delete')}
                     >
-                      <Trash2 className='size-4' />
+                      <TrashIcon className='size-4' />
                     </Button>
                   </div>
                 ),
@@ -921,7 +921,7 @@ function GroupOverrideRules({
             }}
             size='sm'
           >
-            <Plus className='mr-2 size-4' />
+            <PlusIcon className='mr-2 size-4' />
             {t('Add user group')}
           </Button>
           {groupGroupRatioList.length === 0 && (
@@ -950,7 +950,7 @@ function GroupOverrideRules({
                           group: userGroupData.userGroup,
                         })}
                       >
-                        <ChevronDown
+                        <CaretDownIcon
                           className='size-4 shrink-0'
                           aria-hidden='true'
                         />
@@ -958,7 +958,7 @@ function GroupOverrideRules({
                           {userGroupData.userGroup}
                         </span>
                         {!registryNames.includes(userGroupData.userGroup) && (
-                          <AlertTriangle
+                          <WarningIcon
                             className='text-destructive size-4'
                             aria-label={t('Not in pricing table')}
                           />
@@ -978,7 +978,7 @@ function GroupOverrideRules({
                             handleOverrideAdd(userGroupData.userGroup)
                           }
                         >
-                          <Plus className='size-4' />
+                          <PlusIcon className='size-4' />
                         </Button>
                         <Button
                           variant='ghost'
@@ -990,7 +990,7 @@ function GroupOverrideRules({
                             handleUserGroupDelete(userGroupData.userGroup)
                           }
                         >
-                          <Trash2 className='size-4' />
+                          <TrashIcon className='size-4' />
                         </Button>
                       </div>
                     </div>
@@ -1017,7 +1017,7 @@ function GroupOverrideRules({
                                     {!registryNames.includes(
                                       override.targetGroup
                                     ) && (
-                                      <AlertTriangle
+                                      <WarningIcon
                                         className='text-destructive size-3.5'
                                         aria-label={t('Not in pricing table')}
                                       />

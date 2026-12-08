@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 'use client'
 
-import { BookIcon, ChevronDownIcon } from 'lucide-react'
+import { BookIcon, CaretDownIcon } from '@phosphor-icons/react'
 import type { ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -56,7 +56,7 @@ export const SourcesTrigger = ({
       {children ?? (
         <>
           <p className='font-medium'>{t('Sources: {{count}}', { count })}</p>
-          <ChevronDownIcon className='size-4' />
+          <CaretDownIcon className='size-4' />
         </>
       )}
     </CollapsibleTrigger>

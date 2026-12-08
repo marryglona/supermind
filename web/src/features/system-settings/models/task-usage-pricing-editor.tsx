@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { AlertTriangle } from 'lucide-react'
+import { WarningIcon } from '@phosphor-icons/react'
 import { memo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -496,7 +496,7 @@ export const TaskUsagePricingEditor = memo(function TaskUsagePricingEditor(
               <>
                 {allRowsFree ? (
                   <Alert tone='warning'>
-                    <AlertTriangle aria-hidden='true' />
+                    <WarningIcon aria-hidden='true' />
                     <AlertDescription className='text-xs text-current'>
                       {t(
                         'All combinations are priced at zero. Matching requests will be billed as free.'

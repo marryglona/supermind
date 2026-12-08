@@ -15,7 +15,12 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Filter, RotateCcw, Calendar, Search } from 'lucide-react'
+import {
+  FunnelIcon,
+  ArrowCounterClockwiseIcon,
+  CalendarBlankIcon,
+  MagnifyingGlassIcon,
+} from '@phosphor-icons/react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -171,7 +176,7 @@ export function ModelsFilter(props: ModelsFilterProps) {
       onOpenChange={handleOpenChange}
       trigger={
         <Button variant='outline' size='sm'>
-          <Filter className='mr-2 size-4' />
+          <FunnelIcon className='mr-2 size-4' />
           {t('Filter')}
         </Button>
       }
@@ -186,11 +191,11 @@ export function ModelsFilter(props: ModelsFilterProps) {
       footer={
         <>
           <Button onClick={handleReset} variant='outline' type='button'>
-            <RotateCcw className='mr-2 size-4' />
+            <ArrowCounterClockwiseIcon className='mr-2 size-4' />
             {t('Reset')}
           </Button>
           <Button onClick={handleApply} type='submit'>
-            <Search className='mr-2 size-4' />
+            <MagnifyingGlassIcon className='mr-2 size-4' />
             {t('Apply Filters')}
           </Button>
         </>
@@ -201,7 +206,7 @@ export function ModelsFilter(props: ModelsFilterProps) {
           {/* Quick time range selection */}
           <div className='grid gap-2'>
             <Label className='flex items-center gap-2'>
-              <Calendar className='size-4' />
+              <CalendarBlankIcon className='size-4' />
               {t('Quick Range')}
             </Label>
             <div className='grid grid-cols-2 gap-2 sm:flex'>

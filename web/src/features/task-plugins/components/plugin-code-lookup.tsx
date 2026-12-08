@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { MagnifyingGlassIcon } from '@phosphor-icons/react'
 import { useMutation } from '@tanstack/react-query'
-import { Search } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -104,7 +104,7 @@ export function PluginCodeLookup(props: PluginCodeLookupProps) {
           size='sm'
           disabled={!valid || lookup.isPending}
         >
-          <Search />
+          <MagnifyingGlassIcon />
           {t('Find')}
         </Button>
       </div>

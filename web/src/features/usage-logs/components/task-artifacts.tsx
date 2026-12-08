@@ -15,16 +15,16 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { useQuery } from '@tanstack/react-query'
 import {
-  Download,
+  DownloadSimpleIcon,
   FileIcon,
   ImageIcon,
-  Music,
-  RefreshCw,
-  TriangleAlert,
-  Video,
-} from 'lucide-react'
+  MusicNotesIcon,
+  ArrowsClockwiseIcon,
+  WarningIcon,
+  VideoCameraIcon,
+} from '@phosphor-icons/react'
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -75,9 +75,9 @@ function artifactIcon(type: TaskArtifactType) {
     case 'image':
       return ImageIcon
     case 'video':
-      return Video
+      return VideoCameraIcon
     case 'audio':
-      return Music
+      return MusicNotesIcon
     case 'file':
       return FileIcon
   }
@@ -117,7 +117,10 @@ function LegacyAudioPreview(props: { taskId: string }) {
         className='group flex items-center gap-1 text-left text-xs'
         onClick={() => setOpen(true)}
       >
-        <Music className='text-muted-foreground size-3' aria-hidden='true' />
+        <MusicNotesIcon
+          className='text-muted-foreground size-3'
+          aria-hidden='true'
+        />
         <span className='text-foreground leading-snug group-hover:underline'>
           {t('Click to preview audio')}
         </span>
@@ -177,7 +180,7 @@ function MediaFailure(props: { onRetry: () => void }) {
   const { t } = useTranslation()
   return (
     <Alert tone='danger'>
-      <TriangleAlert aria-hidden='true' />
+      <WarningIcon aria-hidden='true' />
       <AlertTitle>{t('Media preview failed. Please try again.')}</AlertTitle>
       <AlertDescription>{t('Preview unavailable')}</AlertDescription>
       <AlertAction>
@@ -187,7 +190,7 @@ function MediaFailure(props: { onRetry: () => void }) {
           size='xs'
           onClick={props.onRetry}
         >
-          <RefreshCw data-icon='inline-start' />
+          <ArrowsClockwiseIcon data-icon='inline-start' />
           {t('Retry')}
         </Button>
       </AlertAction>
@@ -268,7 +271,7 @@ function TaskArtifactCard(props: { artifact: TaskArtifact }) {
             />
           }
         >
-          <Download data-icon='inline-start' />
+          <DownloadSimpleIcon data-icon='inline-start' />
           {t('Download')}
         </Button>
       </CardFooter>
@@ -306,7 +309,7 @@ function TaskArtifacts(props: TaskArtifactsProps) {
   if (artifactsQuery.isError) {
     return (
       <Alert tone='danger'>
-        <TriangleAlert aria-hidden='true' />
+        <WarningIcon aria-hidden='true' />
         <AlertTitle>{t('Failed to load artifacts')}</AlertTitle>
         <AlertDescription>{t('Preview unavailable')}</AlertDescription>
         <AlertAction>
@@ -320,7 +323,7 @@ function TaskArtifacts(props: TaskArtifactsProps) {
             {artifactsQuery.isFetching ? (
               <Spinner data-icon='inline-start' />
             ) : (
-              <RefreshCw data-icon='inline-start' />
+              <ArrowsClockwiseIcon data-icon='inline-start' />
             )}
             {t('Retry')}
           </Button>

@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { ChevronDown } from 'lucide-react'
+import { CaretDownIcon } from '@phosphor-icons/react'
 import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -319,7 +319,7 @@ export function TierPriceFields(props: TierPriceFieldsProps) {
           className='h-7 px-2 text-xs'
           onClick={() => setMediaOpen((prev) => !prev)}
         >
-          <ChevronDown
+          <CaretDownIcon
             className={cn(
               'mr-1 size-3 transition-transform',
               mediaOpen && 'rotate-180'

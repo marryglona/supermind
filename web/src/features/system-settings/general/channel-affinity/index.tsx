@@ -15,16 +15,16 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  Braces,
-  Database,
-  Eraser,
-  FileText,
-  ListFilter,
-  Plus,
-  RefreshCw,
-} from 'lucide-react'
+  BracketsCurlyIcon,
+  DatabaseIcon,
+  EraserIcon,
+  FileTextIcon,
+  FunnelSimpleIcon,
+  PlusIcon,
+  ArrowsClockwiseIcon,
+} from '@phosphor-icons/react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -201,11 +201,11 @@ export function ChannelAffinitySection(props: Props) {
           <div className='flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5'>
             <TabsList aria-label={t('Rule editor mode')}>
               <TabsTrigger value='visual' className='px-3'>
-                <ListFilter aria-hidden='true' />
+                <FunnelSimpleIcon aria-hidden='true' />
                 {t('Visual')}
               </TabsTrigger>
               <TabsTrigger value='json' className='px-3'>
-                <Braces aria-hidden='true' />
+                <BracketsCurlyIcon aria-hidden='true' />
                 JSON
               </TabsTrigger>
             </TabsList>
@@ -215,14 +215,14 @@ export function ChannelAffinitySection(props: Props) {
                 onClick={handleFillTemplates}
                 disabled={editMode === 'json'}
               >
-                <FileText aria-hidden='true' data-icon='inline-start' />
+                <FileTextIcon aria-hidden='true' data-icon='inline-start' />
                 {t('Fill Templates')}
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger
                   render={<Button disabled={editMode === 'json'} />}
                 >
-                  <Plus aria-hidden='true' data-icon='inline-start' />
+                  <PlusIcon aria-hidden='true' data-icon='inline-start' />
                   {t('Add Rule')}
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align='end'>
@@ -301,7 +301,7 @@ export function ChannelAffinitySection(props: Props) {
               role='status'
               className='flex min-w-0 items-center gap-2 text-sm'
             >
-              <Database
+              <DatabaseIcon
                 aria-hidden='true'
                 className='text-muted-foreground size-4 shrink-0'
               />
@@ -329,7 +329,7 @@ export function ChannelAffinitySection(props: Props) {
                 disabled={cacheLoading || clearCacheMutation.isPending}
                 aria-busy={cacheLoading}
               >
-                <RefreshCw
+                <ArrowsClockwiseIcon
                   aria-hidden='true'
                   className={cn(
                     cacheLoading && 'animate-spin motion-reduce:animate-none'
@@ -343,7 +343,7 @@ export function ChannelAffinitySection(props: Props) {
                 onClick={() => setClearAllDialogOpen(true)}
                 disabled={clearCacheMutation.isPending}
               >
-                <Eraser aria-hidden='true' />
+                <EraserIcon aria-hidden='true' />
                 {t('Clear All Cache')}
               </Button>
             </div>

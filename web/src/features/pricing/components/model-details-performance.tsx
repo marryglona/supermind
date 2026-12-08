@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { WarningIcon, HeartbeatIcon, TimerIcon } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, HeartPulse, Timer } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -173,18 +173,18 @@ export function ModelDetailsPerformance(props: { model: PricingModel }) {
     <div className='flex flex-col gap-4'>
       <div className='grid grid-cols-1 gap-2 sm:grid-cols-3'>
         <StatCard
-          icon={Timer}
+          icon={TimerIcon}
           label='TPS'
           value={formatThroughput(avgTps)}
           hint={t('Sustained tokens per second')}
         />
         <StatCard
-          icon={Timer}
+          icon={TimerIcon}
           label={t('Average latency')}
           value={formatLatency(avgLatency)}
         />
         <StatCard
-          icon={HeartPulse}
+          icon={HeartbeatIcon}
           label={t('Success rate')}
           value={formatUptimePct(successRate)}
           hint={
@@ -200,7 +200,7 @@ export function ModelDetailsPerformance(props: { model: PricingModel }) {
 
       <section>
         <SectionHeader
-          icon={HeartPulse}
+          icon={HeartbeatIcon}
           title={t('Per-group performance')}
           description={t('Average latency, TTFT, TPS, and success rate')}
         />
@@ -258,7 +258,7 @@ export function ModelDetailsPerformance(props: { model: PricingModel }) {
 
       <section>
         <SectionHeader
-          icon={Timer}
+          icon={TimerIcon}
           title={t('Latency trend (last 24h)')}
           description={t('Average TTFT')}
         />
@@ -267,7 +267,7 @@ export function ModelDetailsPerformance(props: { model: PricingModel }) {
 
       <section>
         <SectionHeader
-          icon={HeartPulse}
+          icon={HeartbeatIcon}
           title={t('Availability (last 24h)')}
           description={t(
             'Success rate excludes business rejections and includes the current partial hour.'
@@ -275,7 +275,7 @@ export function ModelDetailsPerformance(props: { model: PricingModel }) {
           accent={
             incidentCount > 0 ? (
               <span className='text-warning-text inline-flex items-center gap-1'>
-                <AlertTriangle className='size-3.5' />
+                <WarningIcon className='size-3.5' />
                 {t('{{count}} incidents', {
                   count: incidentCount,
                 })}

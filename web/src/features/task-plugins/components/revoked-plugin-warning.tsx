@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { TriangleAlert } from 'lucide-react'
+import { WarningIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { resolveLocalizedText } from '@/lib/localized-text'
@@ -34,7 +34,7 @@ export function RevokedPluginWarning(props: {
       role='alert'
       className='text-destructive flex min-w-60 items-start gap-1.5 text-sm font-medium whitespace-normal'
     >
-      <TriangleAlert className='mt-0.5 size-4 shrink-0' aria-hidden='true' />
+      <WarningIcon className='mt-0.5 size-4 shrink-0' aria-hidden='true' />
       <span className='min-w-0'>
         {t('This version was taken down from community plugins.')}
         {reason && <> {t('Reason: {{reason}}', { reason })}</>}

@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { GaugeIcon, HeartbeatIcon, TimerIcon } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
-import { Gauge, HeartPulse, Timer } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -67,7 +67,7 @@ export function PerformanceHealthPanel() {
     >
       <div className='flex flex-wrap items-center gap-2 border-b px-4 py-3 sm:px-5'>
         <IconBadge tone='neutral' size='sm'>
-          <HeartPulse />
+          <HeartbeatIcon />
         </IconBadge>
         <h2 className='text-sm font-semibold'>{t('Performance health')}</h2>
         <span className='text-muted-foreground basis-full text-xs sm:ml-auto sm:basis-auto'>
@@ -87,7 +87,7 @@ export function PerformanceHealthPanel() {
         <div className='grid gap-5 p-4 sm:p-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]'>
           <div className='grid grid-cols-1 gap-2 sm:grid-cols-3'>
             <MetricCell
-              icon={HeartPulse}
+              icon={HeartbeatIcon}
               label={t('Success rate')}
               value={formatUptimePct(summary?.success_rate ?? Number.NaN)}
               loading={loading}
@@ -97,14 +97,14 @@ export function PerformanceHealthPanel() {
               tone='neutral'
             />
             <MetricCell
-              icon={Timer}
+              icon={TimerIcon}
               label={t('Average latency')}
               value={formatLatency(summary?.avg_latency_ms ?? 0)}
               loading={loading}
               tone='neutral'
             />
             <MetricCell
-              icon={Gauge}
+              icon={GaugeIcon}
               label={t('Throughput')}
               value={formatThroughput(summary?.avg_tps ?? 0)}
               loading={loading}

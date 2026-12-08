@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Check, ChevronsUpDown } from 'lucide-react'
+import { CheckIcon, CaretUpDownIcon } from '@phosphor-icons/react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -136,7 +136,7 @@ export function ApiKeyGroupCombobox({
             />
           </span>
         </span>
-        <ChevronsUpDown
+        <CaretUpDownIcon
           aria-hidden='true'
           className='size-4 shrink-0 opacity-50'
         />
@@ -179,7 +179,7 @@ export function ApiKeyGroupCombobox({
                         shouldReduceMotion={shouldReduceMotion}
                       />
                     )}
-                    <Check
+                    <CheckIcon
                       aria-hidden='true'
                       className={cn(
                         'mt-0.5 size-4',

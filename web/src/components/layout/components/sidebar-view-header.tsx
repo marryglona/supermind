@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { CaretLeftIcon } from '@phosphor-icons/react'
 import { Link } from '@tanstack/react-router'
-import { ChevronLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -56,7 +56,7 @@ export function SidebarViewHeader(props: SidebarViewHeaderProps) {
             />
           }
         >
-          <ChevronLeft className='size-4 shrink-0' />
+          <CaretLeftIcon className='size-4 shrink-0' />
           <span className='truncate'>{t(props.view.parent.label)}</span>
         </SidebarMenuButton>
       </SidebarMenuItem>

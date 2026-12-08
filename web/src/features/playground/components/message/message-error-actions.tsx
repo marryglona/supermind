@@ -15,7 +15,11 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Edit, RefreshCw, Trash2 } from 'lucide-react'
+import {
+  PencilSimpleIcon,
+  ArrowsClockwiseIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { MessageActionButton } from './message-action-button'
@@ -44,7 +48,7 @@ export function MessageErrorActions({
       {onRetry && (
         <MessageActionButton
           disabled={disabled}
-          icon={RefreshCw}
+          icon={ArrowsClockwiseIcon}
           label={t('Retry')}
           onClick={onRetry}
         />
@@ -53,7 +57,7 @@ export function MessageErrorActions({
       {onEditPrompt && (
         <MessageActionButton
           disabled={disabled}
-          icon={Edit}
+          icon={PencilSimpleIcon}
           label={t('Edit')}
           onClick={onEditPrompt}
         />
@@ -62,7 +66,7 @@ export function MessageErrorActions({
       {onDelete && (
         <MessageActionButton
           disabled={disabled}
-          icon={Trash2}
+          icon={TrashIcon}
           label={t('Delete')}
           onClick={onDelete}
           variant='destructive'

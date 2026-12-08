@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 'use client'
 
-import { ArrowDownIcon } from 'lucide-react'
+import { ArrowDownIcon } from '@phosphor-icons/react'
 import { type ComponentProps, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { StickToBottom, useStickToBottomContext } from 'use-stick-to-bottom'

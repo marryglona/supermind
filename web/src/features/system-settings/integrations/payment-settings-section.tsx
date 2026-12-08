@@ -16,8 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { zodResolver } from '@hookform/resolvers/zod'
+import { CodeIcon, EyeIcon, ShieldWarningIcon } from '@phosphor-icons/react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Code2, Eye, ShieldAlert } from 'lucide-react'
 import * as React from 'react'
 import { useForm, type Resolver } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -865,12 +865,12 @@ export function PaymentSettingsSection({
                         >
                           {payMethodsVisualMode ? (
                             <>
-                              <Code2 className='mr-2 size-3' />
+                              <CodeIcon className='mr-2 size-3' />
                               {t('JSON Editor')}
                             </>
                           ) : (
                             <>
-                              <Eye className='mr-2 size-3' />
+                              <EyeIcon className='mr-2 size-3' />
                               {t('Visual Editor')}
                             </>
                           )}
@@ -930,12 +930,12 @@ export function PaymentSettingsSection({
                           >
                             {amountOptionsVisualMode ? (
                               <>
-                                <Code2 className='mr-2 size-3' />
+                                <CodeIcon className='mr-2 size-3' />
                                 {t('JSON Editor')}
                               </>
                             ) : (
                               <>
-                                <Eye className='mr-2 size-3' />
+                                <EyeIcon className='mr-2 size-3' />
                                 {t('Visual Editor')}
                               </>
                             )}
@@ -990,12 +990,12 @@ export function PaymentSettingsSection({
                           >
                             {amountDiscountVisualMode ? (
                               <>
-                                <Code2 className='mr-2 size-3' />
+                                <CodeIcon className='mr-2 size-3' />
                                 {t('JSON Editor')}
                               </>
                             ) : (
                               <>
-                                <Eye className='mr-2 size-3' />
+                                <EyeIcon className='mr-2 size-3' />
                                 {t('Visual Editor')}
                               </>
                             )}
@@ -1043,7 +1043,7 @@ export function PaymentSettingsSection({
                 </div>
 
                 <Alert>
-                  <ShieldAlert className='size-4' />
+                  <ShieldWarningIcon className='size-4' />
                   <AlertTitle>{t('Epay safety reminder')}</AlertTitle>
                   <AlertDescription>
                     {t(
@@ -1548,12 +1548,12 @@ export function PaymentSettingsSection({
                         >
                           {creemProductsVisualMode ? (
                             <>
-                              <Code2 className='mr-2 size-3' />
+                              <CodeIcon className='mr-2 size-3' />
                               {t('JSON Editor')}
                             </>
                           ) : (
                             <>
-                              <Eye className='mr-2 size-3' />
+                              <EyeIcon className='mr-2 size-3' />
                               {t('Visual Editor')}
                             </>
                           )}

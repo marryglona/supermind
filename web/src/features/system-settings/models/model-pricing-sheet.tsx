@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Save } from 'lucide-react'
+import { FloppyDiskIcon } from '@phosphor-icons/react'
 import {
   forwardRef,
   useCallback,
@@ -486,7 +486,7 @@ export const ModelPricingEditorPanel = forwardRef<
                     disabled={isSaving}
                     className='w-full sm:w-auto'
                   >
-                    <Save data-icon='inline-start' />
+                    <FloppyDiskIcon data-icon='inline-start' />
                     {isSaving ? t('Saving...') : t('Save model prices')}
                   </Button>
                 )}

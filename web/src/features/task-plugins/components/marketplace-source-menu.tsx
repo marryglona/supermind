@@ -15,8 +15,12 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import {
+  CaretDownIcon,
+  GlobeIcon,
+  SlidersHorizontalIcon,
+} from '@phosphor-icons/react'
 import { useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, Globe, Settings2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -106,9 +110,9 @@ export function MarketplaceSourceMenu(props: MarketplaceSourceMenuProps) {
           />
         }
       >
-        <Globe aria-hidden='true' />
+        <GlobeIcon aria-hidden='true' />
         <span className='truncate'>{currentLabel}</span>
-        <ChevronDown aria-hidden='true' className='text-muted-foreground' />
+        <CaretDownIcon aria-hidden='true' className='text-muted-foreground' />
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end' className='w-auto min-w-56'>
         <DropdownMenuRadioGroup
@@ -139,7 +143,7 @@ export function MarketplaceSourceMenu(props: MarketplaceSourceMenuProps) {
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={props.onManage}>
-          <Settings2 aria-hidden='true' />
+          <SlidersHorizontalIcon aria-hidden='true' />
           {t('Manage sources')}
         </DropdownMenuItem>
       </DropdownMenuContent>

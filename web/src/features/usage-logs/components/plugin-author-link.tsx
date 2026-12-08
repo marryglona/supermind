@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 
-import { ExternalLink } from 'lucide-react'
+import { ArrowSquareOutIcon } from '@phosphor-icons/react'
 
 import { cn } from '@/lib/utils'
 
@@ -47,7 +47,7 @@ export function PluginAuthorLink(props: PluginAuthorLinkProps) {
         className='inline-flex min-w-0 items-center gap-1 hover:underline'
       >
         <span className='truncate'>{authorName}</span>
-        <ExternalLink className='size-3 shrink-0' aria-hidden='true' />
+        <ArrowSquareOutIcon className='size-3 shrink-0' aria-hidden='true' />
       </a>
       {props.showUrl ? (
         <span className='text-muted-foreground text-2xs truncate font-mono'>

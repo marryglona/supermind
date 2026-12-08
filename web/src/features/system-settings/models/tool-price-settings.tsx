@@ -15,7 +15,13 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Code2, Copy, Eye, Plus, Trash2 } from 'lucide-react'
+import {
+  CodeIcon,
+  CopyIcon,
+  EyeIcon,
+  PlusIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -288,7 +294,7 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
           {editMode === 'visual' ? (
             <>
               <Button variant='outline' size='sm' onClick={addRow}>
-                <Plus className='mr-2 size-4' />
+                <PlusIcon className='mr-2 size-4' />
                 {t('Add')}
               </Button>
               <Button variant='ghost' size='sm' onClick={resetToDefault}>
@@ -298,7 +304,7 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
           ) : (
             <>
               <Button variant='ghost' size='sm' onClick={handleCopyJson}>
-                <Copy className='mr-2 size-4' />
+                <CopyIcon className='mr-2 size-4' />
                 {t('Copy')}
               </Button>
               <Button variant='ghost' size='sm' onClick={resetToDefault}>
@@ -310,12 +316,12 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
         <Button variant='outline' size='sm' onClick={toggleEditMode}>
           {editMode === 'visual' ? (
             <>
-              <Code2 className='mr-2 size-4' />
+              <CodeIcon className='mr-2 size-4' />
               {t('Switch to JSON')}
             </>
           ) : (
             <>
-              <Eye className='mr-2 size-4' />
+              <EyeIcon className='mr-2 size-4' />
               {t('Switch to Visual')}
             </>
           )}
@@ -380,7 +386,7 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
                   onClick={() => removeRow(row.id)}
                   aria-label={t('Delete')}
                 >
-                  <Trash2 className='text-destructive size-4' />
+                  <TrashIcon className='text-destructive size-4' />
                 </Button>
               ),
             },

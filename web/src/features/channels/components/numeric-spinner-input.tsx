@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Minus, Plus } from 'lucide-react'
+import { MinusIcon, PlusIcon } from '@phosphor-icons/react'
 import { useState, useEffect, useRef } from 'react'
 
 import { Label } from '@/components/ui/label'
@@ -161,7 +161,7 @@ export function NumericSpinnerInput({
             (disabled || atMin) && 'group-hover/spinner:opacity-30'
           )}
         >
-          <Minus className='size-3' />
+          <MinusIcon className='size-3' />
         </button>
 
         {editing ? (
@@ -206,7 +206,7 @@ export function NumericSpinnerInput({
             (disabled || atMax) && 'group-hover/spinner:opacity-30'
           )}
         >
-          <Plus className='size-3' />
+          <PlusIcon className='size-3' />
         </button>
       </div>
     </div>

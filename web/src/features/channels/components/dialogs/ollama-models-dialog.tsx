@@ -15,8 +15,14 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import {
+  CircleNotchIcon,
+  ArrowsClockwiseIcon,
+  TrashIcon,
+  DownloadSimpleIcon,
+  MagnifyingGlassIcon,
+} from '@phosphor-icons/react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Loader2, RefreshCw, Trash2, Download, Search } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -409,12 +415,12 @@ export function OllamaModelsDialog({
                 >
                   {isPulling ? (
                     <>
-                      <Loader2 className='mr-2 size-4 animate-spin' />
+                      <CircleNotchIcon className='mr-2 size-4 animate-spin' />
                       {t('Pulling...')}
                     </>
                   ) : (
                     <>
-                      <Download className='mr-2 size-4' />
+                      <DownloadSimpleIcon className='mr-2 size-4' />
                       {t('Pull')}
                     </>
                   )}
@@ -451,9 +457,9 @@ export function OllamaModelsDialog({
                 disabled={!channelId || isFetching}
               >
                 {isFetching ? (
-                  <Loader2 className='mr-2 size-4 animate-spin' />
+                  <CircleNotchIcon className='mr-2 size-4 animate-spin' />
                 ) : (
-                  <RefreshCw className='mr-2 size-4' />
+                  <ArrowsClockwiseIcon className='mr-2 size-4' />
                 )}
                 {t('Refresh')}
               </Button>
@@ -471,7 +477,7 @@ export function OllamaModelsDialog({
                 </p>
               </div>
               <div className='relative sm:w-72'>
-                <Search className='text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2' />
+                <MagnifyingGlassIcon className='text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2' />
                 <Input
                   placeholder={t('Search models...')}
                   value={search}
@@ -553,7 +559,7 @@ export function OllamaModelsDialog({
                             }}
                             disabled={!channelId}
                           >
-                            <Trash2 className='size-4' />
+                            <TrashIcon className='size-4' />
                           </Button>
                         </div>
                       )
@@ -595,7 +601,7 @@ export function OllamaModelsDialog({
               }}
             >
               {isDeleting ? (
-                <Loader2 className='mr-2 size-4 animate-spin' />
+                <CircleNotchIcon className='mr-2 size-4 animate-spin' />
               ) : null}
               {t('Delete')}
             </AlertDialogAction>

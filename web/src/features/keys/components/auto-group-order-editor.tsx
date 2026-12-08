@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { ChevronRight } from 'lucide-react'
+import { CaretRightIcon } from '@phosphor-icons/react'
 import { Reorder } from 'motion/react'
 import { useMemo, type ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -153,7 +153,7 @@ export function AutoGroupOrderEditor(props: AutoGroupOrderEditorProps) {
           {props.globalOptions.map((option, index) => (
             <li key={option.value} className='flex min-w-0 items-center gap-1'>
               {index > 0 && (
-                <ChevronRight
+                <CaretRightIcon
                   aria-hidden='true'
                   data-slot='global-auto-order-connector'
                   className='text-muted-foreground size-3.5 shrink-0'

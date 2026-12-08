@@ -16,7 +16,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { CalendarClock, CreditCard, RefreshCw, Settings2 } from 'lucide-react'
+import {
+  CalendarCheckIcon,
+  CreditCardIcon,
+  ArrowsClockwiseIcon,
+  SlidersHorizontalIcon,
+} from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { useForm, type Resolver } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -295,7 +300,7 @@ export function SubscriptionsMutateDrawer({
             <SideDrawerSection>
               <h3 className='flex items-center gap-2 text-sm font-medium'>
                 <IconBadge tone='neutral' size='xs'>
-                  <Settings2 />
+                  <SlidersHorizontalIcon />
                 </IconBadge>
                 {t('Basic Info')}
               </h3>
@@ -555,7 +560,7 @@ export function SubscriptionsMutateDrawer({
             <SideDrawerSection>
               <h3 className='flex items-center gap-2 text-sm font-medium'>
                 <IconBadge tone='neutral' size='xs'>
-                  <CalendarClock />
+                  <CalendarCheckIcon />
                 </IconBadge>
                 {t('Duration Settings')}
               </h3>
@@ -639,7 +644,7 @@ export function SubscriptionsMutateDrawer({
             <SideDrawerSection>
               <h3 className='flex items-center gap-2 text-sm font-medium'>
                 <IconBadge tone='neutral' size='xs'>
-                  <RefreshCw />
+                  <ArrowsClockwiseIcon />
                 </IconBadge>
                 {t('Quota Reset')}
               </h3>
@@ -704,7 +709,7 @@ export function SubscriptionsMutateDrawer({
             <SideDrawerSection>
               <h3 className='flex items-center gap-2 text-sm font-medium'>
                 <IconBadge tone='neutral' size='xs'>
-                  <CreditCard />
+                  <CreditCardIcon />
                 </IconBadge>
                 {t('Third-party Payment Config')}
               </h3>

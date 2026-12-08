@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Puzzle, Server } from 'lucide-react'
+import { PuzzlePieceIcon, HardDrivesIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { ProviderBadge } from '@/components/provider-badge'
@@ -43,7 +43,8 @@ export function ChannelTypeLogo(props: {
     (option) => option.value === props.type
   )
   if (props.type === CHANNEL_TYPE_TASK_PLUGIN || !isKnownType) {
-    const Icon = props.type === CHANNEL_TYPE_TASK_PLUGIN ? Puzzle : Server
+    const Icon =
+      props.type === CHANNEL_TYPE_TASK_PLUGIN ? PuzzlePieceIcon : HardDrivesIcon
     return (
       <Icon
         className={cn('text-muted-foreground shrink-0', props.className)}

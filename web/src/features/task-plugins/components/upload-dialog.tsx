@@ -15,8 +15,13 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import {
+  WarningIcon,
+  CheckCircleIcon,
+  PowerIcon,
+  UploadSimpleIcon,
+} from '@phosphor-icons/react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, CircleCheck, Power, Upload } from 'lucide-react'
 import { useDeferredValue, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -201,7 +206,7 @@ export function UploadDialog(props: UploadDialogProps) {
                 {activateMutation.isPending ? (
                   <Spinner aria-hidden='true' />
                 ) : (
-                  <Power aria-hidden='true' />
+                  <PowerIcon aria-hidden='true' />
                 )}
                 {activateMutation.isPending
                   ? t('Activating...')
@@ -213,9 +218,9 @@ export function UploadDialog(props: UploadDialogProps) {
       >
         <Alert role='status'>
           {needsActivation ? (
-            <AlertTriangle aria-hidden='true' />
+            <WarningIcon aria-hidden='true' />
           ) : (
-            <CircleCheck aria-hidden='true' />
+            <CheckCircleIcon aria-hidden='true' />
           )}
           <AlertTitle>
             {needsActivation
@@ -237,7 +242,7 @@ export function UploadDialog(props: UploadDialogProps) {
         ) : null}
         {activateMutation.error && (
           <Alert tone='danger'>
-            <AlertTriangle aria-hidden='true' />
+            <WarningIcon aria-hidden='true' />
             <AlertTitle>{t('Plugin activation failed')}</AlertTitle>
             <AlertDescription className='break-words whitespace-pre-wrap'>
               {activateMutation.error.message}
@@ -279,7 +284,7 @@ export function UploadDialog(props: UploadDialogProps) {
             {mutation.isPending ? (
               <Spinner aria-hidden='true' />
             ) : (
-              <Upload aria-hidden='true' />
+              <UploadSimpleIcon aria-hidden='true' />
             )}
             {mutation.isPending ? t('Uploading...') : t('Upload')}
           </Button>
@@ -287,7 +292,7 @@ export function UploadDialog(props: UploadDialogProps) {
       }
     >
       <Alert tone='danger'>
-        <AlertTriangle />
+        <WarningIcon />
         <AlertTitle>{t('Third-party plugin risk')}</AlertTitle>
         <AlertDescription>
           {t(
@@ -387,7 +392,7 @@ export function UploadDialog(props: UploadDialogProps) {
 
       {mutation.error ? (
         <Alert tone='danger'>
-          <AlertTriangle />
+          <WarningIcon />
           <AlertTitle>{t('The gateway rejected this plugin')}</AlertTitle>
           {/* Verbatim: preflight rejections name the conflicting plugin. */}
           <AlertDescription className='whitespace-pre-wrap'>

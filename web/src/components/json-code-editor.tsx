@@ -15,7 +15,13 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { AlertCircle, Braces, CheckCircle2, Code2, Copy } from 'lucide-react'
+import {
+  WarningCircleIcon,
+  BracketsCurlyIcon,
+  CheckCircleIcon,
+  CodeIcon,
+  CopyIcon,
+} from '@phosphor-icons/react'
 import {
   useEffect,
   useMemo,
@@ -273,7 +279,7 @@ export function JsonCodeEditor({
     >
       <div className='bg-muted/30 flex h-8 items-center justify-between border-b px-2'>
         <div className='text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs font-medium'>
-          <Braces className='size-3.5' aria-hidden='true' />
+          <BracketsCurlyIcon className='size-3.5' aria-hidden='true' />
           <span>{t('JSON')}</span>
           <span className='text-subtle-foreground font-mono'>{cursorText}</span>
         </div>
@@ -285,9 +291,9 @@ export function JsonCodeEditor({
             )}
           >
             {jsonStatus.isValid ? (
-              <CheckCircle2 className='size-3.5' aria-hidden='true' />
+              <CheckCircleIcon className='size-3.5' aria-hidden='true' />
             ) : (
-              <AlertCircle className='size-3.5' aria-hidden='true' />
+              <WarningCircleIcon className='size-3.5' aria-hidden='true' />
             )}
             {statusMessage}
           </span>
@@ -299,7 +305,7 @@ export function JsonCodeEditor({
             onClick={handleCopy}
             disabled={disabled || !value}
           >
-            <Copy className='mr-1 size-3.5' aria-hidden='true' />
+            <CopyIcon className='mr-1 size-3.5' aria-hidden='true' />
             {t('Copy')}
           </Button>
           <Button
@@ -310,7 +316,7 @@ export function JsonCodeEditor({
             onClick={formatJson}
             disabled={disabled || !jsonStatus.isValid || !value.trim()}
           >
-            <Code2 className='mr-1 size-3.5' aria-hidden='true' />
+            <CodeIcon className='mr-1 size-3.5' aria-hidden='true' />
             {t('Format JSON')}
           </Button>
         </div>

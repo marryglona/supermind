@@ -15,18 +15,18 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import type { Row } from '@tanstack/react-table'
 import {
-  Pencil,
-  Trash2,
-  Power,
-  PowerOff,
-  ArrowUp,
-  ArrowDown,
-  ShieldAlert,
-  Link2,
-  CreditCard,
-} from 'lucide-react'
+  PencilSimpleIcon,
+  TrashIcon,
+  PowerIcon,
+  ProhibitIcon,
+  ArrowUpIcon,
+  ArrowDownIcon,
+  ShieldWarningIcon,
+  LinkSimpleIcon,
+  CreditCardIcon,
+} from '@phosphor-icons/react'
+import type { Row } from '@tanstack/react-table'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -171,7 +171,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
             />
           }
         >
-          <Pencil />
+          <PencilSimpleIcon />
         </TooltipTrigger>
         <TooltipContent>{t('Edit')}</TooltipContent>
       </Tooltip>
@@ -190,7 +190,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
             />
           }
         >
-          <CreditCard />
+          <CreditCardIcon />
         </TooltipTrigger>
         <TooltipContent>{t('Manage Subscriptions')}</TooltipContent>
       </Tooltip>
@@ -203,7 +203,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           <DropdownMenuItem onClick={() => handleManage('enable')}>
             {t('Enable')}
             <DropdownMenuShortcut>
-              <Power size={16} />
+              <PowerIcon size={16} />
             </DropdownMenuShortcut>
           </DropdownMenuItem>
         ) : (
@@ -213,7 +213,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           >
             {t('Disable')}
             <DropdownMenuShortcut>
-              <PowerOff size={16} />
+              <ProhibitIcon size={16} />
             </DropdownMenuShortcut>
           </DropdownMenuItem>
         )}
@@ -222,7 +222,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           <DropdownMenuItem onClick={() => handleManage('demote')}>
             {t('Demote')}
             <DropdownMenuShortcut>
-              <ArrowDown size={16} />
+              <ArrowDownIcon size={16} />
             </DropdownMenuShortcut>
           </DropdownMenuItem>
         )}
@@ -231,7 +231,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           <DropdownMenuItem onClick={() => handleManage('promote')}>
             {t('Promote')}
             <DropdownMenuShortcut>
-              <ArrowUp size={16} />
+              <ArrowUpIcon size={16} />
             </DropdownMenuShortcut>
           </DropdownMenuItem>
         )}
@@ -244,7 +244,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
         >
           {t('Manage Bindings')}
           <DropdownMenuShortcut>
-            <Link2 size={16} />
+            <LinkSimpleIcon size={16} />
           </DropdownMenuShortcut>
         </DropdownMenuItem>
 
@@ -259,7 +259,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
         >
           {t('Reset 2FA')}
           <DropdownMenuShortcut>
-            <ShieldAlert size={16} />
+            <ShieldWarningIcon size={16} />
           </DropdownMenuShortcut>
         </DropdownMenuItem>
 
@@ -272,7 +272,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
         >
           {t('Delete')}
           <DropdownMenuShortcut>
-            <Trash2 size={16} />
+            <TrashIcon size={16} />
           </DropdownMenuShortcut>
         </DropdownMenuItem>
       </DataTableRowActionMenu>

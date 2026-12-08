@@ -16,15 +16,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import {
-  ArrowLeftRight,
-  Edit,
-  Eraser,
-  FileText,
-  Link2Off,
-  ListFilter,
-  LockKeyhole,
-  Trash2,
-} from 'lucide-react'
+  ArrowsLeftRightIcon,
+  PencilSimpleIcon,
+  EraserIcon,
+  FileTextIcon,
+  LinkBreakIcon,
+  FunnelSimpleIcon,
+  LockKeyIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -70,13 +70,13 @@ export function SessionRulesTable(props: SessionRulesTableProps) {
   if (props.rules.length === 0) {
     return (
       <EmptyState
-        icon={ListFilter}
+        icon={FunnelSimpleIcon}
         title={t('No rules yet')}
         description={t('Fill a CLI template or add a blank rule.')}
         className='min-h-56'
         action={
           <Button variant='outline' onClick={props.onFillTemplates}>
-            <FileText aria-hidden='true' />
+            <FileTextIcon aria-hidden='true' />
             {t('Fill Templates')}
           </Button>
         }
@@ -165,9 +165,9 @@ export function SessionRulesTable(props: SessionRulesTableProps) {
               mode = 'off'
               source = t('Disabled globally')
             }
-            let icon = ArrowLeftRight
-            if (mode === 'strict') icon = LockKeyhole
-            if (mode === 'off') icon = Link2Off
+            let icon = ArrowsLeftRightIcon
+            if (mode === 'strict') icon = LockKeyIcon
+            if (mode === 'off') icon = LinkBreakIcon
             return (
               <div className='flex min-w-0 flex-col gap-1.5'>
                 <StatusBadge
@@ -269,7 +269,7 @@ export function SessionRulesTable(props: SessionRulesTableProps) {
                       disabled={Boolean(unavailableReason) || props.cacheBusy}
                       onClick={() => props.onClearCache(ruleName)}
                     >
-                      <Eraser aria-hidden='true' />
+                      <EraserIcon aria-hidden='true' />
                       {t('Clear cache')}
                     </Button>
                   </TooltipTrigger>
@@ -300,7 +300,7 @@ export function SessionRulesTable(props: SessionRulesTableProps) {
                       aria-label={t('Edit Rule')}
                       onClick={() => props.onEdit(rule)}
                     >
-                      <Edit aria-hidden='true' />
+                      <PencilSimpleIcon aria-hidden='true' />
                     </Button>
                   }
                 />
@@ -312,7 +312,7 @@ export function SessionRulesTable(props: SessionRulesTableProps) {
                     variant='destructive'
                     onClick={() => props.onDelete(rule)}
                   >
-                    <Trash2 aria-hidden='true' />
+                    <TrashIcon aria-hidden='true' />
                     {t('Delete Rule')}
                   </DropdownMenuItem>
                 </DropdownMenuGroup>

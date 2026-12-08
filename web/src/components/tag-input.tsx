@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { X } from 'lucide-react'
+import { XIcon } from '@phosphor-icons/react'
 import { useState, useRef, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -93,7 +93,7 @@ export function TagInput({
               }}
               className='hover:bg-secondary-foreground/20 size-auto rounded-sm p-0'
             >
-              <X className='size-3' aria-hidden='true' />
+              <XIcon className='size-3' aria-hidden='true' />
             </Button>
           )}
         </Badge>

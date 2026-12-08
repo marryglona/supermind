@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Loader2 } from 'lucide-react'
+import { CircleNotchIcon } from '@phosphor-icons/react'
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -104,7 +104,9 @@ export function TransferDialog({
             onClick={handleConfirm}
             disabled={transferring || !canTransfer}
           >
-            {transferring && <Loader2 className='mr-2 size-4 animate-spin' />}
+            {transferring && (
+              <CircleNotchIcon className='mr-2 size-4 animate-spin' />
+            )}
             {t('Transfer')}
           </Button>
         </>

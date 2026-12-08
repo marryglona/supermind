@@ -19,8 +19,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 import { mergeProps } from '@base-ui/react/merge-props'
 import { useRender } from '@base-ui/react/use-render'
+import { SidebarSimpleIcon } from '@phosphor-icons/react'
 import { cva, type VariantProps } from 'class-variance-authority'
-import { PanelLeft } from 'lucide-react'
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -286,7 +286,7 @@ function SidebarTrigger({
       }}
       {...props}
     >
-      <PanelLeft />
+      <SidebarSimpleIcon />
       <span className='sr-only'>{t('Toggle Sidebar')}</span>
     </Button>
   )
@@ -418,7 +418,7 @@ function SidebarGroupLabel({
     props: mergeProps<'div'>(
       {
         className: cn(
-          'flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 font-mono text-xs text-subtle-foreground lowercase transition-[margin,opacity] duration-200 ease-linear focus-ring group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0 focus-visible:-outline-offset-2 [&>svg]:size-4 [&>svg]:shrink-0',
+          'flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 font-mono text-2xs font-medium tracking-[0.08em] text-subtle-foreground uppercase transition-[margin,opacity] duration-200 ease-linear focus-ring group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0 focus-visible:-outline-offset-2 [&>svg]:size-4 [&>svg]:shrink-0',
           className
         ),
       },
@@ -493,7 +493,7 @@ function SidebarMenuItem({ className, ...props }: React.ComponentProps<'li'>) {
 }
 
 const sidebarMenuButtonVariants = cva(
-  'peer/menu-button group/menu-button relative flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left font-mono text-[0.8125rem] text-muted-foreground transition-[width,height,padding,color,background-color] duration-(--motion-feedback) focus-ring group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! hover:bg-muted hover:text-foreground focus-visible:-outline-offset-2 active:bg-sidebar-accent disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-active:bg-brand-subtle data-active:font-medium data-active:text-foreground data-active:hover:bg-brand-subtle data-active:[&_svg]:text-signal [&_svg]:size-4 [&_svg]:shrink-0 [&>span:last-child]:truncate',
+  'peer/menu-button group/menu-button relative flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left font-mono text-sm text-muted-foreground transition-[width,height,padding,color,background-color] duration-(--motion-feedback) focus-ring group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! hover:bg-muted hover:text-foreground focus-visible:-outline-offset-2 active:bg-sidebar-accent disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-active:bg-brand-subtle data-active:font-medium data-active:text-foreground data-active:hover:bg-brand-subtle data-active:[&_svg]:text-signal [&_svg]:size-4 [&_svg]:shrink-0 [&>span:last-child]:truncate',
   {
     variants: {
       variant: {
@@ -502,7 +502,7 @@ const sidebarMenuButtonVariants = cva(
           'bg-background shadow-[0_0_0_1px_var(--sidebar-border)] hover:shadow-[0_0_0_1px_var(--muted)]',
       },
       size: {
-        default: 'h-8 text-[0.8125rem]',
+        default: 'h-8 text-sm',
         sm: 'h-7 text-xs',
         lg: 'h-12 text-sm group-data-[collapsible=icon]:p-0!',
       },
@@ -695,7 +695,7 @@ function SidebarMenuSubButton({
     props: mergeProps<'a'>(
       {
         className: cn(
-          'flex min-h-7 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-md px-2 py-1 font-mono text-muted-foreground transition-colors duration-(--motion-feedback) focus-ring group-data-[collapsible=icon]:hidden hover:bg-muted hover:text-foreground focus-visible:-outline-offset-2 active:bg-sidebar-accent disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[size=md]:text-[0.8125rem] data-[size=sm]:text-xs data-active:bg-brand-subtle data-active:font-medium data-active:text-foreground data-active:hover:bg-brand-subtle data-active:[&>svg]:text-signal [&>span:last-child]:line-clamp-2 [&>svg]:size-4 [&>svg]:shrink-0',
+          'flex min-h-7 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-md px-2 py-1 font-mono text-muted-foreground transition-colors duration-(--motion-feedback) focus-ring group-data-[collapsible=icon]:hidden hover:bg-muted hover:text-foreground focus-visible:-outline-offset-2 active:bg-sidebar-accent disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[size=md]:text-sm data-[size=sm]:text-xs data-active:bg-brand-subtle data-active:font-medium data-active:text-foreground data-active:hover:bg-brand-subtle data-active:[&>svg]:text-signal [&>span:last-child]:line-clamp-2 [&>svg]:size-4 [&>svg]:shrink-0',
           className
         ),
       },

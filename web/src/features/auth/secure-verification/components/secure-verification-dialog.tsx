@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Loader2, ShieldCheck } from 'lucide-react'
+import { CircleNotchIcon, ShieldCheckIcon } from '@phosphor-icons/react'
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -95,7 +95,7 @@ export function SecureVerificationDialog(props: SecureVerificationDialogProps) {
       }}
       title={
         <>
-          <ShieldCheck className='size-5' />
+          <ShieldCheckIcon className='size-5' />
           {state.request.title ??
             (login ? t('Complete sign-in') : t('Security verification'))}
         </>
@@ -121,7 +121,7 @@ export function SecureVerificationDialog(props: SecureVerificationDialogProps) {
           )}
           {showSubmit && (
             <Button type='submit' form={formId} disabled={!canVerify}>
-              {verifying && <Loader2 className='size-4 animate-spin' />}
+              {verifying && <CircleNotchIcon className='size-4 animate-spin' />}
               {t('Verify')}
             </Button>
           )}
@@ -130,7 +130,7 @@ export function SecureVerificationDialog(props: SecureVerificationDialogProps) {
     >
       {state.phase === 'loading' && (
         <div role='status' className='flex items-center gap-2 py-4'>
-          <Loader2 className='size-4 animate-spin' />
+          <CircleNotchIcon className='size-4 animate-spin' />
           {t('Loading verification methods...')}
         </div>
       )}
@@ -240,7 +240,7 @@ export function SecureVerificationDialog(props: SecureVerificationDialogProps) {
                       {verifying &&
                         input.method === 'oauth' &&
                         input.provider === provider.slug && (
-                          <Loader2 className='size-4 animate-spin' />
+                          <CircleNotchIcon className='size-4 animate-spin' />
                         )}
                       {t('Continue with {{name}}', { name: provider.name })}
                     </Button>

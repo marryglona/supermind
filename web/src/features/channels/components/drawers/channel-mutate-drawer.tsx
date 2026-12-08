@@ -16,31 +16,31 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  ArrowRight,
-  ArrowLeft,
-  ArrowRightLeft,
-  PanelLeftOpen,
-  AlertCircle,
-  Puzzle,
-  ChevronDown,
-  ClipboardPaste,
-  Loader2,
-  Server,
-  Sparkles,
-  Trash2,
-  Copy,
-  FileText,
-  Eraser,
-  Eye,
-  RefreshCw,
-  Code,
-  Route,
-  Settings,
-  SlidersHorizontal,
-  Wand2,
-} from 'lucide-react'
+  ArrowRightIcon,
+  ArrowLeftIcon,
+  ArrowsLeftRightIcon,
+  SidebarSimpleIcon,
+  WarningCircleIcon,
+  PuzzlePieceIcon,
+  CaretDownIcon,
+  ClipboardIcon,
+  CircleNotchIcon,
+  HardDrivesIcon,
+  SparkleIcon,
+  TrashIcon,
+  CopyIcon,
+  FileTextIcon,
+  EraserIcon,
+  EyeIcon,
+  ArrowsClockwiseIcon,
+  CodeIcon,
+  PathIcon,
+  GearSixIcon,
+  SlidersHorizontalIcon,
+  MagicWandIcon,
+} from '@phosphor-icons/react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   type ComponentProps,
   type ReactNode,
@@ -2101,7 +2101,7 @@ export function ChannelMutateDrawer({
       <SubHeading
         title={t('Internal Notes')}
         status={configuration.blocks.internalNotes}
-        icon={<FileText className='size-3.5' />}
+        icon={<FileTextIcon className='size-3.5' />}
       />
       <div className='grid gap-4 sm:grid-cols-2'>
         <FormField
@@ -2285,7 +2285,7 @@ export function ChannelMutateDrawer({
       <SubHeading
         title={t('Routing Strategy')}
         status={configuration.blocks.routingStrategy}
-        icon={<Route className='size-3.5' />}
+        icon={<PathIcon className='size-3.5' />}
       />
       <div className='grid gap-4 sm:grid-cols-2'>
         <FormField
@@ -2384,7 +2384,7 @@ export function ChannelMutateDrawer({
       <CardHeading
         title={t('Upstream Model Detection Settings')}
         status={configuration.blocks.upstreamModelDetection}
-        icon={<RefreshCw className='size-4' />}
+        icon={<ArrowsClockwiseIcon className='size-4' />}
       />
       <fieldset
         disabled={sensitiveLocked}
@@ -2540,7 +2540,7 @@ export function ChannelMutateDrawer({
                           <span className='min-w-0 wrap-anywhere'>
                             {pair.source}
                           </span>
-                          <ArrowRight
+                          <ArrowRightIcon
                             className='mt-1 size-4 shrink-0'
                             aria-hidden='true'
                           />
@@ -2741,7 +2741,7 @@ export function ChannelMutateDrawer({
       <SubHeading
         title={t('Override Rules')}
         status={configuration.blocks.overrideRules}
-        icon={<Code className='size-3.5' />}
+        icon={<CodeIcon className='size-3.5' />}
       />
 
       <FormField
@@ -2804,7 +2804,7 @@ export function ChannelMutateDrawer({
                     size='sm'
                     onClick={() => setParamOverrideEditorOpen(true)}
                   >
-                    <Wand2 className='mr-2 size-4' />
+                    <MagicWandIcon className='mr-2 size-4' />
                     {t('Visual edit')}
                   </Button>
                   <Button
@@ -2837,7 +2837,7 @@ export function ChannelMutateDrawer({
                       )
                     }}
                   >
-                    <Code className='mr-2 size-4' />
+                    <CodeIcon className='mr-2 size-4' />
                     {t('New Format Template')}
                   </Button>
                   <Button
@@ -3007,7 +3007,7 @@ export function ChannelMutateDrawer({
       <CardHeading
         title={t('Field passthrough controls')}
         status={configuration.blocks.fieldPassthrough}
-        icon={<SlidersHorizontal className='size-4' />}
+        icon={<SlidersHorizontalIcon className='size-4' />}
       />
       <fieldset disabled={sensitiveLocked} className='disabled:opacity-60'>
         <div className='divide-border space-y-0 divide-y border-y'>
@@ -3294,7 +3294,7 @@ export function ChannelMutateDrawer({
                         )
                       }
                     >
-                      <Settings className='mr-2 size-4' aria-hidden='true' />
+                      <GearSixIcon className='mr-2 size-4' aria-hidden='true' />
                       {t('Configure Models')}
                     </Button>
                   </div>
@@ -3311,7 +3311,10 @@ export function ChannelMutateDrawer({
                     />
                   </FormControl>
                   <div className='text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs'>
-                    <Route className='size-3.5 shrink-0' aria-hidden='true' />
+                    <PathIcon
+                      className='size-3.5 shrink-0'
+                      aria-hidden='true'
+                    />
                     {mappingCount > 0 && (
                       <span>
                         {t('{{count}} model(s) redirected', {
@@ -3500,7 +3503,7 @@ export function ChannelMutateDrawer({
                                   : openRedirectPanel
                               }
                             >
-                              <PanelLeftOpen aria-hidden='true' />
+                              <SidebarSimpleIcon aria-hidden='true' />
                               {redirectPanelOpen
                                 ? t('Hide redirect panel')
                                 : t('Redirect panel')}
@@ -3516,7 +3519,7 @@ export function ChannelMutateDrawer({
                               })
                             }
                           >
-                            <ArrowRightLeft aria-hidden='true' />
+                            <ArrowsLeftRightIcon aria-hidden='true' />
                             {t('Batch redirect')}
                           </Button>
                         </div>
@@ -3563,7 +3566,7 @@ export function ChannelMutateDrawer({
                         !canDiscoverModels || discovery.status === 'loading'
                       }
                     >
-                      <Sparkles className='mr-2 size-4' aria-hidden='true' />
+                      <SparkleIcon className='mr-2 size-4' aria-hidden='true' />
                       {t('Fetch from Upstream')}
                     </Button>
                     {!canDiscoverModels && (
@@ -3580,7 +3583,7 @@ export function ChannelMutateDrawer({
                   onClick={handleCopyModels}
                   disabled={currentModelsArray.length === 0}
                 >
-                  <Copy className='mr-2 size-4' aria-hidden='true' />
+                  <CopyIcon className='mr-2 size-4' aria-hidden='true' />
                   {t('Copy All')}
                 </Button>
                 <Button
@@ -3590,7 +3593,7 @@ export function ChannelMutateDrawer({
                   onClick={handleClearModels}
                   disabled={currentModelsArray.length === 0}
                 >
-                  <Eraser className='mr-2 size-4' aria-hidden='true' />
+                  <EraserIcon className='mr-2 size-4' aria-hidden='true' />
                   {t('Clear All')}
                 </Button>
               </div>
@@ -4353,7 +4356,7 @@ export function ChannelMutateDrawer({
                     {(taskPluginBaseUrlTrust?.plainHttp ||
                       taskPluginBaseUrlTrust?.privateHost) && (
                       <Alert>
-                        <AlertCircle />
+                        <WarningCircleIcon />
                         <AlertDescription>
                           {taskPluginBaseUrlTrust?.plainHttp &&
                             t(
@@ -4416,7 +4419,7 @@ export function ChannelMutateDrawer({
                         size='sm'
                         onClick={() => setAdvancedCustomEditorOpen(true)}
                       >
-                        <Route className='mr-2 size-4' />
+                        <PathIcon className='mr-2 size-4' />
                         {t('Configure routes')}
                       </Button>
                     </div>
@@ -4582,7 +4585,7 @@ export function ChannelMutateDrawer({
                                 onClick={handleDeduplicateKeys}
                                 className='w-fit'
                               >
-                                <Trash2 className='mr-2 size-4' />
+                                <TrashIcon className='mr-2 size-4' />
                                 {t('Remove Duplicates')}
                               </Button>
                             )}
@@ -4613,9 +4616,9 @@ export function ChannelMutateDrawer({
                                 >
                                   {isChannelKeyLoading ||
                                   verification.isActive ? (
-                                    <Loader2 className='mr-2 size-4 animate-spin' />
+                                    <CircleNotchIcon className='mr-2 size-4 animate-spin' />
                                   ) : (
-                                    <Eye className='mr-2 size-4' />
+                                    <EyeIcon className='mr-2 size-4' />
                                   )}
                                   {t('Reveal key')}
                                 </Button>
@@ -4630,7 +4633,7 @@ export function ChannelMutateDrawer({
                                   }}
                                   disabled={!channelKey}
                                 >
-                                  <Copy className='mr-2 size-4' />
+                                  <CopyIcon className='mr-2 size-4' />
                                   {t('Copy')}
                                 </Button>
                               </div>
@@ -4670,9 +4673,9 @@ export function ChannelMutateDrawer({
                           }
                         >
                           {isCodexCredentialRefreshing ? (
-                            <Loader2 className='mr-2 size-4 animate-spin' />
+                            <CircleNotchIcon className='mr-2 size-4 animate-spin' />
                           ) : (
-                            <RefreshCw className='mr-2 size-4' />
+                            <ArrowsClockwiseIcon className='mr-2 size-4' />
                           )}
                           {isCodexCredentialRefreshing
                             ? t('Refreshing...')
@@ -4811,7 +4814,10 @@ export function ChannelMutateDrawer({
             aria-label={t('Plugin settings')}
             className='space-y-3'
           >
-            <SubHeading title={t('Plugin settings')} icon={<Puzzle />} />
+            <SubHeading
+              title={t('Plugin settings')}
+              icon={<PuzzlePieceIcon />}
+            />
             <fieldset
               disabled={sensitiveLocked}
               className='min-w-0 disabled:opacity-60'
@@ -4905,7 +4911,7 @@ export function ChannelMutateDrawer({
               <CardHeading
                 status={configuration.blocks.requestProcessing}
                 title={t('Request processing')}
-                icon={<Settings className='size-4' />}
+                icon={<GearSixIcon className='size-4' />}
               />
               <fieldset
                 disabled={sensitiveLocked}
@@ -4940,7 +4946,7 @@ export function ChannelMutateDrawer({
               <CardHeading
                 status={configuration.blocks.extraSettings}
                 title={t('Channel Extra Settings')}
-                icon={<Settings className='size-4' />}
+                icon={<GearSixIcon className='size-4' />}
               />
               <fieldset
                 disabled={sensitiveLocked}
@@ -4986,7 +4992,7 @@ export function ChannelMutateDrawer({
                 <div className='flex min-w-0 items-center gap-2 sm:gap-3'>
                   <SheetTitle className='flex shrink-0 items-center gap-2 sm:gap-3'>
                     <IconBadge tone='neutral' size='title'>
-                      <Server className='size-5' />
+                      <HardDrivesIcon className='size-5' />
                     </IconBadge>
                     <span>
                       {isEditing ? t('Edit Channel') : t('Create Channel')}
@@ -5015,7 +5021,10 @@ export function ChannelMutateDrawer({
                     >
                       {showProviderPicker ? (
                         <>
-                          <ArrowLeft className='size-4' aria-hidden='true' />
+                          <ArrowLeftIcon
+                            className='size-4'
+                            aria-hidden='true'
+                          />
                           <span className='shrink-0 sm:hidden'>
                             {t('Back')}
                           </span>
@@ -5036,7 +5045,10 @@ export function ChannelMutateDrawer({
                           <span className='hidden shrink-0 sm:inline'>
                             {t('Change provider')}
                           </span>
-                          <ChevronDown className='size-4' aria-hidden='true' />
+                          <CaretDownIcon
+                            className='size-4'
+                            aria-hidden='true'
+                          />
                         </>
                       )}
                     </Button>
@@ -5050,7 +5062,7 @@ export function ChannelMutateDrawer({
                     className='shrink-0'
                     onClick={pasteConnectionInfoFromClipboard}
                   >
-                    <ClipboardPaste className='size-4' />
+                    <ClipboardIcon className='size-4' />
                     <span>{t('Paste Connection Info')}</span>
                   </Button>
                 )}
@@ -5201,7 +5213,7 @@ export function ChannelMutateDrawer({
                 }
               >
                 {isSubmitting && (
-                  <Loader2 className='mr-2 size-4 animate-spin' />
+                  <CircleNotchIcon className='mr-2 size-4 animate-spin' />
                 )}
                 {submitLabel}
               </Button>

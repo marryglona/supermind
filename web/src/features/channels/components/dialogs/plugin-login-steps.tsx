@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { CircleCheck, ExternalLink } from 'lucide-react'
+import { CheckCircleIcon, ArrowSquareOutIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -60,7 +60,7 @@ function VendorLink(props: { url: string; label: string }) {
       nativeButton={false}
       render={<a href={props.url} target='_blank' rel='noopener noreferrer' />}
     >
-      <ExternalLink data-icon='inline-start' aria-hidden='true' />
+      <ArrowSquareOutIcon data-icon='inline-start' aria-hidden='true' />
       {props.label}
     </Button>
   )
@@ -79,7 +79,10 @@ export function PluginCredentialDetails(props: {
       : undefined
   return (
     <div className='flex items-start gap-3'>
-      <CircleCheck className='text-success mt-0.5 size-5' aria-hidden='true' />
+      <CheckCircleIcon
+        className='text-success mt-0.5 size-5'
+        aria-hidden='true'
+      />
       <div className='flex min-w-0 flex-col gap-1'>
         <p className='font-medium'>{t('Logged in')}</p>
         {name && <p className='text-sm break-all'>{name}</p>}

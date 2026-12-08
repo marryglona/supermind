@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Server } from 'lucide-react'
+import { HardDrivesIcon } from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -36,7 +36,7 @@ export function ChannelBasicSection(props: ChannelBasicSectionProps) {
       <SideDrawerSectionHeader
         title={t('Basic Information')}
         description={t('Name, provider type, and availability.')}
-        icon={<Server className='size-4' aria-hidden='true' />}
+        icon={<HardDrivesIcon className='size-4' aria-hidden='true' />}
       />
       {props.children}
     </SideDrawerSection>

@@ -15,25 +15,25 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import type { ColumnDef } from '@tanstack/react-table'
 import {
-  Blend,
-  FileText,
-  HelpCircle,
+  IntersectIcon,
+  FileTextIcon,
+  QuestionIcon,
   ImageIcon,
-  Maximize2,
-  Move,
-  Paintbrush,
-  RefreshCw,
-  Scissors,
-  Shuffle,
-  Upload,
-  UserRound,
-  Video,
-  WandSparkles,
-  ZoomIn,
-  type LucideIcon,
-} from 'lucide-react'
+  ArrowsOutIcon,
+  ArrowsOutCardinalIcon,
+  PaintBrushIcon,
+  ArrowsClockwiseIcon,
+  ScissorsIcon,
+  ShuffleIcon,
+  UploadSimpleIcon,
+  UserCircleIcon,
+  VideoCameraIcon,
+  MagicWandIcon,
+  MagnifyingGlassPlusIcon,
+  type Icon as PhosphorIcon,
+} from '@phosphor-icons/react'
+import type { ColumnDef } from '@tanstack/react-table'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -56,28 +56,28 @@ import {
   createFailReasonColumn,
 } from './column-helpers'
 
-const drawingTypeIconMap: Record<string, LucideIcon> = {
+const drawingTypeIconMap: Record<string, PhosphorIcon> = {
   [MJ_TASK_TYPES.IMAGINE]: ImageIcon,
-  [MJ_TASK_TYPES.UPSCALE]: Maximize2,
-  [MJ_TASK_TYPES.VIDEO]: Video,
-  [MJ_TASK_TYPES.EDITS]: Paintbrush,
-  [MJ_TASK_TYPES.VARIATION]: Shuffle,
-  [MJ_TASK_TYPES.HIGH_VARIATION]: Shuffle,
-  [MJ_TASK_TYPES.LOW_VARIATION]: Shuffle,
-  [MJ_TASK_TYPES.PAN]: Move,
-  [MJ_TASK_TYPES.DESCRIBE]: FileText,
-  [MJ_TASK_TYPES.BLEND]: Blend,
-  [MJ_TASK_TYPES.UPLOAD]: Upload,
-  [MJ_TASK_TYPES.SHORTEN]: Scissors,
-  [MJ_TASK_TYPES.REROLL]: RefreshCw,
-  [MJ_TASK_TYPES.INPAINT]: WandSparkles,
-  [MJ_TASK_TYPES.SWAP_FACE]: UserRound,
-  [MJ_TASK_TYPES.ZOOM]: ZoomIn,
-  [MJ_TASK_TYPES.CUSTOM_ZOOM]: ZoomIn,
+  [MJ_TASK_TYPES.UPSCALE]: ArrowsOutIcon,
+  [MJ_TASK_TYPES.VIDEO]: VideoCameraIcon,
+  [MJ_TASK_TYPES.EDITS]: PaintBrushIcon,
+  [MJ_TASK_TYPES.VARIATION]: ShuffleIcon,
+  [MJ_TASK_TYPES.HIGH_VARIATION]: ShuffleIcon,
+  [MJ_TASK_TYPES.LOW_VARIATION]: ShuffleIcon,
+  [MJ_TASK_TYPES.PAN]: ArrowsOutCardinalIcon,
+  [MJ_TASK_TYPES.DESCRIBE]: FileTextIcon,
+  [MJ_TASK_TYPES.BLEND]: IntersectIcon,
+  [MJ_TASK_TYPES.UPLOAD]: UploadSimpleIcon,
+  [MJ_TASK_TYPES.SHORTEN]: ScissorsIcon,
+  [MJ_TASK_TYPES.REROLL]: ArrowsClockwiseIcon,
+  [MJ_TASK_TYPES.INPAINT]: MagicWandIcon,
+  [MJ_TASK_TYPES.SWAP_FACE]: UserCircleIcon,
+  [MJ_TASK_TYPES.ZOOM]: MagnifyingGlassPlusIcon,
+  [MJ_TASK_TYPES.CUSTOM_ZOOM]: MagnifyingGlassPlusIcon,
 }
 
-function getDrawingTypeIcon(action: string): LucideIcon {
-  return drawingTypeIconMap[action] ?? HelpCircle
+function getDrawingTypeIcon(action: string): PhosphorIcon {
+  return drawingTypeIconMap[action] ?? QuestionIcon
 }
 
 export function useDrawingLogsColumns(

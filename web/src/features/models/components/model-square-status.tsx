@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { TriangleAlert } from 'lucide-react'
+import { WarningIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { StatusBadge, type StatusVariant } from '@/components/status-badge'
@@ -78,7 +78,7 @@ export function ModelSquareStatus(props: { model: Model; detail?: boolean }) {
     <StatusBadge
       variant={variant}
       label={label}
-      icon={variant === 'warning' ? TriangleAlert : undefined}
+      icon={variant === 'warning' ? WarningIcon : undefined}
       copyable={false}
       title={undefined}
     />

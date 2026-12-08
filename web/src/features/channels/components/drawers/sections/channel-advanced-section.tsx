@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { ChevronDown, Settings } from 'lucide-react'
+import { CaretDownIcon, GearSixIcon } from '@phosphor-icons/react'
 /*
 Copyright (C) 2023-2026 SuperMind
 
@@ -66,7 +66,7 @@ export function ChannelAdvancedSection(props: ChannelAdvancedSectionProps) {
       >
         <div className='flex items-start gap-3'>
           <span className='bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-md'>
-            <Settings className='size-4' aria-hidden='true' />
+            <GearSixIcon className='size-4' aria-hidden='true' />
           </span>
           <div className='flex flex-col gap-0.5'>
             <div className='text-[13px] font-semibold'>
@@ -80,7 +80,7 @@ export function ChannelAdvancedSection(props: ChannelAdvancedSectionProps) {
             </div>
           </div>
         </div>
-        <ChevronDown
+        <CaretDownIcon
           className={cn(
             'text-muted-foreground size-4 shrink-0 transition-transform',
             props.open && 'rotate-180'

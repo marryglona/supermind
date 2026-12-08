@@ -15,40 +15,23 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import type { TFunction } from 'i18next'
-/*
-Copyright (C) 2023-2026 SuperMind
-
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU Affero General Public License as
-published by the Free Software Foundation, either version 3 of the
-License, or (at your option) any later version.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-GNU Affero General Public License for more details.
-
-You should have received a copy of the GNU Affero General Public License
-along with this program. If not, see <https://www.gnu.org/licenses/>.
-
-*/
 import {
-  Copy,
-  Check,
-  Route,
-  Settings2,
-  AlertTriangle,
-  Headphones,
-  Monitor,
-  Cloud,
-  Globe,
-  ShieldCheck,
-  UserCog,
-  Info,
-  LogIn,
-  Workflow,
-} from 'lucide-react'
+  CopyIcon,
+  CheckIcon,
+  PathIcon,
+  SlidersHorizontalIcon,
+  WarningIcon,
+  HeadphonesIcon,
+  MonitorIcon,
+  CloudIcon,
+  GlobeIcon,
+  ShieldCheckIcon,
+  UserGearIcon,
+  InfoIcon,
+  SignInIcon,
+  FlowArrowIcon,
+} from '@phosphor-icons/react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
@@ -659,7 +642,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
               label={t('IP Address')}
               value={
                 <span className='flex items-center gap-1'>
-                  <Globe
+                  <GlobeIcon
                     className='text-warning-text size-3'
                     aria-hidden='true'
                   />
@@ -720,9 +703,9 @@ export function DetailsDialog(props: DetailsDialogProps) {
                 aria-label={t('Copy to clipboard')}
               >
                 {copiedText === conversionLabel ? (
-                  <Check className='text-success size-3' />
+                  <CheckIcon className='text-success size-3' />
                 ) : (
-                  <Copy className='size-3' />
+                  <CopyIcon className='size-3' />
                 )}
               </Button>
               <div className='min-w-0 space-y-1 pr-6'>
@@ -734,7 +717,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
                   />
                 )}
                 <div className='flex min-w-0 items-center gap-1.5 text-xs'>
-                  <Route
+                  <PathIcon
                     className='text-muted-foreground size-3'
                     aria-hidden='true'
                   />
@@ -751,14 +734,14 @@ export function DetailsDialog(props: DetailsDialogProps) {
         {props.isAdmin && adminInfo?.request_policy?.length ? (
           <DetailSection
             label={t('Request policy decisions')}
-            icon={<Route className='size-4' />}
+            icon={<PathIcon className='size-4' />}
           >
             <PolicyDecisionRecord events={adminInfo.request_policy} />
           </DetailSection>
         ) : null}
         {props.isAdmin && other?.admin_info?.quota_saturation && (
           <DetailSection
-            icon={<AlertTriangle className='size-3.5' aria-hidden='true' />}
+            icon={<WarningIcon className='size-3.5' aria-hidden='true' />}
             label={t('Quota clamped')}
             variant='danger'
           >
@@ -793,7 +776,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
         {/* Reject reason (admin only) */}
         {props.isAdmin && adminInfo?.reject_reason && (
           <DetailSection
-            icon={<AlertTriangle className='size-3.5' aria-hidden='true' />}
+            icon={<WarningIcon className='size-3.5' aria-hidden='true' />}
             label={t('Reject Reason')}
             variant='danger'
           >
@@ -804,7 +787,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
         {/* Violation fee info */}
         {isViolation && other && (
           <DetailSection
-            icon={<AlertTriangle className='size-3.5' aria-hidden='true' />}
+            icon={<WarningIcon className='size-3.5' aria-hidden='true' />}
             label={t('Violation Fee')}
             variant='danger'
           >
@@ -915,7 +898,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
         {/* Top-up audit info (type=1, admin only) */}
         {showTopupAuditSection && (
           <DetailSection
-            icon={<ShieldCheck className='size-3.5' aria-hidden='true' />}
+            icon={<ShieldCheckIcon className='size-3.5' aria-hidden='true' />}
             iconTone='success'
             label={t('Top-up Audit Info')}
           >
@@ -929,7 +912,10 @@ export function DetailsDialog(props: DetailsDialogProps) {
             ))}
             {showLegacyTopupWarning && (
               <div className='text-warning-text flex items-start gap-1.5 text-xs'>
-                <Info className='mt-0.5 size-3.5 shrink-0' aria-hidden='true' />
+                <InfoIcon
+                  className='mt-0.5 size-3.5 shrink-0'
+                  aria-hidden='true'
+                />
                 <span>
                   {t(
                     'This top-up was recorded before audit details were collected. Those details cannot be recovered.'
@@ -951,7 +937,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
           <DetailRow
             label={
               <span className='flex items-center gap-1.5'>
-                <UserCog
+                <UserGearIcon
                   className='text-muted-foreground size-3.5'
                   aria-hidden='true'
                 />
@@ -966,7 +952,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
         {/* Operation audit info (type=3, admin only) */}
         {showManageAuditSection && (
           <DetailSection
-            icon={<ShieldCheck className='size-3.5' aria-hidden='true' />}
+            icon={<ShieldCheckIcon className='size-3.5' aria-hidden='true' />}
             iconTone='info'
             label={t('Operation Audit Info')}
           >
@@ -1009,7 +995,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
         {/* Login audit info (type=7) */}
         {isLogin && loginAuditFields.length > 0 && (
           <DetailSection
-            icon={<LogIn className='size-3.5' aria-hidden='true' />}
+            icon={<SignInIcon className='size-3.5' aria-hidden='true' />}
             iconTone='info'
             label={t('Login Info')}
           >
@@ -1030,7 +1016,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
         {/* Audio/WebSocket token breakdown */}
         {hasAudioTokens && other && (
           <DetailSection
-            icon={<Headphones className='size-3.5' aria-hidden='true' />}
+            icon={<HeadphonesIcon className='size-3.5' aria-hidden='true' />}
             iconTone='chart-8'
             label={t('Audio Tokens')}
           >
@@ -1166,9 +1152,9 @@ export function DetailsDialog(props: DetailsDialogProps) {
               value={
                 <span className='flex items-center gap-1'>
                   {isUsageBillingPathLocal(other.admin_info) ? (
-                    <Monitor className='text-info size-3' />
+                    <MonitorIcon className='text-info size-3' />
                   ) : (
-                    <Cloud className='text-success size-3' />
+                    <CloudIcon className='text-success size-3' />
                   )}
                   <span className='text-xs'>
                     {getUsageBillingPathLabel(t, other.admin_info)}
@@ -1269,7 +1255,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
 
         {other?.request_plugins?.length ? (
           <DetailSection
-            icon={<Workflow className='size-3.5' aria-hidden='true' />}
+            icon={<FlowArrowIcon className='size-3.5' aria-hidden='true' />}
             iconTone='chart-2'
             label={t('Request processing')}
           >
@@ -1283,7 +1269,9 @@ export function DetailsDialog(props: DetailsDialogProps) {
         {/* Param override */}
         {other?.po && Array.isArray(other.po) && other.po.length > 0 && (
           <DetailSection
-            icon={<Settings2 className='size-3.5' aria-hidden='true' />}
+            icon={
+              <SlidersHorizontalIcon className='size-3.5' aria-hidden='true' />
+            }
             iconTone='chart-2'
             label={`${t('Param Override')} (${other.po.length})`}
           >
@@ -1324,9 +1312,9 @@ export function DetailsDialog(props: DetailsDialogProps) {
                 aria-label={t('Copy to clipboard')}
               >
                 {copiedText === details ? (
-                  <Check className='text-success size-3' />
+                  <CheckIcon className='text-success size-3' />
                 ) : (
-                  <Copy className='size-3' />
+                  <CopyIcon className='size-3' />
                 )}
               </Button>
               <p className='min-w-0 pr-6 text-xs leading-relaxed break-all whitespace-pre-wrap sm:wrap-break-word'>

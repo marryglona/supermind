@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Eye, EyeOff } from 'lucide-react'
+import { EyeIcon, EyeSlashIcon } from '@phosphor-icons/react'
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -74,9 +74,9 @@ export function PasswordInput({
         aria-label={visibilityLabel}
       >
         {showPassword ? (
-          <Eye size={18} aria-hidden='true' />
+          <EyeIcon size={18} aria-hidden='true' />
         ) : (
-          <EyeOff size={18} aria-hidden='true' />
+          <EyeSlashIcon size={18} aria-hidden='true' />
         )}
       </Button>
     </div>

@@ -15,7 +15,12 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react'
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  PlusIcon,
+  XIcon,
+} from '@phosphor-icons/react'
 import type { CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -148,7 +153,7 @@ export function RequestPluginConfigRows(props: RequestPluginConfigRowsProps) {
           aria-label={t('Move {{name}} up', { name: rowName })}
           onClick={() => move(index, -1)}
         >
-          <ArrowUp aria-hidden='true' />
+          <ArrowUpIcon aria-hidden='true' />
         </Button>
         <Button
           type='button'
@@ -158,7 +163,7 @@ export function RequestPluginConfigRows(props: RequestPluginConfigRowsProps) {
           aria-label={t('Move {{name}} down', { name: rowName })}
           onClick={() => move(index, 1)}
         >
-          <ArrowDown aria-hidden='true' />
+          <ArrowDownIcon aria-hidden='true' />
         </Button>
         <Button
           type='button'
@@ -170,7 +175,7 @@ export function RequestPluginConfigRows(props: RequestPluginConfigRowsProps) {
             props.onChange(props.rows.filter((item) => item.key !== row.key))
           }
         >
-          <X aria-hidden='true' />
+          <XIcon aria-hidden='true' />
         </Button>
       </div>
     )
@@ -293,7 +298,7 @@ export function RequestPluginConfigRows(props: RequestPluginConfigRowsProps) {
             ])
           }
         >
-          <Plus aria-hidden='true' />
+          <PlusIcon aria-hidden='true' />
           {t('Add {{name}}', { name: itemTitle })}
         </Button>
       </div>

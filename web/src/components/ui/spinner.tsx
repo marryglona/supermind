@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { LoaderCircle } from 'lucide-react'
+import { CircleNotchIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { cn } from '@/lib/utils'
@@ -23,10 +23,10 @@ import { cn } from '@/lib/utils'
 function Spinner({
   className,
   ...props
-}: React.ComponentProps<typeof LoaderCircle>) {
+}: React.ComponentProps<typeof CircleNotchIcon>) {
   const { t } = useTranslation()
   return (
-    <LoaderCircle
+    <CircleNotchIcon
       role='status'
       aria-label={t('Loading')}
       className={cn(

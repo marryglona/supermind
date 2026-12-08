@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { GripVertical, MousePointer2 } from 'lucide-react'
+import { DotsSixVerticalIcon, CursorIcon } from '@phosphor-icons/react'
 import { motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -126,7 +126,10 @@ export function ChannelPriorityDemo(props: {
               transition={{ duration: reduced ? 0 : 0.6 }}
               className='absolute top-3 left-6 z-30'
             >
-              <MousePointer2 className='fill-primary text-primary-foreground size-5 drop-shadow' />
+              <CursorIcon
+                weight='fill'
+                className='text-primary size-5 drop-shadow'
+              />
             </motion.li>
           </>
         )}
@@ -215,7 +218,7 @@ export function ChannelPriorityDemo(props: {
                   className='text-muted-foreground relative shrink-0'
                   aria-hidden
                 >
-                  <GripVertical
+                  <DotsSixVerticalIcon
                     className={cn('size-4', lifted && 'text-signal')}
                   />
                 </span>
@@ -234,10 +237,11 @@ export function ChannelPriorityDemo(props: {
                 {t('Priority')} {formatNumber(priority, locale)}
               </Badge>
               {lifted && card && (
-                <MousePointer2
+                <CursorIcon
                   aria-hidden
+                  weight='fill'
                   className={cn(
-                    'fill-primary text-primary-foreground absolute top-1/2 size-5 drop-shadow',
+                    'text-primary absolute top-1/2 size-5 drop-shadow',
                     same && reached ? 'left-1/2' : '-left-2'
                   )}
                 />

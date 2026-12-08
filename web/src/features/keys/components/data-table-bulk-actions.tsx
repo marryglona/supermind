@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { CopyIcon, TrashIcon, CircleNotchIcon } from '@phosphor-icons/react'
 import type { Table } from '@tanstack/react-table'
-import { Copy, Trash2, Loader2 } from 'lucide-react'
 import { useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -96,9 +96,9 @@ export function DataTableBulkActions<TData>({
             }
           >
             {isCopying ? (
-              <Loader2 className='size-4 animate-spin' />
+              <CircleNotchIcon className='size-4 animate-spin' />
             ) : (
-              <Copy className='size-4' />
+              <CopyIcon className='size-4' />
             )}
           </TooltipTrigger>
           <TooltipContent>
@@ -118,7 +118,7 @@ export function DataTableBulkActions<TData>({
               />
             }
           >
-            <Trash2 />
+            <TrashIcon />
             <span className='sr-only'>{t('Delete selected API keys')}</span>
           </TooltipTrigger>
           <TooltipContent>

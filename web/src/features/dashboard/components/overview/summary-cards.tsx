@@ -15,9 +15,9 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { ArrowUpRightIcon } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { ArrowUpRight } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -299,7 +299,7 @@ export function SummaryCards() {
             render={<Link to='/wallet' />}
           >
             {t('Wallet')}
-            <ArrowUpRight aria-hidden='true' data-icon='inline-end' />
+            <ArrowUpRightIcon aria-hidden='true' data-icon='inline-end' />
           </Button>
         </div>
         <div className='flex min-w-0 flex-col justify-between gap-4 p-4 sm:p-6'>

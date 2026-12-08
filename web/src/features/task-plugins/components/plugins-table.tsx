@@ -15,9 +15,14 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import {
+  EyeIcon,
+  DotsThreeIcon,
+  TrashIcon,
+  UploadSimpleIcon,
+} from '@phosphor-icons/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ColumnDef, ColumnFiltersState } from '@tanstack/react-table'
-import { Eye, MoreHorizontal, Trash2, Upload } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -360,17 +365,17 @@ export function PluginsTable(props: PluginsTableProps) {
                 />
               }
             >
-              <MoreHorizontal />
+              <DotsThreeIcon />
             </DropdownMenuTrigger>
             <DropdownMenuContent align='end'>
               <DropdownMenuItem onClick={() => props.onDetails(row.original)}>
-                <Eye />
+                <EyeIcon />
                 {t('Details')}
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => props.onUpload(row.original.meta.key)}
               >
-                <Upload />
+                <UploadSimpleIcon />
                 {t('Upload new version')}
               </DropdownMenuItem>
               <DropdownMenuItem
@@ -378,7 +383,7 @@ export function PluginsTable(props: PluginsTableProps) {
                 variant='destructive'
                 onClick={() => setDeleteTarget(row.original)}
               >
-                <Trash2 />
+                <TrashIcon />
                 {t('Delete active custom version')}
               </DropdownMenuItem>
             </DropdownMenuContent>

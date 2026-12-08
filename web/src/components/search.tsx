@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { SearchIcon } from 'lucide-react'
+import { MagnifyingGlassIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { useSearch } from '@/context/search-provider'
@@ -54,7 +54,7 @@ export function Search({ className = '', placeholder }: SearchProps) {
       aria-keyshortcuts={primaryShortcutAria(COMMAND_MENU_SHORTCUT)}
       title={resolvedPlaceholder}
     >
-      <SearchIcon aria-hidden='true' size={16} />
+      <MagnifyingGlassIcon aria-hidden='true' size={16} />
       <span className='min-w-0 flex-1 truncate text-start'>
         {resolvedPlaceholder}
       </span>

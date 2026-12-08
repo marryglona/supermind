@@ -6,8 +6,8 @@ it under the terms of the GNU Affero General Public License as
 published by the Free Software Foundation, either version 3 of the
 License, or (at your option) any later version.
 */
+import { PlayIcon } from '@phosphor-icons/react'
 import { useMutation } from '@tanstack/react-query'
-import { Play } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -74,7 +74,7 @@ export function PluginSandbox(props: { pluginKey: string }) {
         value={args}
       />
       <Button disabled={mutation.isPending} onClick={() => mutation.mutate()}>
-        <Play aria-hidden='true' />
+        <PlayIcon aria-hidden='true' />
         {mutation.isPending ? t('Running dry run') : t('Run dry run')}
       </Button>
       {output && (

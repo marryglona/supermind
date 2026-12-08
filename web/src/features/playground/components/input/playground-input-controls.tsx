@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { SendIcon, SquareIcon } from 'lucide-react'
+import { PaperPlaneTiltIcon, SquareIcon } from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -81,13 +81,13 @@ export function PlaygroundInputControls({
   const renderSubmitButton = () =>
     shouldShowStop ? (
       <PromptInputButton onClick={onStop} variant='destructive'>
-        <SquareIcon className='fill-current' size={16} />
+        <SquareIcon weight='fill' size={16} />
         <span className='hidden sm:inline'>{t('Stop')}</span>
         <span className='sr-only sm:hidden'>{t('Stop')}</span>
       </PromptInputButton>
     ) : (
       <PromptInputButton disabled={!canSubmit} type='submit' variant='default'>
-        <SendIcon size={16} />
+        <PaperPlaneTiltIcon size={16} />
         <span className='hidden sm:inline'>{t('Send')}</span>
         <span className='sr-only sm:hidden'>{t('Send')}</span>
       </PromptInputButton>

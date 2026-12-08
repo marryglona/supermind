@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { KeyRound, Plus } from 'lucide-react'
+import { KeyIcon, PlusIcon } from '@phosphor-icons/react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -114,7 +114,7 @@ export function AccessTokensCard() {
   } else if (list.items.length === 0) {
     content = (
       <EmptyState
-        icon={KeyRound}
+        icon={KeyIcon}
         className='min-h-40'
         title={t('No access tokens')}
       />
@@ -163,7 +163,7 @@ export function AccessTokensCard() {
               disabled={!catalog || atLimit || access.pending}
               onClick={() => setCreateOpen(true)}
             >
-              <Plus data-icon='inline-start' />
+              <PlusIcon data-icon='inline-start' />
               {t('Create access token')}
             </Button>
           </CardAction>

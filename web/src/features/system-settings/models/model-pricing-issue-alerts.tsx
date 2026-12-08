@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { AlertTriangle } from 'lucide-react'
+import { WarningIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -44,7 +44,7 @@ export function ModelPricingIssueSummary(props: ModelPricingIssueSummaryProps) {
       aria-label={t('Price needs attention')}
       className='border-warning/40 bg-warning/5 shrink-0'
     >
-      <AlertTriangle aria-hidden='true' className='text-warning-text' />
+      <WarningIcon aria-hidden='true' className='text-warning-text' />
       <AlertTitle>
         {t('Models needing price updates: {{modelCount}}', {
           modelCount: formatNumber(props.count, locale),
@@ -94,7 +94,7 @@ export function ModelPricingIssueDetails(props: {
 
   return (
     <Alert role='note' aria-label={t('Pricing changes needed')}>
-      <AlertTriangle aria-hidden='true' className='text-warning-text' />
+      <WarningIcon aria-hidden='true' className='text-warning-text' />
       <AlertTitle>{t('Pricing changes needed')}</AlertTitle>
       <AlertDescription>
         <ul className='flex min-w-0 flex-col gap-3 [overflow-wrap:anywhere]'>

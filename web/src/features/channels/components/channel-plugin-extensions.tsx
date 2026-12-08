@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { ChevronRight } from 'lucide-react'
+import { CaretRightIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -75,7 +75,7 @@ export function ChannelPluginExtensions(props: {
             <span className='text-muted-foreground shrink-0 text-xs tabular-nums'>
               {selectionLabel}
             </span>
-            <ChevronRight
+            <CaretRightIcon
               className='text-muted-foreground size-3 shrink-0'
               aria-hidden='true'
             />

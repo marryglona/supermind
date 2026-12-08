@@ -15,8 +15,13 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import {
+  DotsThreeIcon,
+  ArrowCounterClockwiseIcon,
+  FloppyDiskIcon,
+  ArrowUUpLeftIcon,
+} from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
-import { MoreHorizontal, RotateCcw, Save, Undo2 } from 'lucide-react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useWatch, type UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -173,7 +178,7 @@ export const ModelRatioForm = memo(function ModelRatioForm({
                 ariaLabel={t('More actions')}
                 trigger={
                   <Button type='button' variant='outline' size='icon-sm'>
-                    <MoreHorizontal aria-hidden='true' />
+                    <DotsThreeIcon aria-hidden='true' />
                   </Button>
                 }
               >
@@ -182,12 +187,12 @@ export const ModelRatioForm = memo(function ModelRatioForm({
                   onClick={onReset}
                   disabled={isResetting}
                 >
-                  <RotateCcw />
+                  <ArrowCounterClockwiseIcon />
                   {t('Reset prices')}
                 </DropdownMenuItem>
                 {hasChanges && (
                   <DropdownMenuItem onClick={handleDiscard} disabled={isSaving}>
-                    <Undo2 />
+                    <ArrowUUpLeftIcon />
                     {t('Discard changes')}
                   </DropdownMenuItem>
                 )}
@@ -201,7 +206,7 @@ export const ModelRatioForm = memo(function ModelRatioForm({
                   onClick={onReset}
                   disabled={isResetting}
                 >
-                  <RotateCcw data-icon='inline-start' />
+                  <ArrowCounterClockwiseIcon data-icon='inline-start' />
                   {t('Reset prices')}
                 </Button>
                 {hasChanges && (
@@ -212,7 +217,7 @@ export const ModelRatioForm = memo(function ModelRatioForm({
                     onClick={handleDiscard}
                     disabled={isSaving}
                   >
-                    <Undo2 data-icon='inline-start' />
+                    <ArrowUUpLeftIcon data-icon='inline-start' />
                     {t('Discard changes')}
                   </Button>
                 )}
@@ -224,7 +229,7 @@ export const ModelRatioForm = memo(function ModelRatioForm({
               onClick={handleSave}
               disabled={isSaving || !hasChanges}
             >
-              <Save data-icon='inline-start' />
+              <FloppyDiskIcon data-icon='inline-start' />
               {isSaving ? t('Saving...') : t('Save model prices')}
               {changeRows.length > 0 && (
                 <span className='bg-primary-foreground/20 ml-0.5 rounded-full px-1.5 text-xs tabular-nums'>

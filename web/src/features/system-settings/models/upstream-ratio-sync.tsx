@@ -15,8 +15,11 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import {
+  CheckSquareIcon,
+  ArrowsCounterClockwiseIcon,
+} from '@phosphor-icons/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CheckSquare, RefreshCcw } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -423,7 +426,7 @@ export function UpstreamRatioSync() {
                 onClick={() => setChannelDialogOpen(true)}
                 disabled={isLoading}
               >
-                <RefreshCcw className='size-4' aria-hidden />
+                <ArrowsCounterClockwiseIcon className='size-4' aria-hidden />
                 {t('Select price sources')}
               </Button>
             }
@@ -509,7 +512,7 @@ export function UpstreamRatioSync() {
             isLoading
           }
         >
-          <CheckSquare className='size-4' aria-hidden />
+          <CheckSquareIcon className='size-4' aria-hidden />
           {t('Apply Sync')}
         </Button>
       </div>

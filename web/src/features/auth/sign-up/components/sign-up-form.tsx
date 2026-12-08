@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Loader2 } from 'lucide-react'
+import { CircleNotchIcon } from '@phosphor-icons/react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -187,7 +187,7 @@ export function SignUpForm({
       seconds: secondsLeft,
     })
   } else if (isSendingCode) {
-    verificationCodeAction = <Loader2 className='animate-spin' />
+    verificationCodeAction = <CircleNotchIcon className='animate-spin' />
   }
 
   return (
@@ -354,7 +354,7 @@ export function SignUpForm({
             !turnstileReady
           }
         >
-          {isLoading ? <Loader2 className='animate-spin' /> : null}
+          {isLoading ? <CircleNotchIcon className='animate-spin' /> : null}
           {t('Create account')}
         </Button>
 

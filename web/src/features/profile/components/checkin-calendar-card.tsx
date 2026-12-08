@@ -15,15 +15,15 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { useQuery } from '@tanstack/react-query'
 import {
-  CalendarDays,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  ChevronUp,
-  Sparkles,
-} from 'lucide-react'
+  CalendarDotsIcon,
+  CaretDownIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+  CaretUpIcon,
+  SparkleIcon,
+} from '@phosphor-icons/react'
+import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState, useMemo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -292,10 +292,7 @@ export function CheckinCalendarCard({
               onClick={() => setCollapsed((v) => !v)}
             >
               <IconBadge tone='neutral' size='lg' className='sm:size-11'>
-                <CalendarDays
-                  className='size-4 sm:h-5 sm:w-5'
-                  strokeWidth={2}
-                />
+                <CalendarDotsIcon className='size-4 sm:h-5 sm:w-5' />
               </IconBadge>
               <div className='min-w-0 flex-1'>
                 <div className='flex flex-wrap items-center gap-1.5 sm:gap-2'>
@@ -304,15 +301,15 @@ export function CheckinCalendarCard({
                   </h3>
                   {checkedToday && (
                     <div className='bg-success-subtle text-success text-2xs inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-medium sm:gap-1.5 sm:px-2.5 sm:text-xs'>
-                      <Sparkles className='size-2.5 sm:h-3 sm:w-3' />
+                      <SparkleIcon className='size-2.5 sm:h-3 sm:w-3' />
                       {t('Checked in')}
                     </div>
                   )}
                   <span className='text-muted-foreground inline-flex items-center'>
                     {collapsed ? (
-                      <ChevronDown className='size-4' />
+                      <CaretDownIcon className='size-4' />
                     ) : (
-                      <ChevronUp className='size-4' />
+                      <CaretUpIcon className='size-4' />
                     )}
                   </span>
                 </div>
@@ -384,7 +381,7 @@ export function CheckinCalendarCard({
                       className='size-7 sm:h-8 sm:w-8'
                       onClick={handlePrevMonth}
                     >
-                      <ChevronLeft className='size-3.5 sm:h-4 sm:w-4' />
+                      <CaretLeftIcon className='size-3.5 sm:h-4 sm:w-4' />
                     </Button>
                     <Button
                       variant='ghost'
@@ -392,7 +389,7 @@ export function CheckinCalendarCard({
                       className='size-7 sm:h-8 sm:w-8'
                       onClick={handleNextMonth}
                     >
-                      <ChevronRight className='size-3.5 sm:h-4 sm:w-4' />
+                      <CaretRightIcon className='size-3.5 sm:h-4 sm:w-4' />
                     </Button>
                   </div>
                 </div>

@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { PulseIcon, ArrowClockwiseIcon } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
-import { Activity, RotateCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -69,7 +69,7 @@ export function UptimePanel() {
       title={
         <span className='flex items-center gap-2'>
           <IconBadge tone='neutral' size='sm'>
-            <Activity />
+            <PulseIcon />
           </IconBadge>
           {t('Uptime')}
         </span>
@@ -90,7 +90,7 @@ export function UptimePanel() {
           disabled={query.isFetching}
           className='size-9 p-0'
         >
-          <RotateCw
+          <ArrowClockwiseIcon
             className={cn('size-3.5', query.isFetching && 'animate-spin')}
             aria-hidden='true'
           />

@@ -15,9 +15,9 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { CheckIcon } from '@phosphor-icons/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { Check } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -27,6 +27,7 @@ import { ErrorState } from '@/components/error-state'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { LoadingState } from '@/components/loading-state'
 import { TerminalCaret } from '@/components/terminal-caret'
+import { ThemeSwitch } from '@/components/theme-switch'
 import {
   Card,
   CardContent,
@@ -244,8 +245,9 @@ export function SetupWizard() {
 
   return (
     <div className='bg-background dot-grid halo relative min-h-svh py-10'>
-      <div className='absolute top-4 right-4 sm:top-6 sm:right-6'>
+      <div className='absolute top-4 right-4 flex items-center gap-1 sm:top-6 sm:right-6'>
         <LanguageSwitcher />
+        <ThemeSwitch />
       </div>
       <div className='mx-auto flex max-w-3xl flex-col gap-8 px-4 sm:px-6'>
         <div className='flex flex-col items-center gap-3'>
@@ -307,7 +309,7 @@ export function SetupWizard() {
                     >
                       {String(index + 1).padStart(2, '0')}
                       {isCompleted && (
-                        <Check className='size-3' aria-hidden='true' />
+                        <CheckIcon className='size-3' aria-hidden='true' />
                       )}
                     </span>
                     <p className='text-sm font-medium'>{t(step.titleKey)}</p>

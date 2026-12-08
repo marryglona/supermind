@@ -15,8 +15,15 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  PencilSimpleIcon,
+  PlayIcon,
+  PlusIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp, Pencil, Play, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -185,7 +192,7 @@ export function RequestProcessing() {
                       })}
                       onClick={() => move(index, -1)}
                     >
-                      <ArrowUp aria-hidden='true' />
+                      <ArrowUpIcon aria-hidden='true' />
                     </Button>
                     <Button
                       variant='ghost'
@@ -196,7 +203,7 @@ export function RequestProcessing() {
                       })}
                       onClick={() => move(index, 1)}
                     >
-                      <ArrowDown aria-hidden='true' />
+                      <ArrowDownIcon aria-hidden='true' />
                     </Button>
                   </div>
                 </TableCell>
@@ -280,7 +287,7 @@ export function RequestProcessing() {
                       aria-label={t('Edit {{name}}', { name: instance.name })}
                       onClick={() => openEditor(instance)}
                     >
-                      <Pencil aria-hidden='true' />
+                      <PencilSimpleIcon aria-hidden='true' />
                     </Button>
                     <Button
                       variant='ghost'
@@ -291,7 +298,7 @@ export function RequestProcessing() {
                       })}
                       onClick={() => setDeleteTarget(instance)}
                     >
-                      <Trash2 aria-hidden='true' />
+                      <TrashIcon aria-hidden='true' />
                     </Button>
                   </div>
                 </TableCell>
@@ -316,14 +323,14 @@ export function RequestProcessing() {
             disabled={!instancesQuery.isSuccess}
             onClick={() => setDryRunOpen(true)}
           >
-            <Play aria-hidden='true' />
+            <PlayIcon aria-hidden='true' />
             {t('Dry run')}
           </Button>
           <Button
             disabled={!instancesQuery.isSuccess || busy}
             onClick={() => openEditor('new')}
           >
-            <Plus aria-hidden='true' />
+            <PlusIcon aria-hidden='true' />
             {t('Add')}
           </Button>
         </SectionPageLayout.Actions>

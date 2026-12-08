@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { RefreshCw } from 'lucide-react'
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react'
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -376,7 +376,7 @@ export function SubscriptionPlansCard({
                 disabled={refreshing}
                 aria-label={t('Refresh')}
               >
-                <RefreshCw
+                <ArrowsClockwiseIcon
                   aria-hidden='true'
                   className={`size-3.5 ${refreshing ? 'animate-spin' : ''}`}
                 />

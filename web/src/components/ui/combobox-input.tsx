@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Check, ChevronsUpDown } from 'lucide-react'
+import { CheckIcon, CaretUpDownIcon } from '@phosphor-icons/react'
 import * as React from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -281,7 +281,7 @@ export function ComboboxInput({
         }}
         className={cn('pr-9', className)}
       />
-      <ChevronsUpDown className='pointer-events-none absolute top-1/2 right-3 size-4 shrink-0 -translate-y-1/2 opacity-50' />
+      <CaretUpDownIcon className='pointer-events-none absolute top-1/2 right-3 size-4 shrink-0 -translate-y-1/2 opacity-50' />
 
       {showDropdown &&
         dropdown &&
@@ -325,7 +325,7 @@ export function ComboboxInput({
                       handleSelect(option.value)
                     }}
                   >
-                    <Check
+                    <CheckIcon
                       className={cn(
                         'size-4 shrink-0',
                         value === option.value ? 'opacity-100' : 'opacity-0'

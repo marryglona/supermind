@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { GitBranchIcon, SparkleIcon, KeyIcon } from '@phosphor-icons/react'
 import type { ColumnDef } from '@tanstack/react-table'
-import { GitBranch, Sparkles, KeyRound } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -421,7 +421,7 @@ export function useCommonLogsColumns(
                               />
                             }
                           >
-                            <GitBranch
+                            <GitBranchIcon
                               className='text-warning-text size-3.5'
                               aria-hidden='true'
                             />
@@ -458,7 +458,7 @@ export function useCommonLogsColumns(
                             setAffinityDialogOpen(true)
                           }}
                         >
-                          <Sparkles className='size-3 fill-current' />
+                          <SparkleIcon weight='fill' className='size-3' />
                         </button>
                       )}
                     </div>
@@ -592,7 +592,7 @@ export function useCommonLogsColumns(
                 <TooltipTrigger render={<div className='max-w-full' />}>
                   <StatusBadge
                     label={displayName}
-                    icon={KeyRound}
+                    icon={KeyIcon}
                     copyText={sensitiveVisible ? log.token_name : undefined}
                     size='sm'
                     showDot={false}

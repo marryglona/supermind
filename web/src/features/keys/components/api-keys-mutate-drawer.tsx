@@ -16,8 +16,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { zodResolver } from '@hookform/resolvers/zod'
+import {
+  CaretDownIcon,
+  KeyIcon,
+  SlidersHorizontalIcon,
+  CardholderIcon,
+} from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronDown, KeyRound, Settings2, WalletCards } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useForm, type SubmitErrorHandler } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -398,7 +403,7 @@ export function ApiKeysMutateDrawer({
               <SideDrawerSectionHeader
                 title={t('Basic Information')}
                 description={t('Set API key basic information')}
-                icon={<KeyRound className='size-4' />}
+                icon={<KeyIcon className='size-4' />}
               />
               <FormField
                 control={form.control}
@@ -604,7 +609,7 @@ export function ApiKeysMutateDrawer({
               <SideDrawerSectionHeader
                 title={t('Quota Settings')}
                 description={t('Set quota amount and limits')}
-                icon={<WalletCards className='size-4' />}
+                icon={<CardholderIcon className='size-4' />}
               />
               {!unlimitedQuota && (
                 <FormField
@@ -672,9 +677,9 @@ export function ApiKeysMutateDrawer({
                     className='flex-1'
                     title={t('Advanced Settings')}
                     description={t('Set API key access restrictions')}
-                    icon={<Settings2 className='size-4' />}
+                    icon={<SlidersHorizontalIcon className='size-4' />}
                   />
-                  <ChevronDown
+                  <CaretDownIcon
                     className={cn(
                       'text-muted-foreground size-4 shrink-0 transition-transform',
                       advancedOpen && 'rotate-180'

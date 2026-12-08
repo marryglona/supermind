@@ -15,8 +15,14 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import {
+  CircleNotchIcon,
+  ArrowsClockwiseIcon,
+  TrashIcon,
+  PowerIcon,
+  ProhibitIcon,
+} from '@phosphor-icons/react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Loader2, RefreshCw, Trash2, Power, PowerOff } from 'lucide-react'
 import { useState, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -364,7 +370,7 @@ export function MultiKeyManageDialog({
                 onClick={() => loadKeyStatus()}
                 disabled={isLoading}
               >
-                <RefreshCw className='size-4' />
+                <ArrowsClockwiseIcon className='size-4' />
               </Button>
 
               {manualDisabledCount + autoDisabledCount > 0 && (
@@ -373,7 +379,7 @@ export function MultiKeyManageDialog({
                   size='sm'
                   onClick={() => openConfirm({ type: 'enable-all' })}
                 >
-                  <Power className='mr-2 size-4' />
+                  <PowerIcon className='mr-2 size-4' />
                   {t('Enable All')}
                 </Button>
               )}
@@ -384,7 +390,7 @@ export function MultiKeyManageDialog({
                   size='sm'
                   onClick={() => openConfirm({ type: 'disable-all' })}
                 >
-                  <PowerOff className='mr-2 size-4' />
+                  <ProhibitIcon className='mr-2 size-4' />
                   {t('Disable All')}
                 </Button>
               )}
@@ -404,7 +410,7 @@ export function MultiKeyManageDialog({
                       : t('No permission to perform this action')
                   }
                 >
-                  <Trash2 className='mr-2 size-4' />
+                  <TrashIcon className='mr-2 size-4' />
                   {t('Delete Auto-Disabled')}
                 </Button>
               )}
@@ -420,7 +426,7 @@ export function MultiKeyManageDialog({
           <div className='min-h-0 flex-1 overflow-auto rounded-md border'>
             {isLoading && (
               <div className='flex items-center justify-center py-12'>
-                <Loader2 className='text-muted-foreground size-8 animate-spin' />
+                <CircleNotchIcon className='text-muted-foreground size-8 animate-spin' />
               </div>
             )}
             {!isLoading && keys.length === 0 && (

@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Route } from 'lucide-react'
+import { PathIcon } from '@phosphor-icons/react'
 import { useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -51,7 +51,7 @@ export function ApiInfoPanel() {
       title={
         <span className='flex items-center gap-2'>
           <IconBadge tone='neutral' size='sm'>
-            <Route />
+            <PathIcon />
           </IconBadge>
           {t('API Info')}
         </span>

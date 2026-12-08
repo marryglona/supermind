@@ -18,7 +18,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 'use client'
 
 import { Dialog as SheetPrimitive } from '@base-ui/react/dialog'
-import { X } from 'lucide-react'
+import { XIcon } from '@phosphor-icons/react'
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -102,7 +102,7 @@ function SheetContent({
               />
             }
           >
-            <X />
+            <XIcon />
             <span className='sr-only'>{t('Close')}</span>
           </SheetPrimitive.Close>
         )}

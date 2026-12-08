@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Check, ChevronDown, Info } from 'lucide-react'
+import { CheckIcon, CaretDownIcon, InfoIcon } from '@phosphor-icons/react'
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -103,7 +103,7 @@ export function PermissionMatrix(props: PermissionMatrixProps) {
             <Collapsible defaultOpen>
               <div className='flex items-center gap-2 px-3 py-2'>
                 <CollapsibleTrigger className='group/trigger flex flex-1 items-center gap-2 text-left text-sm font-medium'>
-                  <ChevronDown
+                  <CaretDownIcon
                     className='text-muted-foreground size-4 -rotate-90 transition-transform group-data-[panel-open]/trigger:rotate-0'
                     aria-hidden='true'
                   />
@@ -181,7 +181,7 @@ function PermissionResourceRow(props: PermissionResourceRowProps) {
               />
             }
           >
-            <Info className='size-3.5' aria-hidden='true' />
+            <InfoIcon className='size-3.5' aria-hidden='true' />
           </TooltipTrigger>
           <TooltipContent className='block max-w-sm py-2 text-left'>
             <dl className='space-y-1.5'>
@@ -223,7 +223,7 @@ function PermissionResourceRow(props: PermissionResourceRowProps) {
                   'border-brand bg-brand-subtle! text-signal hover:bg-brand-subtle'
               )}
             >
-              {pressed && <Check aria-hidden='true' />}
+              {pressed && <CheckIcon aria-hidden='true' />}
               {t(option.label_key)}
               <span id={descriptionId} hidden>
                 {t(option.description_key)}

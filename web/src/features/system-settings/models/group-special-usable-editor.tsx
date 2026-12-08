@@ -16,12 +16,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import {
-  AlertTriangle,
-  ChevronDown,
-  ChevronUp,
-  Plus,
-  Trash2,
-} from 'lucide-react'
+  WarningIcon,
+  CaretDownIcon,
+  CaretUpIcon,
+  PlusIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -194,16 +194,16 @@ function GroupSection(props: GroupSectionProps) {
             aria-label={t('Rules for {{group}}', { group: props.groupName })}
           >
             {open ? (
-              <ChevronUp className='size-4' />
+              <CaretUpIcon className='size-4' />
             ) : (
-              <ChevronDown className='size-4' />
+              <CaretDownIcon className='size-4' />
             )}
             <span className='min-w-0 truncate font-semibold'>
               {props.groupName}
             </span>
             {!isKnownGroup && (
               <StatusBadge variant='danger' copyable={false}>
-                <AlertTriangle className='mr-1 size-3' />
+                <WarningIcon className='mr-1 size-3' />
                 {t('Not in pricing table')}
               </StatusBadge>
             )}
@@ -222,7 +222,7 @@ function GroupSection(props: GroupSectionProps) {
                 setOpen(true)
               }}
             >
-              <Plus className='size-4' />
+              <PlusIcon className='size-4' />
             </Button>
             <Button
               variant='ghost'
@@ -231,7 +231,7 @@ function GroupSection(props: GroupSectionProps) {
               aria-label={t('Remove {{group}}', { group: props.groupName })}
               onClick={() => props.onRemoveGroup(props.groupName)}
             >
-              <Trash2 className='size-4' />
+              <TrashIcon className='size-4' />
             </Button>
           </div>
         </div>
@@ -292,7 +292,7 @@ function GroupSection(props: GroupSectionProps) {
                   />
                   {rule.targetGroup &&
                     !props.groupOptions.includes(rule.targetGroup) && (
-                      <AlertTriangle
+                      <WarningIcon
                         className='text-destructive size-4 shrink-0'
                         aria-label={t('Not in pricing table')}
                       />
@@ -320,7 +320,7 @@ function GroupSection(props: GroupSectionProps) {
                   aria-label={t('Delete rule')}
                   onClick={() => props.onRemove(rule._id)}
                 >
-                  <Trash2 className='size-4' />
+                  <TrashIcon className='size-4' />
                 </Button>
               </div>
             ))}

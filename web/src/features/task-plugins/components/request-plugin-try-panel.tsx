@@ -15,8 +15,13 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import {
+  ArrowDownIcon,
+  ArrowRightIcon,
+  PlayIcon,
+  SparkleIcon,
+} from '@phosphor-icons/react'
 import { useMutation } from '@tanstack/react-query'
-import { ArrowDown, ArrowRight, Play, Sparkles } from 'lucide-react'
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -265,7 +270,7 @@ function ArrowStep() {
   return (
     <div className='flex justify-center' aria-hidden='true'>
       <span className='bg-background text-muted-foreground grid size-6 place-items-center rounded-full border'>
-        <ArrowDown className='size-3.5' />
+        <ArrowDownIcon className='size-3.5' />
       </span>
     </div>
   )
@@ -347,7 +352,7 @@ function EffortChange(props: { before: string; after: string }) {
       </span>
       <span className='flex items-center gap-2'>
         <span className='text-muted-foreground'>{title(props.before)}</span>
-        <ArrowRight
+        <ArrowRightIcon
           aria-hidden='true'
           className='text-muted-foreground size-3.5'
         />
@@ -667,7 +672,7 @@ export function RequestPluginTryPanel(props: RequestPluginTryPanelProps) {
     >
       <div className='flex items-center justify-between gap-2'>
         <h3 className='flex items-center gap-1.5 text-sm font-semibold'>
-          <Sparkles
+          <SparkleIcon
             aria-hidden='true'
             className='text-muted-foreground size-4'
           />
@@ -684,7 +689,7 @@ export function RequestPluginTryPanel(props: RequestPluginTryPanelProps) {
           {mutation.isPending ? (
             <Spinner aria-hidden='true' />
           ) : (
-            <Play aria-hidden='true' />
+            <PlayIcon aria-hidden='true' />
           )}
           {t('Run')}
         </Button>

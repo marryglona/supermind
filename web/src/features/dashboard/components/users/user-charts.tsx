@@ -15,9 +15,9 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { UsersIcon, CircleNotchIcon } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { VChart } from '@visactor/react-vchart'
-import { Users, Loader2 } from 'lucide-react'
 import { useMemo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -203,7 +203,7 @@ export function UserCharts(props: UserChartsProps) {
         </Tabs>
 
         {isPending && (
-          <Loader2 className='text-muted-foreground size-4 animate-spin' />
+          <CircleNotchIcon className='text-muted-foreground size-4 animate-spin' />
         )}
       </div>
 
@@ -218,7 +218,7 @@ export function UserCharts(props: UserChartsProps) {
             >
               <div className='flex w-full items-center gap-2 border-b px-3 py-2 sm:px-5 sm:py-3'>
                 <IconBadge tone='neutral' size='sm'>
-                  <Users />
+                  <UsersIcon />
                 </IconBadge>
                 <h3 className='text-sm font-semibold'>{t(chart.labelKey)}</h3>
               </div>

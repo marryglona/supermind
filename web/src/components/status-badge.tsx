@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 /* eslint-disable react-refresh/only-export-components */
-import type { LucideIcon } from 'lucide-react'
+import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 import * as React from 'react'
 
 import {
@@ -140,7 +140,7 @@ export interface StatusBadgeProps extends Omit<
 > {
   label?: string
   children?: React.ReactNode
-  icon?: LucideIcon
+  icon?: PhosphorIcon
   pulse?: boolean
   /** Leading dot in the variant color. Labels show it unless this is false;
    *  statuses show it only when this is true. */

@@ -15,8 +15,12 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import {
+  ArrowCounterClockwiseIcon,
+  ArrowsClockwiseIcon,
+  WarningIcon,
+} from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
-import { ListRestart, RefreshCw, TriangleAlert } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -192,7 +196,7 @@ export function MarketplacePanel(props: MarketplacePanelProps) {
                 </h3>
                 {missingHashes && (
                   <Badge tone='danger'>
-                    <TriangleAlert aria-hidden='true' />
+                    <WarningIcon aria-hidden='true' />
                     {t('No integrity verification')}
                   </Badge>
                 )}
@@ -210,7 +214,7 @@ export function MarketplacePanel(props: MarketplacePanelProps) {
                   disabled={indexQuery.isFetching}
                   onClick={() => void indexQuery.refetch()}
                 >
-                  <RefreshCw />
+                  <ArrowsClockwiseIcon />
                   {t('Refresh')}
                 </Button>
                 {updates.length > 0 && (
@@ -227,7 +231,7 @@ export function MarketplacePanel(props: MarketplacePanelProps) {
                       setUpdateSelection({ source: selectedSource, updates })
                     }
                   >
-                    <ListRestart aria-hidden='true' />
+                    <ArrowCounterClockwiseIcon aria-hidden='true' />
                     {updateCount
                       ? t('Update all ({{total}})', {
                           total: formatNumber(updateCount, locale),
@@ -399,7 +403,7 @@ function MarketplaceSourceSection(props: MarketplaceSourceSectionProps) {
 
       {props.error && (
         <Alert tone='danger'>
-          <TriangleAlert />
+          <WarningIcon />
           <AlertTitle>{t('Could not load this source')}</AlertTitle>
           <AlertDescription>
             {t('Check the source address and try again. Details: {{message}}', {

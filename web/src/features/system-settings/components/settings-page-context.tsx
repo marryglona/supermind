@@ -15,7 +15,10 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { RotateCcw, Save } from 'lucide-react'
+import {
+  ArrowCounterClockwiseIcon,
+  FloppyDiskIcon,
+} from '@phosphor-icons/react'
 import {
   createContext,
   useContext,
@@ -128,7 +131,7 @@ export function SettingsPageFormActions(props: SettingsPageFormActionsProps) {
           onClick={props.onReset}
           disabled={props.isResetDisabled || props.isSaving}
         >
-          <RotateCcw data-icon='inline-start' />
+          <ArrowCounterClockwiseIcon data-icon='inline-start' />
           <span>{t(props.resetLabel ?? 'Reset')}</span>
         </Button>
       )}
@@ -140,7 +143,7 @@ export function SettingsPageFormActions(props: SettingsPageFormActionsProps) {
         onClick={() => ignoreHandledServerError(props.onSave())}
         disabled={props.isSaving || props.isSaveDisabled}
       >
-        <Save data-icon='inline-start' />
+        <FloppyDiskIcon data-icon='inline-start' />
         <span>{t(saveLabel)}</span>
       </Button>
     </SettingsPageActionsPortal>

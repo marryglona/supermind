@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 'use client'
 
-import { BrainIcon, ChevronDownIcon } from 'lucide-react'
+import { BrainIcon, CaretDownIcon } from '@phosphor-icons/react'
 import {
   type ComponentProps,
   createContext,
@@ -170,7 +170,7 @@ export const ReasoningTrigger = memo(
               )}
             </span>
             <span className='grid size-3.5 place-items-center'>
-              <ChevronDownIcon
+              <CaretDownIcon
                 className={cn(
                   'size-3.5 transition-transform duration-200 ease-out',
                   isOpen ? 'rotate-180' : 'rotate-0'

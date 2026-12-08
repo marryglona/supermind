@@ -16,18 +16,18 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import {
-  Hash,
-  Coins,
-  Layers,
-  Download,
-  Upload,
-  Gauge,
-  Zap,
-  Flame,
-  TrendingUp,
-  Activity,
-  type LucideIcon,
-} from 'lucide-react'
+  HashIcon,
+  CoinsIcon,
+  StackIcon,
+  DownloadSimpleIcon,
+  UploadSimpleIcon,
+  GaugeIcon,
+  LightningIcon,
+  FlameIcon,
+  TrendUpIcon,
+  PulseIcon,
+  type Icon as PhosphorIcon,
+} from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -38,7 +38,7 @@ interface StatCardConfig {
   key: string
   title: string
   description: string
-  icon: LucideIcon
+  icon: PhosphorIcon
   iconTone: IconBadgeTone
   getValue: (stat: Record<string, number>, days?: number) => number
 }
@@ -51,7 +51,7 @@ export function useModelStatCardsConfig(): StatCardConfig[] {
       key: 'count',
       title: t('Total Count'),
       description: t('Statistical count'),
-      icon: Hash,
+      icon: HashIcon,
       iconTone: 'info',
       getValue: (stat) => stat?.rpm ?? 0,
     },
@@ -59,7 +59,7 @@ export function useModelStatCardsConfig(): StatCardConfig[] {
       key: 'quota',
       title: t('Total Quota'),
       description: t('Statistical quota'),
-      icon: Coins,
+      icon: CoinsIcon,
       iconTone: 'success',
       getValue: (stat) => stat?.quota ?? 0,
     },
@@ -67,7 +67,7 @@ export function useModelStatCardsConfig(): StatCardConfig[] {
       key: 'tokens',
       title: t('Total Tokens'),
       description: t('Statistical tokens'),
-      icon: Layers,
+      icon: StackIcon,
       iconTone: 'chart-8',
       getValue: (stat) => stat?.tpm ?? 0,
     },
@@ -75,7 +75,7 @@ export function useModelStatCardsConfig(): StatCardConfig[] {
       key: 'cacheRead',
       title: t('Cache Read'),
       description: t('Statistical tokens'),
-      icon: Download,
+      icon: DownloadSimpleIcon,
       iconTone: 'chart-2',
       getValue: (stat) => stat?.cacheRead ?? 0,
     },
@@ -83,7 +83,7 @@ export function useModelStatCardsConfig(): StatCardConfig[] {
       key: 'cacheCreation',
       title: t('Cache Write'),
       description: t('Statistical tokens'),
-      icon: Upload,
+      icon: UploadSimpleIcon,
       iconTone: 'chart-4',
       getValue: (stat) => stat?.cacheCreation ?? 0,
     },
@@ -91,7 +91,7 @@ export function useModelStatCardsConfig(): StatCardConfig[] {
       key: 'avgRpm',
       title: t('Average RPM'),
       description: t('Requests per minute'),
-      icon: Gauge,
+      icon: GaugeIcon,
       iconTone: 'chart-3',
       getValue: (stat, timeRangeMinutes = 1) =>
         safeDivide(stat?.rpm ?? 0, timeRangeMinutes),
@@ -100,7 +100,7 @@ export function useModelStatCardsConfig(): StatCardConfig[] {
       key: 'avgTpm',
       title: t('Average TPM'),
       description: t('Tokens per minute'),
-      icon: Zap,
+      icon: LightningIcon,
       iconTone: 'warning',
       getValue: (stat, timeRangeMinutes = 1) =>
         safeDivide(stat?.tpm ?? 0, timeRangeMinutes),
@@ -125,7 +125,7 @@ export function useSummaryCardsConfig(totals: {
       description: totals.currencyEnabled
         ? `${t('Consumed in the last 24 hours')} (${totals.currencyLabel})`
         : t('Consumed in the last 24 hours'),
-      icon: Flame,
+      icon: FlameIcon,
     },
     {
       key: 'usage',
@@ -134,14 +134,14 @@ export function useSummaryCardsConfig(totals: {
       description: totals.currencyEnabled
         ? `${t('Total consumed')} (${totals.currencyLabel})`
         : t('Total consumed quota'),
-      icon: TrendingUp,
+      icon: TrendUpIcon,
     },
     {
       key: 'requests',
       title: t('Request Count'),
       value: totals.requestCountDisplay,
       description: t('Total requests made'),
-      icon: Activity,
+      icon: PulseIcon,
     },
   ]
 }

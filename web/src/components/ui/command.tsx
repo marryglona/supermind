@@ -17,8 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 'use client'
 
+import { CheckIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
 import { Command as CommandPrimitive } from 'cmdk'
-import { Check, Search } from 'lucide-react'
 import * as React from 'react'
 
 import {
@@ -98,7 +98,7 @@ function CommandInput({
           {...props}
         />
         <InputGroupAddon>
-          <Search className='size-4 shrink-0 opacity-50' />
+          <MagnifyingGlassIcon className='size-4 shrink-0 opacity-50' />
         </InputGroupAddon>
       </InputGroup>
     </div>
@@ -178,7 +178,7 @@ function CommandItem({
       {...props}
     >
       {children}
-      <Check className='ml-auto opacity-0 group-has-data-[slot=command-shortcut]/command-item:hidden group-data-[checked=true]/command-item:opacity-100' />
+      <CheckIcon className='ml-auto opacity-0 group-has-data-[slot=command-shortcut]/command-item:hidden group-data-[checked=true]/command-item:opacity-100' />
     </CommandPrimitive.Item>
   )
 }

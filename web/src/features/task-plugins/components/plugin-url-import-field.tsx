@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { DownloadSimpleIcon } from '@phosphor-icons/react'
 import { useMutation } from '@tanstack/react-query'
-import { Download } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -123,7 +123,7 @@ export function PluginUrlImportField(props: PluginUrlImportFieldProps) {
             {importMutation.isPending ? (
               <Spinner aria-hidden='true' className='size-3.5' />
             ) : (
-              <Download aria-hidden='true' />
+              <DownloadSimpleIcon aria-hidden='true' />
             )}
             {importMutation.isPending ? t('Fetching...') : t('Fetch')}
           </InputGroupButton>

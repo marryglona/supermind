@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { ChevronsUpDown } from 'lucide-react'
+import { CaretUpDownIcon } from '@phosphor-icons/react'
 import * as React from 'react'
 
 import { FIELD_SURFACE } from '@/components/ui/control-styles'
@@ -48,7 +48,7 @@ function NativeSelect({
         )}
         {...props}
       />
-      <ChevronsUpDown
+      <CaretUpDownIcon
         className='text-muted-foreground pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 select-none'
         aria-hidden='true'
         data-slot='native-select-icon'

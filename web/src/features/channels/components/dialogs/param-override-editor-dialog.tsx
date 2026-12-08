@@ -16,14 +16,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import {
-  ChevronDown,
-  ChevronUp,
-  Copy,
-  GripVertical,
-  Plus,
-  Search,
-  Trash2,
-} from 'lucide-react'
+  CaretDownIcon,
+  CaretUpIcon,
+  CopyIcon,
+  DotsSixVerticalIcon,
+  PlusIcon,
+  MagnifyingGlassIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
 import {
   type DragEvent,
   type KeyboardEvent,
@@ -1892,7 +1892,7 @@ export function ParamOverrideEditorDialog(
                     size='sm'
                     onClick={addOperation}
                   >
-                    <Plus className='size-4' />
+                    <PlusIcon className='size-4' />
                   </Button>
                 </div>
 
@@ -1914,7 +1914,7 @@ export function ParamOverrideEditorDialog(
 
                 <div className='px-3 py-2'>
                   <div className='relative'>
-                    <Search className='text-muted-foreground absolute top-2.5 left-2.5 size-3.5' />
+                    <MagnifyingGlassIcon className='text-muted-foreground absolute top-2.5 left-2.5 size-3.5' />
                     <Input
                       value={operationSearch}
                       onChange={(e) => setOperationSearch(e.target.value)}
@@ -1975,7 +1975,7 @@ export function ParamOverrideEditorDialog(
                             )}
                           >
                             <div className='flex items-start gap-2'>
-                              <GripVertical
+                              <DotsSixVerticalIcon
                                 className={cn(
                                   'text-muted-foreground mt-0.5 size-3.5 flex-shrink-0',
                                   operations.length > 1
@@ -2183,7 +2183,7 @@ function RuleEditor(ruleEditorProps: RuleEditorProps) {
               size='sm'
               onClick={() => ruleEditorProps.duplicateOperation(operation.id)}
             >
-              <Copy className='mr-1 size-3.5' />
+              <CopyIcon className='mr-1 size-3.5' />
               {t('Duplicate')}
             </Button>
             <Button
@@ -2193,7 +2193,7 @@ function RuleEditor(ruleEditorProps: RuleEditorProps) {
               className='text-destructive hover:text-destructive'
               onClick={() => ruleEditorProps.removeOperation(operation.id)}
             >
-              <Trash2 className='mr-1 size-3.5' />
+              <TrashIcon className='mr-1 size-3.5' />
               {t('Delete')}
             </Button>
           </div>
@@ -2436,7 +2436,7 @@ function RuleEditor(ruleEditorProps: RuleEditorProps) {
                     className='h-7 text-xs'
                     onClick={ruleEditorProps.expandAllConditions}
                   >
-                    <ChevronDown className='mr-1 size-3' />
+                    <CaretDownIcon className='mr-1 size-3' />
                     {t('Expand All')}
                   </Button>
                   <Button
@@ -2446,7 +2446,7 @@ function RuleEditor(ruleEditorProps: RuleEditorProps) {
                     className='h-7 text-xs'
                     onClick={ruleEditorProps.collapseAllConditions}
                   >
-                    <ChevronUp className='mr-1 size-3' />
+                    <CaretUpIcon className='mr-1 size-3' />
                     {t('Collapse All')}
                   </Button>
                 </>
@@ -2458,7 +2458,7 @@ function RuleEditor(ruleEditorProps: RuleEditorProps) {
                 className='h-7 text-xs'
                 onClick={() => ruleEditorProps.addCondition(operation.id)}
               >
-                <Plus className='mr-1 size-3' />
+                <PlusIcon className='mr-1 size-3' />
                 {t('Add Condition')}
               </Button>
             </div>
@@ -2535,9 +2535,9 @@ function ConditionEditor(conditionEditorProps: ConditionEditorProps) {
             </span>
           </div>
           {conditionEditorProps.expanded ? (
-            <ChevronUp className='text-muted-foreground size-3.5' />
+            <CaretUpIcon className='text-muted-foreground size-3.5' />
           ) : (
-            <ChevronDown className='text-muted-foreground size-3.5' />
+            <CaretDownIcon className='text-muted-foreground size-3.5' />
           )}
         </CollapsibleTrigger>
         <CollapsibleContent>
@@ -2558,7 +2558,7 @@ function ConditionEditor(conditionEditorProps: ConditionEditorProps) {
                   )
                 }
               >
-                <Trash2 className='mr-1 size-3' />
+                <TrashIcon className='mr-1 size-3' />
                 {t('Delete Condition')}
               </Button>
             </div>
@@ -3035,7 +3035,7 @@ function PruneObjectsEditor(pruneObjectsEditorProps: PruneObjectsEditorProps) {
                   )
                 }
               >
-                <Plus className='mr-1 size-3' />
+                <PlusIcon className='mr-1 size-3' />
                 {t('Add Condition')}
               </Button>
             </div>
@@ -3068,7 +3068,7 @@ function PruneObjectsEditor(pruneObjectsEditorProps: PruneObjectsEditorProps) {
                           )
                         }
                       >
-                        <Trash2 className='mr-1 size-3' />
+                        <TrashIcon className='mr-1 size-3' />
                         {t('Delete')}
                       </Button>
                     </div>

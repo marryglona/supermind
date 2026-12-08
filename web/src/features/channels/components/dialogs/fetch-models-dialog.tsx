@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { CircleNotchIcon } from '@phosphor-icons/react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Loader2 } from 'lucide-react'
 import { useState, useEffect, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -204,7 +204,7 @@ export function FetchModelsDialog({
   } else if (isFetching) {
     dialogBody = (
       <div className='flex items-center justify-center py-12'>
-        <Loader2 className='text-muted-foreground size-8 animate-spin' />
+        <CircleNotchIcon className='text-muted-foreground size-8 animate-spin' />
       </div>
     )
   } else if (fetchedModels.length === 0 && !hasUnlistedModels) {
@@ -249,7 +249,9 @@ export function FetchModelsDialog({
               {t('Cancel')}
             </Button>
             <Button onClick={handleSave} disabled={isSaving}>
-              {isSaving && <Loader2 className='mr-2 size-4 animate-spin' />}
+              {isSaving && (
+                <CircleNotchIcon className='mr-2 size-4 animate-spin' />
+              )}
               {isSaving ? t('Saving...') : t('Save Models')}
             </Button>
           </>

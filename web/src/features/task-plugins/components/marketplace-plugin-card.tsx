@@ -15,15 +15,15 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { useQuery } from '@tanstack/react-query'
 import {
-  ArrowUpCircle,
-  CheckCircle2,
-  Download,
-  FolderGit2,
-  TriangleAlert,
-  UserRound,
-} from 'lucide-react'
+  ArrowCircleUpIcon,
+  CheckCircleIcon,
+  DownloadSimpleIcon,
+  GitBranchIcon,
+  WarningIcon,
+  UserCircleIcon,
+} from '@phosphor-icons/react'
+import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@/components/ui/badge'
@@ -157,7 +157,7 @@ export function MarketplacePluginCard(props: MarketplacePluginCardProps) {
 
       {!latestEntry?.sha256 && (
         <div className='text-destructive flex items-center gap-1 text-xs'>
-          <TriangleAlert className='size-3 shrink-0' aria-hidden='true' />
+          <WarningIcon className='size-3 shrink-0' aria-hidden='true' />
           {t('No integrity hash')}
         </div>
       )}
@@ -171,7 +171,7 @@ export function MarketplacePluginCard(props: MarketplacePluginCardProps) {
           className='w-full'
           onClick={props.onInstall}
         >
-          <Download />
+          <DownloadSimpleIcon />
           {t('Install')}
         </Button>
       </div>
@@ -206,11 +206,11 @@ export function MarketplaceAuthorLine(props: { plugin: MarketplacePlugin }) {
               />
             }
           >
-            <UserRound aria-hidden='true' />@{plugin.author.login}
+            <UserCircleIcon aria-hidden='true' />@{plugin.author.login}
           </Button>
         ) : (
           <span className='inline-flex items-center gap-1'>
-            <UserRound className='size-3.5' aria-hidden='true' />@
+            <UserCircleIcon className='size-3.5' aria-hidden='true' />@
             {plugin.author.login}
           </span>
         ))}
@@ -224,13 +224,13 @@ export function MarketplaceAuthorLine(props: { plugin: MarketplacePlugin }) {
             <a href={plugin.repo} target='_blank' rel='noopener noreferrer' />
           }
         >
-          <FolderGit2 aria-hidden='true' />
+          <GitBranchIcon aria-hidden='true' />
           {t('Repository')}
         </Button>
       )}
       {plugin.installs30d !== undefined && (
         <span className='inline-flex items-center gap-1'>
-          <Download className='size-3.5' aria-hidden='true' />
+          <DownloadSimpleIcon className='size-3.5' aria-hidden='true' />
           {t('{{installs}} installs in 30 days', {
             installs: formatNumber(plugin.installs30d, locale),
           })}
@@ -248,7 +248,7 @@ function InstallStateBadge({ state }: { state: InstallState }) {
   if (state.status === 'up_to_date') {
     return (
       <Badge>
-        <CheckCircle2 aria-hidden='true' />
+        <CheckCircleIcon aria-hidden='true' />
         {t('Up to date')}
       </Badge>
     )
@@ -261,7 +261,7 @@ function InstallStateBadge({ state }: { state: InstallState }) {
           latest: state.latestVersion,
         })}
       >
-        <ArrowUpCircle aria-hidden='true' />
+        <ArrowCircleUpIcon aria-hidden='true' />
         <span className='font-mono'>
           v{state.installedVersion} → v{state.latestVersion}
         </span>

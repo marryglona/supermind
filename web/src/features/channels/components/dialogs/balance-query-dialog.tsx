@@ -15,8 +15,12 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import {
+  CircleNotchIcon,
+  ArrowsClockwiseIcon,
+  CurrencyDollarIcon,
+} from '@phosphor-icons/react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Loader2, RefreshCw, DollarSign } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -214,7 +218,7 @@ export function BalanceQueryDialog(props: BalanceQueryDialogProps) {
             <div className='bg-muted/50 rounded-lg border p-4'>
               <div className='text-muted-foreground mb-2 flex items-center gap-2 text-sm'>
                 <IconBadge tone='success' size='xs'>
-                  <DollarSign />
+                  <CurrencyDollarIcon />
                 </IconBadge>
                 <span>{t('Current Balance')}</span>
               </div>
@@ -243,8 +247,10 @@ export function BalanceQueryDialog(props: BalanceQueryDialogProps) {
           onClick={handleQueryBalance}
           disabled={isQuerying}
         >
-          {isQuerying && <Loader2 className='mr-2 size-4 animate-spin' />}
-          {!isQuerying && <RefreshCw className='mr-2 size-4' />}
+          {isQuerying && (
+            <CircleNotchIcon className='mr-2 size-4 animate-spin' />
+          )}
+          {!isQuerying && <ArrowsClockwiseIcon className='mr-2 size-4' />}
           {isQuerying ? t('Querying...') : t('Update Balance')}
         </Button>
       </div>

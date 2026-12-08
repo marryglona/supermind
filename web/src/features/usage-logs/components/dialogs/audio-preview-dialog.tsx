@@ -15,7 +15,11 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { ExternalLink, Copy, Music } from 'lucide-react'
+import {
+  ArrowSquareOutIcon,
+  CopyIcon,
+  MusicNotesIcon,
+} from '@phosphor-icons/react'
 import { useState, useRef, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -105,7 +109,7 @@ function AudioClipCard({ clip }: { clip: AudioClip }) {
                 window.open(audioUrl, '_blank', 'noopener,noreferrer')
               }
             >
-              <ExternalLink className='size-3' />
+              <ArrowSquareOutIcon className='size-3' />
               {t('Open in new tab')}
             </Button>
             <Button
@@ -117,7 +121,7 @@ function AudioClipCard({ clip }: { clip: AudioClip }) {
                 toast.success(t('Copied'))
               }}
             >
-              <Copy className='size-3' />
+              <CopyIcon className='size-3' />
               {t('Copy Link')}
             </Button>
           </div>
@@ -170,7 +174,7 @@ export function AudioPreviewDialog(props: AudioPreviewDialogProps) {
       title={
         <>
           <IconBadge tone='chart-8' size='sm'>
-            <Music />
+            <MusicNotesIcon />
           </IconBadge>
           {t('Audio Preview')}
         </>

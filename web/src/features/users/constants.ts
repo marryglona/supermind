@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Shield, User, Users } from 'lucide-react'
+import { ShieldIcon, UserIcon, UsersIcon } from '@phosphor-icons/react'
 
 import type { User as UserType } from './types'
 
@@ -75,24 +75,24 @@ export const USER_ROLES = {
   [USER_ROLE.USER]: {
     labelKey: 'User',
     value: USER_ROLE.USER,
-    icon: User,
+    icon: UserIcon,
   },
   [USER_ROLE.ADMIN]: {
     labelKey: 'Admin',
     value: USER_ROLE.ADMIN,
-    icon: Users,
+    icon: UsersIcon,
   },
   [USER_ROLE.ROOT]: {
     labelKey: 'Root',
     value: USER_ROLE.ROOT,
-    icon: Shield,
+    icon: ShieldIcon,
   },
 } as const
 
 export const getUserRoleOptions = (t: (key: string) => string) => [
-  { label: t('User'), value: String(USER_ROLE.USER), icon: User },
-  { label: t('Admin'), value: String(USER_ROLE.ADMIN), icon: Users },
-  { label: t('Root'), value: String(USER_ROLE.ROOT), icon: Shield },
+  { label: t('User'), value: String(USER_ROLE.USER), icon: UserIcon },
+  { label: t('Admin'), value: String(USER_ROLE.ADMIN), icon: UsersIcon },
+  { label: t('Root'), value: String(USER_ROLE.ROOT), icon: ShieldIcon },
 ]
 
 // ============================================================================

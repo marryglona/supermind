@@ -15,7 +15,13 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Search, Copy, Check, ChevronLeft, ChevronRight } from 'lucide-react'
+import {
+  MagnifyingGlassIcon,
+  CopyIcon,
+  CheckIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+} from '@phosphor-icons/react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -110,7 +116,7 @@ export function BillingHistoryDialog({
           {/* Search and Filter Bar */}
           <div className='flex items-center gap-2'>
             <div className='relative flex-1'>
-              <Search className='text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2' />
+              <MagnifyingGlassIcon className='text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2' />
               <Input
                 placeholder={t('Search by order number...')}
                 value={keyword}
@@ -206,9 +212,9 @@ export function BillingHistoryDialog({
                               onClick={() => copyToClipboard(record.trade_no)}
                             >
                               {copiedText === record.trade_no ? (
-                                <Check className='size-3' />
+                                <CheckIcon className='size-3' />
                               ) : (
-                                <Copy className='size-3' />
+                                <CopyIcon className='size-3' />
                               )}
                             </Button>
                             {isAdmin && record.user_id != null && (
@@ -299,7 +305,7 @@ export function BillingHistoryDialog({
                   disabled={page <= 1}
                   className='size-8 p-0'
                 >
-                  <ChevronLeft className='size-4' />
+                  <CaretLeftIcon className='size-4' />
                 </Button>
                 <div className='text-muted-foreground flex items-center gap-1 text-sm'>
                   <span className='font-medium'>{page}</span>
@@ -313,7 +319,7 @@ export function BillingHistoryDialog({
                   disabled={page >= totalPages}
                   className='size-8 p-0'
                 >
-                  <ChevronRight className='size-4' />
+                  <CaretRightIcon className='size-4' />
                 </Button>
               </div>
             </div>

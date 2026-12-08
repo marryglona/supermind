@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Boxes } from 'lucide-react'
+import { StackIcon } from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -36,7 +36,7 @@ export function ChannelModelsSection(props: ChannelModelsSectionProps) {
       <SideDrawerSectionHeader
         title={t('Models & Groups')}
         description={t('Published models, groups, and model remapping rules.')}
-        icon={<Boxes className='size-4' aria-hidden='true' />}
+        icon={<StackIcon className='size-4' aria-hidden='true' />}
       />
       {props.children}
     </SideDrawerSection>

@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { Laptop } from 'lucide-react'
+import { LaptopIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@/components/ui/badge'
@@ -43,7 +43,7 @@ export function LoginSessionItem({ session, onRevoke }: LoginSessionItemProps) {
   return (
     <div className='flex flex-col gap-3 py-4 sm:flex-row sm:items-center'>
       <div className='bg-muted flex size-10 shrink-0 items-center justify-center rounded-lg'>
-        <Laptop className='size-5' />
+        <LaptopIcon className='size-5' />
       </div>
       <div className='min-w-0 flex-1'>
         <div className='flex flex-wrap items-center gap-2'>

@@ -15,14 +15,14 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  AlertTriangle,
-  Loader2,
-  RefreshCw,
-  ServerCog,
-  Trash2,
-} from 'lucide-react'
+  WarningIcon,
+  CircleNotchIcon,
+  ArrowsClockwiseIcon,
+  HardDrivesIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -392,7 +392,7 @@ function SystemInstancesList(props: SystemInstancesTableProps) {
                             aria-label={t('Configure NODE_NAME')}
                           >
                             <Badge tone='warning'>
-                              <AlertTriangle
+                              <WarningIcon
                                 className='size-3'
                                 aria-hidden='true'
                               />
@@ -538,12 +538,15 @@ function SystemInstancesList(props: SystemInstancesTableProps) {
                             aria-label={t('Delete stale instance')}
                           >
                             {isDeletingThisInstance ? (
-                              <Loader2
+                              <CircleNotchIcon
                                 className='size-3 animate-spin'
                                 aria-hidden='true'
                               />
                             ) : (
-                              <Trash2 className='size-3' aria-hidden='true' />
+                              <TrashIcon
+                                className='size-3'
+                                aria-hidden='true'
+                              />
                             )}
                           </Button>
                         }
@@ -678,7 +681,7 @@ export function SystemInstancesPanel() {
     instancesContent = (
       <div className='rounded-lg border border-dashed px-4 py-10 text-center'>
         <div className='bg-muted mx-auto mb-3 flex size-10 items-center justify-center rounded-lg'>
-          <ServerCog
+          <HardDrivesIcon
             className='text-muted-foreground size-5'
             aria-hidden='true'
           />
@@ -733,13 +736,13 @@ export function SystemInstancesPanel() {
                 }
               >
                 {deleteStaleInstancesMutation.isPending ? (
-                  <Loader2
+                  <CircleNotchIcon
                     data-icon='inline-start'
                     className='size-3.5 animate-spin'
                     aria-hidden='true'
                   />
                 ) : (
-                  <Trash2
+                  <TrashIcon
                     data-icon='inline-start'
                     className='size-3.5'
                     aria-hidden='true'
@@ -759,7 +762,7 @@ export function SystemInstancesPanel() {
               disabled={instancesQuery.isFetching}
               aria-label={t('Refresh')}
             >
-              <RefreshCw
+              <ArrowsClockwiseIcon
                 data-icon='inline-start'
                 className={cn('size-3.5', refreshing && 'animate-spin')}
                 aria-hidden='true'

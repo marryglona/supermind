@@ -15,9 +15,9 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { QuestionIcon, UploadSimpleIcon } from '@phosphor-icons/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
-import { CircleHelp, Upload } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -117,7 +117,7 @@ export function TaskPlugins() {
                   />
                 }
               >
-                <CircleHelp className='text-muted-foreground' />
+                <QuestionIcon className='text-muted-foreground' />
               </PopoverTrigger>
               <PopoverContent align='end' className='w-80'>
                 <div className='space-y-2 text-sm'>
@@ -141,7 +141,7 @@ export function TaskPlugins() {
           </div>
           {tab === 'installed' && (
             <Button onClick={() => openUpload()}>
-              <Upload />
+              <UploadSimpleIcon />
               {t('Upload plugin')}
             </Button>
           )}

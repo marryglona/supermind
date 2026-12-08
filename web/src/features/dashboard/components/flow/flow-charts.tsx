@@ -15,21 +15,21 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import {
+  PulseIcon,
+  CaretRightIcon,
+  WarningCircleIcon,
+  EyeSlashIcon,
+  GitBranchIcon,
+  HashIcon,
+  InfoIcon,
+  CircleNotchIcon,
+  PathIcon,
+  CardholderIcon,
+} from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { VChart } from '@visactor/react-vchart'
 import type { EventParamsDefinition, IVChart } from '@visactor/vchart'
-import {
-  Activity,
-  ChevronRight,
-  CircleAlert,
-  EyeOff,
-  GitBranch,
-  Hash,
-  Info,
-  Loader2,
-  Route,
-  WalletCards,
-} from 'lucide-react'
 import {
   Fragment,
   useCallback,
@@ -102,9 +102,9 @@ interface FlowChartsProps {
 }
 
 const FLOW_METRIC_OPTIONS = [
-  { value: 'quota', labelKey: 'By quota', icon: WalletCards },
-  { value: 'tokens', labelKey: 'By tokens', icon: Hash },
-  { value: 'requests', labelKey: 'By requests', icon: Activity },
+  { value: 'quota', labelKey: 'By quota', icon: CardholderIcon },
+  { value: 'tokens', labelKey: 'By tokens', icon: HashIcon },
+  { value: 'requests', labelKey: 'By requests', icon: PulseIcon },
 ] as const
 
 const FLOW_METRIC_LABEL_KEYS: Record<FlowMetric, string> = {
@@ -529,7 +529,7 @@ export function FlowCharts(props: FlowChartsProps) {
     chartContent = (
       <div className='flex h-full items-center justify-center p-4'>
         <Alert tone='danger' className='max-w-md'>
-          <CircleAlert />
+          <WarningCircleIcon />
           <AlertTitle>{t('Failed to load')}</AlertTitle>
           <AlertDescription>{flowErrorMessage}</AlertDescription>
         </Alert>
@@ -540,7 +540,7 @@ export function FlowCharts(props: FlowChartsProps) {
       <Empty className='h-full border-0 py-12'>
         <EmptyHeader>
           <EmptyMedia variant='icon'>
-            <Route />
+            <PathIcon />
           </EmptyMedia>
           <EmptyTitle>{t('No flow data available')}</EmptyTitle>
           <EmptyDescription>{t('No data available')}</EmptyDescription>
@@ -569,7 +569,7 @@ export function FlowCharts(props: FlowChartsProps) {
                       />
                     }
                   >
-                    <Info className='size-3.5' />
+                    <InfoIcon className='size-3.5' />
                   </TooltipTrigger>
                   <TooltipContent className='max-w-[14rem]'>
                     {t('Choose how flow widths are calculated.')}
@@ -678,7 +678,7 @@ export function FlowCharts(props: FlowChartsProps) {
             </div>
           )}
           {isLoading && (
-            <Loader2 className='text-muted-foreground size-4 animate-spin' />
+            <CircleNotchIcon className='text-muted-foreground size-4 animate-spin' />
           )}
         </div>
       </div>
@@ -687,7 +687,7 @@ export function FlowCharts(props: FlowChartsProps) {
         <div className='bg-muted/20 flex w-full flex-col gap-2 border-b px-4 py-3 sm:px-5 lg:flex-row lg:items-center lg:justify-between'>
           <div className='flex min-w-0 items-center gap-2'>
             <IconBadge tone='neutral' size='sm'>
-              <GitBranch />
+              <GitBranchIcon />
             </IconBadge>
             <h3 className='text-sm font-semibold'>{chartTitle}</h3>
           </div>
@@ -703,7 +703,7 @@ export function FlowCharts(props: FlowChartsProps) {
                     />
                   }
                 >
-                  <Info className='size-3.5' />
+                  <InfoIcon className='size-3.5' />
                 </TooltipTrigger>
                 <TooltipContent className='max-w-[16rem]'>
                   {t('Click a stage to show or hide that column')}
@@ -715,7 +715,7 @@ export function FlowCharts(props: FlowChartsProps) {
                 return (
                   <Fragment key={stage}>
                     {index > 0 && (
-                      <ChevronRight className='text-subtle-foreground size-3.5 shrink-0' />
+                      <CaretRightIcon className='text-subtle-foreground size-3.5 shrink-0' />
                     )}
                     <Tooltip>
                       <TooltipTrigger
@@ -730,7 +730,7 @@ export function FlowCharts(props: FlowChartsProps) {
                           />
                         }
                       >
-                        {!visible && <EyeOff className='size-3' />}
+                        {!visible && <EyeSlashIcon className='size-3' />}
                         {t(meta.labelKey)}
                       </TooltipTrigger>
                       <TooltipContent>{t(meta.descKey)}</TooltipContent>

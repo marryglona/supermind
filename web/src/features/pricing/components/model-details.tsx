@@ -15,20 +15,20 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import {
+  ArrowLeftIcon,
+  CalendarCheckIcon,
+  CodeIcon,
+  FileTextIcon,
+  HeartbeatIcon,
+  InfoIcon,
+  StackIcon,
+  ArrowsOutIcon,
+  SparkleIcon,
+  TimerIcon,
+} from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
-import {
-  ArrowLeft,
-  CalendarClock,
-  Code2,
-  FileText,
-  HeartPulse,
-  Info,
-  Layers,
-  Maximize2,
-  Sparkles,
-  Timer,
-} from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -279,17 +279,17 @@ function OverviewSummaryGrid(props: { model: PricingModel }) {
   return (
     <div className='bg-muted/20 grid overflow-hidden rounded-lg border sm:grid-cols-3 sm:divide-x'>
       <OverviewMetric
-        icon={Timer}
+        icon={TimerIcon}
         label='TPS'
         value={formatThroughput(avgTps)}
       />
       <OverviewMetric
-        icon={Timer}
+        icon={TimerIcon}
         label={t('Average latency')}
         value={formatLatency(avgLatency)}
       />
       <OverviewMetric
-        icon={HeartPulse}
+        icon={HeartbeatIcon}
         label={t('Success rate')}
         value={formatUptimePct(successRate)}
         valueClassName={getSuccessRateTextClass(successRate)}
@@ -368,7 +368,7 @@ function ModelBackendQuickStats(props: { model: PricingModel }) {
   if (contextLength > 0) {
     stats.push({
       key: 'context',
-      icon: Layers,
+      icon: StackIcon,
       label: t('Context'),
       value: formatCatalogTokenCount(contextLength),
       hint: t('Maximum input window'),
@@ -378,7 +378,7 @@ function ModelBackendQuickStats(props: { model: PricingModel }) {
   if (maxOutput > 0) {
     stats.push({
       key: 'max-output',
-      icon: Maximize2,
+      icon: ArrowsOutIcon,
       label: t('Max output'),
       value: formatCatalogTokenCount(maxOutput),
       hint: t('Maximum tokens per response'),
@@ -388,7 +388,7 @@ function ModelBackendQuickStats(props: { model: PricingModel }) {
   if (inputModalities.length > 0 || outputModalities.length > 0) {
     stats.push({
       key: 'modalities',
-      icon: FileText,
+      icon: FileTextIcon,
       label: t('Modalities'),
       value: (
         <span className='inline-flex items-center gap-1'>
@@ -405,7 +405,7 @@ function ModelBackendQuickStats(props: { model: PricingModel }) {
   if (knowledgeCutoff) {
     stats.push({
       key: 'knowledge',
-      icon: Sparkles,
+      icon: SparkleIcon,
       label: t('Knowledge cutoff'),
       value: knowledgeCutoff,
     })
@@ -414,7 +414,7 @@ function ModelBackendQuickStats(props: { model: PricingModel }) {
   if (releaseDate) {
     stats.push({
       key: 'release',
-      icon: CalendarClock,
+      icon: CalendarCheckIcon,
       label: t('Released'),
       value: releaseDate,
     })
@@ -1262,9 +1262,9 @@ const TAB_META: Record<
   TabValue,
   { icon: React.ComponentType<{ className?: string }>; labelKey: string }
 > = {
-  overview: { icon: Info, labelKey: 'Overview' },
-  performance: { icon: HeartPulse, labelKey: 'Performance' },
-  api: { icon: Code2, labelKey: 'API' },
+  overview: { icon: InfoIcon, labelKey: 'Overview' },
+  performance: { icon: HeartbeatIcon, labelKey: 'Performance' },
+  api: { icon: CodeIcon, labelKey: 'API' },
 }
 
 export interface ModelDetailsContentProps {
@@ -1483,7 +1483,7 @@ export function ModelDetails() {
         onClick={handleBack}
         className='text-muted-foreground hover:text-foreground mb-4 h-auto gap-1 px-0 py-1 text-xs'
       >
-        <ArrowLeft className='size-3.5' />
+        <ArrowLeftIcon className='size-3.5' />
         {t('Back')}
       </Button>
 

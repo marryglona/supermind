@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { CircleQuestionMark } from 'lucide-react'
+import { QuestionIcon } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -47,7 +47,7 @@ export function LearnMore({
         render={<Button variant='outline' size='icon' />}
       >
         <span className='sr-only'>{t('Learn more')}</span>
-        <CircleQuestionMark className='size-4 [&>circle]:hidden' />
+        <QuestionIcon className='size-4 [&>circle]:hidden' />
       </PopoverTrigger>
       <PopoverContent
         side='top'

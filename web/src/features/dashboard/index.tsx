@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { EyeIcon, EyeSlashIcon } from '@phosphor-icons/react'
 import { getRouteApi, useNavigate } from '@tanstack/react-router'
-import { Eye, EyeOff } from 'lucide-react'
 import { useState, useCallback, useMemo, lazy, Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -303,7 +303,7 @@ export function Dashboard() {
               />
             }
           >
-            {flowSensitiveVisible ? <Eye /> : <EyeOff />}
+            {flowSensitiveVisible ? <EyeIcon /> : <EyeSlashIcon />}
           </TooltipTrigger>
           <TooltipContent>
             {flowSensitiveVisible

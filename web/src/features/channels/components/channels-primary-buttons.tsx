@@ -15,20 +15,20 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import {
+  PlusIcon,
+  DotsThreeIcon,
+  SlidersHorizontalIcon,
+  TrashIcon,
+  TagIcon,
+  TestTubeIcon,
+  CurrencyDollarIcon,
+  ListChecksIcon,
+  ArrowsClockwiseIcon,
+  ArrowLineUpIcon,
+} from '@phosphor-icons/react'
 import { useQueryClient } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
-import {
-  Plus,
-  MoreHorizontal,
-  Settings2,
-  Trash2,
-  Tags,
-  TestTube,
-  DollarSign,
-  ListChecks,
-  RefreshCw,
-  ArrowUpFromLine,
-} from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -118,7 +118,7 @@ export function ChannelsPrimaryButtons() {
               htmlFor='channel-batch-mode'
               className='cursor-pointer gap-1.5 text-xs whitespace-nowrap'
             >
-              <ListChecks className='size-3.5' aria-hidden />
+              <ListChecksIcon className='size-3.5' aria-hidden />
               {t('Batch Operations')}
             </Label>
             <Switch
@@ -134,7 +134,7 @@ export function ChannelsPrimaryButtons() {
               htmlFor='tag-mode'
               className='cursor-pointer gap-1.5 text-xs whitespace-nowrap'
             >
-              <Tags className='size-3.5' aria-hidden />
+              <TagIcon className='size-3.5' aria-hidden />
               {t('Tag Mode')}
             </Label>
             <Switch
@@ -169,7 +169,7 @@ export function ChannelsPrimaryButtons() {
               }}
               disabled={!canEditSensitive}
             >
-              <Plus className='size-4' />
+              <PlusIcon className='size-4' />
               <span className='max-sm:hidden'>{t('Create Channel')}</span>
               <span className='sm:hidden'>{t('Create')}</span>
             </Button>
@@ -187,7 +187,7 @@ export function ChannelsPrimaryButtons() {
             render={<Button variant='outline' size='icon' />}
             aria-label={t('More actions')}
           >
-            <MoreHorizontal className='size-4' aria-hidden />
+            <DotsThreeIcon className='size-4' aria-hidden />
           </DropdownMenuTrigger>
           <DropdownMenuContent align='end' className='w-56'>
             {/* Mobile-only: toggle switches */}
@@ -196,7 +196,7 @@ export function ChannelsPrimaryButtons() {
               checked={batchMode}
               onCheckedChange={handleBatchModeToggle}
             >
-              <ListChecks className='mr-2 size-4' />
+              <ListChecksIcon className='mr-2 size-4' />
               {t('Batch Operations')}
             </DropdownMenuCheckboxItem>
 
@@ -205,7 +205,7 @@ export function ChannelsPrimaryButtons() {
               checked={enableTagMode}
               onCheckedChange={handleTagModeToggle}
             >
-              <Tags className='mr-2 size-4' />
+              <TagIcon className='mr-2 size-4' />
               {t('Tag Mode')}
             </DropdownMenuCheckboxItem>
 
@@ -218,7 +218,7 @@ export function ChannelsPrimaryButtons() {
             >
               {t('Test All Channels')}
               <DropdownMenuShortcut>
-                <TestTube className='size-4' />
+                <TestTubeIcon className='size-4' />
               </DropdownMenuShortcut>
             </DropdownMenuItem>
 
@@ -229,7 +229,7 @@ export function ChannelsPrimaryButtons() {
             >
               {t('Update All Balances')}
               <DropdownMenuShortcut>
-                <DollarSign className='size-4' />
+                <CurrencyDollarIcon className='size-4' />
               </DropdownMenuShortcut>
             </DropdownMenuItem>
 
@@ -241,7 +241,7 @@ export function ChannelsPrimaryButtons() {
             >
               {t('Detect All Upstream Updates')}
               <DropdownMenuShortcut>
-                <RefreshCw className='size-4' />
+                <ArrowsClockwiseIcon className='size-4' />
               </DropdownMenuShortcut>
             </DropdownMenuItem>
 
@@ -251,7 +251,7 @@ export function ChannelsPrimaryButtons() {
             >
               {t('Apply All Upstream Updates')}
               <DropdownMenuShortcut>
-                <ArrowUpFromLine className='size-4' />
+                <ArrowLineUpIcon className='size-4' />
               </DropdownMenuShortcut>
             </DropdownMenuItem>
 
@@ -265,7 +265,7 @@ export function ChannelsPrimaryButtons() {
             >
               {t('Repair Channel Consistency')}
               <DropdownMenuShortcut>
-                <Settings2 className='size-4' />
+                <SlidersHorizontalIcon className='size-4' />
               </DropdownMenuShortcut>
             </DropdownMenuItem>
 
@@ -282,7 +282,7 @@ export function ChannelsPrimaryButtons() {
             >
               {t('Delete All Disabled')}
               <DropdownMenuShortcut>
-                <Trash2 className='size-4' />
+                <TrashIcon className='size-4' />
               </DropdownMenuShortcut>
             </DropdownMenuItem>
           </DropdownMenuContent>

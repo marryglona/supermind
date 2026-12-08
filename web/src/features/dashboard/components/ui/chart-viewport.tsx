@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { ChartNoAxesCombined } from 'lucide-react'
+import { ChartLineUpIcon } from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -52,7 +52,7 @@ export function ChartViewport(props: {
       <div role='status'>
         <EmptyState
           compact
-          icon={ChartNoAxesCombined}
+          icon={ChartLineUpIcon}
           title={props.emptyMessage ?? t('No data available')}
         />
       </div>

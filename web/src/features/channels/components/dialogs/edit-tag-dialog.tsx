@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { CircleNotchIcon } from '@phosphor-icons/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -232,7 +232,9 @@ export function EditTagDialog({ open, onOpenChange }: EditTagDialogProps) {
             {t('Cancel')}
           </Button>
           <Button onClick={handleSubmit} disabled={isSubmitting}>
-            {isSubmitting && <Loader2 className='mr-2 size-4 animate-spin' />}
+            {isSubmitting && (
+              <CircleNotchIcon className='mr-2 size-4 animate-spin' />
+            )}
             {t('Save Changes')}
           </Button>
         </>
@@ -269,7 +271,7 @@ export function EditTagDialog({ open, onOpenChange }: EditTagDialogProps) {
 
             {isLoadingTagModels ? (
               <div className='flex items-center gap-2 py-4'>
-                <Loader2 className='size-4 animate-spin' />
+                <CircleNotchIcon className='size-4 animate-spin' />
                 <span className='text-muted-foreground text-sm'>
                   {t('Loading current models...')}
                 </span>

@@ -15,8 +15,13 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import {
+  CaretDownIcon,
+  CircleNotchIcon,
+  MagnifyingGlassIcon,
+  XIcon as Cross2Icon,
+} from '@phosphor-icons/react'
 import type { Table } from '@tanstack/react-table'
-import { ChevronDown, Loader2, Search, X as Cross2Icon } from 'lucide-react'
 import * as React from 'react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -245,7 +250,7 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
   const searchInput = (
     <InputGroup className='w-full sm:w-56 lg:w-72'>
       <InputGroupAddon aria-hidden='true'>
-        <Search />
+        <MagnifyingGlassIcon />
       </InputGroupAddon>
       <InputGroupInput
         aria-label={placeholder}
@@ -310,7 +315,7 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
 
   const searchButton = hasSearch ? (
     <Button onClick={props.onSearch} disabled={props.searchLoading}>
-      {props.searchLoading && <Loader2 className='animate-spin' />}
+      {props.searchLoading && <CircleNotchIcon className='animate-spin' />}
       {t('Search')}
     </Button>
   ) : null
@@ -334,7 +339,7 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
       )}
     >
       {expanded ? t('Collapse') : t('Expand')}
-      <ChevronDown
+      <CaretDownIcon
         className={cn(
           'size-3.5 transition-transform duration-200',
           expanded && 'rotate-180'
