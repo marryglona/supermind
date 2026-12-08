@@ -657,9 +657,7 @@ func checkAndPersistChannelUpstreamModelUpdates(
 		if err != nil {
 			return true, autoAdded, err
 		}
-		if fill := prepareChannelPriceFill(channel.Id); fill != nil {
-			go fill()
-		}
+		startChannelPriceFill(channel.Id)
 	}
 	return modelsChanged, autoAdded, nil
 }
@@ -1126,9 +1124,7 @@ func applyChannelUpstreamModelUpdates(
 		if err != nil {
 			return addModels, removeModels, remainingModels, remainingRemoveModels, true, err
 		}
-		if fill := prepareChannelPriceFill(channel.Id); fill != nil {
-			go fill()
-		}
+		startChannelPriceFill(channel.Id)
 	}
 	return addModels, removeModels, remainingModels, remainingRemoveModels, modelsChanged, nil
 }

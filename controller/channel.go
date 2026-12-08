@@ -967,9 +967,7 @@ func AddChannel(c *gin.Context) {
 	results := make([]gin.H, 0, len(inputIndices))
 	for i, channel := range channels {
 		ids[i] = channel.Id
-		if fill := prepareChannelPriceFill(channel.Id); fill != nil {
-			go fill()
-		}
+		startChannelPriceFill(channel.Id)
 		for _, inputIndex := range channelInputIndices[i] {
 			results = append(results, gin.H{"input_index": inputIndex, "channel_id": channel.Id})
 		}
@@ -1500,9 +1498,7 @@ func UpdateChannel(c *gin.Context) {
 		return
 	}
 	model.InitChannelCache()
-	if fill := prepareChannelPriceFill(channel.Id); fill != nil {
-		go fill()
-	}
+	startChannelPriceFill(channel.Id)
 	if proxyChanged {
 		service.InvalidateProxyClient(originProxy)
 	}
