@@ -859,6 +859,25 @@ func channelModelsPricing(channel *model.Channel) (map[string]any, error) {
 	return convertOpenRouterToPricingData(bytes.NewReader(body))
 }
 
+// runChannelPriceFill runs a price fill off the request path, so saving a
+// channel never waits for its upstream. Test binaries replace it: a fill left
+// running outlives its test and calls a real upstream.
+var runChannelPriceFill = func(fill func()) { go fill() }
+
+// startChannelPriceFill prices the channel's models that have no price yet in
+// the background.
+func startChannelPriceFill(channelID int) {
+	if fill := prepareChannelPriceFill(channelID); fill != nil {
+		runChannelPriceFill(fill)
+	}
+}
+
+// DisableChannelPriceFillsForTest stops saving a channel from starting a price
+// fill. Call it from TestMain in packages whose tests save channels. Tests only.
+func DisableChannelPriceFillsForTest() {
+	runChannelPriceFill = func(func()) {}
+}
+
 // prepareChannelPriceFill returns the work that prices the channel's models
 // that have no price yet from the channel's /v1/models pricing, or nil when
 // there is nothing to price. Configured prices are never changed. The channel

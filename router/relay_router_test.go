@@ -11,6 +11,7 @@ import (
 
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/constant"
+	"github.com/SuperMind/supermind/controller"
 	"github.com/SuperMind/supermind/i18n"
 	"github.com/SuperMind/supermind/model"
 	"github.com/SuperMind/supermind/pkg/jsplugin"
@@ -223,6 +224,14 @@ func TestPlaygroundAndMidjourneyApplyModelRequestRateLimit(t *testing.T) {
 }
 
 var relayRouterRateLimitUsers atomic.Int64
+
+func TestMain(m *testing.M) {
+	// Saving a channel through the API starts a background price fill against
+	// the channel's upstream; left running, it outlives its test and calls a
+	// real upstream.
+	controller.DisableChannelPriceFillsForTest()
+	m.Run()
+}
 
 func setupRelayRouterTestDB(t *testing.T) {
 	t.Helper()

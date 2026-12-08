@@ -16,6 +16,15 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestMain(m *testing.M) {
+	// Saving a channel starts a background price fill against the channel's
+	// upstream. Left running, a fill outlives its test, calls a real upstream
+	// and races later tests that reset the HTTP client or the database. Tests
+	// of the fill run it themselves.
+	DisableChannelPriceFillsForTest()
+	m.Run()
+}
+
 func TestPricingSyncExpressionPriority(t *testing.T) {
 	expression := `tier("base", p * 2 + c * 8 + cr * 0)`
 	cases := []struct {
@@ -178,4 +187,44 @@ func TestFillMissingChannelModelPricesKeepsConfiguredPrices(t *testing.T) {
 	require.Equal(t, "success", response.Data.TestResults[0].Status, response.Data.TestResults[0].Error)
 	upstream := fmt.Sprintf("fill(%d)", channel.Id)
 	assert.Equal(t, want["fill-claude"], response.Data.Prices["fill-claude"].Upstreams[upstream]["billing_expr"])
+}
+
+// Adding a channel, and adding models to it, prices the models that have no
+// price yet from the channel's own /v1/models.
+func TestSavingChannelFillsMissingPrices(t *testing.T) {
+	modelManagementDB(t, "sqlite", "")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/models" {
+			http.NotFound(w, r)
+			return
+		}
+		assert.Equal(t, "Bearer sk-test", r.Header.Get("Authorization"))
+		_, _ = w.Write([]byte(`{"data":[
+			{"id":"save-added","pricing":{"input":1,"output":2,"unit":"usd_per_1m_tokens"}},
+			{"id":"save-updated","pricing":{"input":3,"output":4,"unit":"usd_per_1m_tokens"}}
+		]}`))
+	}))
+	defer server.Close()
+	var fills []func()
+	previous := runChannelPriceFill
+	runChannelPriceFill = func(fill func()) { fills = append(fills, fill) }
+	t.Cleanup(func() { runChannelPriceFill = previous })
+
+	added := postAddChannel(t, 1, common.RoleRootUser, fmt.Sprintf(`{"mode":"single","channel":{"type":%d,"name":"save-fill","key":"sk-test","base_url":%q,"models":"save-added","group":"default"}}`, constant.ChannelTypeOpenAI, server.URL))
+	require.Contains(t, added.Body.String(), `"success":true`, added.Body.String())
+	require.Len(t, fills, 1)
+	fills[0]()
+	got, ok := billing_setting.GetBillingExpr("save-added")
+	require.True(t, ok)
+	assert.Equal(t, `tier("base", p * 1 + c * 2)`, got)
+
+	var channel model.Channel
+	require.NoError(t, model.DB.Where("name = ?", "save-fill").First(&channel).Error)
+	updated := putUpdateChannel(t, 1, common.RoleRootUser, fmt.Sprintf(`{"id":%d,"models":"save-added,save-updated"}`, channel.Id))
+	require.Contains(t, updated.Body.String(), `"success":true`, updated.Body.String())
+	require.Len(t, fills, 2)
+	fills[1]()
+	got, ok = billing_setting.GetBillingExpr("save-updated")
+	require.True(t, ok)
+	assert.Equal(t, `tier("base", p * 3 + c * 4)`, got)
 }
