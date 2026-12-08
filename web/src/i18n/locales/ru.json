@@ -7443,6 +7443,9 @@
     "Update User": "Обновить пользователя",
     "Add them to the Models field yourself, or choose an action below.": "Добавьте их в поле «Модели» вручную или выберите действие ниже.",
     "Most-used models and fastest-growing vendors.": "Самые используемые модели и самые быстрорастущие поставщики.",
-    "Language": "Язык"
+    "Language": "Язык",
+    "Spend": "Расход",
+    "Average for the period": "В среднем за период",
+    "still counting": "ещё идёт"
   }
 }

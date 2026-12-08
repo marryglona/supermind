@@ -22,6 +22,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { ThemeProvider, useTheme } from '@/context/theme-provider'
 
 import {
+  accentSeriesColors,
   chartSeriesColors,
   entitySeriesSlots,
   useChartTheme,
@@ -125,6 +126,22 @@ it('repeats the series hues at half strength once, then falls back to the neutra
     rest,
   ])
   expect(chartSeriesColors([], 3, rest)).toEqual([])
+})
+
+it('gives the leader the accent and steps the rest down through the neutral, repeating the steps', () => {
+  const accent = 'rgba(200, 10, 90, 1.00)'
+  const neutral = 'rgba(100, 100, 110, 1.00)'
+
+  expect(accentSeriesColors(accent, neutral, 7)).toEqual([
+    accent,
+    'rgba(100, 100, 110, 0.62)',
+    'rgba(100, 100, 110, 0.44)',
+    'rgba(100, 100, 110, 0.3)',
+    'rgba(100, 100, 110, 0.2)',
+    'rgba(100, 100, 110, 0.62)',
+    'rgba(100, 100, 110, 0.44)',
+  ])
+  expect(accentSeriesColors('', neutral, 3)).toEqual([])
 })
 
 it('gives a name the same colour slot wherever it ranks', () => {

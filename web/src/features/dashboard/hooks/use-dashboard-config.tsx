@@ -43,30 +43,35 @@ interface StatCardConfig {
   getValue: (stat: Record<string, number>, days?: number) => number
 }
 
-export function useModelStatCardsConfig(): StatCardConfig[] {
+/**
+ * A metric on the call analytics tab. The caption names the metric whole;
+ * a description appears only where it adds what the caption cannot say.
+ */
+type ModelStatCardConfig = Omit<StatCardConfig, 'description'> & {
+  description?: string
+}
+
+export function useModelStatCardsConfig(): ModelStatCardConfig[] {
   const { t } = useTranslation()
 
   return [
     {
       key: 'count',
-      title: t('Total Count'),
-      description: t('Statistical count'),
+      title: t('Requests'),
       icon: HashIcon,
       iconTone: 'info',
       getValue: (stat) => stat?.rpm ?? 0,
     },
     {
       key: 'quota',
-      title: t('Total Quota'),
-      description: t('Statistical quota'),
+      title: t('Spend'),
       icon: CoinsIcon,
       iconTone: 'success',
       getValue: (stat) => stat?.quota ?? 0,
     },
     {
       key: 'tokens',
-      title: t('Total Tokens'),
-      description: t('Statistical tokens'),
+      title: t('Tokens'),
       icon: StackIcon,
       iconTone: 'chart-8',
       getValue: (stat) => stat?.tpm ?? 0,
@@ -74,7 +79,6 @@ export function useModelStatCardsConfig(): StatCardConfig[] {
     {
       key: 'cacheRead',
       title: t('Cache Read'),
-      description: t('Statistical tokens'),
       icon: DownloadSimpleIcon,
       iconTone: 'chart-2',
       getValue: (stat) => stat?.cacheRead ?? 0,
@@ -82,15 +86,14 @@ export function useModelStatCardsConfig(): StatCardConfig[] {
     {
       key: 'cacheCreation',
       title: t('Cache Write'),
-      description: t('Statistical tokens'),
       icon: UploadSimpleIcon,
       iconTone: 'chart-4',
       getValue: (stat) => stat?.cacheCreation ?? 0,
     },
     {
       key: 'avgRpm',
-      title: t('Average RPM'),
-      description: t('Requests per minute'),
+      title: t('Requests per minute'),
+      description: t('Average for the period'),
       icon: GaugeIcon,
       iconTone: 'chart-3',
       getValue: (stat, timeRangeMinutes = 1) =>
@@ -98,8 +101,8 @@ export function useModelStatCardsConfig(): StatCardConfig[] {
     },
     {
       key: 'avgTpm',
-      title: t('Average TPM'),
-      description: t('Tokens per minute'),
+      title: t('Tokens per minute'),
+      description: t('Average for the period'),
       icon: LightningIcon,
       iconTone: 'warning',
       getValue: (stat, timeRangeMinutes = 1) =>
