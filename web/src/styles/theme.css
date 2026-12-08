@@ -38,7 +38,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   /* Machine voice: keys, ids, metrics and code read in mono while prose stays
    * in the UI sans. */
   --font-mono:
-    'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, SFMono-Regular,
+    'Geist Mono Variable', 'Geist Mono', ui-monospace, SFMono-Regular,
     'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
 
   --color-background: var(--background);
@@ -136,7 +136,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   --elevation-modal:
     0 2px 6px rgb(23 25 34 / 8%), 0 24px 48px -16px rgb(23 25 34 / 24%);
   --font-ui-sans:
-    'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    'Geist Variable', 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI',
     system-ui, sans-serif;
   --font-body: var(--font-ui-sans);
   color-scheme: light;
@@ -159,14 +159,18 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   --muted-foreground: oklch(0.46 0.014 270);
   --subtle-foreground: oklch(0.53 0.014 270);
 
-  /* Primary actions are neutral; the brand color is a rare signal. */
-  --primary: oklch(0.2 0.01 270);
-  --primary-foreground: oklch(0.985 0 0);
-  --brand: #c32351;
+  /* One accent: the brand fills the main action, the active item and
+     selection. Its glow is reserved for the dark theme. */
+  --primary: var(--brand);
+  --primary-foreground: var(--brand-foreground);
+  --brand: #d10f5a;
   --brand-foreground: oklch(1 0 0);
   /* Readable text form of the brand color. */
-  --signal: #ae1945;
+  --signal: #b30d4d;
   --ring: var(--signal);
+  --glow: transparent;
+  /* Dots of the canvas grid behind panels. */
+  --grid-dot: oklch(0.2 0.01 270 / 7%);
 
   /* Hairline for structure, strong for emphasis, input for control bounds
      (3:1 against the surfaces it sits on). */
@@ -174,8 +178,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   --border-strong: oklch(0.85 0.006 270);
   --input: oklch(0.63 0.012 270);
 
-  /* Status tones: fill/text, tinted surface, tinted border. */
-  --destructive: oklch(0.52 0.19 27);
+  /* Status tones: fill/text, tinted surface, tinted border. Errors lean
+     orange so they never read as the brand. */
+  --destructive: #c2361a;
   --destructive-foreground: oklch(1 0 0);
   --success: oklch(0.49 0.115 155);
   --success-foreground: oklch(1 0 0);
@@ -183,7 +188,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   --warning-foreground: oklch(0.2 0.03 70);
   /* Text version of the warning fill, readable at 4.5:1. */
   --warning-text: oklch(0.52 0.105 70);
-  --info: oklch(0.5 0.125 245);
+  --info: #087396;
   --info-foreground: oklch(1 0 0);
   --neutral: oklch(0.7 0.005 270);
   --neutral-foreground: oklch(0.2 0.01 270);
@@ -191,7 +196,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   --destructive-subtle: oklch(0.953 0.019 30);
   --success-subtle: oklch(0.95 0.012 157);
   --warning-subtle: oklch(0.952 0.01 68);
-  --info-subtle: oklch(0.951 0.013 244);
+  --info-subtle: oklch(0.952 0.016 225);
   --brand-border: color-mix(in oklch, var(--brand) 35%, transparent);
   --destructive-border: color-mix(
     in oklch,
@@ -205,7 +210,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
   /* Categorical palette, fixed order. Fills for marks; the -text variants
      are readable at 4.5:1 on cards and the page. */
-  --chart-1: #c32351;
+  --chart-1: var(--brand);
   --chart-2: #257de0;
   --chart-3: #f2a600;
   --chart-4: #6a4ce2;
@@ -273,60 +278,65 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   --elevation-modal:
     0 0 0 1px rgb(0 0 0 / 40%), 0 32px 64px -24px rgb(0 0 0 / 80%);
 
-  /* Graphite console: one cool neutral hue, lightness carries depth. */
-  --background: #0d0e11;
-  --foreground: oklch(0.96 0.003 270);
-  --card: oklch(0.2 0.007 270);
-  --card-foreground: oklch(0.96 0.003 270);
-  --popover: oklch(0.225 0.008 270);
-  --popover-foreground: oklch(0.96 0.003 270);
-  --muted: oklch(0.235 0.008 270);
-  --secondary: oklch(0.235 0.008 270);
-  --secondary-foreground: oklch(0.96 0.003 270);
-  --accent: oklch(0.27 0.009 270);
-  --accent-foreground: oklch(0.96 0.003 270);
-  --control: oklch(1 0 0 / 4%);
+  /* Neon Crimson: near-black graphite where lightness carries depth, and one
+     neon accent that appears only on actions, selection and focus. */
+  --background: #08080b;
+  --foreground: #ececf2;
+  --card: #0e0f14;
+  --card-foreground: #ececf2;
+  --popover: #12131a;
+  --popover-foreground: #ececf2;
+  --muted: #14151c;
+  --secondary: #14151c;
+  --secondary-foreground: #ececf2;
+  --accent: #1b1c25;
+  --accent-foreground: #ececf2;
+  --control: oklch(1 0 0 / 3%);
 
-  --muted-foreground: oklch(0.74 0.012 270);
-  --subtle-foreground: oklch(0.66 0.012 270);
+  --muted-foreground: #a3a5b5;
+  --subtle-foreground: #83869a;
 
-  --primary: oklch(0.96 0.003 270);
-  --primary-foreground: oklch(0.18 0.006 270);
-  --brand: #cb2857;
-  --brand-foreground: oklch(1 0 0);
-  --signal: #ff82a1;
+  --primary: var(--brand);
+  --primary-foreground: var(--brand-foreground);
+  --brand: #ff3d81;
+  --brand-foreground: #0a0a0d;
+  --signal: #ff7aa8;
   --ring: var(--signal);
+  --glow: color-mix(in oklab, var(--brand) 35%, transparent);
+  --grid-dot: oklch(1 0 0 / 7%);
 
-  --border: oklch(1 0 0 / 8%);
-  --border-strong: oklch(1 0 0 / 14%);
-  --input: oklch(0.53 0.012 270);
+  --border: oklch(1 0 0 / 7%);
+  --border-strong: oklch(1 0 0 / 12%);
+  --input: #63667a;
 
-  --destructive: oklch(0.72 0.17 22);
-  --destructive-foreground: oklch(0.18 0.03 22);
-  --success: oklch(0.76 0.15 158);
-  --success-foreground: oklch(0.18 0.03 158);
-  --warning: oklch(0.82 0.14 80);
-  --warning-foreground: oklch(0.2 0.03 80);
+  /* Errors lean orange so they never read as the pink brand. */
+  --destructive: #ff6a3d;
+  --destructive-foreground: #1a0904;
+  --success: #3ddc97;
+  --success-foreground: #03140c;
+  --warning: #ffb547;
+  --warning-foreground: #1a1003;
   --warning-text: var(--warning);
-  --info: oklch(0.74 0.12 240);
-  --info-foreground: oklch(0.18 0.03 240);
+  --info: #4fd8f5;
+  --info-foreground: #03141a;
   --neutral: oklch(0.7 0.004 270);
-  --neutral-foreground: oklch(0.18 0.006 270);
-  --brand-subtle: oklch(0.289 0.025 353);
-  --destructive-subtle: oklch(0.282 0.026 7);
-  --success-subtle: oklch(0.29 0.022 172);
-  --warning-subtle: oklch(0.3 0.017 82);
-  --info-subtle: oklch(0.287 0.024 246);
-  --overlay-scrim: oklch(0 0 0 / 60%);
+  --neutral-foreground: #0e0f14;
+  /* Tinted fills: 14% of the tone over the card, mixed in oklab. */
+  --brand-subtle: #2b1821;
+  --destructive-subtle: #2b1c1c;
+  --success-subtle: #182724;
+  --warning-subtle: #29231e;
+  --info-subtle: #19262e;
+  --overlay-scrim: oklch(0 0 0 / 65%);
 
-  --chart-1: #e8507f;
-  --chart-2: #338ced;
-  --chart-3: #d28e05;
-  --chart-4: #9887ef;
-  --chart-5: #00a888;
-  --chart-6: #e76624;
-  --chart-7: #2aa7d6;
-  --chart-8: #0aac23;
+  --chart-1: var(--brand);
+  --chart-2: #4fd8f5;
+  --chart-3: #ffb547;
+  --chart-4: #c79bff;
+  --chart-5: #3ddc97;
+  --chart-6: #ff8a4c;
+  --chart-7: #5b8cff;
+  --chart-8: #b8e35a;
   --chart-1-text: var(--signal);
   --chart-2-text: var(--chart-2);
   --chart-3-text: var(--chart-3);
@@ -336,13 +346,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   --chart-7-text: var(--chart-7);
   --chart-8-text: var(--chart-8);
 
-  --sidebar: #0d0e11;
-  --sidebar-foreground: oklch(0.96 0.003 270);
-  --sidebar-accent: oklch(0.27 0.009 270);
-  --sidebar-accent-foreground: oklch(0.96 0.003 270);
-  --sidebar-border: oklch(1 0 0 / 8%);
-  --skeleton-base: oklch(0.235 0.008 270);
-  --skeleton-highlight: oklch(0.3 0.009 270);
+  --sidebar: #08080b;
+  --sidebar-foreground: #ececf2;
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: #1b1c25;
+  --sidebar-accent-foreground: #ececf2;
+  --sidebar-border: oklch(1 0 0 / 7%);
+  --skeleton-base: var(--muted);
+  --skeleton-highlight: color-mix(in oklab, var(--brand) 10%, var(--muted));
   --table-header: color-mix(in oklab, var(--foreground) 3%, var(--table-row));
   --table-header-hover: color-mix(
     in oklab,

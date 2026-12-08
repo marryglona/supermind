@@ -34,7 +34,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
   const { systemName, logo, loading } = useSystemConfig()
 
   return (
-    <div className='bg-background flex min-h-svh flex-col'>
+    <div className='bg-background dot-grid flex min-h-svh flex-col'>
       <header className='flex items-center justify-between gap-4 border-b px-4 py-3 sm:px-8'>
         <Link
           to='/'

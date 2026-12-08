@@ -22,7 +22,7 @@ export const THEME_STORAGE_KEYS = {
 /** Canvas color per theme for the browser chrome. Mirrors `--background` in
  * theme.css and the pre-paint markup in index.html. */
 export const THEME_COLOR = {
-  dark: '#0d0e11',
+  dark: '#08080b',
   light: '#f9fafb',
 } as const
 
