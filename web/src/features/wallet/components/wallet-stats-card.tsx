@@ -36,23 +36,6 @@ interface WalletStatsCardProps {
 export function WalletStatsCard(props: WalletStatsCardProps) {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
-  if (props.loading) {
-    return (
-      <div className={statsGrid} aria-busy='true'>
-        {['balance', 'usage', 'requests'].map((key) => (
-          <div
-            key={key}
-            className={`${statCell} ${key === 'balance' ? balanceCell : ''}`}
-          >
-            <Skeleton className='h-3.5 w-full' />
-            <Skeleton className='mt-2 h-6 w-full sm:h-7' />
-            <Skeleton className='mt-1.5 hidden h-3.5 w-24 md:block' />
-          </div>
-        ))}
-      </div>
-    )
-  }
-
   const stats: {
     label: string
     value: string
@@ -77,8 +60,10 @@ export function WalletStatsCard(props: WalletStatsCardProps) {
     },
   ]
 
+  // Labels and descriptions are static, so the loading state keeps them and
+  // only stands in for the numbers: the card keeps its size when they arrive.
   return (
-    <dl className={statsGrid}>
+    <dl className={statsGrid} aria-busy={props.loading || undefined}>
       {stats.map((item) => (
         <div
           key={item.label}
@@ -89,7 +74,11 @@ export function WalletStatsCard(props: WalletStatsCardProps) {
           </dt>
 
           <dd className='mt-2 font-mono text-xl font-semibold tracking-tight break-all tabular-nums sm:text-2xl'>
-            {item.value}
+            {props.loading ? (
+              <Skeleton className='inline-block h-[0.8em] w-24 align-middle' />
+            ) : (
+              item.value
+            )}
             <span className='text-muted-foreground mt-1 hidden font-sans text-xs font-normal tracking-normal md:block'>
               {item.description}
             </span>

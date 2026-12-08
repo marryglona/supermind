@@ -16,7 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { ArrowsClockwiseIcon } from '@phosphor-icons/react'
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -28,7 +29,6 @@ import {
 import { Button } from '@/components/ui/button'
 import {
   Card,
-  CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
@@ -42,17 +42,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Skeleton } from '@/components/ui/skeleton'
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
-import {
-  getPublicPlans,
-  getSelfSubscriptionFull,
-  updateBillingPreference,
-} from '@/features/subscriptions/api'
+import { updateBillingPreference } from '@/features/subscriptions/api'
 import { SubscriptionPurchaseDialog } from '@/features/subscriptions/components/dialogs/subscription-purchase-dialog'
 import { formatDuration, formatResetPeriod } from '@/features/subscriptions/lib'
 import type {
@@ -66,12 +61,17 @@ import {
   formatUnitCount,
 } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
-import { requireServerSuccess } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 
+import {
+  selfSubscriptionQueryOptions,
+  subscriptionPlansQueryOptions,
+} from '../lib'
 import type { PaymentMethod, TopupInfo } from '../types'
 
 const PLAN_PREVIEW_COUNT = 3
+const EMPTY_PLANS: PlanRecord[] = []
+const EMPTY_SUBSCRIPTIONS: UserSubscriptionRecord[] = []
 
 interface SubscriptionPlansCardProps {
   topupInfo: TopupInfo | null
@@ -110,20 +110,25 @@ export function SubscriptionPlansCard({
 }: SubscriptionPlansCardProps) {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
+  const queryClient = useQueryClient()
 
-  const [plans, setPlans] = useState<PlanRecord[]>([])
+  // The wallet page shows this card once both reads have answered, so there
+  // is no loading state here; a failed read leaves its part empty.
+  const plansQuery = useQuery(subscriptionPlansQueryOptions)
+  const subscriptionQuery = useQuery(selfSubscriptionQueryOptions)
+  const plans = plansQuery.data ?? EMPTY_PLANS
+  const activeSubscriptions =
+    subscriptionQuery.data?.subscriptions ?? EMPTY_SUBSCRIPTIONS
+  const allSubscriptions =
+    subscriptionQuery.data?.all_subscriptions ?? EMPTY_SUBSCRIPTIONS
+  const billingPreference =
+    subscriptionQuery.data?.billing_preference || 'subscription_first'
+  const refetchSubscriptions = subscriptionQuery.refetch
+  // Only the refresh button spins; the read on each visit stays quiet.
+  const [refreshing, setRefreshing] = useState(false)
+
   const [showAllPlans, setShowAllPlans] = useState(false)
   const visiblePlans = showAllPlans ? plans : plans.slice(0, PLAN_PREVIEW_COUNT)
-  const [activeSubscriptions, setActiveSubscriptions] = useState<
-    UserSubscriptionRecord[]
-  >([])
-  const [allSubscriptions, setAllSubscriptions] = useState<
-    UserSubscriptionRecord[]
-  >([])
-  const [billingPreference, setBillingPreference] =
-    useState('subscription_first')
-  const [loading, setLoading] = useState(true)
-  const [refreshing, setRefreshing] = useState(false)
 
   const [purchaseOpen, setPurchaseOpen] = useState(false)
   const [selectedPlan, setSelectedPlan] = useState<PlanRecord | null>(null)
@@ -137,53 +142,27 @@ export function SubscriptionPlansCard({
     [topupInfo?.pay_methods]
   )
 
-  const fetchPlans = useCallback(async () => {
-    try {
-      const res = requireServerSuccess(await getPublicPlans())
-      if (res.success) {
-        setPlans(res.data || [])
-      }
-    } catch (error) {
-      handleServerError(error)
-      setPlans([])
-    }
-  }, [])
-
-  const fetchSelfSubscription = useCallback(async () => {
-    try {
-      const res = requireServerSuccess(await getSelfSubscriptionFull())
-      if (res.success && res.data) {
-        setBillingPreference(
-          res.data.billing_preference || 'subscription_first'
-        )
-        setActiveSubscriptions(res.data.subscriptions || [])
-        setAllSubscriptions(res.data.all_subscriptions || [])
-      }
-    } catch (error) {
-      handleServerError(error)
-    }
-  }, [])
-
-  useEffect(() => {
-    const init = async () => {
-      setLoading(true)
-      await Promise.all([fetchPlans(), fetchSelfSubscription()])
-      setLoading(false)
-    }
-    init()
-  }, [fetchPlans, fetchSelfSubscription])
-
   const handleRefresh = async () => {
     setRefreshing(true)
     try {
-      await fetchSelfSubscription()
+      await refetchSubscriptions()
     } finally {
       setRefreshing(false)
     }
   }
 
+  const setBillingPreference = (preference: string) => {
+    queryClient.setQueryData(selfSubscriptionQueryOptions.queryKey, (data) =>
+      data ? { ...data, billing_preference: preference } : data
+    )
+  }
+
   const handlePreferenceChange = async (pref: string) => {
     const previous = billingPreference
+    // A read still in flight would put the old preference back.
+    await queryClient.cancelQueries({
+      queryKey: selfSubscriptionQueryOptions.queryKey,
+    })
     setBillingPreference(pref)
     try {
       const res = await updateBillingPreference(pref)
@@ -242,21 +221,6 @@ export function SubscriptionPlansCard({
     const used = Number(sub?.subscription?.amount_used || 0)
     if (total <= 0) return 0
     return Math.round((used / total) * 100)
-  }
-
-  if (loading) {
-    return (
-      <Card>
-        <CardHeader className='border-b'>
-          <Skeleton className='h-6 w-32' />
-        </CardHeader>
-        <CardContent className='flex flex-col gap-4'>
-          {['first', 'second', 'third'].map((key) => (
-            <Skeleton key={key} className='h-14 w-full' />
-          ))}
-        </CardContent>
-      </Card>
-    )
   }
 
   if (plans.length === 0 && !hasAny) {
@@ -656,7 +620,7 @@ export function SubscriptionPlansCard({
         onOpenChange={(open) => {
           setPurchaseOpen(open)
           if (!open) {
-            fetchSelfSubscription()
+            void refetchSubscriptions()
           }
         }}
         plan={selectedPlan}

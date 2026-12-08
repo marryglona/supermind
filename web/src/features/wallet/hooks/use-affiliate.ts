@@ -15,53 +15,24 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { useQuery } from '@tanstack/react-query'
 import i18next from 'i18next'
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useCallback } from 'react'
 import { toast } from 'sonner'
 
-import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { handleServerError } from '@/lib/handle-server-error'
-import {
-  getServerMessage,
-  requireServerSuccess,
-} from '@/lib/server-error-message'
+import { getServerMessage } from '@/lib/server-error-message'
 
-import { getAffiliateCode, transferAffiliateQuota } from '../api'
-import { generateAffiliateLink } from '../lib'
+import { transferAffiliateQuota } from '../api'
+import { affiliateCodeQueryOptions, generateAffiliateLink } from '../lib'
 
 // ============================================================================
 // Affiliate Hook
 // ============================================================================
 
 export function useAffiliate() {
-  const [affiliateCode, setAffiliateCode] = useState<string>('')
-  const [affiliateLink, setAffiliateLink] = useState<string>('')
-  const [loading, setLoading] = useState(true)
+  const affiliateQuery = useQuery(affiliateCodeQueryOptions)
   const [transferring, setTransferring] = useState(false)
-  const { copyToClipboard } = useCopyToClipboard()
-
-  // Fetch affiliate code
-  const fetchAffiliateCode = useCallback(async () => {
-    try {
-      setLoading(true)
-      const response = requireServerSuccess(await getAffiliateCode())
-
-      if (response.success && response.data) {
-        setAffiliateCode(response.data)
-        const link = generateAffiliateLink(response.data)
-        setAffiliateLink(link)
-      }
-    } catch (error) {
-      handleServerError(error)
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  // Copy affiliate link
-  const copyAffiliateLink = useCallback(() => {
-    copyToClipboard(affiliateLink)
-  }, [affiliateLink, copyToClipboard])
 
   // Transfer affiliate quota to balance
   const transferQuota = useCallback(async (quota: number): Promise<boolean> => {
@@ -86,17 +57,14 @@ export function useAffiliate() {
     }
   }, [])
 
-  useEffect(() => {
-    fetchAffiliateCode()
-  }, [fetchAffiliateCode])
-
   return {
-    affiliateCode,
-    affiliateLink,
-    loading,
+    affiliateLink: affiliateQuery.data
+      ? generateAffiliateLink(affiliateQuery.data)
+      : '',
+    // A failed first read shows the card with an empty link while it
+    // retries, as the page shows every other card, not a skeleton.
+    loading: affiliateQuery.isLoading && affiliateQuery.failureCount === 0,
     transferring,
-    copyAffiliateLink,
     transferQuota,
-    refetch: fetchAffiliateCode,
   }
 }

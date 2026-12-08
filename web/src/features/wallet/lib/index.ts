@@ -22,4 +22,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 export * from './affiliate'
 export * from './format'
 export * from './payment'
+export * from './queries'
 export * from './ui'
