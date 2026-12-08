@@ -32,6 +32,8 @@ export function NavigationProgress() {
   }, [state.status])
 
   return (
-    <LoadingBar color='var(--muted-foreground)' ref={ref} shadow height={2} />
+    // The route progress line takes the brand colour, flat: glows come only
+    // from --glow (web/AGENTS.md 3.10).
+    <LoadingBar color='var(--brand)' ref={ref} shadow={false} height={2} />
   )
 }

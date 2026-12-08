@@ -239,9 +239,7 @@ it.each([
   ['expired timestamp', { expired_time: now / 1000 - 1 }],
 ])('renders the %s progress bar in a neutral color', (_label, overrides) => {
   renderQuota({ ...key, ...overrides })
-  expect(screen.getByRole('progressbar')).toHaveClass(
-    'text-muted-foreground/60'
-  )
+  expect(screen.getByRole('progressbar')).toHaveClass('text-subtle-foreground')
 })
 
 it('recalculates the progress when remaining quota is edited', () => {

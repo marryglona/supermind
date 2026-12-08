@@ -238,7 +238,7 @@ function SidebarMenuSubLink({
         }
       >
         {item.icon && <item.icon className='shrink-0' />}
-        <span className='min-w-0 flex-1 truncate'>{item.title}</span>
+        <span className='line-clamp-2 min-w-0 flex-1'>{item.title}</span>
         {item.badge && <NavBadge>{item.badge}</NavBadge>}
       </SidebarMenuSubButton>
       {isActive && <ActiveIndicator />}

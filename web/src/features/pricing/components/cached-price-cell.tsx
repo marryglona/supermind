@@ -76,7 +76,7 @@ export function CachedPriceCell(props: {
   if (dynamicSummary) {
     if (dynamicSummary.isSpecialExpression) {
       return (
-        <span className='text-muted-foreground/50 text-xs'>
+        <span className='text-subtle-foreground text-xs'>
           {t('Special billing expression')}
         </span>
       )
@@ -87,7 +87,7 @@ export function CachedPriceCell(props: {
         entry.field === 'cacheReadPrice' || entry.field === 'imageCachePrice'
     )
     if (!cacheEntries.length) {
-      return <span className='text-muted-foreground/30 text-xs'>—</span>
+      return <span className='text-subtle-foreground text-xs'>—</span>
     }
 
     return (
@@ -116,5 +116,5 @@ export function CachedPriceCell(props: {
     )
   }
 
-  return <span className='text-muted-foreground/30 text-xs'>—</span>
+  return <span className='text-subtle-foreground text-xs'>—</span>
 }

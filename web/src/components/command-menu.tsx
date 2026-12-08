@@ -81,7 +81,7 @@ export function CommandMenu() {
                         {navItem.icon ? (
                           <navItem.icon className='text-muted-foreground size-4' />
                         ) : (
-                          <ArrowRight className='text-muted-foreground/80 size-3' />
+                          <ArrowRight className='text-subtle-foreground size-3' />
                         )}
                         {navItem.title}
                       </CommandItem>
@@ -99,7 +99,7 @@ export function CommandMenu() {
                       {subItem.icon ? (
                         <subItem.icon className='text-muted-foreground size-4' />
                       ) : (
-                        <ArrowRight className='text-muted-foreground/80 size-3' />
+                        <ArrowRight className='text-subtle-foreground size-3' />
                       )}
                       {navItem.title} <ChevronRight /> {subItem.title}
                     </CommandItem>

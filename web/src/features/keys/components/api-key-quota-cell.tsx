@@ -60,7 +60,7 @@ export function ApiKeyQuotaCell(props: ApiKeyQuotaCellProps) {
     (props.apiKey.expired_time !== -1 &&
       props.apiKey.expired_time * 1000 <= props.now)
   let progressColor = 'text-success'
-  if (isInactive) progressColor = 'text-muted-foreground/60'
+  if (isInactive) progressColor = 'text-subtle-foreground'
   else if (percentage <= 10) progressColor = 'text-destructive'
   else if (percentage <= 30) progressColor = 'text-warning-text'
   const usageDescription = `${t('Used amount')} ${formattedUsed}`

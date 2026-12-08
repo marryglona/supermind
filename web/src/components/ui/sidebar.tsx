@@ -695,7 +695,7 @@ function SidebarMenuSubButton({
     props: mergeProps<'a'>(
       {
         className: cn(
-          'flex h-7 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-md px-2 font-mono text-muted-foreground transition-colors duration-(--motion-feedback) focus-ring group-data-[collapsible=icon]:hidden hover:bg-muted hover:text-foreground focus-visible:-outline-offset-2 active:bg-sidebar-accent disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[size=md]:text-[0.8125rem] data-[size=sm]:text-xs data-active:bg-brand-subtle data-active:font-medium data-active:text-foreground data-active:hover:bg-brand-subtle data-active:[&>svg]:text-signal [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0',
+          'flex min-h-7 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-md px-2 py-1 font-mono text-muted-foreground transition-colors duration-(--motion-feedback) focus-ring group-data-[collapsible=icon]:hidden hover:bg-muted hover:text-foreground focus-visible:-outline-offset-2 active:bg-sidebar-accent disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[size=md]:text-[0.8125rem] data-[size=sm]:text-xs data-active:bg-brand-subtle data-active:font-medium data-active:text-foreground data-active:hover:bg-brand-subtle data-active:[&>svg]:text-signal [&>span:last-child]:line-clamp-2 [&>svg]:size-4 [&>svg]:shrink-0',
           className
         ),
       },

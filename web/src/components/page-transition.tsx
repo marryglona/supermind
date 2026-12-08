@@ -28,30 +28,6 @@ import {
   STAGGER_VARIANTS,
 } from '@/lib/motion'
 
-interface PageTransitionProps {
-  children: ReactNode
-  className?: string
-}
-
-export function PageTransition(props: PageTransitionProps) {
-  const shouldReduce = useReducedMotion()
-
-  if (shouldReduce) {
-    return <div className={props.className}>{props.children}</div>
-  }
-
-  return (
-    <motion.div
-      initial={MOTION_VARIANTS.pageEnter.initial}
-      animate={MOTION_VARIANTS.pageEnter.animate}
-      transition={MOTION_TRANSITION.default}
-      className={props.className}
-    >
-      {props.children}
-    </motion.div>
-  )
-}
-
 export function AnimatedOutlet() {
   const shouldReduce = useReducedMotion()
   // Key the page transition by the matched route id, not the resolved pathname.
