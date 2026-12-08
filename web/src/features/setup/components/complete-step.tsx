@@ -44,7 +44,7 @@ export function CompleteStep({ status, values }: CompleteStepProps) {
   return (
     <div className='flex flex-col gap-5'>
       <div className='flex flex-col gap-1.5'>
-        <h2 className='text-title flex items-center gap-2 font-mono font-medium'>
+        <h2 className='text-title flex items-center gap-2 font-medium'>
           <CheckCircleIcon className='text-success size-5' aria-hidden='true' />
           {t('Ready to initialize')}
         </h2>
@@ -57,7 +57,7 @@ export function CompleteStep({ status, values }: CompleteStepProps) {
 
       <dl className='divide-y border-t'>
         <div className='flex flex-col gap-1.5 py-4'>
-          <dt className='text-subtle-foreground text-2xs font-mono font-medium tracking-[0.08em] uppercase'>
+          <dt className='text-subtle-foreground text-2xs font-medium tracking-[0.08em] uppercase'>
             {t('Database')}
           </dt>
           <dd className='flex flex-wrap items-center gap-2'>
@@ -71,7 +71,7 @@ export function CompleteStep({ status, values }: CompleteStepProps) {
         </div>
 
         <div className='flex flex-col gap-1.5 pt-4'>
-          <dt className='text-subtle-foreground text-2xs font-mono font-medium tracking-[0.08em] uppercase'>
+          <dt className='text-subtle-foreground text-2xs font-medium tracking-[0.08em] uppercase'>
             {t('Administrator account')}
           </dt>
           <dd className='text-sm font-semibold'>

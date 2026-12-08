@@ -44,7 +44,7 @@ function NativeSelect({
         data-size={size}
         className={cn(
           FIELD_SURFACE,
-          'text-foreground h-8 w-full min-w-0 appearance-none pr-8 pl-2.5 font-mono text-base select-none data-[size=sm]:h-7 md:text-ui'
+          'text-foreground h-8 w-full min-w-0 appearance-none pr-8 pl-2.5 text-base select-none data-[size=sm]:h-7 md:text-ui'
         )}
         {...props}
       />

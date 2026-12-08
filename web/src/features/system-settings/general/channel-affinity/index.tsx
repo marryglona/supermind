@@ -183,9 +183,7 @@ export function ChannelAffinitySection(props: Props) {
       >
         <div className='flex flex-col gap-1.5 px-4 pt-5 sm:px-5'>
           <div className='flex items-center gap-2'>
-            <h3 className='text-title font-mono font-medium'>
-              {t('Session rules')}
-            </h3>
+            <h3 className='text-title font-medium'>{t('Session rules')}</h3>
             <Badge className='tabular-nums'>{rules.length}</Badge>
           </div>
           <p className='text-muted-foreground text-ui'>

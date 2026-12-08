@@ -77,9 +77,7 @@ export function PluginMetadataCard(props: PluginMetadataCardProps) {
         className='rounded-lg border p-4'
         aria-label={t('Plugin metadata')}
       >
-        <h3 className='text-ui mb-4 font-mono font-semibold'>
-          {t('Plugin metadata')}
-        </h3>
+        <h3 className='text-ui mb-4 font-semibold'>{t('Plugin metadata')}</h3>
         <dl className='grid gap-x-6 gap-y-4 sm:grid-cols-2'>
           {fields.map((field) => (
             <div key={field.label} className='min-w-0 space-y-1'>
@@ -133,7 +131,7 @@ export function PluginMetadataCard(props: PluginMetadataCardProps) {
       {hasChannel && (
         <section className='rounded-lg border p-4' aria-label={t('Models')}>
           <div className='mb-3 flex items-center gap-2'>
-            <h3 className='text-ui font-mono font-semibold'>{t('Models')}</h3>
+            <h3 className='text-ui font-semibold'>{t('Models')}</h3>
             <Badge>{models.length}</Badge>
             {models.length > 0 && (
               <CopyButton

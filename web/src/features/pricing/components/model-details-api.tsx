@@ -779,7 +779,7 @@ function SectionTitle(props: {
 }) {
   const Icon = props.icon
   return (
-    <h3 className='text-foreground text-ui mb-3 flex items-center gap-1.5 font-mono font-semibold'>
+    <h3 className='text-foreground text-ui mb-3 flex items-center gap-1.5 font-semibold'>
       <Icon className='text-subtle-foreground size-3.5' />
       {props.children}
     </h3>

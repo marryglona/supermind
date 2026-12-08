@@ -156,7 +156,7 @@ export function ProfileHeader({ profile, loading }: ProfileHeaderProps) {
         <div className='grid grid-cols-3 divide-x'>
           {stats.map((item) => (
             <div key={item.label} className='min-w-0 px-3 py-3 sm:px-5 sm:py-4'>
-              <div className='text-subtle-foreground text-2xs truncate font-mono font-medium tracking-[0.08em] uppercase'>
+              <div className='text-subtle-foreground text-2xs truncate font-medium tracking-[0.08em] uppercase'>
                 {item.label}
               </div>
 

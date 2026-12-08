@@ -25,7 +25,7 @@ import { getNavTrail } from '../lib/nav-trail'
 
 /**
  * Where the current page sits in the navigation, written as a path:
- * `general / overview`. The segments name sidebar groups, which are not pages,
+ * `General / Overview`. The segments name sidebar groups, which are not pages,
  * so only the last one is marked as the current page and none is a link.
  */
 export function HeaderBreadcrumbs(props: { className?: string }) {
@@ -41,7 +41,7 @@ export function HeaderBreadcrumbs(props: { className?: string }) {
       aria-label={t('Breadcrumb')}
       className={cn('min-w-0', props.className)}
     >
-      <ol className='text-ui flex min-w-0 items-center gap-1.5 font-mono lowercase'>
+      <ol className='text-ui flex min-w-0 items-center gap-1.5'>
         {trail.map((title, index) => {
           const isCurrent = index === trail.length - 1
           return (

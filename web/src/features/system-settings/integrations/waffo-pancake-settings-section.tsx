@@ -378,9 +378,7 @@ export function WaffoPancakeSettingsSection({
   return (
     <div className='space-y-4 pt-4'>
       <div>
-        <h3 className='text-title font-mono font-medium'>
-          {t('Waffo Pancake MoR')}
-        </h3>
+        <h3 className='text-title font-medium'>{t('Waffo Pancake MoR')}</h3>
         <p className='text-muted-foreground text-ui'>
           {t(
             'Start collecting payments globally without registering a company. Built for indie developers, OPC sole proprietorships, and startups. Waffo Pancake acts as your Merchant of Record, taking on the compliance burden of global payment collection — consumption tax, invoicing, subscription management, refunds, and chargebacks. Solo developers can launch fast and stay focused on product instead of compliance. Onboard in minutes — one prompt to a full integration.'
@@ -466,7 +464,7 @@ export function WaffoPancakeSettingsSection({
         */}
         <div className='space-y-4 pt-2 lg:col-span-2'>
           <div>
-            <h4 className='text-ui font-mono font-semibold'>
+            <h4 className='text-ui font-semibold'>
               {t('Bind a Pancake store + product')}
             </h4>
             <p className='text-muted-foreground text-xs'>{bindStatusMessage}</p>

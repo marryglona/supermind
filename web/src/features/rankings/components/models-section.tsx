@@ -160,7 +160,7 @@ export function ModelsSection(props: ModelsSectionProps) {
       {/* Chart block ----------------------------------------------------- */}
       <header className='flex flex-wrap items-center justify-between gap-4 border-b px-5 py-4'>
         <div className='min-w-0 flex-1'>
-          <h2 className='text-foreground text-title inline-flex items-center gap-2 font-mono font-medium'>
+          <h2 className='text-foreground text-title inline-flex items-center gap-2 font-medium'>
             <ChartBarIcon
               aria-hidden='true'
               className='text-muted-foreground size-4'
@@ -175,7 +175,7 @@ export function ModelsSection(props: ModelsSectionProps) {
           <div className='text-foreground font-mono text-3xl font-semibold tracking-tight tabular-nums'>
             {formatTokens(totalTokens)}
           </div>
-          <div className='text-subtle-foreground text-2xs font-mono font-medium tracking-[0.08em] uppercase'>
+          <div className='text-subtle-foreground text-2xs font-medium tracking-[0.08em] uppercase'>
             {t('tokens')}
           </div>
         </div>
@@ -204,7 +204,7 @@ export function ModelsSection(props: ModelsSectionProps) {
       {/* Leaderboard block ----------------------------------------------- */}
       <div className='border-t'>
         <header className='px-5 pt-4 pb-2'>
-          <h3 className='text-foreground text-ui inline-flex items-center gap-2 font-mono font-semibold'>
+          <h3 className='text-foreground text-ui inline-flex items-center gap-2 font-semibold'>
             <TrophyIcon
               aria-hidden='true'
               className='text-muted-foreground size-3.5'

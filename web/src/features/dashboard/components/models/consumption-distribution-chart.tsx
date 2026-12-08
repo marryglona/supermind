@@ -102,9 +102,7 @@ export function ConsumptionDistributionChart(
             <CardholderIcon />
           </IconBadge>
           <div>
-            <h3 className='text-ui font-mono font-semibold'>
-              {t('Quota Distribution')}
-            </h3>
+            <h3 className='text-ui font-semibold'>{t('Quota Distribution')}</h3>
             {!props.loading && !props.error && (
               <span className='text-muted-foreground font-mono text-xs tabular-nums'>
                 {t('Total:')} {chartData.totalQuotaDisplay}

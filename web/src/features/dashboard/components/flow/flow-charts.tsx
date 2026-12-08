@@ -689,7 +689,7 @@ export function FlowCharts(props: FlowChartsProps) {
             <IconBadge tone='neutral' size='sm'>
               <GitBranchIcon />
             </IconBadge>
-            <h3 className='text-ui font-mono font-semibold'>{chartTitle}</h3>
+            <h3 className='text-ui font-semibold'>{chartTitle}</h3>
           </div>
           <TooltipProvider>
             <div className='flex min-w-0 items-center gap-1 overflow-x-auto pb-1 lg:justify-end lg:pb-0'>

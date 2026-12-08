@@ -87,7 +87,7 @@ export function DatabaseStep({ status }: DatabaseStepProps) {
     <div className='flex flex-col gap-4'>
       <div className='flex items-start justify-between gap-4 border-b pb-4'>
         <div className='flex min-w-0 flex-col gap-1'>
-          <p className='text-subtle-foreground text-2xs font-mono font-medium tracking-[0.08em] uppercase'>
+          <p className='text-subtle-foreground text-2xs font-medium tracking-[0.08em] uppercase'>
             {t('Detected database')}
           </p>
           <p className='text-base font-semibold'>

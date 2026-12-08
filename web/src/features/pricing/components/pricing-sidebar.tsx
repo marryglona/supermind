@@ -258,7 +258,7 @@ export const PricingSidebar = memo(function PricingSidebar(
     <aside className={cn('min-w-0', props.className)}>
       <div className='mb-2.5 flex items-center justify-between gap-2'>
         <div>
-          <h2 className='text-foreground text-ui font-mono font-semibold'>
+          <h2 className='text-foreground text-ui font-semibold'>
             {t('Filter')}
           </h2>
           <p className='text-muted-foreground mt-1 text-xs'>

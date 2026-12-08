@@ -58,9 +58,7 @@ export function SystemTasksPanel() {
     <section className='flex flex-col gap-4'>
       <div className='flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between'>
         <div className='min-w-0'>
-          <h2 className='text-title font-mono font-medium'>
-            {t('System Tasks')}
-          </h2>
+          <h2 className='text-title font-medium'>{t('System Tasks')}</h2>
           <p className='text-muted-foreground text-ui mt-0.5'>
             {t(
               'Recent maintenance tasks running across instances and their execution status.'
@@ -131,9 +129,7 @@ export function SystemTasksPanel() {
             <div>
               <div className='mb-2 flex items-center justify-between gap-3'>
                 <div>
-                  <h3 className='text-ui font-mono font-semibold'>
-                    {t('Active Tasks')}
-                  </h3>
+                  <h3 className='text-ui font-semibold'>{t('Active Tasks')}</h3>
                   <p className='text-muted-foreground mt-0.5 text-xs'>
                     {t('Tasks currently pending or running.')}
                   </p>

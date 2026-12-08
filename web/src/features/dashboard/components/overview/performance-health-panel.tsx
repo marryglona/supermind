@@ -69,9 +69,7 @@ export function PerformanceHealthPanel() {
         <IconBadge tone='neutral' size='sm'>
           <HeartbeatIcon />
         </IconBadge>
-        <h2 className='text-ui font-mono font-semibold'>
-          {t('Performance health')}
-        </h2>
+        <h2 className='text-ui font-semibold'>{t('Performance health')}</h2>
         <span className='text-muted-foreground basis-full text-xs sm:ml-auto sm:basis-auto'>
           {t('Performance metrics for the last 24 hours')}
         </span>

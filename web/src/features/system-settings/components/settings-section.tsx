@@ -46,10 +46,7 @@ export function SettingsSection({
         <div className='flex flex-col gap-1'>
           <h3
             {...titleProps}
-            className={cn(
-              'font-mono text-title font-semibold',
-              titleProps?.className
-            )}
+            className={cn('text-title font-semibold', titleProps?.className)}
           >
             {title}
           </h3>

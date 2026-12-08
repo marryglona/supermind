@@ -264,7 +264,7 @@ export function SummaryCards() {
       <div className='grid lg:grid-cols-[minmax(15rem,.42fr)_minmax(0,1fr)]'>
         <div className='flex min-w-0 flex-col justify-between gap-4 border-b p-5 sm:p-6 lg:border-r lg:border-b-0'>
           <div className='flex flex-wrap items-center justify-between gap-2'>
-            <h2 className='text-subtle-foreground text-2xs font-mono font-medium tracking-[0.08em] uppercase'>
+            <h2 className='text-subtle-foreground text-2xs font-medium tracking-[0.08em] uppercase'>
               {t('Credit remaining')}
             </h2>
             {hasHealth && (
@@ -310,7 +310,7 @@ export function SummaryCards() {
         <div className='flex min-w-0 flex-col justify-between gap-4 p-4 sm:p-6'>
           <div className='flex flex-wrap items-start justify-between gap-3'>
             <div className='flex flex-col gap-1'>
-              <h2 className='text-title font-mono font-medium'>
+              <h2 className='text-title font-medium'>
                 {t('Usage at a glance')}
               </h2>
               <p className='text-muted-foreground text-ui'>

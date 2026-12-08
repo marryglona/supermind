@@ -168,9 +168,7 @@ export function PluginEndpoints(props: {
 
   return (
     <div className='space-y-3'>
-      <h3 className='text-ui font-mono font-semibold'>
-        {props.title ?? t('Endpoints')}
-      </h3>
+      <h3 className='text-ui font-semibold'>{props.title ?? t('Endpoints')}</h3>
       {claims.length === 0 &&
       routes.length === 0 &&
       !props.protocolsNote &&

@@ -299,7 +299,7 @@ export function CheckinCalendarCard({
               </IconBadge>
               <div className='min-w-0 flex-1'>
                 <div className='flex flex-wrap items-center gap-1.5 sm:gap-2'>
-                  <h3 className='text-title font-mono font-medium'>
+                  <h3 className='text-title font-medium'>
                     {t('Daily Check-in')}
                   </h3>
                   {checkedToday && (

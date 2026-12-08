@@ -45,7 +45,7 @@ function FieldLegend({
       data-slot='field-legend'
       data-variant={variant}
       className={cn(
-        'mb-1.5 font-mono font-medium data-[variant=label]:text-ui data-[variant=legend]:text-title',
+        'mb-1.5 font-medium data-[variant=label]:text-ui data-[variant=legend]:text-title',
         className
       )}
       {...props}
@@ -135,7 +135,7 @@ function FieldTitle({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot='field-label'
       className={cn(
-        'flex w-fit items-center gap-2 font-mono text-ui font-medium group-data-[disabled=true]/field:opacity-50',
+        'flex w-fit items-center gap-2 text-ui font-medium group-data-[disabled=true]/field:opacity-50',
         className
       )}
       {...props}

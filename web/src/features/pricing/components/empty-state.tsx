@@ -34,7 +34,7 @@ export function EmptyState(props: EmptyStateProps) {
     <div className='flex min-h-[320px] flex-col items-center justify-center rounded-lg border border-dashed px-6 py-12 text-center'>
       <MagnifyingGlassIcon className='text-subtle-foreground mb-3 size-10' />
 
-      <h3 className='text-foreground text-title mb-1 font-mono font-medium'>
+      <h3 className='text-foreground text-title mb-1 font-medium'>
         {t('No models found')}
       </h3>
 

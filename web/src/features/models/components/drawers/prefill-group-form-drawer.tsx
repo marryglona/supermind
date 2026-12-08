@@ -208,9 +208,7 @@ export function PrefillGroupFormDrawer({
           >
             <SideDrawerSection>
               <div className='flex flex-col gap-1'>
-                <h3 className='text-ui font-mono font-semibold'>
-                  {t('Group details')}
-                </h3>
+                <h3 className='text-ui font-semibold'>{t('Group details')}</h3>
                 <p className='text-muted-foreground text-xs'>
                   {t(
                     'Give the group a recognizable name and optional description.'
@@ -266,9 +264,7 @@ export function PrefillGroupFormDrawer({
 
             <SideDrawerSection>
               <div className='flex flex-col gap-1'>
-                <h3 className='text-ui font-mono font-semibold'>
-                  {t('Configuration')}
-                </h3>
+                <h3 className='text-ui font-semibold'>{t('Configuration')}</h3>
                 <p className='text-muted-foreground text-xs'>
                   {t('Choose the bundle type and define the items inside it.')}
                 </p>
@@ -336,9 +332,7 @@ export function PrefillGroupFormDrawer({
 
               <div className='border-border/60 flex flex-col gap-3 border-y py-4'>
                 <div className='flex items-center gap-2'>
-                  <h4 className='text-ui font-mono font-semibold'>
-                    {t('Project')}
-                  </h4>
+                  <h4 className='text-ui font-semibold'>{t('Project')}</h4>
                   <StatusBadge
                     label={t(meta.label)}
                     variant={meta.badge}

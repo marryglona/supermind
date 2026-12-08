@@ -48,7 +48,7 @@ export function OAuthProviders({
         <div className='absolute inset-0 flex items-center'>
           <span className='w-full border-t' />
         </div>
-        <div className='text-2xs relative flex justify-center font-mono font-medium tracking-[0.08em] uppercase'>
+        <div className='text-2xs relative flex justify-center font-medium tracking-[0.08em] uppercase'>
           <span className='bg-card text-subtle-foreground px-2'>
             {t('Or continue with')}
           </span>

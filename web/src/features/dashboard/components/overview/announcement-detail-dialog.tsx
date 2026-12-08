@@ -58,15 +58,13 @@ export function AnnouncementDetailModal({
         <div className='space-y-4'>
           {announcement?.content && (
             <div>
-              <h4 className='text-ui mb-2 font-mono font-semibold'>
-                {t('Content')}
-              </h4>
+              <h4 className='text-ui mb-2 font-semibold'>{t('Content')}</h4>
               <RichContent breaks content={announcement.content} />
             </div>
           )}
           {announcement?.extra && (
             <div>
-              <h4 className='text-ui mb-2 font-mono font-semibold'>
+              <h4 className='text-ui mb-2 font-semibold'>
                 {t('Additional Information')}
               </h4>
               <RichContent

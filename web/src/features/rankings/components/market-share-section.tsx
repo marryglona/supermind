@@ -175,7 +175,7 @@ export function MarketShareSection(props: MarketShareSectionProps) {
       <div className='min-w-0'>
         {/* Chart block ----------------------------------------------------- */}
         <header className='px-5 py-4'>
-          <h2 className='text-foreground text-title inline-flex items-center gap-2 font-mono font-medium'>
+          <h2 className='text-foreground text-title inline-flex items-center gap-2 font-medium'>
             <ChartPieIcon
               aria-hidden='true'
               className='text-muted-foreground size-4'
@@ -211,7 +211,7 @@ export function MarketShareSection(props: MarketShareSectionProps) {
       {/* Vendor list block ----------------------------------------------- */}
       <div className='bg-muted/20 min-w-0 border-t xl:border-t-0 xl:border-l'>
         <header className='px-5 pt-4 pb-2'>
-          <h3 className='text-foreground text-ui font-mono font-semibold'>
+          <h3 className='text-foreground text-ui font-semibold'>
             {t('By model author')}
           </h3>
           <p className='text-muted-foreground mt-0.5 text-xs'>

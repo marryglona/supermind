@@ -1060,9 +1060,7 @@ function ChannelTestDialogContent({
           <div className='space-y-3 max-sm:has-[div[role="toolbar"]]:pb-16'>
             <div className='flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between'>
               <div className='min-w-0 space-y-2'>
-                <p className='text-ui font-mono font-semibold'>
-                  {t('Channel models')}
-                </p>
+                <p className='text-ui font-semibold'>{t('Channel models')}</p>
                 <p className='text-muted-foreground text-xs'>
                   {t('Select models to run batch tests.')}
                 </p>

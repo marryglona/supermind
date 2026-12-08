@@ -406,9 +406,7 @@ function CardHeading(props: {
           {props.icon}
         </IconBadge>
       )}
-      <h3 className='text-ui min-w-0 flex-1 font-mono font-semibold'>
-        {props.title}
-      </h3>
+      <h3 className='text-ui min-w-0 flex-1 font-semibold'>{props.title}</h3>
       {props.status && (
         <ChannelConfigurationStatusIndicator status={props.status} />
       )}
@@ -3546,9 +3544,7 @@ export function ChannelMutateDrawer({
 
             <div className='space-y-3'>
               <div>
-                <p className='text-ui font-mono font-semibold'>
-                  {t('Quick actions')}
-                </p>
+                <p className='text-ui font-semibold'>{t('Quick actions')}</p>
                 <p className='text-muted-foreground text-xs'>
                   {t(
                     'Use presets or upstream discovery to populate the model list faster.'

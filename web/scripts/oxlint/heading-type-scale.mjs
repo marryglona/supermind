@@ -16,14 +16,16 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 // A section heading (h2-h4) that sets its own weight takes the interface type
-// scale: `font-mono` with `text-title` for a block title or `text-ui` for a
-// subsection (web/AGENTS.md 3.10). A body-font heading in `text-sm` or
-// `text-base` ends up smaller than the description under it, or larger than
-// the card title above it. Captions (uppercase, or `text-xs` and smaller) are
-// a separate style.
+// scale: `text-title` for a block title or `text-ui` for a subsection
+// (web/AGENTS.md 3.10). A heading in `text-sm` or `text-base` ends up smaller
+// than the description under it, or larger than the card title above it.
+// Captions (uppercase, or `text-xs` and smaller) are a separate style, and a
+// `font-mono` heading names data (a model, a key) or is the headline a screen
+// opens on, so it keeps its own size.
 const headingTag = /^h[2-4]$/
 const weight = /(?:^|\s)font-(?:medium|semibold|bold)(?=\s|$)/
-const scale = /(?:^|\s)(?:font-mono|uppercase|text-xs|text-2xs)(?=\s|$)/
+const scale =
+  /(?:^|\s)(?:text-title|text-ui|font-mono|uppercase|text-xs|text-2xs)(?=\s|$)/
 
 function classStrings(value) {
   if (!value) return []
@@ -51,7 +53,7 @@ export default {
         schema: [],
         messages: {
           scale:
-            'Give this heading the type scale: font-mono with text-title for a block title or text-ui for a subsection.',
+            'Give this heading the type scale: text-title for a block title or text-ui for a subsection.',
         },
       },
       create(context) {

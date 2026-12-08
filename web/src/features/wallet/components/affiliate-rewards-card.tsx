@@ -93,7 +93,7 @@ export function AffiliateRewardsCard({
     <Card className='@container/referrals py-0'>
       <CardContent className='grid gap-4 p-4 @3xl/referrals:grid-cols-[minmax(200px,1fr)_auto_minmax(280px,1fr)] @3xl/referrals:items-center'>
         <div className='min-w-0'>
-          <h2 className='text-title truncate font-mono font-medium'>
+          <h2 className='text-title truncate font-medium'>
             {t('Referral Program')}
           </h2>
           <p className='text-muted-foreground text-ui line-clamp-2 @3xl/referrals:line-clamp-1'>
@@ -110,7 +110,7 @@ export function AffiliateRewardsCard({
             [t('Invites'), String(user?.aff_count ?? 0)],
           ].map(([label, value]) => (
             <div key={label}>
-              <div className='text-subtle-foreground text-2xs font-mono font-medium tracking-[0.08em] whitespace-nowrap uppercase'>
+              <div className='text-subtle-foreground text-2xs font-medium tracking-[0.08em] whitespace-nowrap uppercase'>
                 {label}
               </div>
               <div className='mt-0.5 font-mono text-sm font-semibold whitespace-nowrap tabular-nums'>
