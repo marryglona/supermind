@@ -30,13 +30,15 @@ import { useAuthStore } from '@/stores/auth-store'
 
 import {
   createAccessToken,
-  getAccessTokenCatalog,
-  listAccessTokens,
   revokeAccessToken,
   updateAccessToken,
   type AccessTokenInput,
   type AccessTokenUpdate,
 } from '../api'
+import {
+  accessTokenCatalogQueryOptions,
+  accessTokenListQueryOptions,
+} from '../lib/queries'
 
 export function useAccessTokens() {
   const { t } = useTranslation()
@@ -53,16 +55,8 @@ export function useAccessTokens() {
   const verification = useSecureVerification()
   const requestVerification = verification.requestVerification
   const cancelVerification = verification.cancel
-  const list = useQuery({
-    queryKey: ['security', 'access-tokens', 'list', userId],
-    queryFn: listAccessTokens,
-    retry: false,
-  })
-  const catalog = useQuery({
-    queryKey: ['security', 'access-tokens', 'catalog', userId],
-    queryFn: getAccessTokenCatalog,
-    retry: false,
-  })
+  const list = useQuery(accessTokenListQueryOptions(userId))
+  const catalog = useQuery(accessTokenCatalogQueryOptions(userId))
   useEffect(
     () => () => {
       const current = currentOperation.current
@@ -78,7 +72,7 @@ export function useAccessTokens() {
   const invalidateList = useCallback(
     () =>
       client.invalidateQueries({
-        queryKey: ['security', 'access-tokens', 'list', userId],
+        queryKey: accessTokenListQueryOptions(userId).queryKey,
       }),
     [client, userId]
   )

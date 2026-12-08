@@ -253,8 +253,9 @@ describe('security page migration', () => {
       screen.queryByRole('button', { name: 'Change Password' })
     ).not.toBeInTheDocument()
     expect(screen.queryByText('Account Bindings')).not.toBeInTheDocument()
-    expect(api.get).not.toHaveBeenCalledWith('/api/user/2fa/status')
-    expect(api.get).not.toHaveBeenCalledWith('/api/user/sessions')
+    const requested = vi.mocked(api.get).mock.calls.map(([url]) => url)
+    expect(requested).not.toContain('/api/user/2fa/status')
+    expect(requested).not.toContain('/api/user/sessions')
   })
 
   it('Profile has a page title, with the account and its settings as sections under it', async () => {
@@ -288,7 +289,16 @@ describe('security page migration', () => {
   )
 
   it('a failed profile load offers retry before exposing account actions', async () => {
-    vi.mocked(api.get).mockResolvedValueOnce({ data: { success: false } })
+    const get = vi.mocked(api.get)
+    const answer = get.getMockImplementation()
+    let profileFailed = false
+    get.mockImplementation(async (url, config) => {
+      if (url === '/api/user/self' && !profileFailed) {
+        profileFailed = true
+        return { data: { success: false } }
+      }
+      return answer?.(url, config)
+    })
     const user = userEvent.setup()
     await renderPage()
     expect(await screen.findByText('Failed to load profile')).toBeVisible()
