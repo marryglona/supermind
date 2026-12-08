@@ -128,7 +128,7 @@ export function CompactDateTimeRangePicker({
             variant='outline'
             aria-label={label}
             className={cn(
-              'w-full justify-start gap-2 px-2.5 text-sm leading-5 font-normal tabular-nums',
+              'w-full justify-start gap-2 px-2.5 text-xs leading-5 font-normal tabular-nums',
               !start && !end && 'text-muted-foreground',
               className
             )}

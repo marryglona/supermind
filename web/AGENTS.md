@@ -173,7 +173,7 @@ Common starting points (not an exhaustive inventory):
 - Focus uses two utilities: `focus-ring` for buttons, tabs, and menu items, `focus-field` for fields. Do not add `ring-*` focus styles.
 - Radius: `rounded-md` for controls, `rounded-lg` for panels, `rounded-xl` for overlays. Shadows belong to floating layers only, except the brand glow (`--glow`), which `focus-field` and the `glow-brand` utility on the main button use. No backdrop blur.
 - Decorative backgrounds and glows come only from the named utilities in `src/styles/index.css`: `dot-grid` for the canvas (`SidebarInset`, auth layout) and `glow-brand`. Do not write ad hoc gradients or colored shadows, and do not name a utility `bg-*`: `tailwind-merge` reads it as a background color and drops `bg-background`. The light theme sets `--glow` to transparent, so the glow shows only in the dark theme.
-- Type: `text-2xs` (11 px) is the smallest size; numbers, keys, IDs, and eyebrow labels use `font-mono`, data columns `tabular-nums`.
+- Type: Geist Mono (`font-mono`) is the interface voice and Geist (the body font) is for reading. The primitives already set it: buttons, toggles, tabs, labels, inputs and selects, menu and command items, badges, card, dialog, alert, panel and settings section titles, table headers, and toast titles use `font-mono` at 13 px (`text-[0.8125rem]`), titles at 15 px. Descriptions, hints, table cells, and chat answers stay in the body font. Numbers, keys, and IDs use `font-mono`, data columns `tabular-nums`. `text-2xs` (11 px) is the smallest size. Do not name a size utility `text-*` beyond Tailwind's scale: `tailwind-merge` reads an unknown `text-*` as a color.
 - Icons are Lucide, sized with `size-*`. Provider logos (`@lobehub/icons`) and admin-configured icons (`react-icon-by-name`) are the only other sources.
 
 ### 3.11 File organization
@@ -248,3 +248,4 @@ Common starting points (not an exhaustive inventory):
 - **2026-09-06:** Clarified mandatory component searches, priority of business components, when new implementations are appropriate, where to look, and review requirements.
 - **2026-12-07:** Redesign: Lucide replaces Hugeicons, section 3.10 documents the theme tokens, control heights, focus utilities, and the raw palette lint rule, and the reuse table lists badges, panels, callouts, and charts.
 - **2026-12-08:** "Hacker IDE" redesign, stage 1: Neon Crimson palette, `primary` becomes the brand, Geist and Geist Mono replace Inter and JetBrains Mono, and section 3.10 allows the brand glow and the named `dot-grid` and `glow-brand` utilities.
+- **2026-12-08:** "Hacker IDE" redesign, stage 2: Geist Mono becomes the interface voice of the UI primitives; section 3.10 records where it applies.

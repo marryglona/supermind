@@ -28,7 +28,7 @@ function Input({ className, type, ...props }: React.ComponentProps<'input'>) {
       data-slot='input'
       className={cn(
         FIELD_SURFACE,
-        'file:text-foreground h-8 w-full min-w-0 px-2.5 text-base file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium md:text-sm',
+        'file:text-foreground h-8 w-full min-w-0 px-2.5 font-mono text-base file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-xs file:font-medium md:text-[0.8125rem]',
         className
       )}
       {...props}
