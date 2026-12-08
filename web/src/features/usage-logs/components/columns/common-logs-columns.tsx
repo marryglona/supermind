@@ -327,6 +327,7 @@ export function useCommonLogsColumns(
                 label={t(config.label)}
                 variant={config.color as StatusBadgeProps['variant']}
                 size='sm'
+                showDot
                 copyable={false}
                 className='!text-xs [&_span]:!text-xs'
               />

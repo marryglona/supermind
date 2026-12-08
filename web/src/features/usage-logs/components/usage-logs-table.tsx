@@ -18,13 +18,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import type { ColumnDef } from '@tanstack/react-table'
-import { useCallback } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
   DataTablePage,
   DataTableRow,
   useDataTable,
+  useRowEntrance,
 } from '@/components/data-table'
 import {
   getAdminPlans,
@@ -44,6 +45,7 @@ import {
 import { shouldShowBillingSource } from '../lib/billing-source'
 import { useColumnsByCategory } from '../lib/columns'
 import { parseLogOther } from '../lib/format'
+import { getLogRowIds } from '../lib/row-ids'
 import { fetchLogsByCategory } from '../lib/utils'
 import type { LogCategory } from '../types'
 import { CommonLogsFilterBar } from './common-logs-filter-bar'
@@ -201,7 +203,12 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
     },
   })
 
-  const logs = data?.items || []
+  const logs = useMemo(() => data?.items ?? [], [data])
+  const rowIds = useMemo(
+    () => getLogRowIds(logCategory, logs as Record<string, unknown>[]),
+    [logCategory, logs]
+  )
+  const getRowEntrance = useRowEntrance(rowIds)
   const columns = useColumnsByCategory(
     logCategory,
     isAdmin,
@@ -224,6 +231,7 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
     onColumnFiltersChange,
     manualPagination: true,
     manualFiltering: true,
+    getRowId: (_log, index) => rowIds[index],
     totalCount: data?.total || 0,
     ensurePageInRange,
   })
@@ -291,6 +299,7 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
             className={cn('transition-colors', tintClass)}
             getColumnClassName={getColumnClassName}
             cellRenderColumns={table.options.columns}
+            {...getRowEntrance(row.id)}
           />
         )
       }}

@@ -29,10 +29,10 @@ it('sits on the canvas with a mono status code and no panel around it', () => {
   const main = screen.getByRole('main')
   expect(main.querySelector('[data-slot="card"]')).toBeNull()
   expect(main.className).not.toMatch(/\bbg-/)
-  expect(screen.getByRole('heading', { level: 1, name: '404' })).toHaveClass(
-    'font-mono',
-    'tabular-nums'
-  )
+  const code = screen.getByRole('heading', { level: 1, name: '404' })
+  expect(code).toHaveClass('font-mono', 'tabular-nums')
+  // The code ends in a prompt caret that assistive technology skips.
+  expect(code).toHaveTextContent('404_')
   expect(
     screen.getByRole('heading', { level: 2, name: 'Page not found' })
   ).toBeVisible()

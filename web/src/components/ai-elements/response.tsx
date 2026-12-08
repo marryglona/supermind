@@ -110,6 +110,9 @@ export const Response = memo((props: ResponseProps) => {
 
   return (
     <div
+      data-slot='response'
+      // A streaming answer ends in a block caret (styles/index.css).
+      data-streaming={isFinal ? undefined : ''}
       className={cn(
         'size-full min-w-0 text-pretty [&>*:first-child]:mt-0 [&>*:last-child]:mb-0',
         props.className

@@ -18,6 +18,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import type { Transition, Variants } from 'motion/react'
 
 const EASE_OUT_CUBIC = [0.33, 1, 0.68, 1] as const
+/** Mirrors `--ease-out-expo` in styles/theme.css. */
+const EASE_OUT_EXPO = [0.16, 1, 0.3, 1] as const
 
 const DURATION = {
   instant: 0,
@@ -33,6 +35,9 @@ export const MOTION_TRANSITION: Record<string, Transition> = {
   spring: { type: 'spring', damping: 20, stiffness: 300 },
   /** The active-item marker gliding to the newly selected entry. */
   indicator: { type: 'spring', duration: 0.22, bounce: 0.15 },
+  /** Signature motions such as a metric counting up; mirrors
+   *  `--motion-signature` and `--ease-out-expo`. */
+  signature: { duration: 0.6, ease: EASE_OUT_EXPO },
   none: { duration: DURATION.instant },
 }
 
@@ -62,10 +67,6 @@ export const MOTION_VARIANTS = {
     animate: { opacity: 1, y: 0 },
     exit: { opacity: 0, y: -16 },
   },
-  tableRow: {
-    initial: { opacity: 0, y: 4 },
-    animate: { opacity: 1, y: 0 },
-  },
   cardItem: {
     initial: { opacity: 0, y: 12, scale: 0.98 },
     animate: { opacity: 1, y: 0, scale: 1 },
@@ -85,16 +86,6 @@ export const STAGGER_VARIANTS: Variants = {
 export const STAGGER_ITEM_VARIANTS: Variants = {
   initial: { opacity: 0, y: 8 },
   animate: { opacity: 1, y: 0, transition: MOTION_TRANSITION.default },
-}
-
-export const TABLE_STAGGER_VARIANTS: Variants = {
-  initial: {},
-  animate: { transition: { staggerChildren: 0.03 } },
-}
-
-export const TABLE_ROW_VARIANTS: Variants = {
-  initial: { opacity: 0, y: 4 },
-  animate: { opacity: 1, y: 0, transition: MOTION_TRANSITION.fast },
 }
 
 export const CARD_STAGGER_VARIANTS: Variants = {

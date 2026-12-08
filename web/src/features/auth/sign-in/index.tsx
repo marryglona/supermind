@@ -33,7 +33,7 @@ export function SignIn() {
     <AuthLayout>
       <div className='flex w-full flex-col gap-6'>
         <div className='flex flex-col gap-2'>
-          <h1 className='text-2xl font-semibold tracking-tight'>
+          <h1 className='font-mono text-2xl font-semibold tracking-tight'>
             {t('Sign in')}
           </h1>
           {status?.register_enabled !== false && (

@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { TerminalCaret } from '@/components/terminal-caret'
 import { Button } from '@/components/ui/button'
 
 type PlaygroundEmptyStateProps = {
@@ -50,9 +51,10 @@ export function PlaygroundEmptyState({
         <div className='grid gap-2'>
           <h2
             id='playground-empty-title'
-            className='text-xl font-semibold tracking-tight text-balance md:text-2xl'
+            className='font-mono text-xl font-semibold tracking-tight text-balance md:text-2xl'
           >
             {t('Start a new chat')}
+            <TerminalCaret />
           </h2>
           <p className='text-muted-foreground max-w-lg text-sm leading-6 text-pretty'>
             {t(
