@@ -42,7 +42,6 @@ import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { clearPlaygroundData } from '@/features/playground/lib/storage/storage'
 import {
-  getLoginSessions,
   revokeLoginSession,
   revokeOtherLoginSessions,
 } from '@/features/profile/api'
@@ -51,10 +50,11 @@ import { handleServerError } from '@/lib/handle-server-error'
 import { createServerError } from '@/lib/server-error-message'
 import type { LoginSession } from '@/stores/auth-store'
 
+import { loginSessionsQueryOptions } from '../lib/queries'
 import { LoginSessionDialogs } from './login-session-dialogs'
 import { LoginSessionItem } from './login-session-item'
 
-const sessionQueryKey = ['profile', 'login-sessions'] as const
+const sessionQueryKey = loginSessionsQueryOptions.queryKey
 
 export function LoginSessionsCard() {
   const { t } = useTranslation()
@@ -63,16 +63,7 @@ export function LoginSessionsCard() {
   const [revokeTarget, setRevokeTarget] = useState<LoginSession | null>(null)
   const [confirmOthers, setConfirmOthers] = useState(false)
 
-  const sessionsQuery = useQuery({
-    queryKey: sessionQueryKey,
-    queryFn: async () => {
-      const response = await getLoginSessions()
-      if (!response.success) {
-        throw createServerError(response, t('Failed to load login sessions'))
-      }
-      return response.data ?? []
-    },
-  })
+  const sessionsQuery = useQuery(loginSessionsQueryOptions)
 
   const revokeMutation = useMutation({
     mutationFn: async (sid: string) => {

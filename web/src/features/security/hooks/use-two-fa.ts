@@ -15,12 +15,14 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { useState, useEffect, useCallback } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useCallback } from 'react'
 
 import type { TwoFAStatus } from '@/features/profile/types'
 import { AuthOperationError } from '@/lib/secure-verification'
+import { useAuthStore } from '@/stores/auth-store'
 
-import { get2FAStatus } from '../api'
+import { twoFAStatusQueryOptions } from '../lib/queries'
 
 // ============================================================================
 // Two-FA Hook
@@ -32,33 +34,21 @@ const DEFAULT_STATUS: TwoFAStatus = {
   backup_codes_remaining: 0,
 }
 
-export function useTwoFA(enabled = true) {
-  const [loading, setLoading] = useState(true)
-  const [status, setStatus] = useState<TwoFAStatus>(DEFAULT_STATUS)
-  const [error, setError] = useState<string>()
-
-  const fetchStatus = useCallback(async () => {
-    if (!enabled) return
-
-    try {
-      setLoading(true)
-      setError(undefined)
-      setStatus(await get2FAStatus())
-    } catch (error) {
-      setError(AuthOperationError.from(error).message)
-    } finally {
-      setLoading(false)
-    }
-  }, [enabled])
-
-  useEffect(() => {
-    fetchStatus()
-  }, [fetchStatus])
+export function useTwoFA() {
+  const userId = useAuthStore((state) => state.auth.user?.id)
+  const query = useQuery(twoFAStatusQueryOptions(userId))
+  const refetchQuery = query.refetch
+  // A refresh keeps the current status on screen until the new one arrives.
+  const refetch = useCallback(async () => {
+    await refetchQuery()
+  }, [refetchQuery])
 
   return {
-    status,
-    loading,
-    error,
-    refetch: fetchStatus,
+    status: query.data ?? DEFAULT_STATUS,
+    loading: query.isPending,
+    error: query.isError
+      ? AuthOperationError.from(query.error).message
+      : undefined,
+    refetch,
   }
 }

@@ -15,6 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -27,25 +28,80 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useProfile } from '@/features/profile/hooks/use-profile'
+import { useFirstAnswers } from '@/hooks/use-first-answers'
+import { statusQueryOptions } from '@/lib/status-query'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { AccessTokensCard } from './components/access-tokens-card'
 import { AccountActionCard } from './components/account-action-card'
 import { AccountBindings } from './components/account-bindings'
 import { LoginSessionsCard } from './components/login-sessions-card'
 import { TwoFACard } from './components/two-fa-card'
+import {
+  accessTokenCatalogQueryOptions,
+  accessTokenListQueryOptions,
+  loginSessionsQueryOptions,
+  securityProfileQueryOptions,
+  twoFAStatusQueryOptions,
+} from './lib/queries'
+
+const pageGrid =
+  'grid gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.46fr)] xl:items-start'
 
 export function Security() {
   const { t } = useTranslation()
-  const { profile, loading, refreshProfile, fetchProfile } = useProfile()
+  const queryClient = useQueryClient()
+  const userId = useAuthStore((state) => state.auth.user?.id)
+  const profileOptions = securityProfileQueryOptions(userId)
+  const profileQuery = useQuery(profileOptions)
+  const profile = profileQuery.data
+  // Requested here so that every read starts at once; the panels read the
+  // same cache entries.
+  const statusQuery = useQuery(statusQueryOptions)
+  const sessionsQuery = useQuery(loginSessionsQueryOptions)
+  const tokensQuery = useQuery(accessTokenListQueryOptions(userId))
+  const catalogQuery = useQuery(accessTokenCatalogQueryOptions(userId))
+  const twoFAQuery = useQuery(twoFAStatusQueryOptions(userId))
+  // Every panel is shaped by its answer: how many sessions and tokens there
+  // are, whether two-factor is on, which bindings show. Shown one by one they
+  // pushed each other down, so the page shows them together.
+  const answered = useFirstAnswers([
+    profileQuery,
+    statusQuery,
+    sessionsQuery,
+    tokensQuery,
+    catalogQuery,
+    twoFAQuery,
+  ])
+  const refreshProfile = () =>
+    void queryClient.invalidateQueries({ queryKey: profileOptions.queryKey })
 
   let content: ReactNode
-  if (loading) {
+  if (!answered || profileQuery.isLoading) {
+    // The placeholder keeps the columns and the blocks whose size is known,
+    // so the page does not change its layout when the panels arrive.
     content = (
-      <div role='status' aria-label={t('Loading...')} className='space-y-4'>
-        <Skeleton className='h-28 w-full' />
-        <Skeleton className='h-52 w-full' />
-        <Skeleton className='h-52 w-full' />
+      <div
+        key='loading'
+        role='status'
+        aria-label={t('Loading...')}
+        className={pageGrid}
+      >
+        <div className='min-w-0 space-y-4 sm:space-y-6'>
+          <div className='space-y-3'>
+            <Skeleton className='h-4.5 w-40' />
+            <Skeleton className='h-16 w-full' />
+          </div>
+          <div className='space-y-4'>
+            <Skeleton className='h-4.5 w-32' />
+            <Skeleton className='h-64 w-full' />
+            <Skeleton className='h-64 w-full' />
+          </div>
+        </div>
+        <div className='min-w-0 space-y-3'>
+          <Skeleton className='h-4.5 w-36' />
+          <Skeleton className='h-56 w-full' />
+        </div>
       </div>
     )
   } else if (!profile) {
@@ -60,7 +116,7 @@ export function Security() {
         <Button
           type='button'
           variant='outline'
-          onClick={() => void fetchProfile()}
+          onClick={() => void profileQuery.refetch()}
         >
           {t('Retry')}
         </Button>
@@ -68,7 +124,7 @@ export function Security() {
     )
   } else {
     content = (
-      <div className='grid gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.46fr)] xl:items-start'>
+      <div key='ready' className={pageGrid}>
         <div className='min-w-0 space-y-4 sm:space-y-6'>
           <section
             aria-labelledby='security-authentication'
@@ -107,7 +163,7 @@ export function Security() {
             <h3 id='security-verification' className='text-ui font-semibold'>
               {t('Security verification')}
             </h3>
-            <TwoFACard loading={loading} />
+            <TwoFACard />
           </div>
         </aside>
       </div>

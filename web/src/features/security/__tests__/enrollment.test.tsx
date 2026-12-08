@@ -70,7 +70,11 @@ it('blocks 2FA enrollment and explains missing Telegram configuration', async ()
   }))
   const post = vi.spyOn(api, 'post')
   const user = userEvent.setup()
-  render(<TwoFACard loading={false} />)
+  render(
+    <QueryClientProvider client={client}>
+      <TwoFACard />
+    </QueryClientProvider>
+  )
   const enable = await screen.findByRole('button', { name: 'Enable' })
   await waitFor(() => expect(enable).toBeEnabled())
   await user.click(enable)
@@ -210,7 +214,11 @@ it('shows a retry when the 2FA status query fails instead of offering enrollment
     .spyOn(api, 'get')
     .mockRejectedValue(new Error('Status unavailable'))
   const user = userEvent.setup()
-  render(<TwoFACard loading={false} />)
+  render(
+    <QueryClientProvider client={client}>
+      <TwoFACard />
+    </QueryClientProvider>
+  )
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Status unavailable'
   )
@@ -293,7 +301,11 @@ it.each(['proof', 'setup'] as const)(
     const user = userEvent.setup()
     const info = vi.spyOn(toast, 'info')
     const success = vi.spyOn(toast, 'success')
-    render(<TwoFACard loading={false} />)
+    render(
+      <QueryClientProvider client={client}>
+        <TwoFACard />
+      </QueryClientProvider>
+    )
     await user.click(await screen.findByRole('button', { name: 'Enable' }))
     await user.type(
       await screen.findByLabelText('Password', { selector: 'input' }),
@@ -417,7 +429,11 @@ it.each(['wrong code', 'response lost'] as const)(
       throw new Error(`Unexpected POST ${url}`)
     })
     const user = userEvent.setup()
-    render(<TwoFACard loading={false} />)
+    render(
+      <QueryClientProvider client={client}>
+        <TwoFACard />
+      </QueryClientProvider>
+    )
     await user.click(await screen.findByRole('button', { name: 'Enable' }))
     await user.type(
       await screen.findByLabelText('Password', { selector: 'input' }),

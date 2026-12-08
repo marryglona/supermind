@@ -46,19 +46,15 @@ import { TwoFASetupDialog } from './dialogs/two-fa-setup-dialog'
 // Two-Factor Authentication Card Component
 // ============================================================================
 
-interface TwoFACardProps {
-  loading: boolean
-}
-
 type DialogKey = 'disable' | 'backup'
 
-export function TwoFACard({ loading: pageLoading }: TwoFACardProps) {
+export function TwoFACard() {
   const { t } = useTranslation()
-  const { status, loading, error, refetch } = useTwoFA(!pageLoading)
+  const { status, loading, error, refetch } = useTwoFA()
   const dialogs = useDialogs<DialogKey>()
   const setup = useTwoFASetup(refetch)
 
-  if (pageLoading || loading) {
+  if (loading) {
     return (
       <Card>
         <CardHeader>
