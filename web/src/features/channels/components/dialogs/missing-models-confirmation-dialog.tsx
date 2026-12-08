@@ -80,7 +80,7 @@ export function MissingModelsConfirmationDialog({
             </div>
             <div>
               {t(
-                'You can manually add them in "Custom Model Names", click "Fill" and then submit, or use the operations below to handle automatically.'
+                'Add them to the Models field yourself, or choose an action below.'
               )}
             </div>
           </AlertDialogDescription>

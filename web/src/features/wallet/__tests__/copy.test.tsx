@@ -65,7 +65,7 @@ it('translates billing history statuses and updates them when the language chang
     </I18nextProvider>
   )
   await screen.findByText('order-0')
-  for (const label of ['Успешно', 'Ожидает', 'Просрочено']) {
+  for (const label of ['Успешно', 'Ожидает', 'Срок истёк']) {
     expect(screen.getByText(label)).toBeVisible()
   }
   await act(() => i18n.changeLanguage('en'))

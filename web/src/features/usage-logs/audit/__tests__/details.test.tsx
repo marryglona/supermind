@@ -113,13 +113,13 @@ it('uses the returned authentication method for personal access records', async 
 })
 
 it.each([
-  ['token.create', 'Создание токена API «1» (ID: 11)'],
-  ['token.update', 'Изменение токена API «1» (ID: 11)'],
-  ['token.status_update', 'Изменение токена API «1» (ID: 11)'],
-  ['token.delete', 'Удаление токена API «1» (ID: 11)'],
-  ['token.delete_batch', 'Массовое удаление токенов API'],
-  ['token.key_view', 'Просмотр ключа токена API «1» (ID: 11)'],
-  ['token.key_view_batch', 'Массовый просмотр ключей токенов API'],
+  ['token.create', 'Создание API-ключа «1» (ID: 11)'],
+  ['token.update', 'Изменение API-ключа «1» (ID: 11)'],
+  ['token.status_update', 'Изменение API-ключа «1» (ID: 11)'],
+  ['token.delete', 'Удаление API-ключа «1» (ID: 11)'],
+  ['token.delete_batch', 'Массовое удаление API-ключей'],
+  ['token.key_view', 'Просмотр полного API-ключа «1» (ID: 11)'],
+  ['token.key_view_batch', 'Массовый просмотр полных API-ключей'],
 ])('localizes the neutral event summary for %s', async (action, summary) => {
   const i18n = createInstance()
   await i18n.init({ lng: 'ru', resources: { ru } })

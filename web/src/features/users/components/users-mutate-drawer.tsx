@@ -289,7 +289,7 @@ export function UsersMutateDrawer({
         >
           <SheetHeader className={sideDrawerHeaderClassName()}>
             <SheetTitle>
-              {isUpdate ? t('Update') : t('Create')} {t('User')}
+              {isUpdate ? t('Update User') : t('Create User')}
             </SheetTitle>
             <SheetDescription>
               {isUpdate

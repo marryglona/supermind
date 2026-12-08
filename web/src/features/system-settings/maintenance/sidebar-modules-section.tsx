@@ -64,19 +64,19 @@ export function SidebarModulesSection({
 
   const sectionMeta: Record<string, { title: string; description: string }> = {
     chat: {
-      title: t('Chat area'),
+      title: t('Chat'),
       description: t('Playground experiments and live conversations.'),
     },
     console: {
-      title: t('Console area'),
+      title: t('General'),
       description: t('Dashboards, tokens, and usage analytics.'),
     },
     personal: {
-      title: t('Personal area'),
+      title: t('Personal'),
       description: t('Wallet management and personal preferences.'),
     },
     admin: {
-      title: t('Admin area'),
+      title: t('Admin'),
       description: t('Global configuration and administrative tools.'),
     },
   }
@@ -96,17 +96,20 @@ export function SidebarModulesSection({
         title: t('Models'),
         description: t('Public model catalog and pricing page.'),
       },
-      rankings: { title: t('Rankings'), description: t('Rankings') },
+      rankings: {
+        title: t('Rankings'),
+        description: t('Most-used models and fastest-growing vendors.'),
+      },
       detail: {
-        title: t('Dashboard'),
+        title: t('Overview'),
         description: t('Aggregated usage metrics and trend charts.'),
       },
       token: {
-        title: t('Token management'),
+        title: t('API Keys'),
         description: t('Create, revoke, and audit API tokens.'),
       },
       log: {
-        title: t('Usage logs'),
+        title: t('Usage Logs'),
         description: t('Detailed request logs for investigations.'),
       },
       audit: {
@@ -118,7 +121,7 @@ export function SidebarModulesSection({
         description: t('History of MjProxy-style image tasks.'),
       },
       task: {
-        title: t('Task logs'),
+        title: t('Task Logs'),
         description: t('Background job tracker for queued work.'),
       },
     },
@@ -142,11 +145,11 @@ export function SidebarModulesSection({
         description: t('Configure upstream providers and routing.'),
       },
       models: {
-        title: t('Models'),
+        title: t('Model metadata'),
         description: t('Manage catalog visibility and pricing.'),
       },
       redemption: {
-        title: t('Redeem codes'),
+        title: t('Redemption Codes'),
         description: t('Create and review invite or credit codes.'),
       },
       user: {
@@ -154,11 +157,11 @@ export function SidebarModulesSection({
         description: t('Administer user accounts and roles.'),
       },
       setting: {
-        title: t('System settings'),
+        title: t('System Settings'),
         description: t('Advanced platform configuration.'),
       },
       subscription: {
-        title: t('Subscription Management'),
+        title: t('Subscriptions'),
         description: t('Manage subscription plans and pricing.'),
       },
     },
