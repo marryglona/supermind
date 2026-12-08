@@ -44,7 +44,9 @@ function PanelHeader(props: {
 }) {
   const heading = (
     <div className='flex flex-col gap-1'>
-      <h2 className='text-sm font-semibold'>{props.title}</h2>
+      <h2 className='font-mono text-[0.8125rem] font-semibold'>
+        {props.title}
+      </h2>
       {props.description != null && (
         <div className='text-muted-foreground text-xs'>{props.description}</div>
       )}

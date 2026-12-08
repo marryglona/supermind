@@ -35,6 +35,7 @@ const Toaster = (props: ToasterProps) => {
     <Sonner
       theme={resolvedTheme}
       className='toaster group'
+      toastOptions={{ classNames: { title: 'font-mono' } }}
       icons={{
         success: <CircleCheck className='text-success size-4' />,
         info: <Info className='text-info size-4' />,

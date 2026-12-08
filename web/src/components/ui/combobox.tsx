@@ -315,7 +315,7 @@ function ComboboxItem({
     <ComboboxPrimitive.Item
       data-slot='combobox-item'
       className={cn(
-        "data-highlighted:bg-accent data-highlighted:text-accent-foreground not-data-[variant=destructive]:data-highlighted:**:text-accent-foreground relative flex w-full cursor-default items-center gap-2 rounded-md py-1 pr-8 pl-1.5 text-sm outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "data-highlighted:bg-accent data-highlighted:text-accent-foreground not-data-[variant=destructive]:data-highlighted:**:text-accent-foreground relative flex w-full cursor-default items-center gap-2 rounded-md py-1 pr-8 pl-1.5 font-mono text-[0.8125rem] outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}
@@ -349,7 +349,10 @@ function ComboboxLabel({
   return (
     <ComboboxPrimitive.GroupLabel
       data-slot='combobox-label'
-      className={cn('text-muted-foreground px-2 py-1.5 text-xs', className)}
+      className={cn(
+        'text-muted-foreground px-2 py-1.5 font-mono text-xs',
+        className
+      )}
       {...props}
     />
   )
@@ -396,7 +399,7 @@ function ComboboxChips({
     <ComboboxPrimitive.Chips
       data-slot='combobox-chips'
       className={cn(
-        'border-input bg-control focus-within:border-ring has-aria-invalid:border-destructive flex min-h-8 flex-wrap items-center gap-1 rounded-md border bg-clip-padding px-2.5 py-1 text-sm transition-[border-color,box-shadow] duration-(--motion-feedback) focus-within:shadow-[inset_0_0_0_1px_var(--ring)] has-aria-invalid:shadow-[inset_0_0_0_1px_var(--destructive)] has-data-[slot=combobox-chip]:px-1',
+        'border-input bg-control focus-within:border-ring has-aria-invalid:border-destructive flex min-h-8 flex-wrap items-center gap-1 rounded-md border bg-clip-padding px-2.5 py-1 font-mono text-[0.8125rem] transition-[border-color,box-shadow] duration-(--motion-feedback) focus-within:shadow-[inset_0_0_0_1px_var(--ring)] has-aria-invalid:shadow-[inset_0_0_0_1px_var(--destructive)] has-data-[slot=combobox-chip]:px-1',
         className
       )}
       {...props}
