@@ -84,7 +84,7 @@ export function WalletStatsCard(props: WalletStatsCardProps) {
           key={item.label}
           className={`${statCell} ${item.primary ? balanceCell : ''}`}
         >
-          <dt className='text-subtle-foreground text-2xs font-mono font-medium tracking-[0.08em] uppercase'>
+          <dt className='text-subtle-foreground text-2xs font-medium tracking-[0.08em] uppercase'>
             {item.label}
           </dt>
 

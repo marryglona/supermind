@@ -24,7 +24,7 @@ type BadgeTone = 'neutral' | 'brand' | 'success' | 'warning' | 'danger' | 'info'
 type BadgeAppearance = 'subtle' | 'outline' | 'plain'
 
 const BADGE_BASE =
-  'group/badge inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-sm border px-1.5 font-mono text-2xs font-medium whitespace-nowrap transition-colors duration-(--motion-feedback) focus-ring [&>svg]:pointer-events-none [&>svg]:size-3!'
+  'group/badge inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-sm border px-1.5 text-xs font-medium whitespace-nowrap transition-colors duration-(--motion-feedback) focus-ring [&>svg]:pointer-events-none [&>svg]:size-3!'
 
 // Text on a tinted surface uses the readable form of the tone: --signal for
 // brand, --warning-text for warning.

@@ -339,7 +339,7 @@ export function PerformanceSection(props: Props) {
           />
           {/* Disk Cache Settings */}
           <div>
-            <h4 className='text-ui font-mono font-semibold'>
+            <h4 className='text-ui font-semibold'>
               {t('Disk Cache Settings')}
             </h4>
             <p className='text-muted-foreground mt-1 text-xs'>
@@ -472,7 +472,7 @@ export function PerformanceSection(props: Props) {
 
           {/* System Performance Monitor */}
           <div>
-            <h4 className='text-ui font-mono font-semibold'>
+            <h4 className='text-ui font-semibold'>
               {t('System Performance Monitoring')}
             </h4>
             <p className='text-muted-foreground mt-1 text-xs'>
@@ -568,9 +568,7 @@ export function PerformanceSection(props: Props) {
       {/* Performance Stats Dashboard */}
       <div className='space-y-4'>
         <div className='flex items-center gap-2'>
-          <h4 className='text-ui font-mono font-semibold'>
-            {t('Performance Monitor')}
-          </h4>
+          <h4 className='text-ui font-semibold'>{t('Performance Monitor')}</h4>
           <Button variant='outline' size='sm' onClick={fetchStats}>
             {t('Refresh Stats')}
           </Button>
@@ -612,7 +610,7 @@ export function PerformanceSection(props: Props) {
           <>
             <div className='grid grid-cols-1 gap-4 md:grid-cols-2'>
               <div className='space-y-2 rounded-lg border p-4'>
-                <p className='text-ui font-mono font-semibold'>
+                <p className='text-ui font-semibold'>
                   {t('Request Body Disk Cache')}
                 </p>
                 <Progress value={diskCachePercent} />
@@ -638,7 +636,7 @@ export function PerformanceSection(props: Props) {
                 </StatusBadge>
               </div>
               <div className='space-y-2 rounded-lg border p-4'>
-                <p className='text-ui font-mono font-semibold'>
+                <p className='text-ui font-semibold'>
                   {t('Request Body Memory Cache')}
                 </p>
                 <div className='text-muted-foreground flex justify-between text-xs'>

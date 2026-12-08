@@ -143,7 +143,7 @@ export function WaffoSettingsSection({
     <>
       <div className='space-y-4 pt-4'>
         <div>
-          <h3 className='text-title font-mono font-medium'>
+          <h3 className='text-title font-medium'>
             {t('Waffo Aggregator Gateway')}
           </h3>
           <p className='text-muted-foreground text-ui'>
@@ -309,9 +309,7 @@ export function WaffoSettingsSection({
         <Separator />
 
         <div className='flex items-center justify-between'>
-          <h4 className='text-ui font-mono font-semibold'>
-            {t('Payment Methods')}
-          </h4>
+          <h4 className='text-ui font-semibold'>{t('Payment Methods')}</h4>
           <Button type='button' variant='outline' size='sm' onClick={openAdd}>
             <PlusIcon className='mr-1 size-3' />
             {t('Add payment method')}

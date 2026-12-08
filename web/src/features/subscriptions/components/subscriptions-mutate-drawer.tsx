@@ -301,7 +301,7 @@ export function SubscriptionsMutateDrawer({
           >
             {/* Basic Info */}
             <SideDrawerSection>
-              <h3 className='text-ui flex items-center gap-2 font-mono font-semibold'>
+              <h3 className='text-ui flex items-center gap-2 font-semibold'>
                 <IconBadge tone='neutral' size='xs'>
                   <SlidersHorizontalIcon />
                 </IconBadge>
@@ -561,7 +561,7 @@ export function SubscriptionsMutateDrawer({
 
             {/* Duration Settings */}
             <SideDrawerSection>
-              <h3 className='text-ui flex items-center gap-2 font-mono font-semibold'>
+              <h3 className='text-ui flex items-center gap-2 font-semibold'>
                 <IconBadge tone='neutral' size='xs'>
                   <CalendarCheckIcon />
                 </IconBadge>
@@ -645,7 +645,7 @@ export function SubscriptionsMutateDrawer({
 
             {/* Quota Reset */}
             <SideDrawerSection>
-              <h3 className='text-ui flex items-center gap-2 font-mono font-semibold'>
+              <h3 className='text-ui flex items-center gap-2 font-semibold'>
                 <IconBadge tone='neutral' size='xs'>
                   <ArrowsClockwiseIcon />
                 </IconBadge>
@@ -710,7 +710,7 @@ export function SubscriptionsMutateDrawer({
 
             {/* Payment Config */}
             <SideDrawerSection>
-              <h3 className='text-ui flex items-center gap-2 font-mono font-semibold'>
+              <h3 className='text-ui flex items-center gap-2 font-semibold'>
                 <IconBadge tone='neutral' size='xs'>
                   <CreditCardIcon />
                 </IconBadge>

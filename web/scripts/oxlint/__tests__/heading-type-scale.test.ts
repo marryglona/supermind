@@ -52,12 +52,17 @@ const cases = [
   ],
   [
     'block-title',
-    "const view = <h3 className='font-mono text-title font-medium'>Gateway</h3>",
+    "const view = <h3 className='text-title font-medium'>Gateway</h3>",
     false,
   ],
   [
     'subsection',
-    "const view = <h4 className='text-ui font-mono font-semibold'>Disk cache</h4>",
+    "const view = <h4 className='text-ui font-semibold'>Disk cache</h4>",
+    false,
+  ],
+  [
+    'data-heading',
+    "const view = <h3 className='font-mono text-sm font-semibold'>gpt-4o</h3>",
     false,
   ],
   [

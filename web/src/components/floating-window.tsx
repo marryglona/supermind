@@ -434,7 +434,7 @@ export function FloatingWindow(props: FloatingWindowProps) {
           className='text-muted-foreground size-3.5 shrink-0'
           aria-hidden='true'
         />
-        <h3 id={`${id}-title`} className='text-ui font-mono font-semibold'>
+        <h3 id={`${id}-title`} className='text-ui font-semibold'>
           {props.title}
         </h3>
         {props.badge}

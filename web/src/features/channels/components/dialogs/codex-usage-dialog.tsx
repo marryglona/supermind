@@ -515,7 +515,7 @@ function SectionHeading(props: {
   return (
     <div className='flex flex-wrap items-start justify-between gap-3'>
       <div className='min-w-0'>
-        <div className='text-ui font-mono font-semibold'>{props.title}</div>
+        <div className='text-ui font-semibold'>{props.title}</div>
         {props.description ? (
           <div className='text-muted-foreground mt-1 text-xs leading-5'>
             {props.description}
@@ -817,9 +817,7 @@ function ResetCreditsPanel(props: {
 
       <div className='bg-muted/30 flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between'>
         <div className='min-w-0'>
-          <div className='text-ui font-mono font-semibold'>
-            {t('Reset usage window')}
-          </div>
+          <div className='text-ui font-semibold'>{t('Reset usage window')}</div>
           <div className='text-muted-foreground mt-1 text-xs leading-5'>
             {t(
               'Use one available reset credit to refresh the current Codex usage windows.'
@@ -1163,7 +1161,7 @@ export function CodexUsageDialog({
           >
             <div className='min-w-0'>
               <div className='flex flex-wrap items-center gap-2'>
-                <div className='text-ui font-mono font-semibold'>
+                <div className='text-ui font-semibold'>
                   {t('Reset Credits')}
                 </div>
                 <StatusBadge
@@ -1257,9 +1255,7 @@ export function CodexUsageDialog({
               />
             }
           >
-            <div className='text-ui font-mono font-semibold'>
-              {t('Raw JSON')}
-            </div>
+            <div className='text-ui font-semibold'>{t('Raw JSON')}</div>
             {showRawJson ? (
               <CaretUpIcon className='text-muted-foreground size-4' />
             ) : (

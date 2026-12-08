@@ -297,7 +297,7 @@ export function RequestSimulation(props: RequestSimulationProps) {
             />
           </Field>
           <div role='group' aria-labelledby={headersId} className='space-y-2'>
-            <div id={headersId} className='text-ui font-mono font-medium'>
+            <div id={headersId} className='text-ui font-medium'>
               {t('Simulated request headers')}
             </div>
             <JsonEditor

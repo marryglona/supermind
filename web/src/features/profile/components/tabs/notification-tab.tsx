@@ -221,7 +221,7 @@ export function NotificationTab({
 
           {/* Notifications to receive */}
           <div className='space-y-2.5'>
-            <h4 className='text-ui font-mono font-semibold'>
+            <h4 className='text-ui font-semibold'>
               {t('Notifications to receive')}
             </h4>
             <SettingsControlGroup>

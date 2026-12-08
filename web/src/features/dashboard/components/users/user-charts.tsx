@@ -220,9 +220,7 @@ export function UserCharts(props: UserChartsProps) {
                 <IconBadge tone='neutral' size='sm'>
                   <UsersIcon />
                 </IconBadge>
-                <h3 className='text-ui font-mono font-semibold'>
-                  {t(chart.labelKey)}
-                </h3>
+                <h3 className='text-ui font-semibold'>{t(chart.labelKey)}</h3>
               </div>
 
               <ChartViewport

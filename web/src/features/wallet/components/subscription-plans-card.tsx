@@ -571,7 +571,7 @@ export function SubscriptionPlansCard({
                 >
                   <div className='flex min-w-0 flex-col gap-1.5'>
                     <div className='flex flex-wrap items-center gap-2'>
-                      <h3 className='text-ui font-mono font-semibold wrap-anywhere'>
+                      <h3 className='text-ui font-semibold wrap-anywhere'>
                         {plan.title || t('Subscription Plans')}
                       </h3>
                       {isPopular && (

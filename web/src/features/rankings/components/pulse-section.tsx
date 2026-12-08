@@ -86,7 +86,7 @@ function PulseCard(props: {
   return (
     <div className='bg-card overflow-hidden rounded-lg border'>
       <header className='border-b px-4 py-3'>
-        <h3 className='text-foreground text-ui inline-flex items-center gap-2 font-mono font-semibold'>
+        <h3 className='text-foreground text-ui inline-flex items-center gap-2 font-semibold'>
           {props.icon}
           {props.title}
         </h3>

@@ -807,7 +807,7 @@ export function PaymentSettingsSection({
             <TabsContent value='general' className={paymentTabContentClassName}>
               <div className='space-y-4'>
                 <div>
-                  <h3 className='text-title font-mono font-medium'>
+                  <h3 className='text-title font-medium'>
                     {t('General Settings')}
                   </h3>
                   <p className='text-muted-foreground text-ui'>
@@ -1054,7 +1054,7 @@ export function PaymentSettingsSection({
             <TabsContent value='epay' className={paymentTabContentClassName}>
               <div className='space-y-4'>
                 <div>
-                  <h3 className='text-title font-mono font-medium'>
+                  <h3 className='text-title font-medium'>
                     {t('Epay Gateway')}
                   </h3>
                   <p className='text-muted-foreground text-ui'>
@@ -1262,7 +1262,7 @@ export function PaymentSettingsSection({
             <TabsContent value='stripe' className={paymentTabContentClassName}>
               <div className='space-y-4'>
                 <div>
-                  <h3 className='text-title font-mono font-medium'>
+                  <h3 className='text-title font-medium'>
                     {t('Stripe Gateway')}
                   </h3>
                   <p className='text-muted-foreground text-ui'>
@@ -1456,7 +1456,7 @@ export function PaymentSettingsSection({
             <TabsContent value='creem' className={paymentTabContentClassName}>
               <div className='space-y-4'>
                 <div>
-                  <h3 className='text-title font-mono font-medium'>
+                  <h3 className='text-title font-medium'>
                     {t('Creem Gateway')}
                   </h3>
                   <p className='text-muted-foreground text-ui'>

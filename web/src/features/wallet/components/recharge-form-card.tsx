@@ -63,7 +63,7 @@ import type {
 import { CreemProductsSection } from './creem-products-section'
 
 const sectionLabel =
-  'text-subtle-foreground text-2xs font-mono font-medium tracking-[0.08em] uppercase'
+  'text-subtle-foreground text-2xs font-medium tracking-[0.08em] uppercase'
 
 interface RechargeFormCardProps {
   topupInfo: TopupInfo | null

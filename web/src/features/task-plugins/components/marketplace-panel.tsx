@@ -191,7 +191,7 @@ export function MarketplacePanel(props: MarketplacePanelProps) {
             {/* The list's name on the left; where it is downloaded from on the right. */}
             <div className='flex flex-wrap items-center justify-between gap-2'>
               <div className='flex min-w-0 flex-wrap items-center gap-2'>
-                <h3 id={titleId} className='text-ui font-mono font-semibold'>
+                <h3 id={titleId} className='text-ui font-semibold'>
                   {indexQuery.data?.name || selectedSource.name}
                 </h3>
                 {missingHashes && (
@@ -296,7 +296,7 @@ function PluginCodeResult(props: PluginCodeResultProps) {
   return (
     <section className='space-y-3'>
       <div className='flex flex-wrap items-center gap-2'>
-        <h3 className='text-ui font-mono font-semibold'>
+        <h3 className='text-ui font-semibold'>
           {t('Result for plugin code {{code}}', { code: props.match.code })}
         </h3>
         <Badge>
@@ -431,7 +431,7 @@ function MarketplaceSourceSection(props: MarketplaceSourceSectionProps) {
         groups.map((item) => (
           <div key={item.title} className='space-y-2'>
             {item.title && (
-              <h4 className='text-ui font-mono font-semibold'>{item.title}</h4>
+              <h4 className='text-ui font-semibold'>{item.title}</h4>
             )}
             <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3'>
               {item.plugins.map(renderCard)}

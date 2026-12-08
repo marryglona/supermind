@@ -175,9 +175,7 @@ export function MarketplaceCapabilities(props: MarketplaceCapabilitiesProps) {
         />
       )}
       <section className='min-w-0 space-y-3' aria-label={t('Supported models')}>
-        <h3 className='text-ui font-mono font-semibold'>
-          {t('Supported models')}
-        </h3>
+        <h3 className='text-ui font-semibold'>{t('Supported models')}</h3>
         <PreviewFact field={fields.models}>
           {fields.models.state === 'value' && fields.models.value.length > 0 ? (
             <PluginModelList models={fields.models.value} />
@@ -222,9 +220,7 @@ export function MarketplaceCapabilities(props: MarketplaceCapabilitiesProps) {
         />
       </section>
       <section className='space-y-3' aria-label={t('Connection settings')}>
-        <h3 className='text-ui font-mono font-semibold'>
-          {t('Connection settings')}
-        </h3>
+        <h3 className='text-ui font-semibold'>{t('Connection settings')}</h3>
         <dl className='bg-muted/20 grid gap-x-6 gap-y-4 rounded-lg border p-4 sm:grid-cols-2'>
           {connections.map((connection, index) => (
             <div

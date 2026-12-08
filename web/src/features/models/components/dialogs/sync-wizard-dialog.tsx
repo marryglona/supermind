@@ -838,7 +838,7 @@ export function SyncWizardDialog(props: {
       )}
       {step === 3 && apply.data && (
         <div className='space-y-4' role='status'>
-          <h3 className='text-ui font-mono font-semibold'>
+          <h3 className='text-ui font-semibold'>
             {t('Metadata sync completed')}
           </h3>
           <p>

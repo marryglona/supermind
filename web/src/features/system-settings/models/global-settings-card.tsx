@@ -238,7 +238,7 @@ export function GlobalSettingsCard({ defaultValues }: GlobalSettingsCardProps) {
 
           <div className='space-y-4'>
             <div className='flex items-center gap-2'>
-              <h3 className='text-ui font-mono font-semibold'>
+              <h3 className='text-ui font-semibold'>
                 {t('ChatCompletions -> Responses Compatibility')}
               </h3>
               <StatusBadge
