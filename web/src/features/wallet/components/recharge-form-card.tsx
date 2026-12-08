@@ -81,7 +81,6 @@ interface RechargeFormCardProps {
   onRedeem: () => void
   redeeming: boolean
   topupLink?: string
-  loading?: boolean
   priceRatio?: number
   usdExchangeRate?: number
   onOpenBilling?: () => void
@@ -111,7 +110,6 @@ export function RechargeFormCard({
   onRedeem,
   redeeming,
   topupLink,
-  loading,
   priceRatio = 1,
   usdExchangeRate = 1,
   onOpenBilling,
@@ -153,57 +151,6 @@ export function RechargeFormCard({
   const hasWaffoPaymentMethods =
     Array.isArray(waffoPayMethods) && waffoPayMethods.length > 0
   const minTopup = getMinTopupAmount(topupInfo)
-
-  if (loading) {
-    return (
-      <Card className='@container/funds'>
-        <CardHeader className='border-b'>
-          <Skeleton className='h-6 w-32' />
-          <Skeleton className='mt-2 h-4 w-48' />
-        </CardHeader>
-        <CardContent className='flex flex-col gap-5'>
-          <div className='flex flex-col gap-5'>
-            {/* Preset Amounts Skeleton */}
-            <div className='flex flex-col gap-3'>
-              <Skeleton className='h-3 w-16' />
-              <div className='grid grid-cols-2 gap-2 @2xl/funds:grid-cols-4'>
-                {Array.from({ length: 8 }, (_, index) => `preset-${index}`).map(
-                  (key) => (
-                    <Skeleton key={key} className='h-16' />
-                  )
-                )}
-              </div>
-            </div>
-
-            {/* Custom Amount Input Skeleton */}
-            <div className='flex flex-col gap-3'>
-              <Skeleton className='h-3 w-28' />
-              <Skeleton className='h-8 w-full' />
-            </div>
-
-            {/* Payment Methods Skeleton */}
-            <div className='flex flex-col gap-3'>
-              <Skeleton className='h-3 w-32' />
-              <div className='flex flex-wrap gap-3'>
-                {['primary', 'secondary', 'tertiary'].map((key) => (
-                  <Skeleton key={key} className='h-12 w-24' />
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Redemption Code Section Skeleton */}
-          <div className='flex flex-col gap-3 border-t pt-5'>
-            <Skeleton className='h-3 w-24' />
-            <div className='flex gap-2'>
-              <Skeleton className='h-8 flex-1' />
-              <Skeleton className='h-8 w-20' />
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-    )
-  }
 
   return (
     <Card className='@container/funds'>

@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { useQuery } from '@tanstack/react-query'
-import { useCallback, useMemo } from 'react'
+import { useMemo } from 'react'
 
 import { requireServerSuccess } from '@/lib/server-error-message'
 
@@ -187,8 +187,6 @@ export function useTopupInfo() {
       return processedData
     },
   })
-  const { refetch } = query
-  const fetchTopupInfo = useCallback(async () => refetch(), [refetch])
   const presetAmounts = useMemo(() => {
     const topupInfo = query.data
     if (!topupInfo) return []
@@ -204,7 +202,6 @@ export function useTopupInfo() {
   return {
     topupInfo: query.data ?? null,
     presetAmounts,
-    loading: query.isLoading,
-    refetch: fetchTopupInfo,
+    query,
   }
 }

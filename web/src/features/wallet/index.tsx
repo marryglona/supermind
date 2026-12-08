@@ -15,13 +15,12 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { SectionPageLayout } from '@/components/layout'
 import { useSystemConfig } from '@/hooks/use-system-config'
-import { getSelf } from '@/lib/api'
 import { statusQueryOptions } from '@/lib/status-query'
 
 import { WalletReferrals } from './components/affiliate-rewards-card'
@@ -41,12 +40,15 @@ import {
   useWaffoPancakePayment,
 } from './hooks'
 import {
+  affiliateCodeQueryOptions,
   getDefaultPaymentType,
   getMinTopupAmount,
   dispatchSelectedPayment,
+  selfSubscriptionQueryOptions,
+  subscriptionPlansQueryOptions,
+  walletUserQueryOptions,
 } from './lib'
 import type {
-  UserWalletData,
   PaymentMethod,
   PresetAmount,
   CreemProduct,
@@ -59,8 +61,7 @@ interface WalletProps {
 
 export function Wallet(props: WalletProps) {
   const { t } = useTranslation()
-  const [user, setUser] = useState<UserWalletData | null>(null)
-  const [userLoading, setUserLoading] = useState(true)
+  const queryClient = useQueryClient()
   const [topupAmount, setTopupAmount] = useState(0)
   const [selectedPreset, setSelectedPreset] = useState<number | null>(null)
   const [selectedPaymentMethod, setSelectedPaymentMethod] =
@@ -75,9 +76,38 @@ export function Wallet(props: WalletProps) {
   const [creemDialogOpen, setCreemDialogOpen] = useState(false)
   const [selectedCreemProduct, setSelectedCreemProduct] =
     useState<CreemProduct | null>(null)
-  const { data: status } = useQuery(statusQueryOptions)
+  const statusQuery = useQuery(statusQueryOptions)
+  const status = statusQuery.data
+  const showReferrals = !!status && status.show_wallet_referrals !== false
   const { currency } = useSystemConfig()
-  const { topupInfo, presetAmounts, loading: topupLoading } = useTopupInfo()
+  const userQuery = useQuery(walletUserQueryOptions)
+  const user = userQuery.data ?? null
+  const { topupInfo, presetAmounts, query: topupQuery } = useTopupInfo()
+  // Requested here so that every read starts at once; the cards read the
+  // same cache entries. A hidden referral section never asks for its code.
+  const plansQuery = useQuery(subscriptionPlansQueryOptions)
+  const subscriptionQuery = useQuery(selfSubscriptionQueryOptions)
+  const affiliateQuery = useQuery({
+    ...affiliateCodeQueryOptions,
+    enabled: showReferrals,
+  })
+
+  // Each card's shape depends on its data: the top-up methods that are on,
+  // whether there are plans (without them the funding column takes the whole
+  // width) and whether referrals show. Shown one by one, the cards pushed each
+  // other around, so they wait for the first answer of every read and appear
+  // together. A read that failed once stops holding them (its card shows its
+  // fallback while it retries), and once shown they never return to loading.
+  const firstAnswersPending = [
+    statusQuery,
+    userQuery,
+    topupQuery,
+    plansQuery,
+    subscriptionQuery,
+    affiliateQuery,
+  ].some((query) => query.isLoading && query.failureCount === 0)
+  const [revealed, setRevealed] = useState(!firstAnswersPending)
+  if (!revealed && !firstAnswersPending) setRevealed(true)
 
   // Calculate effective exchange rate - when display type is USD, use rate of 1
   const effectiveUsdExchangeRate = useMemo(() => {
@@ -98,25 +128,15 @@ export function Wallet(props: WalletProps) {
   const { processing: pancakeProcessing, processWaffoPancakePayment } =
     useWaffoPancakePayment()
 
-  // Fetch and refresh user data
-  const fetchUser = useCallback(async () => {
-    try {
-      setUserLoading(true)
-      const response = await getSelf()
-      if (response.success && response.data) {
-        setUser(response.data as UserWalletData)
-      }
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      console.error('Failed to fetch user data:', error)
-    } finally {
-      setUserLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    fetchUser()
-  }, [fetchUser])
+  // Refresh the balance after a payment, redemption or transfer. The cached
+  // numbers stay on screen until the new ones arrive.
+  const refreshUser = useCallback(
+    () =>
+      queryClient.invalidateQueries({
+        queryKey: walletUserQueryOptions.queryKey,
+      }),
+    [queryClient]
+  )
 
   useEffect(() => {
     if (props.initialShowHistory) {
@@ -125,17 +145,24 @@ export function Wallet(props: WalletProps) {
     }
   }, [props.initialShowHistory])
 
-  // Initialize topup amount when topup info is loaded
-  const topupAmountInitializedRef = useRef(false)
-  useEffect(() => {
-    if (topupInfo && !topupAmountInitializedRef.current) {
-      topupAmountInitializedRef.current = true
-      const minTopup = getMinTopupAmount(topupInfo)
-      setTopupAmount(minTopup)
+  // The amount starts at the minimum top-up. It is set while rendering, not
+  // in an effect, so the card never paints at 0: there every method shows as
+  // below its minimum, which makes the card taller for a frame.
+  const [startingAmountSet, setStartingAmountSet] = useState(false)
+  if (topupInfo && !startingAmountSet) {
+    setStartingAmountSet(true)
+    setTopupAmount(getMinTopupAmount(topupInfo))
+  }
 
-      // Calculate initial payment amount with default payment type
-      const defaultPaymentType = getDefaultPaymentType(topupInfo)
-      calculatePaymentAmount(minTopup, defaultPaymentType)
+  // Price the starting amount with the default payment type.
+  const startingAmountPricedRef = useRef(false)
+  useEffect(() => {
+    if (topupInfo && !startingAmountPricedRef.current) {
+      startingAmountPricedRef.current = true
+      calculatePaymentAmount(
+        getMinTopupAmount(topupInfo),
+        getDefaultPaymentType(topupInfo)
+      )
     }
   }, [topupInfo, calculatePaymentAmount])
 
@@ -196,7 +223,7 @@ export function Wallet(props: WalletProps) {
 
     if (success) {
       setConfirmDialogOpen(false)
-      await fetchUser()
+      await refreshUser()
     }
   }
 
@@ -207,7 +234,7 @@ export function Wallet(props: WalletProps) {
     const success = await redeemCode(redemptionCode)
     if (success) {
       setRedemptionCode('')
-      await fetchUser()
+      await refreshUser()
     }
   }
 
@@ -225,7 +252,7 @@ export function Wallet(props: WalletProps) {
     if (success) {
       setCreemDialogOpen(false)
       setSelectedCreemProduct(null)
-      await fetchUser()
+      await refreshUser()
     }
   }
 
@@ -261,55 +288,56 @@ export function Wallet(props: WalletProps) {
         <SectionPageLayout.Title>{t('Wallet')}</SectionPageLayout.Title>
         <SectionPageLayout.Content>
           <div className='flex w-full flex-col gap-4'>
-            <WalletStatsCard user={user} loading={userLoading} />
+            <WalletStatsCard user={user} loading={!revealed} />
 
-            <div className='grid gap-4 xl:grid-cols-2 xl:items-start'>
-              <div className='flex min-w-0 flex-col gap-4 xl:only:col-span-2'>
-                <div id='wallet-add-funds' className='scroll-mt-4'>
-                  <RechargeFormCard
-                    topupInfo={topupInfo}
-                    presetAmounts={presetAmounts}
-                    selectedPreset={selectedPreset}
-                    onSelectPreset={handleSelectPreset}
-                    topupAmount={topupAmount}
-                    onTopupAmountChange={handleTopupAmountChange}
-                    paymentAmount={paymentAmount}
-                    calculating={calculating}
-                    onPaymentMethodSelect={handlePaymentMethodSelect}
-                    paymentLoading={paymentLoading}
-                    redemptionCode={redemptionCode}
-                    onRedemptionCodeChange={setRedemptionCode}
-                    onRedeem={handleRedeem}
-                    redeeming={redeeming}
-                    topupLink={topupInfo?.topup_link}
-                    loading={topupLoading}
-                    priceRatio={(status?.price as number) || 1}
-                    usdExchangeRate={effectiveUsdExchangeRate}
-                    onOpenBilling={() => setBillingDialogOpen(true)}
-                    creemProducts={topupInfo?.creem_products}
-                    enableCreemTopup={topupInfo?.enable_creem_topup}
-                    onCreemProductSelect={handleCreemProductSelect}
-                    enableWaffoTopup={topupInfo?.enable_waffo_topup}
-                    waffoPayMethods={topupInfo?.waffo_pay_methods}
-                    waffoMinTopup={topupInfo?.waffo_min_topup}
-                    onWaffoMethodSelect={handleWaffoMethodSelect}
-                    enableWaffoPancakeTopup={
-                      topupInfo?.enable_waffo_pancake_topup
-                    }
-                  />
+            {revealed && (
+              <div className='grid gap-4 xl:grid-cols-2 xl:items-start'>
+                <div className='flex min-w-0 flex-col gap-4 xl:only:col-span-2'>
+                  <div id='wallet-add-funds' className='scroll-mt-4'>
+                    <RechargeFormCard
+                      topupInfo={topupInfo}
+                      presetAmounts={presetAmounts}
+                      selectedPreset={selectedPreset}
+                      onSelectPreset={handleSelectPreset}
+                      topupAmount={topupAmount}
+                      onTopupAmountChange={handleTopupAmountChange}
+                      paymentAmount={paymentAmount}
+                      calculating={calculating}
+                      onPaymentMethodSelect={handlePaymentMethodSelect}
+                      paymentLoading={paymentLoading}
+                      redemptionCode={redemptionCode}
+                      onRedemptionCodeChange={setRedemptionCode}
+                      onRedeem={handleRedeem}
+                      redeeming={redeeming}
+                      topupLink={topupInfo?.topup_link}
+                      priceRatio={(status?.price as number) || 1}
+                      usdExchangeRate={effectiveUsdExchangeRate}
+                      onOpenBilling={() => setBillingDialogOpen(true)}
+                      creemProducts={topupInfo?.creem_products}
+                      enableCreemTopup={topupInfo?.enable_creem_topup}
+                      onCreemProductSelect={handleCreemProductSelect}
+                      enableWaffoTopup={topupInfo?.enable_waffo_topup}
+                      waffoPayMethods={topupInfo?.waffo_pay_methods}
+                      waffoMinTopup={topupInfo?.waffo_min_topup}
+                      onWaffoMethodSelect={handleWaffoMethodSelect}
+                      enableWaffoPancakeTopup={
+                        topupInfo?.enable_waffo_pancake_topup
+                      }
+                    />
+                  </div>
+
+                  {showReferrals && (
+                    <WalletReferrals user={user} onTransferred={refreshUser} />
+                  )}
                 </div>
 
-                {status && status.show_wallet_referrals !== false && (
-                  <WalletReferrals user={user} onTransferred={fetchUser} />
-                )}
+                <SubscriptionPlansCard
+                  topupInfo={topupInfo}
+                  userQuota={user?.quota}
+                  onPurchaseSuccess={refreshUser}
+                />
               </div>
-
-              <SubscriptionPlansCard
-                topupInfo={topupInfo}
-                userQuota={user?.quota}
-                onPurchaseSuccess={fetchUser}
-              />
-            </div>
+            )}
           </div>
         </SectionPageLayout.Content>
       </SectionPageLayout>

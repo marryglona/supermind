@@ -81,7 +81,9 @@ export async function requestPaymentAmount(
 }
 
 export function usePayment() {
-  const [amount, setAmount] = useState<number>(0)
+  // No price until the first answer: the wallet prices its starting amount as
+  // soon as it has the top-up config, and shows the loader rather than 0.
+  const [amount, setAmount] = useState<number | null>(null)
   const [calculating, setCalculating] = useState(false)
   const [processing, setProcessing] = useState(false)
 
@@ -159,8 +161,8 @@ export function usePayment() {
   )
 
   return {
-    amount,
-    calculating,
+    amount: amount ?? 0,
+    calculating: calculating || amount === null,
     processing,
     calculatePaymentAmount,
     processPayment,
