@@ -33,6 +33,12 @@ vi.mock('../system-brand', () => ({
   SystemBrand: () => <div />,
 }))
 
+vi.mock('@/components/profile-dropdown', () => ({
+  ProfileDropdown: (props: { variant?: string }) => (
+    <div data-testid={`profile-dropdown-${props.variant}`} />
+  ),
+}))
+
 beforeAll(() => {
   Object.defineProperty(Element.prototype, 'getAnimations', {
     configurable: true,
@@ -90,5 +96,18 @@ test('places the sidebar content in a named navigation landmark', async () => {
   expect(sidebar).toContainElement(navigation)
   expect(
     within(navigation).getByRole('button', { name: 'Search or command' })
+  ).toBeInTheDocument()
+})
+
+test('puts the account at the foot of the sidebar', async () => {
+  renderSidebar()
+
+  const footer = await waitFor(() => {
+    const element = document.querySelector('[data-slot="sidebar-footer"]')
+    expect(element).toBeTruthy()
+    return element as HTMLElement
+  })
+  expect(
+    within(footer).getByTestId('profile-dropdown-sidebar')
   ).toBeInTheDocument()
 })

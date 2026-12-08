@@ -17,11 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import { useTranslation } from 'react-i18next'
 
-import { LanguageSwitcher } from '@/components/language-switcher'
 import { NotificationPopover } from '@/components/notification-popover'
-import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
-import { ThemeSwitch } from '@/components/theme-switch'
 import { Separator } from '@/components/ui/separator'
 import { useNotifications } from '@/hooks/use-notifications'
 import { useTopNavLinks } from '@/hooks/use-top-nav-links'
@@ -33,8 +30,9 @@ import { HeaderBreadcrumbs } from './header-breadcrumbs'
 import { TopNav } from './top-nav'
 
 /**
- * General application Header component
- * Integrates navigation bar, configuration and profile functions
+ * General application Header component: the location path on the left, the
+ * notifications on the right. The account, language, and theme live at the
+ * foot of the sidebar (`ProfileDropdown variant='sidebar'`).
  *
  * @example
  * // Basic usage
@@ -78,16 +76,6 @@ type AppHeaderProps = {
    * @default true
    */
   showNotifications?: boolean
-  /**
-   * Whether to show the light/dark/system theme switch
-   * @default true
-   */
-  showThemeSwitch?: boolean
-  /**
-   * Whether to show profile dropdown
-   * @default true
-   */
-  showProfileDropdown?: boolean
 }
 
 export function AppHeader({
@@ -96,8 +84,6 @@ export function AppHeader({
   leftContent,
   rightContent,
   showNotifications = true,
-  showThemeSwitch = true,
-  showProfileDropdown = true,
 }: AppHeaderProps) {
   // Prioritize dynamically generated links from backend
   const dynamicLinks = useTopNavLinks()
@@ -144,9 +130,6 @@ export function AppHeader({
               loading={notifications.loading}
             />
           )}
-          <LanguageSwitcher />
-          {showThemeSwitch && <ThemeSwitch />}
-          {showProfileDropdown && <ProfileDropdown />}
         </div>
       )}
     </Header>

@@ -23,11 +23,34 @@ import {
 } from '@tanstack/react-router'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test } from 'vitest'
+import { beforeAll, beforeEach, expect, test } from 'vitest'
 
 import { SidebarProvider } from '@/components/ui/sidebar'
+import { useSidebarGroupsStore } from '@/stores/sidebar-groups-store'
 
+import type { NavGroup as NavGroupProps } from '../../types'
 import { NavGroup } from '../nav-group'
+
+const generalGroup: NavGroupProps = {
+  id: 'general',
+  title: 'General',
+  items: [
+    { title: 'Overview', url: '/dashboard/overview' },
+    { title: 'Usage Logs', url: '/usage-logs' },
+  ],
+}
+
+beforeAll(() => {
+  Object.defineProperty(Element.prototype, 'getAnimations', {
+    configurable: true,
+    value: () => [],
+  })
+})
+
+beforeEach(() => {
+  localStorage.clear()
+  useSidebarGroupsStore.setState({ collapsed: ['admin'] })
+})
 
 function indicators() {
   return document.querySelectorAll('[data-slot="nav-active-indicator"]')
@@ -37,18 +60,16 @@ function entryOf(name: string) {
   return screen.getByRole('link', { name }).closest('li') as HTMLElement
 }
 
-async function renderNavigationAt(path: string) {
+async function renderNavigationAt(
+  path: string,
+  group = generalGroup,
+  options: { sidebarOpen?: boolean } = {}
+) {
   const router = createRouter({
     routeTree: createRootRoute({
       component: () => (
-        <SidebarProvider>
-          <NavGroup
-            title='General'
-            items={[
-              { title: 'Overview', url: '/dashboard/overview' },
-              { title: 'Usage Logs', url: '/usage-logs' },
-            ]}
-          />
+        <SidebarProvider defaultOpen={options.sidebarOpen ?? true}>
+          <NavGroup {...group} />
         </SidebarProvider>
       ),
     }),
@@ -56,7 +77,12 @@ async function renderNavigationAt(path: string) {
   })
   await router.load()
   render(<RouterProvider router={router} />)
-  await screen.findByRole('link', { name: 'Overview' })
+  await screen.findByText(group.title)
+  return router
+}
+
+function groupLabel(name = 'General') {
+  return screen.getByRole('button', { name: new RegExp(`^${name}`) })
 }
 
 test('marks the current page with the single active indicator', async () => {
@@ -95,5 +121,97 @@ test('shows no indicator when the page is not in the group', async () => {
 test('labels the group with its name alone', async () => {
   await renderNavigationAt('/dashboard/overview')
 
-  expect(screen.getByText('General')).toHaveTextContent(/^General$/)
+  expect(groupLabel()).toHaveTextContent(/^General$/)
+})
+
+test('folds a group from its label and remembers it', async () => {
+  await renderNavigationAt('/wallet')
+
+  expect(groupLabel()).toHaveAttribute('aria-expanded', 'true')
+  await userEvent.click(groupLabel())
+
+  expect(groupLabel()).toHaveAttribute('aria-expanded', 'false')
+  await waitFor(() => {
+    expect(screen.queryByRole('link', { name: 'Overview' })).toBeNull()
+  })
+  expect(useSidebarGroupsStore.getState().collapsed).toContain('general')
+  expect(
+    localStorage.getItem('supermind:sidebar:v1:collapsed-groups')
+  ).toContain('general')
+
+  await userEvent.click(groupLabel())
+
+  expect(groupLabel()).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByRole('link', { name: 'Overview' })).toBeVisible()
+  expect(useSidebarGroupsStore.getState().collapsed).not.toContain('general')
+})
+
+test('a folded group stays folded on pages outside it', async () => {
+  useSidebarGroupsStore.setState({ collapsed: ['general'] })
+  await renderNavigationAt('/wallet')
+
+  expect(groupLabel()).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.queryByRole('link', { name: 'Overview' })).toBeNull()
+})
+
+test('opens a folded group when the user reaches one of its pages', async () => {
+  useSidebarGroupsStore.setState({ collapsed: ['general'] })
+  const router = await renderNavigationAt('/wallet')
+
+  await router.navigate({ to: '/usage-logs' })
+
+  await waitFor(() => {
+    expect(groupLabel()).toHaveAttribute('aria-expanded', 'true')
+  })
+  expect(screen.getByRole('link', { name: 'Usage Logs' })).toHaveAttribute(
+    'data-active'
+  )
+  expect(useSidebarGroupsStore.getState().collapsed).not.toContain('general')
+})
+
+test('a group folded on its page stays folded until the user moves to another of its pages', async () => {
+  const router = await renderNavigationAt('/dashboard/overview')
+
+  await userEvent.click(groupLabel())
+  router.history.push('/dashboard/overview?tab=x')
+  await router.load()
+
+  expect(groupLabel()).toHaveAttribute('aria-expanded', 'false')
+
+  await router.navigate({ to: '/usage-logs' })
+
+  await waitFor(() => {
+    expect(groupLabel()).toHaveAttribute('aria-expanded', 'true')
+  })
+})
+
+test('the icon-only sidebar shows every entry and takes the label out of the tab order', async () => {
+  useSidebarGroupsStore.setState({ collapsed: ['general'] })
+  await renderNavigationAt('/wallet', generalGroup, { sidebarOpen: false })
+
+  expect(screen.getByRole('link', { name: 'Overview' })).toBeInTheDocument()
+  expect(groupLabel()).toHaveAttribute('aria-disabled', 'true')
+  expect(groupLabel()).toHaveAttribute('tabindex', '-1')
+})
+
+test('keeps the admin group folded until the user opens it', async () => {
+  await renderNavigationAt('/wallet', {
+    id: 'admin',
+    title: 'Admin',
+    items: [{ title: 'Channels', url: '/channels' }],
+  })
+
+  expect(groupLabel('Admin')).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.queryByRole('link', { name: 'Channels' })).toBeNull()
+})
+
+test('shows a lone entry that repeats the group name without a label', async () => {
+  await renderNavigationAt('/wallet', {
+    id: 'chat',
+    title: 'Chat',
+    items: [{ title: 'Chat', url: '/chat' }],
+  })
+
+  expect(screen.queryByRole('button', { name: 'Chat' })).toBeNull()
+  expect(screen.getByRole('link', { name: 'Chat' })).toBeVisible()
 })

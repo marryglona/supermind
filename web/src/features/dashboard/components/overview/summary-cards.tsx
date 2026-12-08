@@ -28,9 +28,9 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { getUserQuotaDates } from '@/features/dashboard/api'
 import { useSummaryCardsConfig } from '@/features/dashboard/hooks/use-dashboard-config'
 import type { QuotaDataItem } from '@/features/dashboard/types'
+import { useSelfQuery } from '@/hooks/use-self-query'
 import { useStatus } from '@/hooks/use-status'
 import { toIntlLocale } from '@/i18n/languages'
-import { getSelf } from '@/lib/api'
 import { getCurrencyLabel, isCurrencyDisplayEnabled } from '@/lib/currency'
 import { formatNumber, formatQuota, formatUnitCount } from '@/lib/format'
 import { requireServerSuccess } from '@/lib/server-error-message'
@@ -134,13 +134,8 @@ export function SummaryCards() {
   const { status, loading } = useStatus()
 
   const summaryTimeRange = useMemo(() => computeTimeRange(1), [])
-  // The signed-in user in the store is a login snapshot; read fresh totals on every visit.
-  const selfQuery = useQuery({
-    queryKey: ['dashboard', 'overview', 'self', user?.id],
-    queryFn: async () => requireServerSuccess(await getSelf()).data,
-    staleTime: 0,
-    enabled: Boolean(user),
-  })
+  // Read fresh totals on every visit; the sidebar balance shares this entry.
+  const selfQuery = useSelfQuery({ staleTime: 0 })
   const counters = selfQuery.data ?? user
   const remainQuota = Number(counters?.quota ?? 0)
   const usedQuota = Number(counters?.used_quota ?? 0)

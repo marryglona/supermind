@@ -34,8 +34,12 @@ import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
-export function LanguageSwitcher() {
-  const { i18n, t } = useTranslation()
+/**
+ * The interface languages as menu items, each with a check on the current
+ * one. A signed-in user's choice is also saved to the account.
+ */
+export function LanguageMenuItems() {
+  const { i18n } = useTranslation()
   const user = useAuthStore((s) => s.auth.user)
   const currentLanguage = normalizeInterfaceLanguage(i18n.language)
   const handleChangeLanguage = useCallback(
@@ -52,6 +56,23 @@ export function LanguageSwitcher() {
     [i18n, user]
   )
 
+  return INTERFACE_LANGUAGE_OPTIONS.map((lang) => (
+    <DropdownMenuItem
+      key={lang.code}
+      onClick={() => handleChangeLanguage(lang.code)}
+    >
+      {lang.label}
+      <CheckIcon
+        size={14}
+        className={cn('ms-auto', currentLanguage !== lang.code && 'hidden')}
+      />
+    </DropdownMenuItem>
+  ))
+}
+
+export function LanguageSwitcher() {
+  const { t } = useTranslation()
+
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger render={<Button variant='ghost' size='icon' />}>
@@ -59,21 +80,7 @@ export function LanguageSwitcher() {
         <span className='sr-only'>{t('Change language')}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end'>
-        {INTERFACE_LANGUAGE_OPTIONS.map((lang) => (
-          <DropdownMenuItem
-            key={lang.code}
-            onClick={() => handleChangeLanguage(lang.code)}
-          >
-            {lang.label}
-            <CheckIcon
-              size={14}
-              className={cn(
-                'ms-auto',
-                currentLanguage !== lang.code && 'hidden'
-              )}
-            />
-          </DropdownMenuItem>
-        ))}
+        <LanguageMenuItems />
       </DropdownMenuContent>
     </DropdownMenu>
   )
