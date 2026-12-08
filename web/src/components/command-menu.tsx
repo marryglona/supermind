@@ -62,6 +62,7 @@ export function CommandMenu() {
   return (
     <CommandDialog
       modal
+      className='sm:max-w-xl'
       open={open}
       onOpenChange={setOpen}
       title={t('Command')}
