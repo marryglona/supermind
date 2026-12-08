@@ -142,6 +142,8 @@ describe('theme token contrast', () => {
     ['--muted-foreground', '--muted', 4.5],
     ['--subtle-foreground', '--background', 4.5],
     ['--subtle-foreground', '--card', 4.5],
+    // The quiet line that replaces faded muted text also sits on raised fills.
+    ['--subtle-foreground', '--muted', 4.5],
     ['--primary-foreground', '--primary', 4.5],
     ['--brand-foreground', '--brand', 4.5],
     ['--success', '--success-subtle', 4.5],

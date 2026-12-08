@@ -16,8 +16,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import intlLocale from './intl-locale.mjs'
+import noFadedText from './no-faded-text.mjs'
 import noRawPalette from './no-raw-palette.mjs'
 
 export default {
-  rules: { ...intlLocale.rules, ...noRawPalette.rules },
+  rules: {
+    ...intlLocale.rules,
+    ...noFadedText.rules,
+    ...noRawPalette.rules,
+  },
 }

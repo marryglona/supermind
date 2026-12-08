@@ -96,11 +96,11 @@ export function useTaskLogsColumns(
                 {formatTimestampToDate(submitTime, 'seconds')}
               </span>
               {log.finish_time ? (
-                <span className='text-muted-foreground/60 text-2xs truncate font-mono tabular-nums'>
+                <span className='text-subtle-foreground text-2xs truncate font-mono tabular-nums'>
                   {formatTimestampToDate(log.finish_time, 'seconds')}
                 </span>
               ) : (
-                <span className='text-muted-foreground/50 text-2xs'>-</span>
+                <span className='text-subtle-foreground text-2xs'>-</span>
               )}
             </div>
           )
@@ -166,7 +166,7 @@ export function useTaskLogsColumns(
           cell: ({ row }) => {
             const plugin = row.original.admin_info?.task_plugin
             if (!plugin) {
-              return <span className='text-muted-foreground/60 text-xs'>-</span>
+              return <span className='text-subtle-foreground text-xs'>-</span>
             }
             return (
               <div className='flex max-w-[170px] flex-col gap-0.5'>
@@ -199,7 +199,7 @@ export function useTaskLogsColumns(
           const log = row.original
           const taskId = row.getValue('task_id') as string
           if (!taskId) {
-            return <span className='text-muted-foreground/60 text-xs'>-</span>
+            return <span className='text-subtle-foreground text-xs'>-</span>
           }
           return (
             <div className='flex max-w-[170px] flex-col gap-0.5'>
@@ -210,7 +210,7 @@ export function useTaskLogsColumns(
                 size='sm'
                 className='border-border/60 bg-muted/30 !text-foreground max-w-full truncate rounded-md border px-1.5 py-0.5 font-mono'
               />
-              <span className='text-muted-foreground/60 text-2xs truncate'>
+              <span className='text-subtle-foreground text-2xs truncate'>
                 {t(log.platform)} · {t(taskActionMapper.getLabel(log.action))}
               </span>
             </div>

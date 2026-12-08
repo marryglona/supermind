@@ -261,7 +261,7 @@ export function StatCard(props: StatCardProps) {
         </div>
         <p
           className={cn(
-            'text-muted-foreground/60 line-clamp-1 text-2xs sm:text-xs',
+            'text-subtle-foreground line-clamp-1 text-2xs sm:text-xs',
             props.compactMobile && 'hidden sm:block'
           )}
         >

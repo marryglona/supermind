@@ -619,7 +619,7 @@ export function useCommonLogsColumns(
                 ) : null}
                 {group && groupRatio != null ? ' ' : null}
                 {groupRatio != null ? (
-                  <span className='text-muted-foreground/60 relative top-px align-baseline tabular-nums'>
+                  <span className='text-subtle-foreground relative top-px align-baseline tabular-nums'>
                     {formatRatioCompact(groupRatio)}x
                   </span>
                 ) : null}
@@ -714,12 +714,12 @@ export function useCommonLogsColumns(
               {(cacheReadTokens > 0 || cacheWriteTokens > 0) && (
                 <div className='text-2xs flex items-center gap-1'>
                   {cacheReadTokens > 0 && (
-                    <span className='text-muted-foreground/60'>
+                    <span className='text-subtle-foreground'>
                       {t('Cache')}↓ {cacheReadTokens.toLocaleString()}
                     </span>
                   )}
                   {cacheWriteTokens > 0 && (
-                    <span className='text-muted-foreground/60'>
+                    <span className='text-subtle-foreground'>
                       ↑ {cacheWriteTokens.toLocaleString()}
                     </span>
                   )}
@@ -801,13 +801,11 @@ export function useCommonLogsColumns(
           const hasMore = segments.length > 1
           let primaryTextClass = 'text-foreground'
           if (primary?.muted) {
-            primaryTextClass = 'text-muted-foreground/60'
+            primaryTextClass = 'text-subtle-foreground'
           } else if (primary?.danger) {
             primaryTextClass = 'text-destructive'
           }
-          let detailPreview = (
-            <span className='text-muted-foreground/40'>—</span>
-          )
+          let detailPreview = <span className='text-subtle-foreground'>—</span>
           if (primary) {
             detailPreview = (
               <span
@@ -818,7 +816,7 @@ export function useCommonLogsColumns(
               >
                 {primary.text}
                 {hasMore && (
-                  <span className='text-muted-foreground/40 ml-0.5'>
+                  <span className='text-subtle-foreground ml-0.5'>
                     +{segments.length - 1}
                   </span>
                 )}

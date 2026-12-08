@@ -162,7 +162,7 @@ export function DataTablePagination<TData>({
           {pageItems.map(({ page: pageNumber, key }) => (
             <div key={key} className='flex items-center'>
               {pageNumber === '...' ? (
-                <span className='text-muted-foreground/60 px-0.5 text-sm @lg/pagination:px-1'>
+                <span className='text-subtle-foreground px-0.5 text-sm @lg/pagination:px-1'>
                   ...
                 </span>
               ) : (

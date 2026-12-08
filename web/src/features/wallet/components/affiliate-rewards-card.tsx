@@ -75,12 +75,12 @@ export function AffiliateRewardsCard({
   if (loading) {
     return (
       <Card className='@container/referrals py-0'>
-        <CardContent className='grid gap-4 p-4 @3xl/referrals:grid-cols-[minmax(200px,1fr)_minmax(180px,0.65fr)_minmax(280px,1fr)] @3xl/referrals:items-center'>
+        <CardContent className='grid gap-4 p-4 @3xl/referrals:grid-cols-[minmax(200px,1fr)_auto_minmax(280px,1fr)] @3xl/referrals:items-center'>
           <div>
             <Skeleton className='h-5 w-32' />
             <Skeleton className='mt-2 h-4 w-48' />
           </div>
-          <Skeleton className='h-10' />
+          <Skeleton className='h-10 @3xl/referrals:w-56' />
           <Skeleton className='h-8' />
         </CardContent>
       </Card>
@@ -91,7 +91,7 @@ export function AffiliateRewardsCard({
 
   return (
     <Card className='@container/referrals py-0'>
-      <CardContent className='grid gap-4 p-4 @3xl/referrals:grid-cols-[minmax(200px,1fr)_minmax(180px,0.65fr)_minmax(280px,1fr)] @3xl/referrals:items-center'>
+      <CardContent className='grid gap-4 p-4 @3xl/referrals:grid-cols-[minmax(200px,1fr)_auto_minmax(280px,1fr)] @3xl/referrals:items-center'>
         <div className='min-w-0'>
           <h2 className='truncate text-base font-medium'>
             {t('Referral Program')}
@@ -103,17 +103,17 @@ export function AffiliateRewardsCard({
           </p>
         </div>
 
-        <div className='grid grid-cols-3 gap-1.5 @3xl/referrals:text-center'>
+        <div className='flex gap-6 @3xl/referrals:text-center'>
           {[
             [t('Pending'), formatQuota(user?.aff_quota ?? 0)],
             [t('Total Earned'), formatQuota(user?.aff_history_quota ?? 0)],
             [t('Invites'), String(user?.aff_count ?? 0)],
           ].map(([label, value]) => (
             <div key={label}>
-              <div className='text-subtle-foreground text-2xs truncate font-mono font-medium tracking-[0.08em] uppercase'>
+              <div className='text-subtle-foreground text-2xs font-mono font-medium tracking-[0.08em] whitespace-nowrap uppercase'>
                 {label}
               </div>
-              <div className='mt-0.5 truncate font-mono text-sm font-semibold tabular-nums'>
+              <div className='mt-0.5 font-mono text-sm font-semibold whitespace-nowrap tabular-nums'>
                 {value}
               </div>
             </div>
