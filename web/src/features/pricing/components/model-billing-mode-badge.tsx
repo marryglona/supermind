@@ -20,7 +20,7 @@ import { useTranslation } from 'react-i18next'
 import { StatusBadge, type StatusVariant } from '@/components/status-badge'
 import { cn } from '@/lib/utils'
 
-import { getBillingModeLabelKey } from '../lib/billing-mode'
+import { getBillingModeLabelKey, isFixedPriceLabel } from '../lib/billing-mode'
 import { isDynamicPricingModel } from '../lib/dynamic-price'
 import type { PricingModel } from '../types'
 
@@ -37,10 +37,12 @@ export function ModelBillingModeBadge(props: ModelBillingModeBadgeProps) {
   const isCaption = props.appearance === 'caption'
   let variant: StatusVariant = 'purple'
 
-  if (isDynamicPricingModel(props.model)) {
-    variant = 'warning'
-  } else if (labelKey === 'Unset price') {
+  // A price that stays the same is the ordinary case and reads as quietly as
+  // an unset one; the warning tone is kept for prices that change.
+  if (isFixedPriceLabel(labelKey) || labelKey === 'Unset price') {
     variant = 'neutral'
+  } else if (isDynamicPricingModel(props.model)) {
+    variant = 'warning'
   }
 
   return (

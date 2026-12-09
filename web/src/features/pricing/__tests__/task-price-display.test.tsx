@@ -782,8 +782,60 @@ it('summarises the model-level token price in list and card views when ordinary 
   expect(card.getByText('Output').parentElement).toHaveTextContent(
     /\$12\s*\/\s*1M/
   )
-  expect(card.getByText('Dynamic Pricing')).toBeVisible()
+  // One model-level price for every ordinary request is not dynamic, and its
+  // price lines already name the unit, so the card adds no caption.
+  expect(card.queryByText('Dynamic Pricing')).not.toBeInTheDocument()
+  expect(card.queryByText('Token-based')).not.toBeInTheDocument()
   expect(screen.queryByText(/Not configured/)).not.toBeInTheDocument()
   expect(screen.queryByText(/providers/)).not.toBeInTheDocument()
   expect(screen.queryByText(/price not configured/)).not.toBeInTheDocument()
+})
+
+function renderTokenModelDetails(billingExpr: string) {
+  vi.spyOn(api, 'get').mockResolvedValue({ data: { data: { groups: [] } } })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  clients.push(client)
+  render(
+    <QueryClientProvider client={client}>
+      <ModelDetailsContent
+        model={{
+          id: 1,
+          model_name: 'token-model',
+          billing_mode: 'tiered_expr',
+          billing_expr: billingExpr,
+          enable_groups: ['default'],
+        }}
+        groupRatio={{ default: 1 }}
+        usableGroup={{ default: { desc: '', ratio: 1 } }}
+        endpointMap={{}}
+        autoGroups={[]}
+        priceRate={1}
+        usdExchangeRate={1}
+        tokenUnit='M'
+      />
+    </QueryClientProvider>
+  )
+}
+
+it('lists a fixed token price once in the details, without a table of prices that vary', () => {
+  renderTokenModelDetails('tier("base", p * 2 + c * 8)')
+  const basePrice = screen.getByText('Base Price').closest('section')
+  expect(basePrice).toHaveTextContent(/Input\s*\$2/)
+  expect(basePrice).toHaveTextContent(/Output\s*\$8/)
+  expect(
+    screen.queryByText('Prices vary by usage tier and request conditions')
+  ).not.toBeInTheDocument()
+  expect(screen.queryByText('Tiered price table')).not.toBeInTheDocument()
+})
+
+it('keeps the tier table in the details of a price that changes with the context length', () => {
+  renderTokenModelDetails(
+    'len <= 200000 ? tier("standard", p * 3 + c * 15) : tier("long_context", p * 6 + c * 22.5)'
+  )
+  expect(
+    screen.getByText('Prices vary by usage tier and request conditions')
+  ).toBeVisible()
+  expect(screen.getByText('Tiered price table')).toBeVisible()
 })

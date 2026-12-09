@@ -155,7 +155,11 @@ describe('model cards', () => {
     render(
       <ModelCard model={pricingModel({ model_name: name })} onClick={onClick} />
     )
-    expect(screen.getByRole('heading', { name })).toHaveAttribute('title', name)
+    // The name is never clamped, so the card shows all of it: no class like
+    // 'line-clamp-2' or 'truncate' on the heading.
+    expect(screen.getByRole('heading', { name }).className).not.toMatch(
+      /line-clamp|truncate/
+    )
     await user.click(screen.getByRole('button', { name: 'Copy model name' }))
     expect(await navigator.clipboard.readText()).toBe(name)
     expect(onClick).not.toHaveBeenCalled()
@@ -164,22 +168,74 @@ describe('model cards', () => {
     expect(onClick).toHaveBeenCalledWith(name)
   })
 
-  it('shows missing values without placeholder bars when metrics are unavailable', () => {
+  it('leaves out latency and throughput without placeholder bars when metrics are unavailable', () => {
     render(<ModelCard model={pricingModel()} onClick={vi.fn()} />)
     const metrics = screen.getByLabelText(
       'Performance metrics for the last 24 hours'
     )
     expect(within(metrics).getAllByText('—')).toHaveLength(2)
-    expect(within(metrics).getByText('—s')).toBeVisible()
-    expect(within(metrics).getByText('—t/s')).toBeVisible()
+    expect(within(metrics).queryByText('Latency short')).not.toBeInTheDocument()
+    expect(
+      within(metrics).queryByText('Throughput short')
+    ).not.toBeInTheDocument()
+    expect(metrics).not.toHaveTextContent('—s')
+    expect(metrics).not.toHaveTextContent('t/s')
     expect(within(metrics).queryByText(/100/)).not.toBeInTheDocument()
     const statusStrip = within(metrics).getByRole('img', {
       name: 'No performance data available',
     })
     expect(statusStrip).toHaveTextContent('—')
     expect(statusStrip.querySelectorAll('[aria-hidden]')).toHaveLength(0)
-    expect(screen.getByText('No description available.')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Details' })).toBeEnabled()
+  })
+
+  // An embedding or image model answers without output tokens, so it has a
+  // latency but never a throughput.
+  it('shows the measured latency of a model that reports no throughput', () => {
+    render(
+      <ModelCard
+        model={pricingModel()}
+        onClick={vi.fn()}
+        perf={{ avg_latency_ms: 1350, avg_tps: 0, success_rate: 100 }}
+      />
+    )
+    const metrics = screen.getByLabelText(
+      'Performance metrics for the last 24 hours'
+    )
+    expect(within(metrics).getByText('Latency short')).toBeVisible()
+    expect(within(metrics).getByText('1.35s')).toBeVisible()
+    expect(
+      within(metrics).queryByText('Throughput short')
+    ).not.toBeInTheDocument()
+    expect(metrics).not.toHaveTextContent('t/s')
+  })
+
+  it.each([
+    { description: undefined, case: 'none' },
+    { description: '   ', case: 'only spaces' },
+  ])(
+    'shows no description line when the description is $case',
+    ({ description }) => {
+      const { container } = render(
+        <ModelCard model={pricingModel({ description })} onClick={vi.fn()} />
+      )
+      const content = container.querySelector<HTMLElement>(
+        '[data-slot=card-content]'
+      )
+      if (!content) throw new Error('Expected the card content')
+      expect(within(content).queryByRole('paragraph')).toBeNull()
+      expect(container).not.toHaveTextContent('No description available.')
+    }
+  )
+
+  it('shows the description of a model that has one', () => {
+    render(
+      <ModelCard
+        model={pricingModel({ description: 'Fast general model' })}
+        onClick={vi.fn()}
+      />
+    )
+    expect(screen.getByText('Fast general model')).toBeVisible()
   })
 
   it('uses fixed spacing between available status samples', () => {
@@ -259,8 +315,8 @@ describe('model cards', () => {
     expect(samples[0]).toHaveClass('bg-destructive')
     expect(samples[1]).toHaveClass('bg-success')
     expect(within(idle).getByText('—')).toBeVisible()
-    expect(within(idle).getByText('—s')).toBeVisible()
-    expect(within(idle).getByText('—t/s')).toBeVisible()
+    expect(within(idle).queryByText('Latency short')).not.toBeInTheDocument()
+    expect(within(idle).queryByText('Throughput short')).not.toBeInTheDocument()
   })
 
   it('rules the price off inside the card instead of boxing it', () => {
@@ -299,6 +355,10 @@ describe('model cards', () => {
       throw new Error('Expected labeled group and endpoint fields')
     }
     const tagField = screen.getByRole('group', { name: 'Tags' })
+    // The fields wrap at their own width instead of sharing two equal halves,
+    // so a long endpoint list moves to its own line before it is cut.
+    expect(groupField.parentElement).toHaveClass('flex', 'flex-wrap')
+    expect(groupField.parentElement).not.toHaveClass('grid-cols-2')
     expect(within(groupField).getByText(groups[0])).toBeVisible()
     expect(within(groupField).getByText('+2')).toHaveAttribute(
       'title',
@@ -312,6 +372,46 @@ describe('model cards', () => {
       within(tagField).getByText('video-generation, high-resolution')
     ).toHaveAttribute('title', tags.join(', '))
     expect(within(tagField).getByText('+4')).toBeVisible()
+  })
+
+  // The price lines already name a fixed token or request price; a caption
+  // repeating it on every card is the filler the catalogue had.
+  it.each([
+    ['one token price', 'tier("base", p * 2 + c * 6)'],
+    ['one price per request', 'tier("request", fixed(0.01))'],
+  ])('adds no pricing caption to %s', (_case, expression) => {
+    render(
+      <ModelCard
+        model={pricingModel({ billing_expr: expression })}
+        onClick={vi.fn()}
+      />
+    )
+    const pricing = within(screen.getByRole('group', { name: 'Pricing' }))
+    for (const caption of ['Dynamic Pricing', 'Token-based', 'Per Request']) {
+      expect(pricing.queryByText(caption)).not.toBeInTheDocument()
+    }
+  })
+
+  // A card shorter than its row keeps the spare height above the footer;
+  // pushed down, the pricing left a gap under the name that read as a
+  // missing line.
+  it('starts the pricing right after the header instead of at the foot of the card', () => {
+    render(<ModelCard model={pricingModel()} onClick={vi.fn()} />)
+    expect(screen.getByRole('group', { name: 'Pricing' })).not.toHaveClass(
+      'mt-auto'
+    )
+  })
+
+  it('captions a price that changes with the context length as Dynamic Pricing', () => {
+    render(
+      <ModelCard
+        model={pricingModel({
+          billing_expr:
+            'len <= 200000 ? tier("standard", p * 3 + c * 15) : tier("long_context", p * 6 + c * 22.5)',
+        })}
+        onClick={vi.fn()}
+      />
+    )
     expect(
       within(screen.getByRole('group', { name: 'Pricing' })).getByText(
         'Dynamic Pricing'
@@ -640,7 +740,7 @@ describe('model cards', () => {
       within(
         screen.getByLabelText('Performance metrics for the last 24 hours')
       ).getAllByText(/^—/)
-    ).toHaveLength(4)
+    ).toHaveLength(2)
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Details' }))
     expect(onModelClick).toHaveBeenCalledWith('example-model')
@@ -680,7 +780,10 @@ describe('model cards', () => {
     expect(screen.getByRole('heading', { name: 'model-1' })).toBeVisible()
   })
 
-  it('switches the card grid to three columns at the xl breakpoint instead of 2xl', () => {
+  // The filter rail takes part of the window, so a window breakpoint gave
+  // three 223 px cards at 1280 px and cut model names. The columns follow the
+  // width of the card area instead, with at most three.
+  it('lays the cards out by the width of the card area instead of the window', () => {
     queryClient.setQueryData(['perf-metrics-summary', 24, ['example-model']], {
       success: true,
       data: { models: [] },
@@ -693,9 +796,14 @@ describe('model cards', () => {
     const grid = screen
       .getByRole('heading', { name: 'example-model' })
       .closest('.grid')
-    expect(grid).toHaveClass('xl:grid-cols-3')
-    expect(grid).not.toHaveClass('2xl:grid-cols-3')
-    expect(grid).not.toHaveClass('min-[1440px]:grid-cols-3')
+    expect(grid?.parentElement).toHaveClass('@container/model-cards')
+    expect(grid).toHaveClass(
+      'grid-cols-1',
+      '@min-[35rem]/model-cards:grid-cols-2',
+      '@min-[53rem]/model-cards:grid-cols-3'
+    )
+    // No window breakpoint: matches 'xl:grid-cols-3', not '@min-[53rem]/…'.
+    expect(grid?.className).not.toMatch(/(^|\s)(md|lg|xl|2xl):grid-cols/)
   })
 
   it('shows only sparse valid samples in chronological order without placeholder bars', () => {

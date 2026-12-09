@@ -120,22 +120,28 @@ export const ModelPerfBadge = memo(function ModelPerfBadge(
             </span>
           </dd>
         </div>
-        <div title={t('Average latency')} className='shrink-0'>
-          <dt className='text-muted-foreground text-2xs'>
-            {t('Latency short')}
-          </dt>
-          <dd className='mt-1 font-mono whitespace-nowrap'>
-            {latencyText === '—' ? '—s' : latencyText}
-          </dd>
-        </div>
-        <div title={t('Throughput')} className='shrink-0'>
-          <dt className='text-muted-foreground text-2xs'>
-            {t('Throughput short')}
-          </dt>
-          <dd className='mt-1 font-mono whitespace-nowrap'>
-            {throughputText === '—' ? '—t/s' : throughputText}
-          </dd>
-        </div>
+        {/* A metric without a measurement is left out instead of showing a
+            unit with no number: a model whose answers carry no output
+            tokens, such as an embedding model, reports no throughput, and a
+            model nobody called reports neither. */}
+        {latencyText !== '—' && (
+          <div title={t('Average latency')} className='shrink-0'>
+            <dt className='text-muted-foreground text-2xs'>
+              {t('Latency short')}
+            </dt>
+            <dd className='mt-1 font-mono whitespace-nowrap'>{latencyText}</dd>
+          </div>
+        )}
+        {throughputText !== '—' && (
+          <div title={t('Throughput')} className='shrink-0'>
+            <dt className='text-muted-foreground text-2xs'>
+              {t('Throughput short')}
+            </dt>
+            <dd className='mt-1 font-mono whitespace-nowrap'>
+              {throughputText}
+            </dd>
+          </div>
+        )}
       </dl>
       {props.children}
     </div>
