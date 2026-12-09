@@ -19,6 +19,11 @@ import i18next from 'i18next'
 import { describe, expect, test } from 'vitest'
 
 import {
+  DEFAULT_CURRENCY_CONFIG,
+  useSystemConfigStore,
+} from '@/stores/system-config-store'
+
+import {
   getServerErrorMessage,
   getServerErrorMessageKey,
   translateServerText,
@@ -93,6 +98,33 @@ describe('server error message mapping', () => {
       ).toBe('Лимит ключа вне допустимого диапазона, максимум 100')
     } finally {
       await i18next.changeLanguage('en')
+    }
+  })
+
+  test('shows an amount sent in message_quotas in the display currency', () => {
+    const previousConfig = useSystemConfigStore.getState().config
+    useSystemConfigStore.getState().setConfig({
+      currency: {
+        ...DEFAULT_CURRENCY_CONFIG,
+        quotaDisplayType: 'CUSTOM',
+        customCurrencySymbol: '¥',
+        customCurrencyExchangeRate: 7,
+      },
+    })
+    try {
+      expect(
+        getServerErrorMessage({
+          success: false,
+          message:
+            'The key limit exceeds the valid range, maximum is ＄1.000000',
+          message_key:
+            'The key limit exceeds the valid range, maximum is {{max}}',
+          message_params: { max: '＄1.000000' },
+          message_quotas: { max: 500000 },
+        })
+      ).toBe('The key limit exceeds the valid range, maximum is ¥ 7')
+    } finally {
+      useSystemConfigStore.getState().setConfig(previousConfig)
     }
   })
 

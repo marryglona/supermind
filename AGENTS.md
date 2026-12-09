@@ -32,6 +32,7 @@ This is an AI API gateway/proxy built with Go. It aggregates 40+ upstream AI pro
 - Scope: text with no web console in between (errors returned to AI clients, emails, notifications), translated with `i18n.T` / `i18n.Translate`
 - Web console API messages are English source text built with `common.NewMessage` / `common.ApiErrorT` / `common.ApiSuccessT`; the frontend translates them, so add each key to both frontend locale files (en and ru)
 - Stored log content is `[]*common.Message`; a fail reason written by the gateway is a fixed English sentence that is also a key in the frontend locale files
+- An amount of money in a web console message is built with `logger.QuotaMessage`: its param keeps the `logger.FormatQuota` text for the English content, and `Quotas` (`message_quotas` in API responses) carries the raw quota, which the web console shows in its display currency
 - Server log lines are English text passed through `common.LogText`; `DEFAULT_LANGUAGE` selects the language of backend messages for a reader who states none
 
 ### Frontend (`web/src/i18n/`)

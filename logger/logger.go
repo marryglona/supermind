@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
 	"sync"
@@ -159,6 +160,19 @@ func FormatQuota(quota int) string {
 	default:
 		return fmt.Sprintf("＄%.6f", q/common.QuotaPerUnit)
 	}
+}
+
+// QuotaMessage builds a web console message whose quotas are amounts of money.
+// Each one fills its placeholder with FormatQuota text, for the stored English
+// content and API callers, and stays raw in Message.Quotas, which the web
+// console formats in its display currency.
+func QuotaMessage(key string, params map[string]any, quotas map[string]int) *common.Message {
+	merged := make(map[string]any, len(params)+len(quotas))
+	maps.Copy(merged, params)
+	for name, quota := range quotas {
+		merged[name] = FormatQuota(quota)
+	}
+	return &common.Message{Key: key, Params: merged, Quotas: quotas}
 }
 
 // LogJson is for tests only.

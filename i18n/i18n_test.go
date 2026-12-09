@@ -149,7 +149,8 @@ func TestLocalesRenderEveryKey(t *testing.T) {
 }
 
 // Web console responses carry the English source text as message_key plus its
-// params, and the web console translates them. The backend sends the same body
+// params, and the web console translates them. An amount also comes raw in
+// message_quotas, which the web console formats in its display currency. The backend sends the same body
 // whatever language the request asks for.
 func TestWebConsoleMessageResponse(t *testing.T) {
 	require.NoError(t, Init())
@@ -162,6 +163,11 @@ func TestWebConsoleMessageResponse(t *testing.T) {
 			name: "params",
 			err:  common.NewMessage("Channel {{name}} (#{{id}}) does not exist", map[string]any{"name": "{{id}}", "id": 7}),
 			want: `{"success":false,"message":"Channel {{id}} (#7) does not exist","message_key":"Channel {{name}} (#{{id}}) does not exist","message_params":{"id":7,"name":"{{id}}"}}`,
+		},
+		{
+			name: "amount",
+			err:  &common.Message{Key: "The key limit exceeds the valid range, maximum is {{max}}", Params: map[string]any{"max": "＄1.000000"}, Quotas: map[string]int{"max": 500000}},
+			want: `{"success":false,"message":"The key limit exceeds the valid range, maximum is ＄1.000000","message_key":"The key limit exceeds the valid range, maximum is {{max}}","message_params":{"max":"＄1.000000"},"message_quotas":{"max":500000}}`,
 		},
 		{
 			name: "no params",

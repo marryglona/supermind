@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/SuperMind/supermind/common"
+	"github.com/SuperMind/supermind/setting/operation_setting"
 	"github.com/go-redis/redis/v8"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -246,6 +247,35 @@ func TestRechargeEpayCreditsQuotaExactlyOnce(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, alreadyDone)
 	assert.Equal(t, 2*500000, getUserQuotaForPaymentGuardTest(t, user.Id))
+}
+
+// The top-up log names the payment the way Epay received it, with two
+// decimals. The quota added keeps its text in the English content and stays
+// raw in Quotas, which the web console formats in its display currency.
+func TestRechargeEpayLogsThePaymentAndTheAmountAdded(t *testing.T) {
+	truncateTables(t)
+	generalSetting := operation_setting.GetGeneralSetting()
+	previousUnit, previousDisplay := common.QuotaPerUnit, generalSetting.QuotaDisplayType
+	t.Cleanup(func() { common.QuotaPerUnit, generalSetting.QuotaDisplayType = previousUnit, previousDisplay })
+	common.QuotaPerUnit = 500000
+	generalSetting.QuotaDisplayType = operation_setting.QuotaDisplayTypeUSD
+	t.Cleanup(func() { LOG_DB.Exec("DELETE FROM logs") })
+
+	user := insertUserForPaymentGuardTest(t, 502, 0)
+	order := createEpayTestOrder(t, user.Id, "EPAYTESTLOG", PaymentProviderEpay, common.TopUpStatusPending)
+	_, err := RechargeEpay(order.TradeNo, "alipay", "127.0.0.1")
+	require.NoError(t, err)
+
+	var log Log
+	require.NoError(t, LOG_DB.Where("user_id = ? AND type = ?", user.Id, LogTypeTopup).First(&log).Error)
+	assert.Equal(t, "Online top-up succeeded, amount added: ＄2.000000, payment amount: 10.00", log.Content)
+	var other struct {
+		ContentParts []common.Message `json:"content_parts"`
+	}
+	require.NoError(t, common.UnmarshalJsonStr(log.Other, &other))
+	require.Len(t, other.ContentParts, 1)
+	assert.Equal(t, map[string]any{"quota": "＄2.000000", "amount": "10.00"}, other.ContentParts[0].Params)
+	assert.Equal(t, map[string]int{"quota": 1000000}, other.ContentParts[0].Quotas)
 }
 
 // fillUserCacheBeforeQuotaWrite stands in for a relay request that refills the

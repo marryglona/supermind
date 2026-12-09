@@ -239,9 +239,11 @@ export interface LogOtherData {
   }
   // Structured log content: English source keys plus params, rendered in the
   // viewer's language. `content` keeps the English text for older clients.
+  // `quotas` holds the raw quota of each param that is an amount of money.
   content_parts?: {
     key: string
     params?: Record<string, string | number | boolean>
+    quotas?: Record<string, number>
   }[]
   // Language-independent operation descriptor (audit/login logs).
   // Frontend renders localized content from action + params via i18n templates.

@@ -318,11 +318,10 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 			Div(decimal.NewFromInt(1000)).
 			Mul(decimal.NewFromFloat(summary.GroupRatio)).
 			Mul(decimal.NewFromFloat(common.QuotaPerUnit))
-		extraContent = append(extraContent, common.NewMessage("{{name}} called {{count}} times, cost {{quota}}", map[string]any{
+		extraContent = append(extraContent, logger.QuotaMessage("{{name}} called {{count}} times, cost {{quota}}", map[string]any{
 			"name":  item.Name,
 			"count": item.Count,
-			"quota": logger.FormatQuota(common.QuotaFromDecimal(q)),
-		}))
+		}, map[string]int{"quota": common.QuotaFromDecimal(q)}))
 	}
 
 	if !summary.hasBillableUsage() {
