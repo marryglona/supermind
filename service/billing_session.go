@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/SuperMind/supermind/common"
+	"github.com/SuperMind/supermind/constant"
 	"github.com/SuperMind/supermind/i18n"
 	"github.com/SuperMind/supermind/logger"
 	"github.com/SuperMind/supermind/model"
@@ -238,12 +239,15 @@ func (s *BillingSession) preConsume(c *gin.Context, quota int) *types.SuperMindE
 		}
 		// TODO: Define model sentinel errors such as ErrNoActiveSubscription and use errors.Is instead of matching strings.
 		if errors.Is(err, ErrInsufficientWalletQuota) {
-			userQuota, quotaErr := model.GetUserQuota(s.relayInfo.UserId, false)
-			if quotaErr != nil {
-				userQuota = 0
+			message := i18n.T(c, i18n.MsgQuotaUserInsufficientNoBalance)
+			if showsAccountBalance(c, s.relayInfo) {
+				userQuota, quotaErr := model.GetUserQuota(s.relayInfo.UserId, false)
+				if quotaErr != nil {
+					userQuota = 0
+				}
+				message = i18n.T(c, i18n.MsgQuotaUserInsufficient, map[string]any{"Remaining": logger.FormatQuota(userQuota)})
 			}
-			return types.NewErrorWithStatusCode(
-				errors.New(i18n.T(c, i18n.MsgQuotaUserInsufficient, map[string]any{"Remaining": logger.FormatQuota(userQuota)})),
+			return types.NewErrorWithStatusCode(errors.New(message),
 				types.ErrorCodeInsufficientUserQuota, http.StatusForbidden,
 				types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
 		}
@@ -387,6 +391,15 @@ func (s *BillingSession) syncRelayInfo() {
 // Session creation and funding fallback
 // ---------------------------------------------------------------------------
 
+// showsAccountBalance reports whether a refusal may state the account's
+// balance: in the console's playground, where the owner is signed in, or for
+// a key whose owner allowed it ("Show account balance through this key"), as
+// GET /api/usage/token does. Any other key learns only that the balance is too
+// low.
+func showsAccountBalance(c *gin.Context, relayInfo *relaycommon.RelayInfo) bool {
+	return relayInfo.IsPlayground || common.GetContextKeyBool(c, constant.ContextKeyTokenShowsBalance)
+}
+
 // NewBillingSession selects a funding source and handles fallback according to the user's subscription_first or wallet_first preference.
 func NewBillingSession(c *gin.Context, relayInfo *relaycommon.RelayInfo, preConsumedQuota int) (*BillingSession, *types.SuperMindError) {
 	if relayInfo == nil {
@@ -401,15 +414,22 @@ func NewBillingSession(c *gin.Context, relayInfo *relaycommon.RelayInfo, preCons
 		if err != nil {
 			return nil, types.NewError(err, types.ErrorCodeQueryDataError, types.ErrOptionWithSkipRetry())
 		}
+		showBalance := showsAccountBalance(c, relayInfo)
 		if userQuota <= 0 {
-			return nil, types.NewErrorWithStatusCode(
-				errors.New(i18n.T(c, i18n.MsgQuotaUserInsufficient, map[string]any{"Remaining": logger.FormatQuota(userQuota)})),
+			message := i18n.T(c, i18n.MsgQuotaUserInsufficientNoBalance)
+			if showBalance {
+				message = i18n.T(c, i18n.MsgQuotaUserInsufficient, map[string]any{"Remaining": logger.FormatQuota(userQuota)})
+			}
+			return nil, types.NewErrorWithStatusCode(errors.New(message),
 				types.ErrorCodeInsufficientUserQuota, http.StatusForbidden,
 				types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
 		}
 		if userQuota-preConsumedQuota < 0 {
-			return nil, types.NewErrorWithStatusCode(
-				errors.New(i18n.T(c, i18n.MsgQuotaPreConsumeInsufficient, map[string]any{"Remaining": logger.FormatQuota(userQuota), "Required": logger.FormatQuota(preConsumedQuota)})),
+			message := i18n.T(c, i18n.MsgQuotaPreConsumeNoBalance, map[string]any{"Required": logger.FormatQuota(preConsumedQuota)})
+			if showBalance {
+				message = i18n.T(c, i18n.MsgQuotaPreConsumeInsufficient, map[string]any{"Remaining": logger.FormatQuota(userQuota), "Required": logger.FormatQuota(preConsumedQuota)})
+			}
+			return nil, types.NewErrorWithStatusCode(errors.New(message),
 				types.ErrorCodeInsufficientUserQuota, http.StatusForbidden,
 				types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
 		}
