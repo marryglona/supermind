@@ -102,7 +102,7 @@ export function ConsumptionDistributionChart(
             <CardholderIcon />
           </IconBadge>
           <div>
-            <h3 className='text-ui font-semibold'>{t('Quota Distribution')}</h3>
+            <h3 className='text-ui font-semibold'>{t('Spend by model')}</h3>
             {!props.loading && !props.error && (
               <span className='text-muted-foreground font-mono text-xs tabular-nums'>
                 {t('Total:')} {chartData.totalQuotaDisplay}
@@ -119,7 +119,7 @@ export function ConsumptionDistributionChart(
           }
         >
           <TabsList
-            aria-label={t('Quota Distribution')}
+            aria-label={t('Spend by model')}
             className='max-w-full flex-wrap group-data-horizontal/tabs:h-auto'
           >
             {CONSUMPTION_DISTRIBUTION_CHART_OPTIONS.map((item) => {
@@ -140,7 +140,7 @@ export function ConsumptionDistributionChart(
       </header>
 
       <ChartViewport
-        label={t('Quota Distribution')}
+        label={t('Spend by model')}
         loading={Boolean(props.loading || !themeReady)}
         error={props.error}
         empty={!props.data.length}

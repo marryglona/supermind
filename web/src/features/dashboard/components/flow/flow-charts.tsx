@@ -102,13 +102,13 @@ interface FlowChartsProps {
 }
 
 const FLOW_METRIC_OPTIONS = [
-  { value: 'quota', labelKey: 'By quota', icon: CardholderIcon },
+  { value: 'quota', labelKey: 'By spend', icon: CardholderIcon },
   { value: 'tokens', labelKey: 'By tokens', icon: HashIcon },
   { value: 'requests', labelKey: 'By requests', icon: PulseIcon },
 ] as const
 
 const FLOW_METRIC_LABEL_KEYS: Record<FlowMetric, string> = {
-  quota: 'Quota',
+  quota: 'Spend',
   tokens: 'Tokens',
   requests: 'Requests',
 }
@@ -468,7 +468,7 @@ export function FlowCharts(props: FlowChartsProps) {
         chartTitle,
         formatQuota,
         {
-          quota: t('Quota'),
+          quota: t('Spend'),
           tokens: t('Tokens'),
           requests: t('Requests'),
           share: t('Share'),

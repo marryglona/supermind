@@ -292,12 +292,12 @@ func AddToken(c *gin.Context) {
 	// Check that a finite quota is within the allowed range.
 	if !token.UnlimitedQuota {
 		if token.RemainQuota < 0 {
-			common.ApiErrorT(c, "Quota value cannot be negative")
+			common.ApiErrorT(c, "The key limit cannot be negative")
 			return
 		}
 		maxQuotaValue := maxTokenQuota()
 		if token.RemainQuota > maxQuotaValue {
-			common.ApiErrorT(c, "Quota value exceeds valid range, maximum is {{max}}", map[string]any{"max": logger.FormatQuota(maxQuotaValue)})
+			common.ApiErrorT(c, "The key limit exceeds the valid range, maximum is {{max}}", map[string]any{"max": logger.FormatQuota(maxQuotaValue)})
 			return
 		}
 	}
@@ -398,12 +398,12 @@ func UpdateToken(c *gin.Context) {
 	}
 	if !token.UnlimitedQuota {
 		if token.RemainQuota < 0 {
-			common.ApiErrorT(c, "Quota value cannot be negative")
+			common.ApiErrorT(c, "The key limit cannot be negative")
 			return
 		}
 		maxQuotaValue := maxTokenQuota()
 		if token.RemainQuota > maxQuotaValue {
-			common.ApiErrorT(c, "Quota value exceeds valid range, maximum is {{max}}", map[string]any{"max": logger.FormatQuota(maxQuotaValue)})
+			common.ApiErrorT(c, "The key limit exceeds the valid range, maximum is {{max}}", map[string]any{"max": logger.FormatQuota(maxQuotaValue)})
 			return
 		}
 	}
@@ -420,7 +420,7 @@ func UpdateToken(c *gin.Context) {
 			return
 		}
 		if cleanToken.Status == common.TokenStatusExhausted && cleanToken.RemainQuota <= 0 && !cleanToken.UnlimitedQuota {
-			common.ApiErrorT(c, "Token quota is exhausted and cannot be enabled. Please modify the remaining quota or set it to unlimited")
+			common.ApiErrorT(c, "Token has used up its limit and cannot be enabled. Please raise the remaining limit or turn on No limit")
 			return
 		}
 	}

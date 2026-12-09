@@ -98,7 +98,7 @@ it.each([
       changed_fields: ['remain_quota', 'expired_time'],
     },
     'Update API token “production”',
-    'Changed fields: Remaining quota, Expiration Time',
+    'Changed fields: Remaining limit, Expiration Time',
   ],
   [
     'token.status_update',

@@ -145,7 +145,7 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
       {
         id: 'quota',
         accessorKey: 'remain_quota',
-        header: `${t('Quota')} (${quotaUnit})`,
+        header: `${t('Key limit')} (${quotaUnit})`,
         cell: ({ row }) => <ApiKeyQuotaCell apiKey={row.original} now={now} />,
         size: 260,
         minSize: 260,

@@ -18,8 +18,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { createInstance, type i18n as I18n } from 'i18next'
+import { I18nextProvider } from 'react-i18next'
 import { afterEach, expect, test, vi } from 'vitest'
 
+import en from '@/i18n/locales/en.json'
+import ru from '@/i18n/locales/ru.json'
 import { api } from '@/lib/api'
 import { formatQuota } from '@/lib/format'
 import { STATUS_QUERY_KEY } from '@/lib/status-query'
@@ -29,7 +33,8 @@ import { Wallet } from '..'
 function renderWallet(
   plans: string[],
   showReferrals = false,
-  subscriptionSelf: unknown = {}
+  subscriptionSelf: unknown = {},
+  i18n?: I18n
 ) {
   const responses: Record<string, unknown> = {
     '/api/status': { show_wallet_referrals: showReferrals },
@@ -57,10 +62,13 @@ function renderWallet(
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
-  render(
+  const wallet = (
     <QueryClientProvider client={client}>
       <Wallet />
     </QueryClientProvider>
+  )
+  render(
+    i18n ? <I18nextProvider i18n={i18n}>{wallet}</I18nextProvider> : wallet
   )
   return client
 }
@@ -169,13 +177,61 @@ test('a subscription charged past its plan total shows the overage explicitly', 
 
   expect(await screen.findByText('Used 120%')).toBeVisible()
   expect(
-    screen.getByText(`Over plan quota by ${formatQuota(100000)}`)
+    screen.getByText(`Over the plan allowance by ${formatQuota(100000)}`)
   ).toBeVisible()
   expect(screen.getByRole('progressbar')).toHaveAttribute(
     'aria-valuenow',
     '100'
   )
 })
+
+// "Quota" is the gateway's internal billing unit (docs/translation-glossary.md):
+// a client reads balance, spend and plan allowance in either language.
+test.each([
+  { lng: 'en', available: 'Available for requests', billingWord: /quota/i },
+  { lng: 'ru', available: 'Доступно для запросов', billingWord: /квот/i },
+])(
+  'the wallet names the money without the billing word ($lng)',
+  async ({ lng, available, billingWord }) => {
+    const i18n = createInstance()
+    await i18n.init({
+      lng,
+      fallbackLng: 'en',
+      resources: { en, ru },
+      interpolation: { escapeValue: false },
+    })
+    const now = Math.floor(Date.now() / 1000)
+    const record = {
+      subscription: {
+        id: 9,
+        plan_id: 1,
+        status: 'active',
+        end_time: now + 86400 * 10,
+        amount_total: 500000,
+        amount_used: 600000,
+      },
+    }
+    renderWallet(
+      ['Standard'],
+      false,
+      { subscriptions: [record], all_subscriptions: [record] },
+      i18n
+    )
+
+    expect(await screen.findByText(available)).toBeVisible()
+    expect(
+      await screen.findByText(i18n.t('Spent on requests, all time'))
+    ).toBeVisible()
+    expect(
+      await screen.findByText(
+        i18n.t('Over the plan allowance by {{amount}}', {
+          amount: formatQuota(100000),
+        })
+      )
+    ).toBeVisible()
+    expect(document.body.textContent).not.toMatch(billingWord)
+  }
+)
 
 test('plans are rows of one list inside a single panel, next to the add-funds column', async () => {
   renderWallet(['Starter', 'Standard'])
