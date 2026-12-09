@@ -18,6 +18,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 /**
  * Utility functions for usage logs feature
  */
+import dayjs from '@/lib/dayjs'
+
 import {
   getAllLogs,
   getUserLogs,
@@ -37,6 +39,7 @@ import type {
   FetchLogsConfig,
   GetMidjourneyLogsParams,
   GetTaskLogsParams,
+  LogCategory,
 } from '../types'
 
 export { buildQueryParams } from './query-params'
@@ -67,15 +70,25 @@ export function getLogTypeConfig(type: number) {
 }
 
 /**
- * Get default time range (today 00:00:00 to now + 1 hour)
+ * The range a log list opens on. Its end is an hour ahead, so a row written
+ * after the page opened still shows on refresh. Requests cover the 24 hours
+ * up to that end, so the list is not empty in the morning. The span never
+ * exceeds one day, the smallest log range limit an administrator can set, so
+ * the server accepts it however long the page stays open. Tasks and drawings
+ * are rarer and reach back 7 days from midnight, like the picker's "7 days".
  */
-export function getDefaultTimeRange(): { start: Date; end: Date } {
-  const now = new Date()
-  const start = new Date(now)
-  start.setHours(0, 0, 0, 0)
-  const end = new Date(now.getTime() + 3600 * 1000) // +1 hour
+export function getDefaultTimeRange(category: LogCategory): {
+  start: Date
+  end: Date
+} {
+  const now = dayjs()
+  const end = now.add(1, 'hour')
+  const start =
+    category === 'common'
+      ? end.subtract(24, 'hour')
+      : now.subtract(6, 'day').startOf('day')
 
-  return { start, end }
+  return { start: start.toDate(), end: end.toDate() }
 }
 
 /**
@@ -91,10 +104,13 @@ function timestampToSeconds(ms: number): number {
  */
 function buildTimeRangeParams(
   searchParams: Record<string, unknown>,
-  useMilliseconds: boolean
+  logCategory: LogCategory
 ): { start_timestamp?: number; end_timestamp?: number } {
+  const useMilliseconds = logCategory === 'drawing'
   const hasTimeParams = searchParams.startTime ?? searchParams.endTime
-  const defaultTimeRange = !hasTimeParams ? getDefaultTimeRange() : null
+  const defaultTimeRange = !hasTimeParams
+    ? getDefaultTimeRange(logCategory)
+    : null
 
   const convertTimestamp = (timestamp: number) =>
     useMilliseconds ? timestamp : timestampToSeconds(timestamp)
@@ -114,14 +130,14 @@ function buildTimeRangeParams(
 }
 
 /**
- * Build base parameters with time range (for drawing and task logs)
- * @param useMilliseconds - Whether to use millisecond timestamps (true for drawing logs, false for task logs)
+ * Build base parameters with time range (for drawing and task logs).
+ * Drawing logs take millisecond timestamps, task logs seconds.
  */
 export function buildBaseParams(config: {
   page: number
   pageSize: number
   searchParams: Record<string, unknown>
-  useMilliseconds?: boolean
+  logCategory: Exclude<LogCategory, 'common'>
 }): {
   p: number
   page_size: number
@@ -129,7 +145,7 @@ export function buildBaseParams(config: {
   start_timestamp?: number
   end_timestamp?: number
 } {
-  const { page, pageSize, searchParams, useMilliseconds = false } = config
+  const { page, pageSize, searchParams, logCategory } = config
 
   return {
     p: page,
@@ -139,7 +155,7 @@ export function buildBaseParams(config: {
           channel_id: String(searchParams.channel),
         }
       : {}),
-    ...buildTimeRangeParams(searchParams, useMilliseconds),
+    ...buildTimeRangeParams(searchParams, logCategory),
   }
 }
 
@@ -191,7 +207,7 @@ export function buildApiParams(config: {
     ...(searchParams.upstreamRequestId
       ? { upstream_request_id: String(searchParams.upstreamRequestId) }
       : {}),
-    ...buildTimeRangeParams(searchParams, false),
+    ...buildTimeRangeParams(searchParams, 'common'),
   }
 
   // Override with column filters if present
@@ -254,7 +270,7 @@ export async function fetchLogsByCategory(
     page,
     pageSize,
     searchParams,
-    useMilliseconds: logCategory === 'drawing',
+    logCategory,
   })
 
   const paramsWithFilter = {
