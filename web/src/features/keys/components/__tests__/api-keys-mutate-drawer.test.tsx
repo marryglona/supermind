@@ -498,3 +498,65 @@ describe('API keys mutate drawer batch names', () => {
     }
   })
 })
+
+describe('API keys mutate drawer initial focus', () => {
+  // The form is inert until the groups load. Without a target, the drawer used
+  // to focus the footer's Close button, so Tab reached Save changes before the
+  // fields.
+  async function openWhileGroupsLoad(): Promise<() => void> {
+    installApiFixtures([])
+    const loadedGet = apiClient.get
+    let releaseGroups = () => undefined as void
+    const groupsLoaded = new Promise<void>((resolve) => {
+      releaseGroups = resolve
+    })
+    apiClient.get = async (url) => {
+      if (url === '/api/user/self/groups') await groupsLoaded
+      return loadedGet(url)
+    }
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    renderedDrawer = { queryClient }
+    render(
+      <QueryClientProvider client={queryClient}>
+        <I18nextProvider i18n={i18n}>
+          <ApiKeysProvider>
+            <ApiKeysMutateDrawer open onOpenChange={() => undefined} />
+          </ApiKeysProvider>
+        </I18nextProvider>
+      </QueryClientProvider>
+    )
+    const drawer = screen.getByRole('dialog')
+    await waitFor(() => expect(drawer).toHaveFocus())
+    expect(findButton('Save changes', true)).toBeDisabled()
+    return releaseGroups
+  }
+
+  test('focuses the Name field when its data is already loaded', async () => {
+    installApiFixtures([])
+    await renderCreateDrawer()
+
+    await waitFor(() => expect(getControlByLabel('Name')).toHaveFocus())
+  })
+
+  test('focuses the Name field once the form has loaded', async () => {
+    const releaseGroups = await openWhileGroupsLoad()
+
+    releaseGroups()
+
+    await waitFor(() => expect(getControlByLabel('Name')).toHaveFocus())
+    expect(findButton('Save changes', true)).toBeEnabled()
+  })
+
+  test('leaves focus where the user moved it while the form was loading', async () => {
+    const releaseGroups = await openWhileGroupsLoad()
+    const close = findButton('Close', true)
+    act(() => close.focus())
+
+    releaseGroups()
+
+    await waitFor(() => expect(findButton('Save changes', true)).toBeEnabled())
+    expect(close).toHaveFocus()
+  })
+})

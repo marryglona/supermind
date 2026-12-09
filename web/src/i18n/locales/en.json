@@ -7472,6 +7472,7 @@
     "The minimum transfer is {{min}}": "The minimum transfer is {{min}}",
     "Not enough referral rewards for this transfer": "Not enough referral rewards for this transfer",
     "Check-in failed: the reward could not be added to the balance": "Check-in failed: the reward could not be added to the balance",
-    "Subscription purchased with balance, plan: {{plan}}, payment amount: {{amount}}, charged to the balance: {{charged}}": "Subscription purchased with balance, plan: {{plan}}, payment amount: {{amount}}, charged to the balance: {{charged}}"
+    "Subscription purchased with balance, plan: {{plan}}, payment amount: {{amount}}, charged to the balance: {{charged}}": "Subscription purchased with balance, plan: {{plan}}, payment amount: {{amount}}, charged to the balance: {{charged}}",
+    "Copy order number": "Copy order number"
   }
 }
