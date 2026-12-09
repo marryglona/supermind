@@ -443,7 +443,7 @@ func inviteUser(inviterId int) error {
 func (user *User) TransferAffQuotaToQuota(quota int) error {
 	// Check the minimum quota for a transfer.
 	if float64(quota) < common.QuotaPerUnit {
-		return common.NewMessage("The minimum transfer is {{min}}", map[string]any{"min": logger.FormatQuota(common.QuotaFromFloat(common.QuotaPerUnit))})
+		return logger.QuotaMessage("The minimum transfer is {{min}}", nil, map[string]int{"min": common.QuotaFromFloat(common.QuotaPerUnit)})
 	}
 
 	if quota > common.MaxWalletQuota {
@@ -553,15 +553,15 @@ func (user *User) Insert(inviterId int) error {
 
 func (user *User) FinishInsert(inviterId int) {
 	if common.QuotaForNewUser > 0 {
-		RecordLog(user.Id, LogTypeSystem, common.NewMessage("New user sign-up bonus {{quota}}", map[string]any{"quota": logger.FormatQuota(common.QuotaForNewUser)}))
+		RecordLog(user.Id, LogTypeSystem, logger.QuotaMessage("New user sign-up bonus {{quota}}", nil, map[string]int{"quota": common.QuotaForNewUser}))
 	}
 	if inviterId != 0 {
 		if common.QuotaForInvitee > 0 {
 			_ = IncreaseUserQuota(user.Id, common.QuotaForInvitee, true)
-			RecordLog(user.Id, LogTypeSystem, common.NewMessage("Invitation code bonus {{quota}}", map[string]any{"quota": logger.FormatQuota(common.QuotaForInvitee)}))
+			RecordLog(user.Id, LogTypeSystem, logger.QuotaMessage("Invitation code bonus {{quota}}", nil, map[string]int{"quota": common.QuotaForInvitee}))
 		}
 		if common.QuotaForInviter > 0 {
-			RecordLog(inviterId, LogTypeSystem, common.NewMessage("Bonus for inviting a user {{quota}}", map[string]any{"quota": logger.FormatQuota(common.QuotaForInviter)}))
+			RecordLog(inviterId, LogTypeSystem, logger.QuotaMessage("Bonus for inviting a user {{quota}}", nil, map[string]int{"quota": common.QuotaForInviter}))
 			_ = inviteUser(inviterId)
 		}
 	}

@@ -270,7 +270,8 @@ func validateTopUpQuota(amount int64) (int, error) {
 
 // paymentError answers payment endpoints in their {"message": "error",
 // "data": text} shape. When err is or wraps a *common.Message, the response
-// also carries message_key and message_params for the web console.
+// also carries its Fields (message_key, message_params and, for amounts,
+// message_quotas) for the web console.
 func paymentError(c *gin.Context, err error) {
 	body := gin.H{"message": "error", "data": err.Error()}
 	var message *common.Message

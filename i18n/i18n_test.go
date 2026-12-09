@@ -13,7 +13,9 @@ import (
 
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/constant"
+	"github.com/SuperMind/supermind/logger"
 	"github.com/SuperMind/supermind/relaykit/dto"
+	"github.com/SuperMind/supermind/setting/operation_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -149,10 +151,16 @@ func TestLocalesRenderEveryKey(t *testing.T) {
 }
 
 // Web console responses carry the English source text as message_key plus its
-// params, and the web console translates them. The backend sends the same body
+// params, and the web console translates them. An amount also comes raw in
+// message_quotas, which the web console formats in its display currency. The backend sends the same body
 // whatever language the request asks for.
 func TestWebConsoleMessageResponse(t *testing.T) {
 	require.NoError(t, Init())
+	generalSetting := operation_setting.GetGeneralSetting()
+	previousUnit, previousDisplay := common.QuotaPerUnit, generalSetting.QuotaDisplayType
+	t.Cleanup(func() { common.QuotaPerUnit, generalSetting.QuotaDisplayType = previousUnit, previousDisplay })
+	common.QuotaPerUnit = 500000
+	generalSetting.QuotaDisplayType = operation_setting.QuotaDisplayTypeUSD
 	for _, tc := range []struct {
 		name string
 		err  error
@@ -162,6 +170,11 @@ func TestWebConsoleMessageResponse(t *testing.T) {
 			name: "params",
 			err:  common.NewMessage("Channel {{name}} (#{{id}}) does not exist", map[string]any{"name": "{{id}}", "id": 7}),
 			want: `{"success":false,"message":"Channel {{id}} (#7) does not exist","message_key":"Channel {{name}} (#{{id}}) does not exist","message_params":{"id":7,"name":"{{id}}"}}`,
+		},
+		{
+			name: "amount",
+			err:  logger.QuotaMessage("The key limit exceeds the valid range, maximum is {{max}}", nil, map[string]int{"max": 500000}),
+			want: `{"success":false,"message":"The key limit exceeds the valid range, maximum is ＄1.000000","message_key":"The key limit exceeds the valid range, maximum is {{max}}","message_params":{"max":"＄1.000000"},"message_quotas":{"max":500000}}`,
 		},
 		{
 			name: "no params",

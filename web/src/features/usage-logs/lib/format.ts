@@ -27,7 +27,10 @@ import {
   getCachePriceLabels,
   getTierCachePricingMode,
 } from '@/features/pricing/lib/cache-pricing'
-import { translateServerText } from '@/lib/server-error-message'
+import {
+  serverMessageParams,
+  translateServerText,
+} from '@/lib/server-error-message'
 
 import type { UsageLog } from '../data/schema'
 import type { LogOtherData } from '../types'
@@ -582,7 +585,9 @@ export function renderLogContent(
 ): string | null {
   const parts = other?.content_parts
   if (!Array.isArray(parts) || parts.length === 0) return null
-  return parts.map((part) => t(part.key, part.params)).join(', ')
+  return parts
+    .map((part) => t(part.key, serverMessageParams(part.params, part.quotas)))
+    .join(', ')
 }
 
 /**

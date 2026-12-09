@@ -18,6 +18,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { createInstance } from 'i18next'
 import { describe, expect, test } from 'vitest'
 
+import {
+  DEFAULT_CURRENCY_CONFIG,
+  useSystemConfigStore,
+} from '@/stores/system-config-store'
+
 import type { UsageLog } from '../../data/schema'
 import { getLogCsvHeader, getLogCsvRow, toCsvLine } from '../export'
 
@@ -152,6 +157,41 @@ describe('usage log CSV export', () => {
     expect(row.slice(1, 2)).toEqual(['Пополнение'])
     expect(row.slice(5, 12)).toEqual(['', '', '', '', '', '', ''])
     expect(row.at(-1)).toBe('Пополнение на $5')
+  })
+
+  test('an amount the server sent as a raw quota follows the display currency', async () => {
+    const t = await russianTranslator()
+    const previousConfig = useSystemConfigStore.getState().config
+    useSystemConfigStore.getState().setConfig({
+      currency: {
+        ...DEFAULT_CURRENCY_CONFIG,
+        quotaDisplayType: 'CUSTOM',
+        customCurrencySymbol: '¥',
+        customCurrencyExchangeRate: 7,
+      },
+    })
+    try {
+      const topup: UsageLog = {
+        ...consumeLog,
+        type: 1,
+        content: 'Recharged ＄50.000000',
+        other: JSON.stringify({
+          content_parts: [
+            {
+              key: 'Recharged {{amount}}',
+              params: { amount: '＄50.000000' },
+              quotas: { amount: 25000000 },
+            },
+          ],
+        }),
+      }
+
+      const row = getLogCsvRow(topup, false, t)
+
+      expect(row.at(-1)).toBe('Пополнение на ¥ 350')
+    } finally {
+      useSystemConfigStore.getState().setConfig(previousConfig)
+    }
   })
 
   test('cells are quoted and text that starts a formula stays text', () => {

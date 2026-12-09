@@ -889,11 +889,10 @@ func PurchaseSubscriptionWithBalance(userId int, planId int) error {
 	if upgradeGroup != "" {
 		refreshSubscriptionUserGroupCache(userId, common.LogText("subscription balance purchase"))
 	}
-	RecordLog(userId, LogTypeTopup, common.NewMessage("Subscription purchased with balance, plan: {{plan}}, payment amount: {{amount}}, charged to the balance: {{charged}}", map[string]any{
-		"plan":    logPlanTitle,
-		"amount":  fmt.Sprintf("%.2f", logMoney),
-		"charged": logger.FormatQuota(chargedQuota),
-	}))
+	RecordLog(userId, LogTypeTopup, logger.QuotaMessage("Subscription purchased with balance, plan: {{plan}}, payment amount: {{amount}}, charged to the balance: {{charged}}", map[string]any{
+		"plan":   logPlanTitle,
+		"amount": fmt.Sprintf("%.2f", logMoney),
+	}, map[string]int{"charged": chargedQuota}))
 	return nil
 }
 
@@ -1383,8 +1382,8 @@ func ExpireDueSubscriptions(limit int) (int, error) {
 		expiredCount += int(expired)
 		if overuse > 0 {
 			invalidateCommittedUserQuota(userId)
-			RecordLog(userId, LogTypeSystem, common.NewMessage("Subscription usage beyond the plan total charged to the wallet on expiry: {{quota}}", map[string]any{
-				"quota": logger.FormatQuota(int(overuse)),
+			RecordLog(userId, LogTypeSystem, logger.QuotaMessage("Subscription usage beyond the plan total charged to the wallet on expiry: {{quota}}", nil, map[string]int{
+				"quota": int(overuse),
 			}))
 		}
 		if cacheGroup != "" {
@@ -1743,8 +1742,8 @@ func settleSubscriptionWallet(userSubscriptionId int, userId int, walletDelta in
 	} else {
 		walletErr = IncreaseUserQuota(userId, int(-walletDelta), false)
 		if walletErr == nil {
-			RecordLog(userId, LogTypeSystem, common.NewMessage("Subscription usage charged to the wallet on expiry returned after a refund: {{quota}}", map[string]any{
-				"quota": logger.FormatQuota(int(-walletDelta)),
+			RecordLog(userId, LogTypeSystem, logger.QuotaMessage("Subscription usage charged to the wallet on expiry returned after a refund: {{quota}}", nil, map[string]int{
+				"quota": int(-walletDelta),
 			}))
 			return 0, nil
 		}

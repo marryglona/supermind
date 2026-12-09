@@ -271,7 +271,8 @@ func GetContextKeyType[T any](c *gin.Context, key constant.ContextKey) (T, bool)
 }
 
 // ApiError responds with err's text. When err is or wraps a *Message, the
-// response also carries message_key and message_params for the web console.
+// response also carries its Fields (message_key, message_params and, for
+// amounts, message_quotas) for the web console.
 func ApiError(c *gin.Context, err error) {
 	ApiErrorStatus(c, http.StatusOK, err)
 }
