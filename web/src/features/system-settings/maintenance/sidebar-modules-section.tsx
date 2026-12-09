@@ -67,8 +67,9 @@ export function SidebarModulesSection({
       title: t('Chat'),
       description: t('Playground experiments and live conversations.'),
     },
+    // The console section holds the entries of two sidebar groups.
     console: {
-      title: t('General'),
+      title: t('General and Activity'),
       description: t('Dashboards, tokens, and usage analytics.'),
     },
     personal: {
@@ -100,8 +101,9 @@ export function SidebarModulesSection({
         title: t('Rankings'),
         description: t('Most-used models and fastest-growing vendors.'),
       },
+      // One switch for the overview and the analytics it links to.
       detail: {
-        title: t('Overview'),
+        title: t('Overview and Analytics'),
         description: t('Aggregated usage metrics and trend charts.'),
       },
       token: {

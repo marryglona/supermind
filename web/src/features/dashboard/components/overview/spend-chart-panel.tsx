@@ -30,6 +30,7 @@ import {
   rankModelSpend,
 } from '@/features/dashboard/lib/overview'
 import type { QuotaDataItem } from '@/features/dashboard/types'
+import { useSidebarModuleVisibility } from '@/hooks/use-sidebar-config'
 import { useThemeRadiusPx } from '@/lib/theme-radius'
 import { accentSeriesColors, useChartTheme } from '@/lib/use-chart-theme'
 import { cn } from '@/lib/utils'
@@ -50,6 +51,7 @@ export function SpendChartPanel(props: {
   statsOff: boolean
 }) {
   const { t } = useTranslation()
+  const isModuleVisible = useSidebarModuleVisibility()
   const headingId = useId()
   const { resolvedTheme, themeName, themeReady, colors } = useChartTheme()
   const chartRadius = useThemeRadiusPx('--radius-md')
@@ -72,6 +74,9 @@ export function SpendChartPanel(props: {
     colors.neutral,
     2
   )
+  // The analytics share the overview's sidebar switch; an admin can still
+  // land on the overview with it off, so the link asks the switch too.
+  const analyticsLink = !props.statsOff && isModuleVisible('/dashboard/models')
   const empty = props.statsOff || !leader
   const ready = themeReady && !props.usage.isPending && !empty
 
@@ -113,7 +118,7 @@ export function SpendChartPanel(props: {
             )}
           </ul>
         )}
-        {!props.statsOff && (
+        {analyticsLink && (
           <Link
             to='/dashboard/$section'
             params={{ section: 'models' }}

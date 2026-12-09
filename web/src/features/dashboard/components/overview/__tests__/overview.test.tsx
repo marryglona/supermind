@@ -375,6 +375,22 @@ test('with usage statistics off the spend chart offers no analytics', async () =
   ).not.toBeInTheDocument()
 })
 
+test('with the analytics hidden from the sidebar the spend chart offers no analytics', async () => {
+  await renderOverview({
+    role: ROLE.USER,
+    status: {
+      SidebarModulesAdmin: JSON.stringify({
+        console: { enabled: true, detail: false },
+      }),
+    },
+  })
+
+  const chart = await screen.findByRole('region', { name: 'Spend by hour' })
+  expect(
+    within(chart).queryByRole('link', { name: 'Analytics' })
+  ).not.toBeInTheDocument()
+})
+
 test('with usage statistics off the figures say so and nothing is read', async () => {
   await renderOverview({
     role: ROLE.USER,
