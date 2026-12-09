@@ -67,6 +67,18 @@ export function overviewUsageQueryOptions(
   })
 }
 
+/**
+ * Whether a read has yet to give its first answer. A read that failed once
+ * stops holding the blocks that wait for it; they show their fallback while it
+ * retries.
+ */
+export function firstAnswerPending(query: {
+  isLoading: boolean
+  failureCount: number
+}): boolean {
+  return query.isLoading && query.failureCount === 0
+}
+
 export const RECENT_REQUEST_COUNT = 5
 
 export const recentRequestsQueryOptions = queryOptions({
