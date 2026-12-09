@@ -15,11 +15,14 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { ArrowRightIcon } from '@phosphor-icons/react'
 import type { UseQueryResult } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { VChart } from '@visactor/react-vchart'
 import { useId, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { buttonVariants } from '@/components/ui/button'
 import { processChartData } from '@/features/dashboard/lib'
 import {
   type OverviewPeriod,
@@ -109,6 +112,23 @@ export function SpendChartPanel(props: {
               </li>
             )}
           </ul>
+        )}
+        {!props.statsOff && (
+          <Link
+            to='/dashboard/$section'
+            params={{ section: 'models' }}
+            className={cn(
+              buttonVariants({
+                variant: 'link',
+                size: 'sm',
+                className:
+                  'ml-auto shrink-0 px-0 has-data-[icon=inline-end]:pr-0',
+              })
+            )}
+          >
+            {t('Analytics')}
+            <ArrowRightIcon aria-hidden='true' data-icon='inline-end' />
+          </Link>
         )}
       </header>
       <div className='h-64 sm:h-72'>

@@ -33,6 +33,7 @@ import {
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { getNavTrail } from '@/components/layout/lib/nav-trail'
 import { checkIsActive } from '@/components/layout/lib/url-utils'
 import { invalidateModelPricing } from '@/features/model-pricing/api'
 import {
@@ -163,7 +164,8 @@ describe('audit log sidebar entry', () => {
   it('legacy configurations show a separate Audit Logs link immediately after Usage Logs', () => {
     const { result } = sidebarFor({ console: { enabled: true, log: true } })
     const items =
-      result.current.groups.find((group) => group.id === 'general')?.items ?? []
+      result.current.groups.find((group) => group.id === 'activity')?.items ??
+      []
     const usageIndex = items.findIndex((item) => item.title === 'Usage Logs')
     expect(items[usageIndex + 1]).toMatchObject({
       title: 'Audit Logs',
@@ -194,6 +196,48 @@ describe('audit log sidebar entry', () => {
       .map((item) => item.title)
     expect(titles).not.toContain('Usage Logs')
     expect(titles).toContain('Audit Logs')
+  })
+})
+
+describe('analytics sidebar entry', () => {
+  it('reaches the analytics from the Activity group and marks each of its tabs', () => {
+    const { result } = sidebarFor()
+    const activity = result.current.groups.find(
+      (group) => group.id === 'activity'
+    )
+    expect(activity?.items.map((item) => item.title)).toEqual([
+      'Usage Logs',
+      'Audit Logs',
+      'Task Logs',
+      'Analytics',
+    ])
+    const items = result.current.groups.flatMap((group) => group.items)
+    for (const page of [
+      '/dashboard/models',
+      '/dashboard/flow',
+      '/dashboard/users',
+    ]) {
+      const selected = items.filter((item) => checkIsActive(page, item))
+      expect(selected.map((item) => item.title)).toEqual(['Analytics'])
+      expect(getNavTrail(result.current.groups, page)).toEqual([
+        'Activity',
+        'Analytics',
+      ])
+    }
+    expect(
+      items
+        .filter((item) => checkIsActive('/dashboard/overview', item))
+        .map((item) => item.title)
+    ).toEqual(['Overview'])
+  })
+
+  it('hides with the overview when the admin switches off the dashboard', () => {
+    const { result } = sidebarFor({ console: { enabled: true, detail: false } })
+    const titles = result.current.groups
+      .flatMap((group) => group.items)
+      .map((item) => item.title)
+    expect(titles).not.toContain('Analytics')
+    expect(titles).not.toContain('Overview')
   })
 })
 
