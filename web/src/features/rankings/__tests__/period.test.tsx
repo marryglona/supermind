@@ -31,11 +31,11 @@ function PeriodSelector() {
 it('lets a keyboard user change the period and exposes the selected interval', async () => {
   const user = userEvent.setup()
   render(<PeriodSelector />)
-  const week = screen.getByRole('button', { name: 'Week', pressed: true })
+  const week = screen.getByRole('button', { name: '7 days', pressed: true })
   week.focus()
   await user.keyboard('{ArrowRight}{Enter}')
   expect(
-    screen.getByRole('button', { name: 'Month', pressed: true })
+    screen.getByRole('button', { name: '30 days', pressed: true })
   ).toHaveFocus()
   expect(week).toHaveAttribute('aria-pressed', 'false')
 })

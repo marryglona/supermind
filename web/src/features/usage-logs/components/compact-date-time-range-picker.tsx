@@ -27,6 +27,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import dayjs from '@/lib/dayjs'
+import { PERIOD_LABEL_KEYS } from '@/lib/time'
 import { cn } from '@/lib/utils'
 
 interface CompactDateTimeRangePickerProps {
@@ -195,7 +196,7 @@ export function CompactDateTimeRangePicker({
               className='h-7 flex-1 px-2 text-xs'
               onClick={() => applyPreset('7d')}
             >
-              {t('7 Days')}
+              {t(PERIOD_LABEL_KEYS[7])}
             </Button>
             <Button
               type='button'
@@ -213,7 +214,7 @@ export function CompactDateTimeRangePicker({
               className='h-7 flex-1 px-2 text-xs'
               onClick={() => applyPreset('30d')}
             >
-              {t('30 Days')}
+              {t(PERIOD_LABEL_KEYS[30])}
             </Button>
             <Button
               type='button'

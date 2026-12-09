@@ -83,6 +83,19 @@ export function getNormalizedDateRange(
 }
 
 /**
+ * The name (an i18n key) of each look-back period, by its length in days.
+ * The overview, the dashboard analytics, the log date picker and the rankings
+ * name their periods from here, so one length has one name on every screen.
+ */
+export const PERIOD_LABEL_KEYS = {
+  1: '24 hours',
+  7: '7 days',
+  14: '14 days',
+  30: '30 days',
+  365: '1 year',
+} as const
+
+/**
  * Calculate a rolling date range ending at the current moment.
  * Example: 1 day means the last 24 hours, not yesterday 00:00 to today 23:59.
  */

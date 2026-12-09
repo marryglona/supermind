@@ -58,6 +58,13 @@ function isTimeRangePresetDays(value: unknown): value is number {
   return TIME_RANGE_PRESETS.some((preset) => preset.days === value)
 }
 
+// The longest preset was 29 days until it became 30 like on every other
+// screen; a default saved before then keeps the longest period.
+const LEGACY_LONGEST_PRESET_DAYS = 29
+const LONGEST_PRESET_DAYS = Math.max(
+  ...TIME_RANGE_PRESETS.map((preset) => preset.days)
+)
+
 export function cleanFilters<T extends Record<string, unknown>>(
   filters: T
 ): Partial<T> {
@@ -103,6 +110,10 @@ export function getSavedChartPreferences(): DashboardChartPreferences {
     if (!raw) return fallbackPreferences
 
     const parsed = JSON.parse(raw) as Partial<DashboardChartPreferences>
+    const savedRangeDays =
+      parsed.defaultTimeRangeDays === LEGACY_LONGEST_PRESET_DAYS
+        ? LONGEST_PRESET_DAYS
+        : parsed.defaultTimeRangeDays
     return {
       consumptionDistributionChart: isConsumptionDistributionChartType(
         parsed.consumptionDistributionChart
@@ -112,8 +123,8 @@ export function getSavedChartPreferences(): DashboardChartPreferences {
       modelAnalyticsChart: isModelAnalyticsChartTab(parsed.modelAnalyticsChart)
         ? parsed.modelAnalyticsChart
         : fallbackPreferences.modelAnalyticsChart,
-      defaultTimeRangeDays: isTimeRangePresetDays(parsed.defaultTimeRangeDays)
-        ? parsed.defaultTimeRangeDays
+      defaultTimeRangeDays: isTimeRangePresetDays(savedRangeDays)
+        ? savedRangeDays
         : fallbackPreferences.defaultTimeRangeDays,
       defaultTimeGranularity: isTimeGranularity(parsed.defaultTimeGranularity)
         ? parsed.defaultTimeGranularity
