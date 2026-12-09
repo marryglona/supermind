@@ -1512,10 +1512,10 @@ func TestSettle_TieredSnapshotWriteBackUsesSettledFactsAndMatchedTier(t *testing
 	assert.NotContains(t, other, "seconds")
 }
 
-// A refusal for a low balance states the account's balance only where the
-// owner may see it: in the playground, or through a key allowed to show it.
-// Any other key learns only that the balance is too low (OWASP ASVS 5.0.0
-// 8.2.3, field-level access).
+// A refusal for a low balance states the account's balance only through a key
+// allowed to show it; the playground's temporary key allows it. Any other key
+// learns only that the balance is too low, even on a /pg path (OWASP ASVS
+// 5.0.0 8.2.3, field-level access).
 func TestBillingSessionRefusalShowsBalanceOnlyWhereAllowed(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	generalSetting := operation_setting.GetGeneralSetting()
@@ -1534,9 +1534,10 @@ func TestBillingSessionRefusalShowsBalanceOnlyWhereAllowed(t *testing.T) {
 	}{
 		{"empty balance, the key keeps the balance private", 0, false, false, "Insufficient user quota"},
 		{"empty balance, the key allows the balance", 0, true, false, "Insufficient user quota, remaining quota: ＄0.000000"},
-		{"empty balance, playground", 0, false, true, "Insufficient user quota, remaining quota: ＄0.000000"},
+		{"empty balance, a private key on a /pg path", 0, false, true, "Insufficient user quota"},
 		{"low balance, the key keeps the balance private", 1000, false, false, "Not enough quota to pre-consume for this request: ＄0.010000 required"},
 		{"low balance, the key allows the balance", 1000, true, false, "Not enough quota to pre-consume for this request: ＄0.002000 remaining, ＄0.010000 required"},
+		{"low balance, a private key on a /pg path", 1000, false, true, "Not enough quota to pre-consume for this request: ＄0.010000 required"},
 	}
 	for i, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

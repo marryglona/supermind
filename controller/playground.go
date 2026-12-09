@@ -47,10 +47,12 @@ func Playground(c *gin.Context) {
 	}
 	userCache.WriteContext(c)
 
+	// The signed-in owner may see the account balance in a refusal.
 	tempToken := &model.Token{
-		UserId: userId,
-		Name:   fmt.Sprintf("playground-%s", relayInfo.UsingGroup),
-		Group:  relayInfo.UsingGroup,
+		UserId:              userId,
+		Name:                fmt.Sprintf("playground-%s", relayInfo.UsingGroup),
+		Group:               relayInfo.UsingGroup,
+		AllowUserQuotaQuery: true,
 	}
 	_ = middleware.SetupContextForToken(c, tempToken)
 

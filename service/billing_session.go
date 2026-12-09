@@ -240,7 +240,7 @@ func (s *BillingSession) preConsume(c *gin.Context, quota int) *types.SuperMindE
 		// TODO: Define model sentinel errors such as ErrNoActiveSubscription and use errors.Is instead of matching strings.
 		if errors.Is(err, ErrInsufficientWalletQuota) {
 			message := i18n.T(c, i18n.MsgQuotaUserInsufficientNoBalance)
-			if showsAccountBalance(c, s.relayInfo) {
+			if showsAccountBalance(c) {
 				userQuota, quotaErr := model.GetUserQuota(s.relayInfo.UserId, false)
 				if quotaErr != nil {
 					userQuota = 0
@@ -392,12 +392,13 @@ func (s *BillingSession) syncRelayInfo() {
 // ---------------------------------------------------------------------------
 
 // showsAccountBalance reports whether a refusal may state the account's
-// balance: in the console's playground, where the owner is signed in, or for
-// a key whose owner allowed it ("Show account balance through this key"), as
-// GET /api/usage/token does. Any other key learns only that the balance is too
-// low.
-func showsAccountBalance(c *gin.Context, relayInfo *relaycommon.RelayInfo) bool {
-	return relayInfo.IsPlayground || common.GetContextKeyBool(c, constant.ContextKeyTokenShowsBalance)
+// balance: only for a key whose owner allowed it ("Show account balance
+// through this key"), as GET /api/usage/token does. The console's playground
+// runs on a temporary key that allows it. RelayInfo.IsPlayground is not used,
+// because it follows the URL path and an API key can reach a /pg path. Any
+// other key learns only that the balance is too low.
+func showsAccountBalance(c *gin.Context) bool {
+	return common.GetContextKeyBool(c, constant.ContextKeyTokenShowsBalance)
 }
 
 // NewBillingSession selects a funding source and handles fallback according to the user's subscription_first or wallet_first preference.
@@ -414,7 +415,7 @@ func NewBillingSession(c *gin.Context, relayInfo *relaycommon.RelayInfo, preCons
 		if err != nil {
 			return nil, types.NewError(err, types.ErrorCodeQueryDataError, types.ErrOptionWithSkipRetry())
 		}
-		showBalance := showsAccountBalance(c, relayInfo)
+		showBalance := showsAccountBalance(c)
 		if userQuota <= 0 {
 			message := i18n.T(c, i18n.MsgQuotaUserInsufficientNoBalance)
 			if showBalance {
