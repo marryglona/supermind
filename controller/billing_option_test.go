@@ -49,20 +49,27 @@ func TestBillingStatLookupErrors(t *testing.T) {
 func TestBillingEndpointsShowAccountBalanceOnlyToAllowedKeys(t *testing.T) {
 	database := modelManagementDB(t, "sqlite", "")
 	require.NoError(t, database.AutoMigrate(&model.Token{}))
-	previousStats, previousUnit := common.DisplayTokenStatEnabled, common.QuotaPerUnit
-	t.Cleanup(func() { common.DisplayTokenStatEnabled, common.QuotaPerUnit = previousStats, previousUnit })
+	generalSetting := operation_setting.GetGeneralSetting()
+	previousStats, previousUnit, previousDisplay := common.DisplayTokenStatEnabled, common.QuotaPerUnit, generalSetting.QuotaDisplayType
+	t.Cleanup(func() {
+		common.DisplayTokenStatEnabled, common.QuotaPerUnit, generalSetting.QuotaDisplayType = previousStats, previousUnit, previousDisplay
+	})
 	common.QuotaPerUnit = 500000
+	generalSetting.QuotaDisplayType = operation_setting.QuotaDisplayTypeUSD
 	owner := model.User{Username: "balance-owner", AffCode: "balance-owner", Quota: 900000, UsedQuota: 100000}
 	require.NoError(t, database.Create(&owner).Error)
-	newKey := func(name string, allowBalance bool) model.Token {
+	newKey := func(name string, allowBalance, unlimited bool) model.Token {
 		token := model.Token{
 			UserId: owner.Id, Name: name, Key: strings.Repeat(name[:1], 48), Status: common.TokenStatusEnabled,
-			RemainQuota: 200000, UsedQuota: 50000, AllowUserQuotaQuery: allowBalance,
+			RemainQuota: 200000, UsedQuota: 50000, AllowUserQuotaQuery: allowBalance, UnlimitedQuota: unlimited,
 		}
 		require.NoError(t, database.Create(&token).Error)
 		return token
 	}
-	allowed, private := newKey("allowed", true), newKey("private", false)
+	allowed, private := newKey("allowed", true, false), newKey("private", false, false)
+	// Each user's default key is unlimited and allowed (controller/user.go).
+	unlimitedAllowed, unlimitedPrivate := newKey("default", true, true), newKey("no-limit private", false, true)
+	const unlimitedKeyLimitUSD = 100000000
 
 	tests := []struct {
 		name         string
@@ -73,8 +80,11 @@ func TestBillingEndpointsShowAccountBalanceOnlyToAllowedKeys(t *testing.T) {
 	}{
 		{"per-key stats off, the key allows the balance", false, allowed, 2, 20},
 		{"per-key stats off, the key keeps the balance private", false, private, 0.5, 10},
+		{"per-key stats off, an unlimited key allows the balance", false, unlimitedAllowed, 2, 20},
+		{"per-key stats off, an unlimited key keeps the balance private", false, unlimitedPrivate, unlimitedKeyLimitUSD, 10},
 		{"per-key stats on, the key allows the balance", true, allowed, 0.5, 10},
 		{"per-key stats on, the key keeps the balance private", true, private, 0.5, 10},
+		{"per-key stats on, an unlimited key allows the balance", true, unlimitedAllowed, unlimitedKeyLimitUSD, 10},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

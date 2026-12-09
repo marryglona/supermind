@@ -24,10 +24,9 @@ func GetSubscription(c *gin.Context) {
 	token, err := model.GetTokenById(c.GetInt("token_id"))
 	if err == nil {
 		if showsAccountBalance(token) {
-			userId := c.GetInt("id")
-			remainQuota, err = model.GetUserQuota(userId, false)
+			remainQuota, err = model.GetUserQuota(token.UserId, false)
 			if err == nil {
-				usedQuota, err = model.GetUserUsedQuota(userId)
+				usedQuota, err = model.GetUserUsedQuota(token.UserId)
 			}
 		} else {
 			keyLimit = token
@@ -80,7 +79,7 @@ func GetUsage(c *gin.Context) {
 	token, err := model.GetTokenById(c.GetInt("token_id"))
 	if err == nil {
 		if showsAccountBalance(token) {
-			quota, err = model.GetUserUsedQuota(c.GetInt("id"))
+			quota, err = model.GetUserUsedQuota(token.UserId)
 		} else {
 			quota = token.UsedQuota
 		}
