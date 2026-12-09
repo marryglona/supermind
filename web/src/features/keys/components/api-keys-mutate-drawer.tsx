@@ -23,7 +23,7 @@ import {
   CardholderIcon,
 } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useForm, type SubmitErrorHandler } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -274,6 +274,21 @@ export function ApiKeysMutateDrawer({
   const isFormInitialized = initializedTarget === formTarget
   const selectedGroup = form.watch('group')
 
+  // The form stays inert until its data loads. A drawer that opens before then
+  // focuses itself and hands focus to the first field once the form is ready,
+  // unless the user has already moved it to a control in the drawer; a drawer
+  // that opens on loaded data focuses the first field directly (initialFocus).
+  const drawerRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open || !isFormInitialized) return
+    const drawer = drawerRef.current
+    if (!drawer) return
+    const focused = drawer.ownerDocument.activeElement
+    if (focused === drawer || !drawer.contains(focused)) {
+      form.setFocus('name')
+    }
+  }, [open, isFormInitialized, form])
+
   // Correct group after groups load: if the form value is not in available groups, fall back
   useEffect(() => {
     if (groups.length === 0) return
@@ -381,7 +396,11 @@ export function ApiKeysMutateDrawer({
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
-        className={sideDrawerContentClassName('max-w-none sm:!max-w-[620px]')}
+        ref={drawerRef}
+        initialFocus={() => (isFormInitialized ? true : drawerRef.current)}
+        className={sideDrawerContentClassName(
+          'max-w-none outline-none sm:!max-w-[620px]'
+        )}
       >
         <SheetHeader className={sideDrawerHeaderClassName()}>
           <SheetTitle>
