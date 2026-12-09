@@ -739,7 +739,10 @@ func genBaseRelayInfo(c *gin.Context, request dto.Request) *RelayInfo {
 		info.RelayMode = c.GetInt("relay_mode")
 	}
 
-	if strings.HasPrefix(c.Request.URL.Path, "/pg") {
+	// Only the playground route group counts, by its registered route and not
+	// by the request path: an API key reaches a "/pg" path through the
+	// "/:mode/mj" route, and the playground skips the key's own limit.
+	if strings.HasPrefix(c.FullPath(), "/pg/") {
 		info.IsPlayground = true
 		info.RequestURLPath = strings.TrimPrefix(info.RequestURLPath, "/pg")
 		info.RequestURLPath = "/v1" + info.RequestURLPath
