@@ -42,6 +42,10 @@ import { I18nextProvider } from 'react-i18next'
 import { Toaster, toast } from 'sonner'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
+import {
+  DISABLED_ROW_DESKTOP,
+  DISABLED_ROW_MOBILE,
+} from '@/components/data-table'
 import ru from '@/i18n/locales/ru.json'
 import { api } from '@/lib/api'
 import {
@@ -430,6 +434,80 @@ it('keeps expired status when the server refuses reactivation', async () => {
   expect(post).not.toHaveBeenCalled()
 })
 
+// The server stores Expired or Exhausted only when a request meets the key, so
+// the list receives such keys as Enabled.
+const HOUR_SECONDS = 3600
+const anHourAgo = () => Math.floor(Date.now() / 1000) - HOUR_SECONDS
+
+it.each([
+  {
+    condition: 'past its expiry',
+    overrides: { expired_time: anHourAgo() },
+    label: 'Expired',
+  },
+  {
+    condition: 'with no quota left',
+    overrides: { remain_quota: 0 },
+    label: 'Exhausted',
+  },
+])(
+  'shows a key stored as enabled but $condition as $label, dimmed, and still lets it be disabled',
+  async ({ overrides, label }) => {
+    await renderKeysPage(1, overrides)
+
+    const row = screen.getByRole('row', { name: /production/ })
+    expect(within(row).getByText(label)).toBeInTheDocument()
+    expect(within(row).queryByText('Enabled')).not.toBeInTheDocument()
+    expect(row).toHaveClass(...DISABLED_ROW_DESKTOP.split(' '))
+    expect(within(row).getByRole('button', { name: 'Disable' })).toBeVisible()
+  }
+)
+
+it('shows a key that expires while the page is open as expired at the next clock tick', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+  try {
+    await renderKeysPage(1, {
+      expired_time: Math.floor(Date.now() / 1000) + 10,
+    })
+    const row = screen.getByRole('row', { name: /production/ })
+    expect(within(row).getByText('Enabled')).toBeInTheDocument()
+
+    // The page reads the clock every 30 seconds.
+    act(() => vi.advanceTimersByTime(30_000))
+
+    expect(within(row).getByText('Expired')).toBeInTheDocument()
+    expect(row).toHaveClass(...DISABLED_ROW_DESKTOP.split(' '))
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('keeps an unlimited key with no quota left enabled', async () => {
+  await renderKeysPage(1, { unlimited_quota: true, remain_quota: 0 })
+
+  const row = screen.getByRole('row', { name: /production/ })
+  expect(within(row).getByText('Enabled')).toBeInTheDocument()
+  expect(row).not.toHaveClass(...DISABLED_ROW_DESKTOP.split(' '))
+})
+
+it('filters a key stored as enabled but past its expiry under Expired, not Enabled', async () => {
+  await renderKeysPage(1, { expired_time: anHourAgo() })
+  const user = userEvent.setup()
+
+  await user.click(screen.getByRole('button', { name: /^Status/ }))
+  await user.click(await screen.findByRole('option', { name: 'Enabled' }))
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('row', { name: /production/ })
+    ).not.toBeInTheDocument()
+  )
+
+  await user.click(screen.getByRole('option', { name: 'Expired' }))
+  expect(
+    await screen.findByRole('row', { name: /production/ })
+  ).toBeInTheDocument()
+})
+
 it.each([true, false])(
   'fetches a full key only on explicit copy and honors permission success=%s',
   async (success) => {
@@ -489,6 +567,21 @@ it('keeps full mobile information without group or quota section headings', asyn
   } finally {
     await i18n.changeLanguage('en')
   }
+})
+
+it('shows a key stored as enabled but with no quota left as exhausted on its phone card, dimmed', async () => {
+  const matchMedia = window.matchMedia
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+    ...matchMedia(query),
+    matches: query.includes('max-width'),
+  }))
+  await renderKeysPage(1, { remain_quota: 0 })
+
+  const card = screen.getByText('production').closest('div.rounded-xl')
+  if (!(card instanceof HTMLElement)) throw new Error('no card for the key')
+  expect(within(card).getByText('Exhausted')).toBeInTheDocument()
+  expect(card).toHaveClass(...DISABLED_ROW_MOBILE.split(' '))
+  expect(within(card).getByRole('button', { name: 'Disable' })).toBeVisible()
 })
 
 it('keeps mobile quota readable and opens complete model and IP restrictions by tapping', async () => {

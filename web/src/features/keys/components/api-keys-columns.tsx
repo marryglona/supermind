@@ -30,6 +30,7 @@ import { requireServerSuccess } from '@/lib/server-error-message'
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { API_KEY_STATUSES } from '../constants'
+import { getEffectiveApiKeyStatus, isApiKeyExpired } from '../lib'
 import type { ApiKey } from '../types'
 import { ApiKeyGroupCell } from './api-key-group-cell'
 import { ApiKeyQuotaCell } from './api-key-quota-cell'
@@ -112,11 +113,13 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
         meta: { mobileTitle: true },
       },
       {
-        accessorKey: 'status',
+        // The status the key has for the server now, so the badge, the
+        // filter and the dimmed row agree with what a request would meet.
+        id: 'status',
+        accessorFn: (apiKey) => getEffectiveApiKeyStatus(apiKey, now),
         header: t('Status'),
         cell: ({ row }) => {
-          const statusConfig =
-            API_KEY_STATUSES[row.getValue('status') as number]
+          const statusConfig = API_KEY_STATUSES[row.getValue<number>('status')]
           if (!statusConfig) return null
           return (
             <StatusBadge
@@ -215,7 +218,7 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
               locale={locale}
               justNowLabel={justNowLabel}
               className={
-                expiredTime * 1000 <= now
+                isApiKeyExpired(expiredTime, now)
                   ? 'text-destructive'
                   : 'text-muted-foreground'
               }
