@@ -77,15 +77,35 @@ function linearRgb(color: string): number[] {
   ].map((channel) => Math.min(1, Math.max(0, channel)))
 }
 
-function contrast(foreground: string, background: string): number {
-  const luminance = (color: string): number => {
-    const [r, g, b] = linearRgb(color)
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
-  }
+// Contrast of two colors given as linear sRGB channels.
+function contrastOfLinear(foreground: number[], background: number[]): number {
+  const luminance = ([r, g, b]: number[]): number =>
+    0.2126 * r + 0.7152 * g + 0.0722 * b
   const [lighter, darker] = [luminance(foreground), luminance(background)].sort(
     (x, y) => y - x
   )
   return (lighter + 0.05) / (darker + 0.05)
+}
+
+function contrast(foreground: string, background: string): number {
+  return contrastOfLinear(linearRgb(foreground), linearRgb(background))
+}
+
+// An opacity step such as `bg-chart-6/12` paints the color at that alpha over
+// the surface; browsers blend the gamma-encoded sRGB channels.
+function overSurface(color: string, alpha: number, surface: string): number[] {
+  const encode = (channel: number) =>
+    channel <= 0.0031308
+      ? channel * 12.92
+      : 1.055 * channel ** (1 / 2.4) - 0.055
+  const decode = (channel: number) =>
+    channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+  const below = linearRgb(surface).map(encode)
+  return linearRgb(color)
+    .map(encode)
+    .map((channel, index) =>
+      decode(alpha * channel + (1 - alpha) * below[index])
+    )
 }
 
 // The theme colors badge text uses; Tailwind palette classes are checked by their authors.
@@ -164,6 +184,15 @@ describe('theme token contrast', () => {
     ['--muted-foreground', '--success-subtle', 4.5],
     ['--muted-foreground', '--warning-subtle', 4.5],
     ['--muted-foreground', '--destructive-subtle', 4.5],
+    // Chart marks sit on a panel or the page and reach 3:1 (WCAG 1.4.11); the
+    // badge text test above covers the -text variants.
+    ...['--background', '--card'].flatMap((surface) =>
+      [1, 2, 3, 4, 5, 6, 7, 8].map((slot): [string, string, number] => [
+        `--chart-${slot}`,
+        surface,
+        3,
+      ])
+    ),
     // Code sits on the canvas, a panel, or the raised fill of a block.
     ...['--background', '--card', '--muted'].flatMap(
       (surface): [string, string, number][] => [
@@ -186,6 +215,44 @@ describe('theme token contrast', () => {
         )
 
         expect(ratio).toBeGreaterThanOrEqual(minimum)
+      }
+    )
+  }
+})
+
+describe('chart label tint contrast', () => {
+  const light = themeVariables(':root')
+  const dark = themeVariables('.dark')
+  const themes = { light: [light], dark: [dark, light] }
+  // Icon badges and the letters of plugin icons put `text-chart-N-text` on
+  // `bg-chart-N/12`, mostly on a panel or the page. Raised fills (muted,
+  // accent, brand-subtle) are not covered: several slots stay under 4.5:1
+  // there.
+  const TINT_ALPHA = 0.12
+  // Chromium rounds the mixed tint to whole 8-bit channels and paints it up to
+  // two steps darker than this arithmetic, which costs up to about 0.08 here;
+  // a token has to clear the line by more than that.
+  const ROUNDING_ALLOWANCE = 0.1
+  const cases = ['--background', '--card'].flatMap((surface) =>
+    [1, 2, 3, 4, 5, 6, 7, 8].map((slot): [number, string] => [slot, surface])
+  )
+
+  for (const [theme, scopes] of Object.entries(themes)) {
+    test.each(cases)(
+      `--chart-%s-text on its tint over %s reaches 4.5:1 in the ${theme} theme`,
+      (slot, surface) => {
+        const ratio = contrastOfLinear(
+          linearRgb(resolveVariable(`--chart-${slot}-text`, scopes)),
+          overSurface(
+            resolveVariable(`--chart-${slot}`, scopes),
+            TINT_ALPHA,
+            resolveVariable(surface, scopes)
+          )
+        )
+
+        expect(ratio).toBeGreaterThanOrEqual(
+          MINIMUM_CONTRAST + ROUNDING_ALLOWANCE
+        )
       }
     )
   }
