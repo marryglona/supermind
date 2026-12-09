@@ -242,7 +242,8 @@ func TestAdminCompleteSubscriptionOrderRequiresAdminAndRespectsRoleHierarchy(t *
 
 // A client reads this log in the wallet history, so the charge is written as
 // money in the site's display currency, like the top-up logs, and not as a raw
-// quota number.
+// quota number. Quotas carries the raw charge, which the web console formats
+// in its own display currency.
 func TestPurchaseSubscriptionWithBalanceLogsTheChargeAsMoney(t *testing.T) {
 	db := setupManageUserTestDB(t)
 	require.NoError(t, db.AutoMigrate(&model.SubscriptionPlan{}, &model.UserSubscription{}, &model.SubscriptionOrder{}))
@@ -269,4 +270,5 @@ func TestPurchaseSubscriptionWithBalanceLogsTheChargeAsMoney(t *testing.T) {
 	require.Len(t, other.ContentParts, 1)
 	assert.Equal(t, "Subscription purchased with balance, plan: {{plan}}, payment amount: {{amount}}, charged to the balance: {{charged}}", other.ContentParts[0].Key)
 	assert.Equal(t, map[string]any{"plan": "Monthly", "amount": "2.00", "charged": "＄2.000000"}, other.ContentParts[0].Params)
+	assert.Equal(t, map[string]int{"charged": 1000000}, other.ContentParts[0].Quotas)
 }

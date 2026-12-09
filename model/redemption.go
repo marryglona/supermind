@@ -201,7 +201,7 @@ func Redeem(key string, userId int) (quota int, err error) {
 		return 0, ErrRedeemFailed
 	}
 	invalidateCommittedUserQuota(userId)
-	RecordLog(userId, LogTypeTopup, common.NewMessage("Topped up {{quota}} with a redemption code, code ID {{id}}", map[string]any{"quota": logger.FormatQuota(redemption.Quota), "id": redemption.Id}))
+	RecordLog(userId, LogTypeTopup, logger.QuotaMessage("Topped up {{quota}} with a redemption code, code ID {{id}}", map[string]any{"id": redemption.Id}, map[string]int{"quota": redemption.Quota}))
 	return redemption.Quota, nil
 }
 

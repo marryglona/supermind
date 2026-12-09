@@ -19,8 +19,14 @@ import i18next from 'i18next'
 import { describe, expect, test } from 'vitest'
 
 import {
+  DEFAULT_CURRENCY_CONFIG,
+  useSystemConfigStore,
+} from '@/stores/system-config-store'
+
+import {
   getServerErrorMessage,
   getServerErrorMessageKey,
+  serverMessageParams,
   translateServerText,
 } from './server-error-message'
 
@@ -94,6 +100,42 @@ describe('server error message mapping', () => {
     } finally {
       await i18next.changeLanguage('en')
     }
+  })
+
+  test('shows an amount sent in message_quotas in the display currency', () => {
+    const previousConfig = useSystemConfigStore.getState().config
+    useSystemConfigStore.getState().setConfig({
+      currency: {
+        ...DEFAULT_CURRENCY_CONFIG,
+        quotaDisplayType: 'CUSTOM',
+        customCurrencySymbol: '¥',
+        customCurrencyExchangeRate: 7,
+      },
+    })
+    try {
+      expect(
+        getServerErrorMessage({
+          success: false,
+          message:
+            'The key limit exceeds the valid range, maximum is ＄1.000000',
+          message_key:
+            'The key limit exceeds the valid range, maximum is {{max}}',
+          message_params: { max: '＄1.000000' },
+          message_quotas: { max: 500000 },
+        })
+      ).toBe('The key limit exceeds the valid range, maximum is ¥ 7')
+    } finally {
+      useSystemConfigStore.getState().setConfig(previousConfig)
+    }
+  })
+
+  test('replaces only the params whose raw quota is a number', () => {
+    const params = { quota: '＄50.000000', id: 10 }
+
+    expect(
+      serverMessageParams(params, { quota: 25000000, id: 'not a quota' })
+    ).toEqual({ quota: '$50', id: 10 })
+    expect(serverMessageParams(params, undefined)).toBe(params)
   })
 
   test('renders an untranslated message_key as English text', () => {

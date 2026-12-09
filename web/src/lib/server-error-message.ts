@@ -19,6 +19,8 @@ import { isCancelledError } from '@tanstack/react-query'
 import { isCancel } from 'axios'
 import i18next from 'i18next'
 
+import { formatLogQuota } from '@/lib/format'
+
 export const safeServerErrorMessage = Symbol('safeServerErrorMessage')
 
 const serverErrorMessageKeys = {
@@ -149,16 +151,41 @@ function messageText(value: unknown): string | undefined {
 }
 
 /**
+ * The params of a server message, ready for `t`. The server writes an amount
+ * of money into its param as text in a fixed precision and, since `quotas`
+ * exists, also sends its raw quota there under the same name. The raw quota
+ * wins, so the amount follows the console's display currency like the rest of
+ * the page. A message stored before `quotas` keeps its text.
+ */
+export function serverMessageParams(
+  params: Record<string, unknown> | undefined,
+  quotas: unknown
+): Record<string, unknown> | undefined {
+  if (!isRecord(quotas)) return params
+  const resolved: Record<string, unknown> = { ...params }
+  for (const [name, quota] of Object.entries(quotas)) {
+    if (typeof quota === 'number' && Number.isFinite(quota)) {
+      resolved[name] = formatLogQuota(quota)
+    }
+  }
+  return resolved
+}
+
+/**
  * The backend sends web console messages as English source text in
- * `message_key` (a key of the locale files) plus `message_params`, and keeps
- * the rendered English text in `message` for other API callers.
+ * `message_key` (a key of the locale files) plus `message_params` and, for
+ * amounts, `message_quotas`, and keeps the rendered English text in `message`
+ * for other API callers.
  */
 export function getServerMessage(value: unknown): string | undefined {
   if (!isRecord(value)) return undefined
   if (typeof value.message_key === 'string' && value.message_key) {
     return i18next.t(
       value.message_key,
-      isRecord(value.message_params) ? value.message_params : undefined
+      serverMessageParams(
+        isRecord(value.message_params) ? value.message_params : undefined,
+        value.message_quotas
+      )
     )
   }
   return messageText(value.message)

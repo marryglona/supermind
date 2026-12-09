@@ -11,10 +11,14 @@ import (
 // also its key in web/src/i18n/locales; Params fill its {{name}} placeholders.
 // The web console translates Key with Params, so the backend only renders the
 // English text, for API callers and log fallbacks. Params carry display-ready
-// values: format quota with logger.FormatQuota before passing it.
+// values. Build a message that names an amount of money with
+// logger.QuotaMessage: the amount's param holds its logger.FormatQuota text and
+// Quotas holds its raw quota under the same name, so the web console shows it
+// in its own display currency and precision.
 type Message struct {
 	Key    string         `json:"key"`
 	Params map[string]any `json:"params,omitempty"`
+	Quotas map[string]int `json:"quotas,omitempty"`
 }
 
 func NewMessage(key string, params ...map[string]any) *Message {
@@ -45,6 +49,9 @@ func (m *Message) Fields() gin.H {
 	fields := gin.H{"message_key": m.Key}
 	if len(m.Params) > 0 {
 		fields["message_params"] = m.Params
+	}
+	if len(m.Quotas) > 0 {
+		fields["message_quotas"] = m.Quotas
 	}
 	return fields
 }

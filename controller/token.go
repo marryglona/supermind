@@ -297,7 +297,7 @@ func AddToken(c *gin.Context) {
 		}
 		maxQuotaValue := maxTokenQuota()
 		if token.RemainQuota > maxQuotaValue {
-			common.ApiErrorT(c, "The key limit exceeds the valid range, maximum is {{max}}", map[string]any{"max": logger.FormatQuota(maxQuotaValue)})
+			common.ApiError(c, logger.QuotaMessage("The key limit exceeds the valid range, maximum is {{max}}", nil, map[string]int{"max": maxQuotaValue}))
 			return
 		}
 	}
@@ -403,7 +403,7 @@ func UpdateToken(c *gin.Context) {
 		}
 		maxQuotaValue := maxTokenQuota()
 		if token.RemainQuota > maxQuotaValue {
-			common.ApiErrorT(c, "The key limit exceeds the valid range, maximum is {{max}}", map[string]any{"max": logger.FormatQuota(maxQuotaValue)})
+			common.ApiError(c, logger.QuotaMessage("The key limit exceeds the valid range, maximum is {{max}}", nil, map[string]int{"max": maxQuotaValue}))
 			return
 		}
 	}
