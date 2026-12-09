@@ -87,12 +87,12 @@ export function Channels() {
   return (
     <ChannelsProvider>
       <SectionPageLayout fixedContent>
-        <SectionPageLayout.Title>
-          <span className='flex min-w-0 items-center gap-2'>
-            <span className='truncate'>{t('Channels')}</span>
+        <SectionPageLayout.Title>{t('Channels')}</SectionPageLayout.Title>
+        {retryBadge && (
+          <SectionPageLayout.TitleMeta>
             {retryBadge}
-          </span>
-        </SectionPageLayout.Title>
+          </SectionPageLayout.TitleMeta>
+        )}
         <SectionPageLayout.Actions>
           <ChannelsPrimaryButtons />
         </SectionPageLayout.Actions>

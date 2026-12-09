@@ -232,7 +232,7 @@ export function AccessTokensCard() {
             <SheetTitle>{t('Access records')}</SheetTitle>
             <SheetDescription>
               {t(
-                'Audit records start after this feature was enabled. Earlier records remain in Common Logs.'
+                'Audit records start after this feature was enabled. Earlier records remain in Usage Logs.'
               )}
             </SheetDescription>
           </SheetHeader>

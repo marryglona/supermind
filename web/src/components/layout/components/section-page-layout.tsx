@@ -33,6 +33,12 @@ function SectionPageLayoutTitle(_props: SlotProps) {
 }
 SectionPageLayoutTitle.displayName = 'SectionPageLayout.Title'
 
+/** Badges shown beside the title, outside the page heading. */
+function SectionPageLayoutTitleMeta(_props: SlotProps) {
+  return null
+}
+SectionPageLayoutTitleMeta.displayName = 'SectionPageLayout.TitleMeta'
+
 function SectionPageLayoutActions(_props: SlotProps) {
   return null
 }
@@ -60,6 +66,7 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
   )
 
   let title: ReactNode = null
+  let titleMeta: ReactNode = null
   let actions: ReactNode = null
   let content: ReactNode = null
   let breadcrumb: ReactNode = null
@@ -68,7 +75,9 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
     if (!isValidElement(node)) return
     const child = node as ReactElement<SlotProps>
     if (child.type === SectionPageLayoutTitle) title = child.props.children
-    else if (child.type === SectionPageLayoutActions) {
+    else if (child.type === SectionPageLayoutTitleMeta) {
+      titleMeta = child.props.children
+    } else if (child.type === SectionPageLayoutActions) {
       actions = child.props.children
     } else if (child.type === SectionPageLayoutContent) {
       content = child.props.children
@@ -93,9 +102,20 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
                     : 'min-w-0 flex-auto'
                 }
               >
-                <h1 className='text-lg leading-8 font-semibold wrap-anywhere'>
-                  {title}
-                </h1>
+                {titleMeta == null ? (
+                  <h1 className='text-lg leading-8 font-semibold wrap-anywhere'>
+                    {title}
+                  </h1>
+                ) : (
+                  // The heading names the page as the sidebar does; badges
+                  // such as a setting's value sit beside it.
+                  <div className='flex min-w-0 items-center gap-2'>
+                    <h1 className='min-w-0 truncate text-lg leading-8 font-semibold'>
+                      {title}
+                    </h1>
+                    {titleMeta}
+                  </div>
+                )}
               </div>
               {actions != null && (
                 <div className='flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2 sm:gap-x-4'>
@@ -126,6 +146,7 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
 }
 
 SectionPageLayout.Title = SectionPageLayoutTitle
+SectionPageLayout.TitleMeta = SectionPageLayoutTitleMeta
 SectionPageLayout.Actions = SectionPageLayoutActions
 SectionPageLayout.Content = SectionPageLayoutContent
 SectionPageLayout.Breadcrumb = SectionPageLayoutBreadcrumb
