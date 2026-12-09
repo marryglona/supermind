@@ -443,7 +443,7 @@ func inviteUser(inviterId int) error {
 func (user *User) TransferAffQuotaToQuota(quota int) error {
 	// Check the minimum quota for a transfer.
 	if float64(quota) < common.QuotaPerUnit {
-		return common.NewMessage("Minimum transfer quota is {{min}}!", map[string]any{"min": logger.FormatQuota(common.QuotaFromFloat(common.QuotaPerUnit))})
+		return common.NewMessage("The minimum transfer is {{min}}", map[string]any{"min": logger.FormatQuota(common.QuotaFromFloat(common.QuotaPerUnit))})
 	}
 
 	if quota > common.MaxWalletQuota {
@@ -467,7 +467,7 @@ func (user *User) TransferAffQuotaToQuota(quota int) error {
 			return err
 		}
 		if current.AffQuota < quota {
-			return common.NewMessage("Invitation quota is insufficient!")
+			return common.NewMessage("Not enough referral rewards for this transfer")
 		}
 		return ErrWalletQuotaLimitExceeded
 	}

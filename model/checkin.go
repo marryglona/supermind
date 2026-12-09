@@ -103,7 +103,7 @@ func userCheckinWithTransaction(checkin *Checkin, userId int, quotaAwarded int) 
 		// Credit the quota in the same transaction.
 		if err := tx.Model(&User{}).Where("id = ?", userId).
 			Update("quota", gorm.Expr("quota + ?", quotaAwarded)).Error; err != nil {
-			return common.NewMessage("Check-in failed: quota update error")
+			return common.NewMessage("Check-in failed: the reward could not be added to the balance")
 		}
 
 		return nil
@@ -131,7 +131,7 @@ func userCheckinWithoutTransaction(checkin *Checkin, userId int, quotaAwarded in
 	if err := IncreaseUserQuota(userId, quotaAwarded, true); err != nil {
 		// Undo the check-in if the quota credit fails.
 		DB.Delete(checkin)
-		return nil, common.NewMessage("Check-in failed: quota update error")
+		return nil, common.NewMessage("Check-in failed: the reward could not be added to the balance")
 	}
 
 	return checkin, nil

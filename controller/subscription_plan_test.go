@@ -10,6 +10,7 @@ import (
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/middleware"
 	"github.com/SuperMind/supermind/model"
+	"github.com/SuperMind/supermind/setting/operation_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -237,4 +238,35 @@ func TestAdminCompleteSubscriptionOrderRequiresAdminAndRespectsRoleHierarchy(t *
 	require.NoError(t, model.LOG_DB.Where("action = ? AND success = ?", "subscription.order_complete", true).Order("id").Find(&audits).Error)
 	require.Len(t, audits, 3)
 	assert.Equal(t, []int{admin.Id, admin.Id, root.Id}, []int{audits[0].UserId, audits[1].UserId, audits[2].UserId})
+}
+
+// A client reads this log in the wallet history, so the charge is written as
+// money in the site's display currency, like the top-up logs, and not as a raw
+// quota number.
+func TestPurchaseSubscriptionWithBalanceLogsTheChargeAsMoney(t *testing.T) {
+	db := setupManageUserTestDB(t)
+	require.NoError(t, db.AutoMigrate(&model.SubscriptionPlan{}, &model.UserSubscription{}, &model.SubscriptionOrder{}))
+	generalSetting := operation_setting.GetGeneralSetting()
+	previousUnit, previousDisplay := common.QuotaPerUnit, generalSetting.QuotaDisplayType
+	t.Cleanup(func() { common.QuotaPerUnit, generalSetting.QuotaDisplayType = previousUnit, previousDisplay })
+	common.QuotaPerUnit = 500000
+	generalSetting.QuotaDisplayType = operation_setting.QuotaDisplayTypeUSD
+
+	buyer := model.User{Username: "balance-buyer", AffCode: "balance-buyer", Password: "hash", Role: common.RoleCommonUser, Status: common.UserStatusEnabled, Group: "default", Quota: 5000000}
+	require.NoError(t, db.Create(&buyer).Error)
+	plan := model.SubscriptionPlan{Title: "Monthly", PriceAmount: 2, Currency: "USD", Enabled: true, DurationUnit: "month", DurationValue: 1, TotalAmount: 100}
+	require.NoError(t, db.Create(&plan).Error)
+	model.InvalidateSubscriptionPlanCache(plan.Id)
+
+	require.NoError(t, model.PurchaseSubscriptionWithBalance(buyer.Id, plan.Id))
+
+	var log model.Log
+	require.NoError(t, model.LOG_DB.Where("user_id = ? AND type = ?", buyer.Id, model.LogTypeTopup).First(&log).Error)
+	var other struct {
+		ContentParts []common.Message `json:"content_parts"`
+	}
+	require.NoError(t, common.UnmarshalJsonStr(log.Other, &other))
+	require.Len(t, other.ContentParts, 1)
+	assert.Equal(t, "Subscription purchased with balance, plan: {{plan}}, payment amount: {{amount}}, charged to the balance: {{charged}}", other.ContentParts[0].Key)
+	assert.Equal(t, map[string]any{"plan": "Monthly", "amount": "2.00", "charged": "＄2.000000"}, other.ContentParts[0].Params)
 }
