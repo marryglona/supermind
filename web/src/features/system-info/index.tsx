@@ -28,14 +28,12 @@ export function SystemInfo() {
 
   return (
     <SectionPageLayout>
-      <SectionPageLayout.Title>
-        <span className='inline-flex min-w-0 items-center gap-2'>
-          <span className='truncate'>{t('System Info')}</span>
-          <Badge appearance='outline' className='shrink-0'>
-            Root
-          </Badge>
-        </span>
-      </SectionPageLayout.Title>
+      <SectionPageLayout.Title>{t('System Info')}</SectionPageLayout.Title>
+      <SectionPageLayout.TitleMeta>
+        <Badge appearance='outline' className='shrink-0'>
+          Root
+        </Badge>
+      </SectionPageLayout.TitleMeta>
       <SectionPageLayout.Content>
         <div className='flex flex-col gap-8'>
           <SystemInstancesPanel />

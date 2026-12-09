@@ -37,15 +37,10 @@ import {
 
 const route = getRouteApi('/_authenticated/models/$section')
 
-const SECTION_META: Record<
-  ModelsSectionId,
-  { titleKey: string; tabKey: string }
-> = {
-  metadata: {
-    titleKey: 'Model management',
-    tabKey: 'Models',
-  },
-  vendors: { titleKey: 'Vendor management', tabKey: 'Vendors' },
+// The page is titled like its sidebar entry; the tabs name the sections.
+const SECTION_TAB_KEYS: Record<ModelsSectionId, string> = {
+  metadata: 'Models',
+  vendors: 'Vendors',
 }
 
 function ModelsContent() {
@@ -74,8 +69,6 @@ function ModelsContent() {
     [navigate]
   )
 
-  const meta = SECTION_META[activeSection] ?? SECTION_META.metadata
-
   let actions = <ModelsPrimaryButtons />
   let content = <ModelsTable />
   if (activeSection === 'vendors') {
@@ -99,7 +92,7 @@ function ModelsContent() {
         fixedContent
         stackActionsOnMobile={activeSection === 'metadata'}
       >
-        <SectionPageLayout.Title>{t(meta.titleKey)}</SectionPageLayout.Title>
+        <SectionPageLayout.Title>{t('Model metadata')}</SectionPageLayout.Title>
         <SectionPageLayout.Actions>{actions}</SectionPageLayout.Actions>
         <SectionPageLayout.Content>
           <div className='flex h-full min-h-0 flex-col gap-4'>
@@ -107,7 +100,7 @@ function ModelsContent() {
               <TabsList className='max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto'>
                 {MODELS_SECTION_IDS.map((section) => (
                   <TabsTrigger key={section} value={section}>
-                    {t(SECTION_META[section].tabKey)}
+                    {t(SECTION_TAB_KEYS[section])}
                   </TabsTrigger>
                 ))}
               </TabsList>

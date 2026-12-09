@@ -48,6 +48,20 @@ test('the skip link targets the single focusable workspace landmark', () => {
   ).toBeVisible()
 })
 
+test('a badge beside the page title is not part of the page heading', () => {
+  render(
+    <SectionPageLayout>
+      <SectionPageLayout.Title>Channels</SectionPageLayout.Title>
+      <SectionPageLayout.TitleMeta>
+        <span>Max Retries: 0</span>
+      </SectionPageLayout.TitleMeta>
+    </SectionPageLayout>
+  )
+  // The heading names the page exactly as its sidebar entry does.
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Channels')
+  expect(screen.getByText('Max Retries: 0')).toBeVisible()
+})
+
 test('the sidebar toggle reports the current state when operated by keyboard', async () => {
   render(
     <SidebarProvider>

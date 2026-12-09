@@ -32,9 +32,7 @@ function SubscriptionsContent() {
   return (
     <>
       <SectionPageLayout fixedContent>
-        <SectionPageLayout.Title>
-          {t('Subscription Management')}
-        </SectionPageLayout.Title>
+        <SectionPageLayout.Title>{t('Subscriptions')}</SectionPageLayout.Title>
         <SectionPageLayout.Actions>
           <div className='flex items-center gap-2'>
             <Alert className='hidden px-3 py-2 sm:flex'>

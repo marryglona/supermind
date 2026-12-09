@@ -165,7 +165,6 @@ export const STATIC_I18N_KEYS = [
   'Listing also depends on metadata visibility and the user’s group access.',
   'Add metadata to all selected models first.',
 
-  'Model management',
   'Select models',
   'Preview fields',
   'Confirm changes',
@@ -519,7 +518,6 @@ export const STATIC_I18N_KEYS = [
   'I confirm enabling high-risk retry',
 
   // Subscription management
-  'Subscription Management',
   'Subscriptions',
   'Stripe/Creem requires creating products on the third-party platform and entering the ID',
   'Create Plan',
@@ -801,7 +799,6 @@ export const STATIC_I18N_KEYS = [
   'Verify to demote user',
   // Model and vendor management labels.
   'Vendors',
-  'Vendor management',
   'Vendor name and icon must not exceed 128 characters.',
   'Shown',
   'Not shown',
