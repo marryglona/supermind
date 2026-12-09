@@ -121,6 +121,13 @@ export function OverviewKpis(props: {
       (selfQuery.isError ? signInUser?.quota : Number.NaN)
   )
   const hasBalance = Number.isFinite(balance)
+  // Nothing spent and nothing left: the balance was never funded, which is
+  // the start of an account rather than an alarm.
+  const neverFunded =
+    Number(
+      selfQuery.data?.used_quota ??
+        (selfQuery.isError ? signInUser?.used_quota : Number.NaN)
+    ) === 0
 
   const current = props.usage.data ? sumUsage(props.usage.data) : undefined
   const previous = props.previousUsage.data
@@ -165,6 +172,8 @@ export function OverviewKpis(props: {
   let runwayTone: string | undefined
   if (!hasBalance) {
     runwayText = null
+  } else if (balance <= 0 && neverFunded) {
+    runwayText = t('Not topped up yet')
   } else if (balance <= 0) {
     runwayText = t('Balance depleted')
     runwayTone = 'text-destructive'

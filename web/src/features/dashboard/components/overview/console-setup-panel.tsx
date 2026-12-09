@@ -25,10 +25,17 @@ import { Progress } from '@/components/ui/progress'
 import type { ConsoleSetupItem } from '@/features/dashboard/hooks/use-console-setup'
 import { cn } from '@/lib/utils'
 
-/** The super admin's checklist of console setup still to do. */
-export function ConsoleSetupPanel(props: { items: ConsoleSetupItem[] }) {
+/**
+ * A checklist of steps still to do: the super admin's console setup, or a
+ * new account's first steps (`title`).
+ */
+export function ConsoleSetupPanel(props: {
+  items: ConsoleSetupItem[]
+  title?: string
+}) {
   const { t } = useTranslation()
   const headingId = useId()
+  const title = props.title ?? t('Console setup')
   const done = props.items.filter((item) => item.done).length
   const total = props.items.length
 
@@ -39,7 +46,7 @@ export function ConsoleSetupPanel(props: { items: ConsoleSetupItem[] }) {
     >
       <header className='flex min-h-12 items-center gap-3 border-b px-4 py-2.5 sm:px-5'>
         <h2 id={headingId} className='text-ui font-semibold'>
-          {t('Console setup')}
+          {title}
         </h2>
         <span className='text-muted-foreground ml-auto font-mono text-xs tabular-nums'>
           {t('{{done}} of {{total}}', { done, total })}
@@ -48,7 +55,7 @@ export function ConsoleSetupPanel(props: { items: ConsoleSetupItem[] }) {
       <div className='flex flex-col gap-3 p-4 sm:px-5'>
         <Progress
           value={total > 0 ? (done / total) * 100 : 0}
-          aria-label={t('Console setup')}
+          aria-label={title}
           className='[&_[data-slot=progress-indicator]]:bg-brand'
         />
         <ul className='flex flex-col'>
@@ -74,10 +81,15 @@ export function ConsoleSetupPanel(props: { items: ConsoleSetupItem[] }) {
                 {item.label}
                 {item.done && <span className='sr-only'>, {t('Done')}</span>}
               </span>
-              {!item.done && (
+              {!item.done && item.link && (
                 <Link
                   {...item.link}
-                  aria-label={t('Set up {{item}}', { item: item.label })}
+                  // A named destination reads on its own; "Set up" needs the item.
+                  aria-label={
+                    item.action
+                      ? undefined
+                      : t('Set up {{item}}', { item: item.label })
+                  }
                   className={cn(
                     buttonVariants({
                       variant: 'link',
@@ -86,7 +98,7 @@ export function ConsoleSetupPanel(props: { items: ConsoleSetupItem[] }) {
                     })
                   )}
                 >
-                  {t('Set up')}
+                  {item.action ?? t('Set up')}
                 </Link>
               )}
             </li>

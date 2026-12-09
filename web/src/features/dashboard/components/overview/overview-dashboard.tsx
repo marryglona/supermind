@@ -26,6 +26,7 @@ import { FadeIn } from '@/components/page-transition'
 import { buttonVariants } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useConsoleSetup } from '@/features/dashboard/hooks/use-console-setup'
+import { useGetStarted } from '@/features/dashboard/hooks/use-get-started'
 import {
   availableOverviewPeriods,
   DEFAULT_OVERVIEW_PERIOD,
@@ -34,6 +35,7 @@ import {
   overviewWindow,
 } from '@/features/dashboard/lib/overview'
 import {
+  firstAnswerPending,
   overviewUsageQueryOptions,
   performanceSummaryQueryOptions,
   recentRequestsQueryOptions,
@@ -66,13 +68,6 @@ const PERIOD_LABELS: Record<OverviewPeriod, string> = {
   '24h': '24 hours',
   '7d': '7 days',
   '30d': '30 days',
-}
-
-function firstAnswerPending(query: {
-  isLoading: boolean
-  failureCount: number
-}) {
-  return query.isLoading && query.failureCount === 0
 }
 
 /**
@@ -130,6 +125,8 @@ export function OverviewDashboard() {
   })
   const recentRequests = useQuery(recentRequestsQueryOptions)
   const setup = useConsoleSetup(isSuperAdmin)
+  // A client is shown first steps; staff are shown the console setup.
+  const getStarted = useGetStarted(!isAdmin)
   const uptimeOn = Boolean(status) && status?.uptime_kuma_enabled !== false
   const uptime = useQuery({ ...uptimeQueryOptions, enabled: uptimeOn })
   const performance = useQuery({
@@ -148,12 +145,14 @@ export function OverviewDashboard() {
     (!status && !statusError) ||
     firstAnswerPending(recentRequests) ||
     setup.pending ||
+    getStarted.pending ||
     firstAnswerPending(uptime) ||
     firstAnswerPending(performance)
   const [lowerRevealed, setLowerRevealed] = useState(!lowerPending)
   if (!lowerRevealed && !lowerPending) setLowerRevealed(true)
 
   const showSetup = setup.items.some((item) => !item.done)
+  const showGetStarted = getStarted.show
   const showPerformance =
     isAdmin && (performance.data?.data.models.length ?? 0) > 0
   const showUptime = uptimeOn && (uptime.data?.length ?? 0) > 0
@@ -228,10 +227,20 @@ export function OverviewDashboard() {
             <FadeIn className='flex flex-col gap-4'>
               <div className='grid items-start gap-4 xl:grid-cols-3'>
                 <RecentRequestsPanel
-                  className={showSetup ? 'xl:col-span-2' : 'xl:col-span-3'}
+                  className={
+                    showSetup || showGetStarted
+                      ? 'xl:col-span-2'
+                      : 'xl:col-span-3'
+                  }
                   query={recentRequests}
                 />
                 {showSetup && <ConsoleSetupPanel items={setup.items} />}
+                {showGetStarted && (
+                  <ConsoleSetupPanel
+                    title={t('Get started')}
+                    items={getStarted.items}
+                  />
+                )}
               </div>
               {(showMainColumn || showSideColumn) && (
                 <div className='grid items-start gap-4 xl:grid-cols-3'>
