@@ -22,7 +22,6 @@ import { useTranslation } from 'react-i18next'
 import { GroupBadge } from '@/components/group-badge'
 import { StatusBadgeTypeContext } from '@/components/status-badge'
 
-import { CHANNEL_STATUS } from '../constants'
 import { isTagAggregateRow, parseGroupsList } from '../lib'
 import type { Channel } from '../types'
 import { ChannelRowActionsLayoutContext } from './channel-row-actions-context'
@@ -76,31 +75,28 @@ function ChannelCardComponent({
 
   const labelClass = 'text-muted-foreground text-2xs font-medium select-none'
 
-  // In card view the enable/disable state is already conveyed by the inline
-  // power toggle, so the plain "Enabled"/"Disabled" badge is redundant. Keep
-  // only the informative states (e.g. auto-disabled, unknown) and tag rows.
-  const showStatusBadge =
-    isTagRow ||
-    (row.original.status !== CHANNEL_STATUS.ENABLED &&
-      row.original.status !== CHANNEL_STATUS.MANUAL_DISABLED)
-
   return (
     <ChannelRowActionsLayoutContext.Provider value='card'>
       <div
         data-state={isSelected ? 'selected' : undefined}
         className='flex min-w-0 flex-col gap-3'
       >
-        {/* Row 1: selection + type, with status badge + actions menu */}
-        <div className='flex items-center justify-between gap-2'>
-          <div className='flex min-w-0 flex-1 items-center gap-2'>
+        {/* Row 1: selection + type, then the state badge and the actions
+          (enable and disable are in the "…" menu, not an icon whose color
+          alone would tell the state). When both do not fit, as with a long
+          state on a phone, the badge and actions move under the provider
+          instead of squeezing its name away, and the buttons go under the
+          badge if even that line is too narrow. */}
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <div className='flex min-w-0 flex-auto items-center gap-2'>
             {reorderCell}
             {!isTagRow && selectCell && (
               <span className='shrink-0'>{selectCell}</span>
             )}
             <div className='min-w-0 overflow-hidden'>{typeCell}</div>
           </div>
-          <div className='flex shrink-0 items-center gap-1.5'>
-            {showStatusBadge && statusCell}
+          <div className='ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5'>
+            {statusCell}
             {actionsCell}
           </div>
         </div>

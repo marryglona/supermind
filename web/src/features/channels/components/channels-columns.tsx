@@ -26,17 +26,16 @@ import {
 /* eslint-disable react-refresh/only-export-components */
 import { useQueryClient } from '@tanstack/react-query'
 import type { ColumnDef } from '@tanstack/react-table'
-import { useState, useMemo, useContext, useEffect } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
-import { BadgeListCell } from '@/components/data-table'
+import { BadgeListCell, TruncatedCell } from '@/components/data-table'
 import { GroupBadge } from '@/components/group-badge'
 import { ProviderBadge } from '@/components/provider-badge'
 import { StatusBadge, type StatusBadgeProps } from '@/components/status-badge'
 import { TableId } from '@/components/table-id'
-import { TruncatedText } from '@/components/truncated-text'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -94,7 +93,6 @@ import {
 import { parseUpstreamUpdateMeta } from '../lib/upstream-update-utils'
 import type { Channel } from '../types'
 import { ChannelBalanceDetails } from './channel-balance-details'
-import { ChannelRowActionsLayoutContext } from './channel-row-actions-context'
 import { TaskPluginChannelBadge } from './channel-type-badge'
 import { useChannels } from './channels-provider'
 import { DataTableRowActions } from './data-table-row-actions'
@@ -330,7 +328,6 @@ const SENSITIVE_MASK = '••••'
 export function BalanceCell({ channel }: { channel: Channel }) {
   const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
-  const layout = useContext(ChannelRowActionsLayoutContext)
   const { sensitiveVisible, setCurrentRow, setOpen } = useChannels()
   const isTagRow = isTagAggregateRow(channel)
   const balance = channel.balance || 0
@@ -359,7 +356,6 @@ export function BalanceCell({ channel }: { channel: Channel }) {
     digitsLarge: 2,
     digitsSmall: 4,
     abbreviate: false,
-    showSymbol: layout !== 'card',
   } as const
   // Precise values are kept for the tooltip; long values are shown compactly inline.
   const usedFull = withSuffix(
@@ -367,7 +363,6 @@ export function BalanceCell({ channel }: { channel: Channel }) {
       digitsLarge: 2,
       digitsSmall: 4,
       abbreviate: true,
-      showSymbol: layout !== 'card',
     })
   )
   const usedDisplay =
@@ -376,7 +371,6 @@ export function BalanceCell({ channel }: { channel: Channel }) {
           formatQuotaWithCurrency(usedQuota, {
             compact: true,
             locale,
-            showSymbol: layout !== 'card',
           })
         )
       : usedFull
@@ -389,7 +383,6 @@ export function BalanceCell({ channel }: { channel: Channel }) {
           formatCurrencyFromUSD(balance, {
             compact: true,
             locale,
-            showSymbol: layout !== 'card',
           })
         )
       : remainingFull
@@ -765,11 +758,14 @@ export function useChannelsColumns(
             <div className='flex max-w-full min-w-0 items-center gap-2'>
               <div className='flex max-w-full min-w-0 flex-col gap-1'>
                 <div className='flex max-w-full min-w-0 items-center gap-1.5'>
-                  <TruncatedText
-                    text={sensitiveVisible ? name : SENSITIVE_MASK}
-                    className='font-medium'
-                    maxWidth='max-w-full'
-                  />
+                  {/* A card has room for the name on two lines; the
+                    table row keeps it on one. */}
+                  <TruncatedCell
+                    className='max-w-full font-medium'
+                    contentClassName='in-data-[slot=data-table-card]:line-clamp-2 in-data-[slot=data-table-card]:break-words in-data-[slot=data-table-card]:whitespace-normal'
+                  >
+                    {sensitiveVisible ? name : SENSITIVE_MASK}
+                  </TruncatedCell>
                   {isPassThrough && (
                     <TooltipProvider delay={100}>
                       <Tooltip>

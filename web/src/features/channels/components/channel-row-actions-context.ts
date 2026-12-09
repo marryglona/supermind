@@ -18,8 +18,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { createContext } from 'react'
 
 /**
- * Where channel row-derived controls are being rendered. Card view can tune
- * compact display details while table view keeps the full desktop treatment.
+ * Where channel row-derived controls are being rendered. Card view moves the
+ * edit and enable/disable actions into the row menu, while table view keeps
+ * them as inline buttons.
  */
 export type ChannelRowActionsLayout = 'table' | 'card'
 
