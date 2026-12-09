@@ -25,6 +25,7 @@ import { cn } from '@/lib/utils'
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { API_KEY_STATUS } from '../constants'
+import { getEffectiveApiKeyStatus } from '../lib'
 import type { ApiKey } from '../types'
 
 type ApiKeyQuotaCellProps = {
@@ -55,10 +56,7 @@ export function ApiKeyQuotaCell(props: ApiKeyQuotaCellProps) {
     { maximumFractionDigits: 1 }
   ).format(percentage)
   const isInactive =
-    props.apiKey.status !== API_KEY_STATUS.ENABLED ||
-    remaining <= 0 ||
-    (props.apiKey.expired_time !== -1 &&
-      props.apiKey.expired_time * 1000 <= props.now)
+    getEffectiveApiKeyStatus(props.apiKey, props.now) !== API_KEY_STATUS.ENABLED
   let progressColor = 'text-success'
   if (isInactive) progressColor = 'text-subtle-foreground'
   else if (percentage <= 10) progressColor = 'text-destructive'

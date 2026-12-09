@@ -18,8 +18,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { DatabaseIcon } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
-import { flexRender, type Table as TanstackTable } from '@tanstack/react-table'
-import { useEffect, useState } from 'react'
+import {
+  flexRender,
+  type Row,
+  type Table as TanstackTable,
+} from '@tanstack/react-table'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -70,8 +74,9 @@ const API_KEYS_MOBILE_SKELETON_IDS = Array.from(
   (_, index) => `api-key-mobile-skeleton-${index + 1}`
 )
 
-function isDisabledApiKeyRow(apiKey: ApiKey) {
-  return apiKey.status !== API_KEY_STATUS.ENABLED
+// The status column holds the key's effective status (see useApiKeysColumns).
+function isDisabledApiKeyRow(row: Row<ApiKey>) {
+  return row.getValue<number>('status') !== API_KEY_STATUS.ENABLED
 }
 
 function ApiKeysMobileSkeleton() {
@@ -135,7 +140,7 @@ function ApiKeysMobileList({
     <div className='min-w-0 space-y-3'>
       {rows.map((row) => {
         const apiKey = row.original
-        const statusConfig = API_KEY_STATUSES[apiKey.status]
+        const statusConfig = API_KEY_STATUSES[row.getValue<number>('status')]
         const groupCell = row
           .getAllCells()
           .find((cell) => cell.column.id === 'group')
@@ -148,7 +153,7 @@ function ApiKeysMobileList({
             key={row.id}
             className={cn(
               'border-border/60 bg-card min-w-0 space-y-2 rounded-xl border p-3.5 text-xs leading-4',
-              isDisabledApiKeyRow(apiKey) && DISABLED_ROW_MOBILE
+              isDisabledApiKeyRow(row) && DISABLED_ROW_MOBILE
             )}
           >
             <div className='flex items-start justify-between gap-3'>
@@ -305,10 +310,19 @@ export function ApiKeysTable() {
     meta: { redirectOn500: false },
   })
 
-  const apiKeys = data?.items || []
+  const apiKeys = data?.items
+  // A key's status follows the clock (see useApiKeysColumns), but the table
+  // caches row values until its data changes; a new array on each tick keeps
+  // the badge, the filter and the dimmed rows on the current time.
+  const tableData = useMemo(
+    () => (apiKeys ? [...apiKeys] : []),
+    // `now` is the point: each tick must hand the table a new array.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [apiKeys, now]
+  )
 
   const { table } = useDataTable({
-    data: apiKeys,
+    data: tableData,
     columns,
     enableRowSelection: true,
     columnFilters,
@@ -381,7 +395,7 @@ export function ApiKeysTable() {
         <ApiKeysMobileList table={table} isLoading={isLoading} now={now} />
       }
       getRowClassName={(row) =>
-        isDisabledApiKeyRow(row.original) ? DISABLED_ROW_DESKTOP : undefined
+        isDisabledApiKeyRow(row) ? DISABLED_ROW_DESKTOP : undefined
       }
       bulkActions={<DataTableBulkActions table={table} />}
     />
