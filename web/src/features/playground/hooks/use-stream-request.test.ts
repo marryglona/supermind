@@ -233,6 +233,27 @@ describe('stream termination', () => {
     expect(streamingStates.at(-1)).toBe(false)
   })
 
+  test('reports the code of a request the relay refuses before streaming', async () => {
+    const { source, events, streamingStates } = await startStream()
+
+    // sse.js passes the body of a non-2xx answer as the error event's data.
+    source.emit(
+      'error',
+      JSON.stringify({
+        error: {
+          message: 'Insufficient user quota, remaining quota: ＄0.000000',
+          type: 'supermind_error',
+          code: 'insufficient_user_quota',
+        },
+      })
+    )
+
+    expect(events).toEqual([
+      'error:Insufficient user quota, remaining quota: ＄0.000000:insufficient_user_quota',
+    ])
+    expect(streamingStates.at(-1)).toBe(false)
+  })
+
   test('completes a stream that closes after content without [DONE]', async () => {
     const { source, events, streamingStates } = await startStream()
 

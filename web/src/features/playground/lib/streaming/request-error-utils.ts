@@ -23,6 +23,7 @@ type RequestErrorLike = {
     data?: {
       error?: {
         code?: string
+        message?: string
       }
       message?: string
     }
@@ -34,12 +35,15 @@ export type RequestErrorDetails = {
   errorMessage: string
 }
 
+// The relay answers in the OpenAI shape, { error: { message, code } }; the
+// console API answers { message }.
 export function parseRequestErrorDetails(error: unknown): RequestErrorDetails {
   const requestError = error as RequestErrorLike
 
   return {
     errorCode: requestError?.response?.data?.error?.code || undefined,
     errorMessage:
+      requestError?.response?.data?.error?.message ||
       requestError?.response?.data?.message ||
       requestError?.message ||
       ERROR_MESSAGES.API_REQUEST_ERROR,

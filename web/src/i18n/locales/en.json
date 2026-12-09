@@ -7468,6 +7468,9 @@
     "The upstream key has no limit. Turn on \"Show account balance through this key\" (called \"Allow querying user quota\" in older versions) for this key on the upstream to see the real balance.": "The upstream key has no limit. Turn on \"Show account balance through this key\" (called \"Allow querying user quota\" in older versions) for this key on the upstream to see the real balance.",
     "Total spend": "Total spend",
     "Default spend chart": "Default spend chart",
-    "Check in daily to get a random bonus": "Check in daily to get a random bonus"
+    "Check in daily to get a random bonus": "Check in daily to get a random bonus",
+    "Your balance or plan does not cover this request": "Your balance or plan does not cover this request",
+    "Add funds or choose a plan in the wallet, then retry.": "Add funds or choose a plan in the wallet, then retry.",
+    "Ask an administrator to add funds or a plan, then retry.": "Ask an administrator to add funds or a plan, then retry."
   }
 }

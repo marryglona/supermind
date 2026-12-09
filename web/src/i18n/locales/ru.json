@@ -7468,6 +7468,9 @@
     "The upstream key has no limit. Turn on \"Show account balance through this key\" (called \"Allow querying user quota\" in older versions) for this key on the upstream to see the real balance.": "У ключа на вышестоящем сервере нет лимита. Включите для него «Показывать баланс аккаунта через этот ключ» (в старых версиях — «Разрешить просмотр квоты пользователя»), чтобы увидеть реальный баланс.",
     "Total spend": "Общий расход",
     "Default spend chart": "График расхода по умолчанию",
-    "Check in daily to get a random bonus": "Отмечайтесь каждый день и получайте случайный бонус"
+    "Check in daily to get a random bonus": "Отмечайтесь каждый день и получайте случайный бонус",
+    "Your balance or plan does not cover this request": "Баланса или плана подписки не хватает на этот запрос",
+    "Add funds or choose a plan in the wallet, then retry.": "Добавьте средства или выберите план подписки в кошельке, затем повторите запрос.",
+    "Ask an administrator to add funds or a plan, then retry.": "Попросите администратора добавить средства или план подписки, затем повторите запрос."
   }
 }
