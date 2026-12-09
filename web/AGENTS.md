@@ -67,6 +67,7 @@ Reuse project components and behavior first (see [3.3 Components](#33-components
 - **Proper names:** brands, products, and technical terms such as API, React, or TypeScript may remain in English. Use an established translation where one exists.
 - **Translation keys:** use consistent, semantically clear hierarchical names, such as `dashboard.overview.title`.
 - **One term, one translation:** an action keeps the same verb in both languages and on every screen (Redeem is «Активировать» everywhere); follow `docs/translation-glossary.ru.md`.
+- **Periods:** a period named by its length takes the name from `PERIOD_LABEL_KEYS` in `src/lib/time.ts` (24 hours, 7 days, 14 days, 30 days, 1 year), so the overview, the analytics, the log date picker and the rankings give one length one name. A calendar range keeps its calendar name (Today, This week, Current month).
 - **Counts:** `bun run i18n:sync` keeps only the keys of `en.json`, so Russian plural suffixes (`_few`, `_many`) do not survive. Write counts as a label and a number («Ценовых уровней: {{count}}»), format units with `formatUnitCount` and durations with `formatUptime` from `@/lib/format`, and relative times with `Intl.RelativeTimeFormat`. To style the number, use `<Trans>` with a component tag and a `{{number}}` value (`<count>{{number}}</count> selected`); a `{{count}}` value would start a plural lookup.
 
 **Enums and copy in constants**
@@ -272,3 +273,4 @@ Common starting points (not an exhaustive inventory):
 - **2026-12-09:** Each interface language loads as its own chunk before the first render, and channel cards lay out by the width of the content pane; section 3.1 records the loading rules.
 - **2026-12-09:** Sidebar groups General, Activity, Personal and Admin: Chat joins General, the logs move to Activity, and the dashboard analytics (models, flow, users) get an Analytics entry there, so the header path and the command menu reach them; the analytics page is titled like its entry, and the overview spend chart links to it.
 - **2026-12-09:** First steps for a new client: until the account's first request, the overview shows a client the steps to fund the balance, create an API key and send a request, and a never-funded balance reads as not topped up yet; section 3.10 records it.
+- **2026-12-09:** One set of periods: the analytics offer 24 hours, 7 days, 14 days and 30 days (30 days replaces 29, and a default saved as 29 days opens on 30), the log date picker and the rankings name their periods the same way, and section 3.1 records where the names come from.

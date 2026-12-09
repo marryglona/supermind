@@ -927,4 +927,9 @@ export const STATIC_I18N_KEYS = [
   '<count>{{number}}</count> model',
   '<count>{{number}}</count> models',
   '<count>{{number}}</count> selected',
+  // Look-back periods (`PERIOD_LABEL_KEYS` in `lib/time.ts`); '30 days' and
+  // '1 year' are listed with the access token expiry presets.
+  '24 hours',
+  '7 days',
+  '14 days',
 ] as const

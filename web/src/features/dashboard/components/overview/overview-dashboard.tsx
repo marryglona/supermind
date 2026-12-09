@@ -43,6 +43,7 @@ import {
 } from '@/features/dashboard/lib/overview-queries'
 import { useStatus } from '@/hooks/use-status'
 import { ROLE } from '@/lib/roles'
+import { PERIOD_LABEL_KEYS } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -65,9 +66,9 @@ import { UptimePanel } from './uptime-panel'
 const route = getRouteApi('/_authenticated/dashboard/$section')
 
 const PERIOD_LABELS: Record<OverviewPeriod, string> = {
-  '24h': '24 hours',
-  '7d': '7 days',
-  '30d': '30 days',
+  '24h': PERIOD_LABEL_KEYS[1],
+  '7d': PERIOD_LABEL_KEYS[7],
+  '30d': PERIOD_LABEL_KEYS[30],
 }
 
 /**

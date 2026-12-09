@@ -30,8 +30,8 @@ import { ModelLeaderboard } from './model-leaderboard'
 
 const PERIOD_DESCRIPTIONS: Record<RankingPeriod, string> = {
   today: 'Hourly token usage by model across the last 24 hours',
-  week: '7 Days',
-  month: 'Daily token usage by model across the past month',
+  week: 'Daily token usage by model across the last 7 days',
+  month: 'Daily token usage by model across the last 30 days',
   year: 'Weekly token usage by model across the past year',
 }
 
