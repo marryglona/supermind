@@ -105,11 +105,11 @@ function ChannelCardComponent({
           </div>
         </div>
 
-        {/* Both rows share their columns: identity/balance on the left,
-          priority/response and weight/last tested on the right. */}
         <StatusBadgeTypeContext.Provider value='text'>
-          <div className='grid grid-cols-[minmax(0,1fr)_auto_auto] items-start gap-3'>
-            <div className='min-w-0 overflow-hidden text-sm'>
+          {/* The name keeps at least 8rem beside the spinners; on a narrower
+            card the spinners move together onto the next line. */}
+          <div className='flex flex-wrap items-start gap-3'>
+            <div className='min-w-32 flex-1 overflow-hidden text-sm'>
               {!isTagRow && (
                 <div className={labelClass}>
                   #{sensitiveVisible ? row.original.id : SENSITIVE_MASK}
@@ -117,42 +117,43 @@ function ChannelCardComponent({
               )}
               {nameCell}
             </div>
-            <div
-              data-column-id='priority'
-              className='flex min-w-0 flex-col gap-1'
-            >
-              <span className={labelClass}>{t('Priority')}</span>
-              {priorityCell}
+            <div className='flex gap-3'>
+              <div data-column-id='priority' className='flex flex-col gap-1'>
+                <span className={labelClass}>{t('Priority')}</span>
+                {priorityCell}
+              </div>
+              <div className='flex flex-col gap-1'>
+                <span className={labelClass}>{t('Weight')}</span>
+                {weightCell}
+              </div>
             </div>
-            <div className='flex min-w-0 flex-col gap-1'>
-              <span className={labelClass}>{t('Weight')}</span>
-              {weightCell}
-            </div>
-            <dl className='col-span-3 grid grid-cols-subgrid gap-y-1'>
-              <div className='row-span-2 grid min-w-0 grid-rows-subgrid'>
-                <dt className={labelClass}>{t('Used / Remaining')}</dt>
-                <dd className='min-w-0 text-sm tabular-nums [&_[data-slot=status-badge]]:!ml-0 [&>div]:ml-0 [&>div]:flex-wrap [&>div]:gap-x-3'>
-                  {balanceCell ?? (
-                    <span className='text-muted-foreground'>-</span>
-                  )}
-                </dd>
-              </div>
-              <div className='row-span-2 grid min-w-0 grid-rows-subgrid'>
-                <dt className={labelClass}>{t('Response')}</dt>
-                <dd className='min-w-0 text-sm tabular-nums [&_[data-slot=status-badge]]:!ml-0'>
-                  {responseCell ?? (
-                    <span className='text-muted-foreground'>-</span>
-                  )}
-                </dd>
-              </div>
-              <div className='row-span-2 grid min-w-0 grid-rows-subgrid'>
-                <dt className={labelClass}>{t('Last Tested')}</dt>
-                <dd className='min-w-0 text-sm [&_[data-slot=status-badge]]:!ml-0'>
-                  {testCell ?? <span className='text-muted-foreground'>-</span>}
-                </dd>
-              </div>
-            </dl>
           </div>
+          {/* Equal columns: a long label or value wraps or truncates inside
+            its own column instead of running into the next one. */}
+          <dl className='grid grid-cols-3 gap-x-3 gap-y-1'>
+            <div className='row-span-2 grid min-w-0 grid-rows-subgrid'>
+              <dt className={labelClass}>{t('Used / Remaining')}</dt>
+              <dd className='min-w-0 text-sm tabular-nums [&_[data-slot=status-badge]]:!ml-0 [&>div]:ml-0 [&>div]:flex-wrap [&>div]:gap-x-3'>
+                {balanceCell ?? (
+                  <span className='text-muted-foreground'>-</span>
+                )}
+              </dd>
+            </div>
+            <div className='row-span-2 grid min-w-0 grid-rows-subgrid'>
+              <dt className={labelClass}>{t('Response')}</dt>
+              <dd className='min-w-0 text-sm tabular-nums [&_[data-slot=status-badge]]:!ml-0'>
+                {responseCell ?? (
+                  <span className='text-muted-foreground'>-</span>
+                )}
+              </dd>
+            </div>
+            <div className='row-span-2 grid min-w-0 grid-rows-subgrid'>
+              <dt className={labelClass}>{t('Last Tested')}</dt>
+              <dd className='min-w-0 text-sm [&_[data-slot=status-badge]]:!ml-0'>
+                {testCell ?? <span className='text-muted-foreground'>-</span>}
+              </dd>
+            </div>
+          </dl>
         </StatusBadgeTypeContext.Provider>
 
         {/* Groups retain their compact, full-width footer. */}
