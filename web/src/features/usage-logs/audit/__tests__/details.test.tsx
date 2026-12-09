@@ -140,9 +140,9 @@ it.each([
   [[], 'No changes'],
   [
     ['remain_quota', 'auto_groups', 'cross_group_retry'],
-    'Remaining quota, Auto Group Chain, Cross-group retry',
+    'Remaining limit, Auto Group Chain, Cross-group retry',
   ],
-  [['allow_user_quota_query'], 'Allow querying user quota'],
+  [['allow_user_quota_query'], 'Show account balance through this key'],
 ])(
   'describes token configuration changes %j',
   async (changedFields, expected) => {

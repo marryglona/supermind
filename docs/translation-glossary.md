@@ -10,7 +10,11 @@ Use these English terms and definitions as a reference when translating the proj
 | Token | An API credential or a unit of text processed by a model; see the context notes below. |
 | Channel | A connection through which the gateway accesses an API provider. |
 | Group | A classification of users or API tokens that affects pricing ratios. |
-| Quota | The amount of service available to a user; also called credit in some contexts. |
+| Balance | Money on a client's account, spent on requests. |
+| Spend | What requests have cost; "spent" where a verb reads better. |
+| Key limit | How much an API key may spend; a key with no limit is bounded only by the balance or a subscription. |
+| Plan allowance | The amount a subscription includes for each billing period. |
+| Quota | The internal billing unit. Only admin screens that are about the unit itself use the word; a client reads balance, spend, key limit or plan allowance instead. |
 
 ## Models and Billing
 
@@ -31,8 +35,8 @@ Use these English terms and definitions as a reference when translating the proj
 | Root User | Administrator with the highest privileges. |
 | Admin User | System administrator. |
 | Normal User | User with standard privileges. |
-| Top Up | Add quota to an account. |
-| Redemption Code | Code that can be exchanged for quota. |
+| Top Up | Add money to an account's balance. |
+| Redemption Code | Code that adds money to the balance when redeemed. |
 
 ## Channel Management
 

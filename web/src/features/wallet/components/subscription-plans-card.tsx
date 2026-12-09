@@ -454,7 +454,7 @@ export function SubscriptionPlansCard({
                       </div>
                     )}
                     <div className='text-muted-foreground mt-1'>
-                      {t('Total Quota')}:{' '}
+                      {t('Plan allowance')}:{' '}
                       {totalAmount > 0 ? (
                         <Tooltip>
                           <TooltipTrigger
@@ -464,7 +464,7 @@ export function SubscriptionPlansCard({
                             · {t('Remaining')} {formatQuota(remainAmount)}
                           </TooltipTrigger>
                           <TooltipContent>
-                            {t('Raw Quota')}: {usedAmount}/{totalAmount} ·{' '}
+                            {t('Billing units')}: {usedAmount}/{totalAmount} ·{' '}
                             {t('Remaining')} {remainAmount}
                           </TooltipContent>
                         </Tooltip>
@@ -478,7 +478,7 @@ export function SubscriptionPlansCard({
                       )}
                       {overageAmount > 0 && (
                         <span className='text-destructive ml-2 font-medium'>
-                          {t('Over plan quota by {{amount}}', {
+                          {t('Over the plan allowance by {{amount}}', {
                             amount: formatQuota(overageAmount),
                           })}
                         </span>
@@ -517,11 +517,11 @@ export function SubscriptionPlansCard({
               const benefits = [
                 `${t('Validity Period')}: ${formatDuration(plan, locale)}`,
                 formatResetPeriod(plan, t, locale) !== t('No Reset')
-                  ? `${t('Quota Reset')}: ${formatResetPeriod(plan, t, locale)}`
+                  ? `${t('Allowance reset')}: ${formatResetPeriod(plan, t, locale)}`
                   : null,
                 totalAmount > 0
-                  ? `${t('Total Quota')}: ${formatQuota(totalAmount)}`
-                  : `${t('Total Quota')}: ${t('Unlimited')}`,
+                  ? `${t('Plan allowance')}: ${formatQuota(totalAmount)}`
+                  : `${t('Plan allowance')}: ${t('Unlimited')}`,
                 limit > 0 ? `${t('Purchase Limit')}: ${limit}` : null,
                 plan.upgrade_group
                   ? `${t('Upgrade Group')}: ${plan.upgrade_group}`

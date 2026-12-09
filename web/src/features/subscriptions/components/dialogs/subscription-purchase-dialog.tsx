@@ -275,7 +275,7 @@ export function SubscriptionPurchaseDialog(props: Props) {
           )}
           <div className='flex items-center justify-between'>
             <span className='text-muted-foreground text-sm'>
-              {t('Plan Quota')}
+              {t('Plan allowance')}
             </span>
             <span className='flex items-center gap-1 text-sm'>
               <PackageIcon className='size-3.5' />

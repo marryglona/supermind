@@ -91,7 +91,7 @@ const DEFAULT_FLOW_ROLE: FlowRole = 'user'
 const DEFAULT_FLOW_OVERFLOW_MODE: FlowOverflowMode = 'aggregate'
 
 const DEFAULT_FLOW_SANKEY_LABELS: FlowSankeyLabels = {
-  quota: 'Quota',
+  quota: 'Spend',
   tokens: 'Tokens',
   requests: 'Requests',
   share: 'Share',

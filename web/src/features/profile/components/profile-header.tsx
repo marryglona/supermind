@@ -89,12 +89,12 @@ export function ProfileHeader({ profile, loading }: ProfileHeaderProps) {
     {
       label: t('Current Balance'),
       value: formatQuota(profile.quota),
-      description: t('Remaining quota'),
+      description: t('Available for requests'),
     },
     {
       label: t('Total Usage'),
       value: formatQuota(profile.used_quota),
-      description: t('Total consumed quota'),
+      description: t('Spent on requests, all time'),
     },
     {
       label: t('API Requests'),

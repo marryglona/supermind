@@ -369,10 +369,12 @@ export function ApiKeysMutateDrawer({
   const { meta: currencyMeta } = getCurrencyDisplay()
   const currencyLabel = getCurrencyLabel()
   const tokensOnly = currencyMeta.kind === 'tokens'
-  const quotaLabel = t('Quota ({{currency}})', { currency: currencyLabel })
+  const quotaLabel = t('Remaining limit ({{currency}})', {
+    currency: currencyLabel,
+  })
   const quotaPlaceholder = tokensOnly
-    ? t('Enter quota in tokens')
-    : t('Enter quota in {{currency}}', { currency: currencyLabel })
+    ? t('Enter an amount in tokens')
+    : t('Enter an amount in {{currency}}', { currency: currencyLabel })
   const autoGroupsMode = form.watch('auto_groups_mode')
   const unlimitedQuota = form.watch('unlimited_quota')
 
@@ -605,8 +607,8 @@ export function ApiKeysMutateDrawer({
 
             <SideDrawerSection>
               <SideDrawerSectionHeader
-                title={t('Quota Settings')}
-                description={t('Set quota amount and limits')}
+                title={t('Key limit')}
+                description={t('How much this key may spend')}
                 icon={<CardholderIcon className='size-4' />}
               />
               {!unlimitedQuota && (
@@ -626,10 +628,13 @@ export function ApiKeysMutateDrawer({
                       </FormControl>
                       <FormDescription>
                         {tokensOnly
-                          ? t('Enter the quota amount in tokens')
-                          : t('Enter the quota amount in {{currency}}', {
-                              currency: currencyLabel,
-                            })}
+                          ? t('Amount this key can still spend, in tokens')
+                          : t(
+                              'Amount this key can still spend, in {{currency}}',
+                              {
+                                currency: currencyLabel,
+                              }
+                            )}
                       </FormDescription>
                       <FormMessage />
                     </FormItem>
@@ -643,9 +648,9 @@ export function ApiKeysMutateDrawer({
                 render={({ field }) => (
                   <FormItem className={sideDrawerSwitchItemClassName()}>
                     <div className='flex flex-col gap-0.5'>
-                      <FormLabel>{t('Unlimited Quota')}</FormLabel>
+                      <FormLabel>{t('No limit')}</FormLabel>
                       <FormDescription>
-                        {t('Enable unlimited quota for this API key')}
+                        {t('Only your balance or subscription limits this key')}
                       </FormDescription>
                     </div>
                     <FormControl>
@@ -746,11 +751,11 @@ export function ApiKeysMutateDrawer({
                         <FormItem className={sideDrawerSwitchItemClassName()}>
                           <div className='flex flex-col gap-0.5'>
                             <FormLabel>
-                              {t('Allow querying user quota')}
+                              {t('Show account balance through this key')}
                             </FormLabel>
                             <FormDescription>
                               {t(
-                                "When enabled, this API key can be used to check your account's remaining and used quota."
+                                "When enabled, this API key can be used to check your account's balance and spend."
                               )}
                             </FormDescription>
                           </div>

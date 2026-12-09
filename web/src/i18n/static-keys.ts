@@ -448,7 +448,6 @@ export const STATIC_I18N_KEYS = [
   'Validity Period',
   'Reset Period',
   'Quota Reset',
-  'Raw Quota',
   'Amount Due',
   'Purchase Limit',
   'Purchase limit reached',
