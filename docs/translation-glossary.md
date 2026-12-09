@@ -10,11 +10,11 @@ Use these English terms and definitions as a reference when translating the proj
 | Token | An API credential or a unit of text processed by a model; see the context notes below. |
 | Channel | A connection through which the gateway accesses an API provider. |
 | Group | A classification of users or API tokens that affects pricing ratios. |
-| Balance | Money on a client's account, spent on requests. |
+| Balance | Money on a client's account, spent on requests and subscriptions. |
 | Spend | What requests have cost; "spent" where a verb reads better. |
 | Key limit | How much an API key may spend; a key with no limit is bounded only by the balance or a subscription. |
-| Plan allowance | The amount a subscription includes for each billing period. |
-| Quota | The internal billing unit. Only admin screens that are about the unit itself use the word; a client reads balance, spend, key limit or plan allowance instead. |
+| Plan allowance | The amount a subscription includes for each reset period, or for its whole term when the plan does not reset. |
+| Quota | The internal billing unit. Do not show the word to a client, who reads balance, spend, key limit or plan allowance instead. Admin screens still use it in places; new admin text prefers the same words. |
 
 ## Models and Billing
 

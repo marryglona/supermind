@@ -437,6 +437,7 @@ describe('API keys mutate drawer limit wording', () => {
     const drawer = screen.getByRole('dialog')
 
     expect(await screen.findByLabelText(/^Remaining limit \(/)).toBeVisible()
+    expect(screen.getByPlaceholderText(/^Enter an amount in /)).toBeVisible()
     expect(
       screen.getByRole('switch', {
         name: 'Show account balance through this key',
@@ -448,6 +449,7 @@ describe('API keys mutate drawer limit wording', () => {
     try {
       await act(() => i18n.changeLanguage('ru'))
       expect(screen.getByLabelText(/^Остаток лимита \(/)).toBeVisible()
+      expect(screen.getByPlaceholderText(/^Введите сумму в /)).toBeVisible()
       expect(
         screen.getByRole('switch', { name: 'Без лимита' })
       ).not.toBeChecked()

@@ -201,11 +201,11 @@ it.each([
 
 it('shows unlimited with cumulative usage and explains it on demand', async () => {
   renderQuota({ ...key, unlimited_quota: true })
-  const button = screen.getByRole('button', { name: /Unlimited/ })
-  expect(button).toHaveTextContent('Unlimited')
-  expect(button).toHaveTextContent('Unlimited120')
+  const button = screen.getByRole('button', { name: /No limit/ })
+  expect(button).toHaveTextContent('No limit')
+  expect(button).toHaveTextContent('No limit120')
   expect(button).not.toHaveTextContent(/Remaining|Used amount/)
-  expect(within(button).getByText('Unlimited')).toHaveClass('text-left')
+  expect(within(button).getByText('No limit')).toHaveClass('text-left')
   expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
   await userEvent.click(button)
   const detail = await screen.findByRole('dialog')
@@ -601,15 +601,15 @@ it('keeps mobile quota readable and opens complete model and IP restrictions by 
     allow_ips: '192.0.2.1\n2001:db8::1',
   })
   const quota = screen.getByRole('button', {
-    name: /Unlimited; Used amount 4,490.16/,
+    name: /No limit; Used amount 4,490.16/,
   })
-  expect(quota).toHaveTextContent('Remaining($)UnlimitedUsed amount4,490.16')
+  expect(quota).toHaveTextContent('Remaining($)No limitUsed amount4,490.16')
   expect(quota.parentElement).toHaveClass('w-full')
   expect(quota.parentElement).not.toHaveClass('max-w-45')
   expect(quota.querySelector('[data-slot="api-key-quota-values"]')).toHaveClass(
     'grid-cols-[auto_minmax(0,1fr)]'
   )
-  expect(within(quota).getByText('Unlimited')).toHaveClass(
+  expect(within(quota).getByText('No limit')).toHaveClass(
     'text-right',
     'text-sm',
     'font-normal'

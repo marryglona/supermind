@@ -72,24 +72,25 @@ describe('server error message mapping', () => {
 
   test('translates message_key with message_params in the active language', async () => {
     i18next.addResourceBundle('ru', 'translation', {
-      'Quota value exceeds valid range, maximum is {{max}}':
-        'Квота превышает допустимый диапазон, максимум {{max}}',
+      'The key limit exceeds the valid range, maximum is {{max}}':
+        'Лимит ключа вне допустимого диапазона, максимум {{max}}',
     })
     await i18next.changeLanguage('ru')
     try {
       const data = {
         success: false,
-        message: 'Quota value exceeds valid range, maximum is 100',
-        message_key: 'Quota value exceeds valid range, maximum is {{max}}',
+        message: 'The key limit exceeds the valid range, maximum is 100',
+        message_key:
+          'The key limit exceeds the valid range, maximum is {{max}}',
         message_params: { max: 100 },
       }
 
       expect(getServerErrorMessage(data)).toBe(
-        'Квота превышает допустимый диапазон, максимум 100'
+        'Лимит ключа вне допустимого диапазона, максимум 100'
       )
       expect(
         getServerErrorMessage({ isAxiosError: true, response: { data } })
-      ).toBe('Квота превышает допустимый диапазон, максимум 100')
+      ).toBe('Лимит ключа вне допустимого диапазона, максимум 100')
     } finally {
       await i18next.changeLanguage('en')
     }

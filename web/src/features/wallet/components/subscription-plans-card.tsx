@@ -55,6 +55,7 @@ import type {
   UserSubscriptionRecord,
 } from '@/features/subscriptions/types'
 import { toIntlLocale } from '@/i18n/languages'
+import { formatQuotaWithCurrency } from '@/lib/currency'
 import {
   formatQuota,
   formatTimestampToDate,
@@ -413,6 +414,15 @@ export function SubscriptionPlansCard({
                   )
                 }
 
+                // The tooltip gives the amounts unabbreviated, at the precision
+                // of the usage logs.
+                const exactAmount = {
+                  digitsLarge: 4,
+                  digitsSmall: 6,
+                  abbreviate: false,
+                  locale,
+                }
+
                 let endTimeLabel = t('Expired at')
                 if (isActive) {
                   endTimeLabel = t('Until')
@@ -464,8 +474,10 @@ export function SubscriptionPlansCard({
                             · {t('Remaining')} {formatQuota(remainAmount)}
                           </TooltipTrigger>
                           <TooltipContent>
-                            {t('Billing units')}: {usedAmount}/{totalAmount} ·{' '}
-                            {t('Remaining')} {remainAmount}
+                            {formatQuotaWithCurrency(usedAmount, exactAmount)}/
+                            {formatQuotaWithCurrency(totalAmount, exactAmount)}{' '}
+                            · {t('Remaining')}{' '}
+                            {formatQuotaWithCurrency(remainAmount, exactAmount)}
                           </TooltipContent>
                         </Tooltip>
                       ) : (
@@ -517,7 +529,7 @@ export function SubscriptionPlansCard({
               const benefits = [
                 `${t('Validity Period')}: ${formatDuration(plan, locale)}`,
                 formatResetPeriod(plan, t, locale) !== t('No Reset')
-                  ? `${t('Allowance reset')}: ${formatResetPeriod(plan, t, locale)}`
+                  ? `${t('Reset Period')}: ${formatResetPeriod(plan, t, locale)}`
                   : null,
                 totalAmount > 0
                   ? `${t('Plan allowance')}: ${formatQuota(totalAmount)}`

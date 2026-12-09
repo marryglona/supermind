@@ -477,7 +477,7 @@ func updateChannelSuperMindBalance(channel *model.Channel) (float64, error) {
 		remaining = min(remaining, userQuota.TotalAvailable)
 	}
 	if math.IsInf(remaining, 1) {
-		return 0, common.NewMessage(`The upstream key has no limit. Turn on "Show account balance through this key" for this key on the upstream to see the real balance.`)
+		return 0, common.NewMessage(`The upstream key has no limit. Turn on "Show account balance through this key" (called "Allow querying user quota" in older versions) for this key on the upstream to see the real balance.`)
 	}
 
 	body, err = GetResponseBody("GET", baseURL+"/api/status", channel, nil)

@@ -92,7 +92,7 @@ export function ProfileHeader({ profile, loading }: ProfileHeaderProps) {
       description: t('Available for requests'),
     },
     {
-      label: t('Total Usage'),
+      label: t('Total spend'),
       value: formatQuota(profile.used_quota),
       description: t('Spent on requests, all time'),
     },

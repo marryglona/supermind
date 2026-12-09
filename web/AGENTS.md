@@ -67,7 +67,7 @@ Reuse project components and behavior first (see [3.3 Components](#33-components
 - **Proper names:** brands, products, and technical terms such as API, React, or TypeScript may remain in English. Use an established translation where one exists.
 - **Translation keys:** use consistent, semantically clear hierarchical names, such as `dashboard.overview.title`.
 - **One term, one translation:** an action keeps the same verb in both languages and on every screen (Redeem is «Активировать» everywhere); follow `docs/translation-glossary.ru.md`.
-- **Money words:** a client's screen names money as Balance, Spend, Key limit and Plan allowance (Баланс, Расход, Лимит ключа, Лимит тарифа), never Quota (Квота), the gateway's internal billing unit, which only admin screens use; see `docs/translation-glossary.md` and its Russian counterpart.
+- **Money words:** a client's screen names money as Balance, Spend, Key limit and Plan allowance (Баланс, Расход, Лимит ключа, Лимит тарифа), never Quota (Квота), the gateway's internal billing unit, which admin screens still use in places; see `docs/translation-glossary.md` and its Russian counterpart.
 - **Counts:** `bun run i18n:sync` keeps only the keys of `en.json`, so Russian plural suffixes (`_few`, `_many`) do not survive. Write counts as a label and a number («Ценовых уровней: {{count}}»), format units with `formatUnitCount` and durations with `formatUptime` from `@/lib/format`, and relative times with `Intl.RelativeTimeFormat`. To style the number, use `<Trans>` with a component tag and a `{{number}}` value (`<count>{{number}}</count> selected`); a `{{count}}` value would start a plural lookup.
 
 **Enums and copy in constants**

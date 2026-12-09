@@ -49,7 +49,7 @@ export function WalletStatsCard(props: WalletStatsCardProps) {
       primary: true,
     },
     {
-      label: t('Total Usage'),
+      label: t('Total spend'),
       value: formatQuota(props.user?.used_quota ?? 0),
       description: t('Spent on requests, all time'),
     },
