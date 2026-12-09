@@ -83,16 +83,19 @@ function ChannelCardComponent({
       >
         {/* Row 1: selection + type, then the state badge and the actions
           (enable and disable are in the "…" menu, not an icon whose color
-          alone would tell the state) */}
-        <div className='flex items-center justify-between gap-2'>
-          <div className='flex min-w-0 flex-1 items-center gap-2'>
+          alone would tell the state). When both do not fit, as with a long
+          state on a phone, the badge and actions move under the provider
+          instead of squeezing its name away, and the buttons go under the
+          badge if even that line is too narrow. */}
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <div className='flex min-w-0 flex-auto items-center gap-2'>
             {reorderCell}
             {!isTagRow && selectCell && (
               <span className='shrink-0'>{selectCell}</span>
             )}
             <div className='min-w-0 overflow-hidden'>{typeCell}</div>
           </div>
-          <div className='flex shrink-0 items-center gap-1.5'>
+          <div className='ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5'>
             {statusCell}
             {actionsCell}
           </div>

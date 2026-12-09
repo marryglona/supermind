@@ -23,10 +23,17 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createInstance } from 'i18next'
 import { I18nextProvider } from 'react-i18next'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { api } from '@/lib/api'
@@ -85,17 +92,18 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+// The channel the mocked list serves; a test may change it to stand for a
+// change on the server.
+let served: Channel = channel
+
 async function renderChannels(overrides: Partial<Channel> = {}) {
+  served = { ...channel, ...overrides }
   vi.spyOn(api, 'get').mockImplementation(async (url) => {
     if (url === '/api/channel') {
       return {
         data: {
           success: true,
-          data: {
-            items: [{ ...channel, ...overrides }],
-            total: 1,
-            type_counts: {},
-          },
+          data: { items: [served], total: 1, type_counts: {} },
         },
       }
     }
@@ -207,16 +215,34 @@ describe('channel card state and actions', () => {
     }
   )
 
+  it('moves the state and actions under the provider when they do not fit beside it', async () => {
+    const card = await renderChannelCard({ status: 3 })
+
+    const actions = within(card)
+      .getByText('Auto Disabled')
+      .closest('[data-slot=status-badge]')?.parentElement
+    const header = actions?.parentElement
+    expect(header).toHaveClass('flex-wrap', 'justify-between')
+    // The provider keeps its own width instead of shrinking to nothing.
+    expect(header?.firstElementChild).toHaveClass('flex-auto')
+    expect(header?.firstElementChild).not.toHaveClass('flex-1')
+    expect(actions).toHaveClass('ml-auto', 'flex-wrap', 'justify-end')
+    expect(
+      within(actions as HTMLElement).getByRole('button', { name: 'Open menu' })
+    ).toBeInTheDocument()
+  })
+
   it.each([
-    [1, 'Disable', 2],
-    [2, 'Enable', 1],
+    [1, 'Disable', 2, 'Disabled'],
+    [2, 'Enable', 1, 'Enabled'],
   ])(
     'switches a channel with status %i from the actions menu, not from an icon on the card',
-    async (status, action, nextStatus) => {
+    async (status, action, nextStatus, nextLabel) => {
       const user = userEvent.setup()
-      const post = vi
-        .spyOn(api, 'post')
-        .mockResolvedValue({ data: { success: true } })
+      const post = vi.spyOn(api, 'post').mockImplementation(async () => {
+        served = { ...served, status: nextStatus }
+        return { data: { success: true } }
+      })
       const card = await renderChannelCard({ status })
 
       expect(
@@ -230,8 +256,55 @@ describe('channel card state and actions', () => {
         { status: nextStatus },
         expect.anything()
       )
+      expect(await within(card).findByText(nextLabel)).toBeInTheDocument()
     }
   )
+
+  it('keeps the switch from being sent twice while a change is pending', async () => {
+    const user = userEvent.setup()
+    let answer: (value: { data: { success: boolean } }) => void = () => {}
+    const post = vi.spyOn(api, 'post').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve
+        })
+    )
+    const card = await renderChannelCard({ status: 1 })
+    const menu = within(card).getByRole('button', { name: 'Open menu' })
+
+    await user.click(menu)
+    await user.click(screen.getByRole('menuitem', { name: 'Disable' }))
+    await user.click(menu)
+
+    expect(screen.getByRole('menuitem', { name: 'Disable' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    )
+    expect(post).toHaveBeenCalledTimes(1)
+
+    answer({ data: { success: true } })
+    await waitFor(() =>
+      expect(
+        screen.getByRole('menuitem', { name: 'Disable' })
+      ).not.toHaveAttribute('aria-disabled', 'true')
+    )
+  })
+
+  it('reports a refused switch and keeps the state it had', async () => {
+    const user = userEvent.setup()
+    const error = vi.spyOn(toast, 'error').mockImplementation(() => 0)
+    vi.spyOn(api, 'post').mockResolvedValue({
+      data: { success: false, message: 'Channel is locked' },
+    })
+    const card = await renderChannelCard({ status: 1 })
+
+    await user.click(within(card).getByRole('button', { name: 'Open menu' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Disable' }))
+
+    await waitFor(() => expect(error).toHaveBeenCalled())
+    expect(within(card).getByText('Enabled')).toBeInTheDocument()
+    expect(within(card).queryByText('Disabled')).not.toBeInTheDocument()
+  })
 
   it('writes the used and remaining amounts with the currency symbol', async () => {
     const card = await renderChannelCard({
@@ -243,7 +316,9 @@ describe('channel card state and actions', () => {
     expect(within(card).getByText('$42.17')).toBeInTheDocument()
   })
 
-  it('lets the name wrap onto a second line in a card only', async () => {
+  // jsdom has no layout: this pins the classes, and the browser check
+  // measured two lines in cards and one in the table.
+  it('lets the name take a second line in a card', async () => {
     const name = within(await renderChannelCard()).getByText(channel.name)
 
     expect(name).toHaveClass(
