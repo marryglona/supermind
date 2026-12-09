@@ -24,6 +24,7 @@ import {
   RouterProvider,
 } from '@tanstack/react-router'
 import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { createInstance } from 'i18next'
 import { I18nextProvider } from 'react-i18next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -84,13 +85,17 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-async function renderChannelCard(): Promise<HTMLElement> {
+async function renderChannels(overrides: Partial<Channel> = {}) {
   vi.spyOn(api, 'get').mockImplementation(async (url) => {
     if (url === '/api/channel') {
       return {
         data: {
           success: true,
-          data: { items: [channel], total: 1, type_counts: {} },
+          data: {
+            items: [{ ...channel, ...overrides }],
+            total: 1,
+            type_counts: {},
+          },
         },
       }
     }
@@ -123,7 +128,13 @@ async function renderChannelCard(): Promise<HTMLElement> {
       </QueryClientProvider>
     </I18nextProvider>
   )
-  const name = await screen.findByText(channel.name)
+  return screen.findByText(channel.name)
+}
+
+async function renderChannelCard(
+  overrides: Partial<Channel> = {}
+): Promise<HTMLElement> {
+  const name = await renderChannels(overrides)
   const card = name.closest<HTMLElement>('[data-slot=data-table-card]')
   expect(card).not.toBeNull()
   return card as HTMLElement
@@ -172,5 +183,84 @@ describe('channel card layout', () => {
     expect(list).toHaveClass('grid', 'grid-cols-3')
     expect(terms.map((term) => term.closest('dl'))).toEqual([list, list, list])
     expect(list?.contains(within(card).getByText('Priority'))).toBe(false)
+  })
+})
+
+describe('channel card state and actions', () => {
+  it.each([
+    [1, 'Enabled'],
+    [2, 'Disabled'],
+    [3, 'Auto Disabled'],
+  ])(
+    'names the state of a channel with status %i in a badge above its name',
+    async (status, label) => {
+      const card = await renderChannelCard({ status })
+
+      const badge = within(card)
+        .getByText(label)
+        .closest('[data-slot=status-badge]')
+      expect(badge).not.toBeNull()
+      const name = within(card).getByText(channel.name)
+      expect(badge?.compareDocumentPosition(name)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING
+      )
+    }
+  )
+
+  it.each([
+    [1, 'Disable', 2],
+    [2, 'Enable', 1],
+  ])(
+    'switches a channel with status %i from the actions menu, not from an icon on the card',
+    async (status, action, nextStatus) => {
+      const user = userEvent.setup()
+      const post = vi
+        .spyOn(api, 'post')
+        .mockResolvedValue({ data: { success: true } })
+      const card = await renderChannelCard({ status })
+
+      expect(
+        within(card).queryByRole('button', { name: action })
+      ).not.toBeInTheDocument()
+      await user.click(within(card).getByRole('button', { name: 'Open menu' }))
+      await user.click(screen.getByRole('menuitem', { name: action }))
+
+      expect(post).toHaveBeenCalledWith(
+        `/api/channel/${CHANNEL_ID}/status`,
+        { status: nextStatus },
+        expect.anything()
+      )
+    }
+  )
+
+  it('writes the used and remaining amounts with the currency symbol', async () => {
+    const card = await renderChannelCard({
+      used_quota: 8_390_000,
+      balance: 42.17,
+    })
+
+    expect(within(card).getByText('$16.78')).toBeInTheDocument()
+    expect(within(card).getByText('$42.17')).toBeInTheDocument()
+  })
+
+  it('lets the name wrap onto a second line in a card only', async () => {
+    const name = within(await renderChannelCard()).getByText(channel.name)
+
+    expect(name).toHaveClass(
+      'in-data-[slot=data-table-card]:line-clamp-2',
+      'in-data-[slot=data-table-card]:whitespace-normal'
+    )
+    expect(name).toHaveClass('truncate')
+  })
+
+  it('keeps the inline switch in the table view', async () => {
+    localStorage.setItem('channels:view-mode', 'table')
+    const name = await renderChannels({ status: 1 })
+    const row = name.closest('tr')
+
+    expect(row).not.toBeNull()
+    expect(
+      within(row as HTMLElement).getByRole('button', { name: 'Disable' })
+    ).toBeInTheDocument()
   })
 })
