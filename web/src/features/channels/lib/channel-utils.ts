@@ -405,62 +405,6 @@ export function getResponseTimeConfig(timeMs: number) {
 // ============================================================================
 
 /**
- * Format a Unix timestamp (seconds) as a compact, locale-aware relative time.
- * Uses `Intl.RelativeTimeFormat` with the `narrow` style so the label stays
- * short inside table cells, e.g. "4h ago" or "42m ago" in English,
- * instead of the verbose "4 hours ago".
- */
-export function formatRelativeTime(
-  timestamp: number,
-  locale?: Intl.LocalesArgument
-): string {
-  if (!timestamp || timestamp === 0) {
-    return 'Never'
-  }
-
-  try {
-    const diffSec = timestamp - Date.now() / 1000
-    const absSec = Math.abs(diffSec)
-    const rtf = new Intl.RelativeTimeFormat(locale, {
-      numeric: 'always',
-      style: 'narrow',
-    })
-
-    const MINUTE = 60
-    const HOUR = 60 * MINUTE
-    const DAY = 24 * HOUR
-    const MONTH = 30 * DAY
-    const YEAR = 365 * DAY
-
-    let value: number
-    let unit: Intl.RelativeTimeFormatUnit
-    if (absSec < MINUTE) {
-      value = Math.round(diffSec)
-      unit = 'second'
-    } else if (absSec < HOUR) {
-      value = Math.round(diffSec / MINUTE)
-      unit = 'minute'
-    } else if (absSec < DAY) {
-      value = Math.round(diffSec / HOUR)
-      unit = 'hour'
-    } else if (absSec < MONTH) {
-      value = Math.round(diffSec / DAY)
-      unit = 'day'
-    } else if (absSec < YEAR) {
-      value = Math.round(diffSec / MONTH)
-      unit = 'month'
-    } else {
-      value = Math.round(diffSec / YEAR)
-      unit = 'year'
-    }
-
-    return rtf.format(value, unit)
-  } catch {
-    return 'Unknown'
-  }
-}
-
-/**
  * Format Unix timestamp to date string
  */
 export function formatTimestamp(timestamp: number): string {

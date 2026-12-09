@@ -51,7 +51,7 @@ import {
   formatQuotaWithCurrency,
   getCurrencyLabel,
 } from '@/lib/currency'
-import { formatTimestampToDate } from '@/lib/format'
+import { formatTimestampRelative, formatTimestampToDate } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
 import {
   createServerError,
@@ -71,7 +71,6 @@ import {
   useChannelModelFetchable,
 } from '../hooks/use-task-plugin-option'
 import {
-  formatRelativeTime,
   formatResponseTime,
   getBalanceVariant,
   getChannelTypeIcon,
@@ -1185,7 +1184,12 @@ export function useChannelsColumns(
             return <span className='text-muted-foreground text-xs'>-</span>
           }
 
-          const timeText = formatRelativeTime(testTime, locale)
+          const timeText = formatTimestampRelative(
+            testTime,
+            'seconds',
+            locale,
+            'short'
+          )
           const fullDate = formatTimestampToDate(testTime)
 
           // For valid timestamps, show tooltip with full date
