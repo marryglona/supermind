@@ -88,13 +88,13 @@ async function renderError(message: Message, lng = 'en') {
   render(<RouterProvider router={router} />)
 }
 
-test('an empty balance names the problem and links to the wallet', async () => {
+test('a request the balance or plan cannot cover links to the wallet', async () => {
   await renderError(errorMessage('insufficient_user_quota'))
 
   expect(
-    await screen.findByText('Not enough money for this request')
+    await screen.findByText('Your balance or plan does not cover this request')
   ).toBeVisible()
-  expect(screen.getByRole('link', { name: 'Add Funds' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'Wallet' })).toHaveAttribute(
     'href',
     '/wallet'
   )
@@ -119,21 +119,21 @@ test('without the wallet page the client is sent to an administrator', async () 
 
   expect(
     await screen.findByText(
-      'Your balance or plan allowance does not cover this request. Ask an administrator to add money, then retry.'
+      'Ask an administrator to add funds or a plan, then retry.'
     )
   ).toBeVisible()
   expect(screen.queryByRole('link')).not.toBeInTheDocument()
 })
 
-test('an empty balance reads in Russian', async () => {
+test('the warning reads in Russian', async () => {
   await renderError(errorMessage('insufficient_user_quota'), 'ru')
 
   expect(
-    await screen.findByText('Недостаточно средств для этого запроса')
+    await screen.findByText(
+      'Баланса или плана подписки не хватает на этот запрос'
+    )
   ).toBeVisible()
-  expect(
-    screen.getByRole('link', { name: 'Добавить средства' })
-  ).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Кошелёк' })).toBeInTheDocument()
 })
 
 test('another failure still shows the server text', async () => {

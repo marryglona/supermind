@@ -20,7 +20,7 @@ import {
   WarningCircleIcon,
   WarningIcon,
   GearSixIcon,
-  PlusIcon,
+  ArrowRightIcon,
   WalletIcon,
 } from '@phosphor-icons/react'
 import { Link } from '@tanstack/react-router'
@@ -130,9 +130,11 @@ interface InsufficientBalanceErrorProps {
 }
 
 /**
- * The balance or the plan allowance cannot cover the request: say so in the
- * client's words, link to the wallet unless the sidebar hides it, and keep the
- * server's text (with its request id) under Details for support.
+ * The relay sends insufficient_user_quota when the balance or the plan
+ * allowance cannot cover the request (a plan-only account may still have
+ * money in the wallet): say so in the client's words, link to the wallet,
+ * which holds both the top-up and the plans, unless the sidebar hides it, and
+ * keep the server's text (with its request id) under Details for support.
  */
 function InsufficientBalanceError(props: InsufficientBalanceErrorProps) {
   const { t } = useTranslation()
@@ -142,15 +144,13 @@ function InsufficientBalanceError(props: InsufficientBalanceErrorProps) {
   return (
     <Alert tone='warning' className={props.className}>
       <WalletIcon />
-      <AlertTitle>{t('Not enough money for this request')}</AlertTitle>
+      <AlertTitle>
+        {t('Your balance or plan does not cover this request')}
+      </AlertTitle>
       <AlertDescription>
         {canOpenWallet
-          ? t(
-              'Your balance or plan allowance does not cover this request. Add money or choose a plan, then retry.'
-            )
-          : t(
-              'Your balance or plan allowance does not cover this request. Ask an administrator to add money, then retry.'
-            )}
+          ? t('Add funds or choose a plan in the wallet, then retry.')
+          : t('Ask an administrator to add funds or a plan, then retry.')}
       </AlertDescription>
       {/* Outside the description, which underlines every link it holds. */}
       <div className='flex flex-col items-start gap-1 pt-2 group-has-[>svg]/alert:col-start-2'>
@@ -159,19 +159,17 @@ function InsufficientBalanceError(props: InsufficientBalanceErrorProps) {
             to='/wallet'
             className={cn(buttonVariants({ size: 'sm', variant: 'outline' }))}
           >
-            <PlusIcon aria-hidden='true' data-icon='inline-start' />
-            {t('Add Funds')}
+            {t('Wallet')}
+            <ArrowRightIcon aria-hidden='true' data-icon='inline-end' />
           </Link>
         )}
         <Collapsible className='w-full'>
           <CollapsibleTrigger
-            render={
-              <Button variant='ghost' size='xs' className='group -ml-2' />
-            }
+            render={<Button variant='ghost' size='xs' className='-ml-2' />}
           >
             <CaretDownIcon
               aria-hidden='true'
-              className='transition-transform group-aria-expanded:rotate-180'
+              className='transition-transform group-aria-expanded/button:rotate-180'
             />
             {t('Details')}
           </CollapsibleTrigger>
