@@ -26,6 +26,7 @@ import {
 import {
   getServerErrorMessage,
   getServerErrorMessageKey,
+  serverMessageParams,
   translateServerText,
 } from './server-error-message'
 
@@ -126,6 +127,15 @@ describe('server error message mapping', () => {
     } finally {
       useSystemConfigStore.getState().setConfig(previousConfig)
     }
+  })
+
+  test('replaces only the params whose raw quota is a number', () => {
+    const params = { quota: '＄50.000000', id: 10 }
+
+    expect(
+      serverMessageParams(params, { quota: 25000000, id: 'not a quota' })
+    ).toEqual({ quota: '$50', id: 10 })
+    expect(serverMessageParams(params, undefined)).toBe(params)
   })
 
   test('renders an untranslated message_key as English text', () => {

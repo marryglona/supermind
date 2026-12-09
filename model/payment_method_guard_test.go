@@ -249,10 +249,10 @@ func TestRechargeEpayCreditsQuotaExactlyOnce(t *testing.T) {
 	assert.Equal(t, 2*500000, getUserQuotaForPaymentGuardTest(t, user.Id))
 }
 
-// The top-up log names the payment the way Epay received it, with two
-// decimals. The quota added keeps its text in the English content and stays
-// raw in Quotas, which the web console formats in its display currency.
-func TestRechargeEpayLogsThePaymentAndTheAmountAdded(t *testing.T) {
+// A top-up log names the quota added as money: its text stays in the English
+// content, and its raw quota goes to Quotas for the web console to show in its
+// display currency. The payment has two decimals, as the provider received it.
+func TestTopUpLogsNameTheAmountAddedAsMoney(t *testing.T) {
 	truncateTables(t)
 	generalSetting := operation_setting.GetGeneralSetting()
 	previousUnit, previousDisplay := common.QuotaPerUnit, generalSetting.QuotaDisplayType
@@ -260,22 +260,52 @@ func TestRechargeEpayLogsThePaymentAndTheAmountAdded(t *testing.T) {
 	common.QuotaPerUnit = 500000
 	generalSetting.QuotaDisplayType = operation_setting.QuotaDisplayTypeUSD
 	t.Cleanup(func() { LOG_DB.Exec("DELETE FROM logs") })
-
 	user := insertUserForPaymentGuardTest(t, 502, 0)
-	order := createEpayTestOrder(t, user.Id, "EPAYTESTLOG", PaymentProviderEpay, common.TopUpStatusPending)
-	_, err := RechargeEpay(order.TradeNo, "alipay", "127.0.0.1")
-	require.NoError(t, err)
 
-	var log Log
-	require.NoError(t, LOG_DB.Where("user_id = ? AND type = ?", user.Id, LogTypeTopup).First(&log).Error)
-	assert.Equal(t, "Online top-up succeeded, amount added: ＄2.000000, payment amount: 10.00", log.Content)
-	var other struct {
-		ContentParts []common.Message `json:"content_parts"`
+	for _, tc := range []struct {
+		name     string
+		provider string
+		// Epay orders carry money units, Creem orders the quota itself.
+		amount   int64
+		recharge func(tradeNo string) error
+		content  string
+	}{
+		{
+			name:     "Epay",
+			provider: PaymentProviderEpay,
+			amount:   2,
+			recharge: func(tradeNo string) error {
+				_, err := RechargeEpay(tradeNo, "alipay", "127.0.0.1")
+				return err
+			},
+			content: "Online top-up succeeded, amount added: ＄2.000000, payment amount: 10.00",
+		},
+		{
+			name:     "Creem",
+			provider: PaymentProviderCreem,
+			amount:   1000000,
+			recharge: func(tradeNo string) error { return RechargeCreem(tradeNo, "", "", "127.0.0.1") },
+			content:  "Creem top-up succeeded, amount added: ＄2.000000, payment amount: 10.00",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			LOG_DB.Exec("DELETE FROM logs")
+			order := TopUp{UserId: user.Id, Amount: tc.amount, Money: 10, TradeNo: "LOG" + tc.name, PaymentMethod: "alipay", PaymentProvider: tc.provider, CreateTime: common.GetTimestamp(), Status: common.TopUpStatusPending}
+			require.NoError(t, DB.Create(&order).Error)
+
+			require.NoError(t, tc.recharge(order.TradeNo))
+
+			var log Log
+			require.NoError(t, LOG_DB.Where("user_id = ? AND type = ?", user.Id, LogTypeTopup).First(&log).Error)
+			assert.Equal(t, tc.content, log.Content)
+			var other struct {
+				ContentParts []common.Message `json:"content_parts"`
+			}
+			require.NoError(t, common.UnmarshalJsonStr(log.Other, &other))
+			require.Len(t, other.ContentParts, 1)
+			assert.Equal(t, map[string]int{"quota": 1000000}, other.ContentParts[0].Quotas)
+		})
 	}
-	require.NoError(t, common.UnmarshalJsonStr(log.Other, &other))
-	require.Len(t, other.ContentParts, 1)
-	assert.Equal(t, map[string]any{"quota": "＄2.000000", "amount": "10.00"}, other.ContentParts[0].Params)
-	assert.Equal(t, map[string]int{"quota": 1000000}, other.ContentParts[0].Quotas)
 }
 
 // fillUserCacheBeforeQuotaWrite stands in for a relay request that refills the

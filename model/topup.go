@@ -604,7 +604,7 @@ func RechargeCreem(referenceId string, customerEmail string, customerName string
 	}
 	invalidateCommittedUserQuota(topUp.UserId)
 
-	RecordTopupLog(topUp.UserId, common.NewMessage("{{provider}} top-up succeeded, amount added: {{quota}}, payment amount: {{amount}}", map[string]any{"provider": "Creem", "quota": quota, "amount": fmt.Sprintf("%.2f", topUp.Money)}), callerIp, topUp.PaymentMethod, PaymentMethodCreem)
+	RecordTopupLog(topUp.UserId, logger.QuotaMessage("{{provider}} top-up succeeded, amount added: {{quota}}, payment amount: {{amount}}", map[string]any{"provider": "Creem", "amount": fmt.Sprintf("%.2f", topUp.Money)}, map[string]int{"quota": quota}), callerIp, topUp.PaymentMethod, PaymentMethodCreem)
 
 	return nil
 }
