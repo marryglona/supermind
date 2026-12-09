@@ -195,11 +195,15 @@ export function formatTimestampToDate(
  * @param timestamp - Timestamp in seconds or milliseconds
  * @param unit - Unit of the timestamp ('seconds' or 'milliseconds')
  * @param locales - Locale passed to Intl.RelativeTimeFormat
+ * @param style - `short` abbreviates the unit for narrow cells ("9 hr. ago",
+ *   «9 ч назад»). Do not use `narrow`: in Russian it drops "назад" and writes
+ *   the past as a minus sign («-9 ч»).
  */
 export function formatTimestampRelative(
   timestamp?: number,
   unit: 'seconds' | 'milliseconds' = 'seconds',
-  locales?: Intl.LocalesArgument
+  locales?: Intl.LocalesArgument,
+  style: 'long' | 'short' = 'long'
 ): string {
   if (!timestamp || timestamp === -1 || timestamp === 0) {
     return '-'
@@ -210,6 +214,7 @@ export function formatTimestampRelative(
   const absSeconds = Math.abs(diffSeconds)
   const formatter = new Intl.RelativeTimeFormat(locales, {
     numeric: 'always',
+    style,
   })
 
   if (absSeconds < 60) {
