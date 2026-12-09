@@ -30,7 +30,7 @@ const DASHBOARD_SECTIONS = [
   },
   {
     id: 'models',
-    titleKey: 'Model Call Analytics',
+    titleKey: 'Models',
     build: () => null,
   },
   {
@@ -40,7 +40,7 @@ const DASHBOARD_SECTIONS = [
   },
   {
     id: 'users',
-    titleKey: 'User Analytics',
+    titleKey: 'Users',
     adminOnly: true,
     build: () => null,
   },

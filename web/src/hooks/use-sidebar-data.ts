@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import {
+  ChartBarIcon,
   PulseIcon,
   CubeIcon,
   StackIcon,
@@ -54,17 +55,6 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
   return {
     navGroups: [
       {
-        id: 'chat',
-        title: t('Chat'),
-        items: [
-          {
-            title: t('Chat'),
-            url: '/chat',
-            icon: ChatCircleTextIcon,
-          },
-        ],
-      },
-      {
         id: 'general',
         title: t('General'),
         items: [
@@ -74,11 +64,25 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             icon: SquaresFourIcon,
           },
           {
+            title: t('Chat'),
+            url: '/chat',
+            icon: ChatCircleTextIcon,
+          },
+          { title: t('Models'), url: '/pricing', icon: CubeIcon },
+          { title: t('Rankings'), url: '/rankings', icon: PulseIcon },
+          {
             title: t('API Keys'),
             url: '/keys',
             icon: KeyIcon,
           },
-          { title: t('Models'), url: '/pricing', icon: CubeIcon },
+        ],
+      },
+      {
+        // What the account did: requests, sign-ins and other audited events,
+        // asynchronous tasks, and the charts built from them.
+        id: 'activity',
+        title: t('Activity'),
+        items: [
           {
             title: t('Usage Logs'),
             url: '/usage-logs/common',
@@ -96,7 +100,14 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             configUrls: ['/usage-logs/drawing', '/usage-logs/task'],
             icon: ListChecksIcon,
           },
-          { title: t('Rankings'), url: '/rankings', icon: PulseIcon },
+          {
+            // The models, flow and users tabs of the dashboard; the overview
+            // keeps its own entry.
+            title: t('Analytics'),
+            url: '/dashboard/models',
+            activeUrls: ['/dashboard/flow', '/dashboard/users'],
+            icon: ChartBarIcon,
+          },
         ],
       },
       {

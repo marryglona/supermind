@@ -354,6 +354,43 @@ test('a period longer than the log range is not offered, even from the address',
   expect(screen.queryByRole('tab', { name: '30 days' })).not.toBeInTheDocument()
 })
 
+test('the spend chart leads to the analytics', async () => {
+  const router = await renderOverview({ role: ROLE.USER })
+
+  const chart = screen.getByRole('region', { name: 'Spend by hour' })
+  await userEvent.click(within(chart).getByRole('link', { name: 'Analytics' }))
+
+  expect(router.state.location.pathname).toBe('/dashboard/models')
+})
+
+test('with usage statistics off the spend chart offers no analytics', async () => {
+  await renderOverview({
+    role: ROLE.USER,
+    status: { enable_data_export: false },
+  })
+
+  const chart = await screen.findByRole('region', { name: 'Spend by hour' })
+  expect(
+    within(chart).queryByRole('link', { name: 'Analytics' })
+  ).not.toBeInTheDocument()
+})
+
+test('with the analytics hidden from the sidebar the spend chart offers no analytics', async () => {
+  await renderOverview({
+    role: ROLE.USER,
+    status: {
+      SidebarModulesAdmin: JSON.stringify({
+        console: { enabled: true, detail: false },
+      }),
+    },
+  })
+
+  const chart = await screen.findByRole('region', { name: 'Spend by hour' })
+  expect(
+    within(chart).queryByRole('link', { name: 'Analytics' })
+  ).not.toBeInTheDocument()
+})
+
 test('with usage statistics off the figures say so and nothing is read', async () => {
   await renderOverview({
     role: ROLE.USER,

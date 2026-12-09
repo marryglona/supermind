@@ -15,11 +15,14 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { ArrowRightIcon } from '@phosphor-icons/react'
 import type { UseQueryResult } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { VChart } from '@visactor/react-vchart'
 import { useId, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { buttonVariants } from '@/components/ui/button'
 import { processChartData } from '@/features/dashboard/lib'
 import {
   type OverviewPeriod,
@@ -27,6 +30,7 @@ import {
   rankModelSpend,
 } from '@/features/dashboard/lib/overview'
 import type { QuotaDataItem } from '@/features/dashboard/types'
+import { useSidebarModuleVisibility } from '@/hooks/use-sidebar-config'
 import { useThemeRadiusPx } from '@/lib/theme-radius'
 import { accentSeriesColors, useChartTheme } from '@/lib/use-chart-theme'
 import { cn } from '@/lib/utils'
@@ -47,6 +51,7 @@ export function SpendChartPanel(props: {
   statsOff: boolean
 }) {
   const { t } = useTranslation()
+  const isModuleVisible = useSidebarModuleVisibility()
   const headingId = useId()
   const { resolvedTheme, themeName, themeReady, colors } = useChartTheme()
   const chartRadius = useThemeRadiusPx('--radius-md')
@@ -69,6 +74,9 @@ export function SpendChartPanel(props: {
     colors.neutral,
     2
   )
+  // The analytics share the overview's sidebar switch; an admin can still
+  // land on the overview with it off, so the link asks the switch too.
+  const analyticsLink = !props.statsOff && isModuleVisible('/dashboard/models')
   const empty = props.statsOff || !leader
   const ready = themeReady && !props.usage.isPending && !empty
 
@@ -109,6 +117,23 @@ export function SpendChartPanel(props: {
               </li>
             )}
           </ul>
+        )}
+        {analyticsLink && (
+          <Link
+            to='/dashboard/$section'
+            params={{ section: 'models' }}
+            className={cn(
+              buttonVariants({
+                variant: 'link',
+                size: 'sm',
+                className:
+                  'ml-auto shrink-0 px-0 has-data-[icon=inline-end]:pr-0',
+              })
+            )}
+          >
+            {t('Analytics')}
+            <ArrowRightIcon aria-hidden='true' data-icon='inline-end' />
+          </Link>
         )}
       </header>
       <div className='h-64 sm:h-72'>

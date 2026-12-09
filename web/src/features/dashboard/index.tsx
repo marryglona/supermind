@@ -180,18 +180,20 @@ function PerformanceOverviewFallback() {
   )
 }
 
+// Tab labels. The page itself is Analytics, like its sidebar entry; the
+// overview has its own page and no tab.
 const SECTION_META: Record<DashboardSectionId, { titleKey: string }> = {
   overview: {
     titleKey: 'Overview',
   },
   models: {
-    titleKey: 'Model Call Analytics',
+    titleKey: 'Models',
   },
   flow: {
     titleKey: 'Flow',
   },
   users: {
-    titleKey: 'User Analytics',
+    titleKey: 'Users',
   },
 }
 
@@ -249,7 +251,6 @@ export function Dashboard() {
     []
   )
 
-  const meta = SECTION_META[activeSection] ?? SECTION_META.overview
   const isAdmin = Boolean(userRole && userRole >= ROLE.ADMIN)
   const visibleSections = useMemo(
     () =>
@@ -329,14 +330,14 @@ export function Dashboard() {
 
   return (
     <SectionPageLayout>
-      <SectionPageLayout.Title>{t(meta.titleKey)}</SectionPageLayout.Title>
+      <SectionPageLayout.Title>{t('Analytics')}</SectionPageLayout.Title>
       <SectionPageLayout.Content>
         <div className='space-y-4 sm:space-y-5'>
           <div className='flex flex-wrap items-center justify-between gap-2 border-b pb-3'>
             {showSectionTabs ? (
               <Tabs value={activeSection} onValueChange={handleSectionChange}>
                 <TabsList
-                  aria-label={t('Dashboard')}
+                  aria-label={t('Analytics')}
                   className='max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto'
                 >
                   {visibleSections.map((section) => (
