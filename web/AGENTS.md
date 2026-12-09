@@ -57,6 +57,7 @@ Reuse project components and behavior first (see [3.3 Components](#33-components
 ### 3.1 Internationalization
 
 - SuperMind supports English (`en`, base) and Russian (`ru`, locale file `ru.json`). Any other interface language falls back to English. Keep regression fixtures aligned with these two resources.
+- Each locale file is its own chunk: `src/i18n/config.ts` downloads only the interface language, and `main.tsx` renders once it has arrived. Russian has no English fallback, so every key of `en.json` must exist in `ru.json` (`src/i18n/__tests__/locale-loading.test.ts` checks it). A `t` call made before loading ends returns the key, so do not translate at module load. The `i18n` that `useTranslation()` returns is a snapshot of the render: after an `await`, its `language` and `resolvedLanguage` are stale.
 - Public landing and About pages are removed. `/` redirects to the authenticated dashboard; model square and rankings live inside the authenticated layout and are controlled by `SidebarModulesAdmin.console`. The playground is labelled Chat; external chat presets are not sidebar modules.
 - **Page text:** all user-facing copy must support i18n through `t()` from `useTranslation()`.
 - **Where to translate:**
@@ -268,3 +269,4 @@ Common starting points (not an exhaustive inventory):
 - **2026-12-08:** Quiet sidebar: Regular icons in `subtle-foreground`, sentence-case group labels that fold their group (Admin starts folded), and the account with its balance, language and theme at the foot of the sidebar instead of the app header; section 3.10 records the shell rules.
 - **2026-12-08:** Charts with one accent: the dashboard analytics charts give the leading model or user the brand color and the rest neutral steps, tick spend axes in the display currency, show the period breakdown on hover, mark the period still counting, and drop titles that repeat the panel; section 3.10 records the chart rules.
 - **2026-12-08:** Overview cockpit: the dashboard overview opens on the balance with its runway and the period's figures against the period before, then spend by model, recent requests and a super admin setup checklist instead of empty content panels; section 3.10 records the overview and that a control that navigates is a link.
+- **2026-12-09:** Each interface language loads as its own chunk before the first render, and channel cards lay out by the width of the content pane; section 3.1 records the loading rules.
