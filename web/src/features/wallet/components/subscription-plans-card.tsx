@@ -55,6 +55,7 @@ import type {
   UserSubscriptionRecord,
 } from '@/features/subscriptions/types'
 import { toIntlLocale } from '@/i18n/languages'
+import { formatQuotaWithCurrency } from '@/lib/currency'
 import {
   formatQuota,
   formatTimestampToDate,
@@ -413,6 +414,15 @@ export function SubscriptionPlansCard({
                   )
                 }
 
+                // The tooltip gives the amounts unabbreviated, at the precision
+                // of the usage logs.
+                const exactAmount = {
+                  digitsLarge: 4,
+                  digitsSmall: 6,
+                  abbreviate: false,
+                  locale,
+                }
+
                 let endTimeLabel = t('Expired at')
                 if (isActive) {
                   endTimeLabel = t('Until')
@@ -454,7 +464,7 @@ export function SubscriptionPlansCard({
                       </div>
                     )}
                     <div className='text-muted-foreground mt-1'>
-                      {t('Total Quota')}:{' '}
+                      {t('Plan allowance')}:{' '}
                       {totalAmount > 0 ? (
                         <Tooltip>
                           <TooltipTrigger
@@ -464,8 +474,10 @@ export function SubscriptionPlansCard({
                             · {t('Remaining')} {formatQuota(remainAmount)}
                           </TooltipTrigger>
                           <TooltipContent>
-                            {t('Raw Quota')}: {usedAmount}/{totalAmount} ·{' '}
-                            {t('Remaining')} {remainAmount}
+                            {formatQuotaWithCurrency(usedAmount, exactAmount)}/
+                            {formatQuotaWithCurrency(totalAmount, exactAmount)}{' '}
+                            · {t('Remaining')}{' '}
+                            {formatQuotaWithCurrency(remainAmount, exactAmount)}
                           </TooltipContent>
                         </Tooltip>
                       ) : (
@@ -478,7 +490,7 @@ export function SubscriptionPlansCard({
                       )}
                       {overageAmount > 0 && (
                         <span className='text-destructive ml-2 font-medium'>
-                          {t('Over plan quota by {{amount}}', {
+                          {t('Over the plan allowance by {{amount}}', {
                             amount: formatQuota(overageAmount),
                           })}
                         </span>
@@ -517,11 +529,11 @@ export function SubscriptionPlansCard({
               const benefits = [
                 `${t('Validity Period')}: ${formatDuration(plan, locale)}`,
                 formatResetPeriod(plan, t, locale) !== t('No Reset')
-                  ? `${t('Quota Reset')}: ${formatResetPeriod(plan, t, locale)}`
+                  ? `${t('Reset Period')}: ${formatResetPeriod(plan, t, locale)}`
                   : null,
                 totalAmount > 0
-                  ? `${t('Total Quota')}: ${formatQuota(totalAmount)}`
-                  : `${t('Total Quota')}: ${t('Unlimited')}`,
+                  ? `${t('Plan allowance')}: ${formatQuota(totalAmount)}`
+                  : `${t('Plan allowance')}: ${t('Unlimited')}`,
                 limit > 0 ? `${t('Purchase Limit')}: ${limit}` : null,
                 plan.upgrade_group
                   ? `${t('Upgrade Group')}: ${plan.upgrade_group}`

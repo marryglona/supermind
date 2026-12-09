@@ -104,9 +104,9 @@ export function auditFieldLabel(key: string, t: TFunction): string {
     case 'expired_time':
       return t('Expiration Time')
     case 'remain_quota':
-      return t('Remaining quota')
+      return t('Remaining limit')
     case 'unlimited_quota':
-      return t('Unlimited Quota')
+      return t('No limit')
     case 'model_limits_enabled':
       return t('Model limits enabled')
     case 'model_limits':
@@ -114,7 +114,7 @@ export function auditFieldLabel(key: string, t: TFunction): string {
     case 'allow_ips':
       return t('IP Whitelist (supports CIDR)')
     case 'allow_user_quota_query':
-      return t('Allow querying user quota')
+      return t('Show account balance through this key')
     case 'auto_groups':
       return t('Auto Group Chain')
     case 'cross_group_retry':

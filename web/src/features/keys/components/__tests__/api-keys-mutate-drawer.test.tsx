@@ -18,6 +18,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
+import ru from '@/i18n/locales/ru.json'
+
 import type { ApiKey } from '../../types'
 
 const { createInstance } = await import('i18next')
@@ -411,7 +413,7 @@ describe('API keys mutate drawer user quota query switch', () => {
 
     fireEvent.click(findButton('Advanced Settings', true))
     const quotaQuerySwitch = await screen.findByRole('switch', {
-      name: 'Allow querying user quota',
+      name: 'Show account balance through this key',
     })
     expect(quotaQuerySwitch).toBeChecked()
     fireEvent.click(quotaQuerySwitch)
@@ -421,6 +423,45 @@ describe('API keys mutate drawer user quota query switch', () => {
     fireEvent.click(findButton('Save changes', true))
     await waitFor(() => expect(createdPayloads).toHaveLength(1))
     expect(createdPayloads[0]?.allow_user_quota_query).toBe(false)
+  })
+})
+
+describe('API keys mutate drawer limit wording', () => {
+  // "Quota" is the gateway's internal billing unit (docs/translation-glossary.md):
+  // the key form names its cap a key limit in both languages.
+  test('names the key limit without the billing word in English and Russian', async () => {
+    installApiFixtures([])
+    await renderCreateDrawer()
+    fireEvent.click(screen.getByRole('switch', { name: 'No limit' }))
+    fireEvent.click(findButton('Advanced Settings', true))
+    const drawer = screen.getByRole('dialog')
+
+    expect(await screen.findByLabelText(/^Remaining limit \(/)).toBeVisible()
+    expect(screen.getByPlaceholderText(/^Enter an amount in /)).toBeVisible()
+    expect(
+      screen.getByRole('switch', {
+        name: 'Show account balance through this key',
+      })
+    ).toBeVisible()
+    expect(drawer.textContent).not.toMatch(/quota/i)
+
+    i18n.addResourceBundle('ru', 'translation', ru.translation)
+    try {
+      await act(() => i18n.changeLanguage('ru'))
+      expect(screen.getByLabelText(/^Остаток лимита \(/)).toBeVisible()
+      expect(screen.getByPlaceholderText(/^Введите сумму в /)).toBeVisible()
+      expect(
+        screen.getByRole('switch', { name: 'Без лимита' })
+      ).not.toBeChecked()
+      expect(
+        screen.getByRole('switch', {
+          name: 'Показывать баланс аккаунта через этот ключ',
+        })
+      ).toBeVisible()
+      expect(drawer.textContent).not.toMatch(/квот/i)
+    } finally {
+      await act(() => i18n.changeLanguage('en'))
+    }
   })
 })
 

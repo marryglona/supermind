@@ -19,7 +19,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatNumber } from '@/lib/format'
+import { formatQuota } from '@/lib/format'
 
 import { formatCreemPrice } from '../lib/format'
 import type { CreemProduct } from '../types'
@@ -62,7 +62,7 @@ export function CreemProductsSection({
         >
           <span className='font-medium'>{product.name}</span>
           <span className='text-muted-foreground text-xs font-normal'>
-            {t('Quota')}: {formatNumber(product.quota)}
+            {t('Added to balance')}: {formatQuota(product.quota)}
           </span>
           <span className='font-mono text-sm font-semibold tabular-nums'>
             {formatCreemPrice(product.price, product.currency)}

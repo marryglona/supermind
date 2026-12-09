@@ -45,13 +45,13 @@ export function WalletStatsCard(props: WalletStatsCardProps) {
     {
       label: t('Current Balance'),
       value: formatQuota(props.user?.quota ?? 0),
-      description: t('Remaining quota'),
+      description: t('Available for requests'),
       primary: true,
     },
     {
-      label: t('Total Usage'),
+      label: t('Total spend'),
       value: formatQuota(props.user?.used_quota ?? 0),
-      description: t('Total consumed quota'),
+      description: t('Spent on requests, all time'),
     },
     {
       label: t('API Requests'),

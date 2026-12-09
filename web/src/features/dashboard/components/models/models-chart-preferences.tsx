@@ -149,7 +149,7 @@ export function ModelsChartPreferences(props: ModelsChartPreferencesProps) {
       </div>
       <div className='grid gap-1.5'>
         <Label htmlFor='consumption-distribution-chart'>
-          {t('Default consumption chart')}
+          {t('Default spend chart')}
         </Label>
         <Select
           items={CONSUMPTION_DISTRIBUTION_CHART_OPTIONS.map((option) => ({

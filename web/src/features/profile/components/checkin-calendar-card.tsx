@@ -319,7 +319,7 @@ export function CheckinCalendarCard({
                 <p className='text-muted-foreground text-ui mt-1 line-clamp-2'>
                   {checkedToday && todayAward !== undefined
                     ? `${t('Today')} +${formatQuotaWithCurrency(todayAward)}`
-                    : t('Check in daily to receive random quota rewards')}
+                    : t('Check in daily to get a random bonus')}
                 </p>
               </div>
             </button>
@@ -467,9 +467,7 @@ export function CheckinCalendarCard({
 
                 <div className='bg-muted/30 text-muted-foreground rounded-lg border p-3 text-xs'>
                   <ul className='list-disc space-y-1 pl-5'>
-                    <li>
-                      {t('Check in daily to receive random quota rewards')}
-                    </li>
+                    <li>{t('Check in daily to get a random bonus')}</li>
                     <li>
                       {t('Rewards will be added directly to your balance')}
                     </li>
