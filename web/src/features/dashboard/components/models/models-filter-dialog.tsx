@@ -40,6 +40,7 @@ import {
 } from '@/components/ui/select'
 import {
   TIME_GRANULARITY_OPTIONS,
+  TIME_RANGE_BY_GRANULARITY,
   TIME_RANGE_PRESETS,
 } from '@/features/dashboard/constants'
 import {
@@ -65,11 +66,11 @@ interface ModelsFilterProps {
 }
 
 // Quick-range presets imply a sensible granularity (matching the app's
-// range<->granularity pairing), so picking "7 Days" requests daily buckets
+// range<->granularity pairing), so picking "7 days" requests daily buckets
 // instead of leaving the granularity on its previous value (e.g. hourly).
 function granularityForRangeDays(days: number): TimeGranularity {
   if (days <= 1) return 'hour'
-  if (days >= 29) return 'week'
+  if (days >= TIME_RANGE_BY_GRANULARITY.week) return 'week'
   return 'day'
 }
 
@@ -216,6 +217,7 @@ export function ModelsFilter(props: ModelsFilterProps) {
                   type='button'
                   size='sm'
                   variant={selectedRange === range.days ? 'default' : 'outline'}
+                  aria-pressed={selectedRange === range.days}
                   onClick={() => handleQuickRange(range.days)}
                   className='flex-1'
                 >
