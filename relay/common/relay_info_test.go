@@ -398,3 +398,32 @@ func TestInitChannelMetaResetsPerAttemptStreamStateAndPreservesRequestState(t *t
 func ptr[T any](value T) *T {
 	return &value
 }
+
+// The playground skips the key's own limit, so only the playground route may
+// set IsPlayground. A key calling "/pg/mj/..." matches the "/:mode/mj" route.
+func TestGenRelayInfoMarksOnlyThePlaygroundRoute(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	engine := gin.New()
+	var got *RelayInfo
+	handler := func(c *gin.Context) {
+		info, err := GenRelayInfo(c, types.RelayFormatOpenAI, &dto.GeneralOpenAIRequest{Model: "test-model"}, nil)
+		require.NoError(t, err)
+		got = info
+	}
+	engine.POST("/pg/chat/completions", handler)
+	engine.POST("/:mode/mj/submit/imagine", handler)
+
+	for path, want := range map[string]bool{
+		"/pg/chat/completions":       true,
+		"/pg/mj/submit/imagine":      false,
+		"/pgx/mj/submit/imagine":     false,
+		"/mj-fast/mj/submit/imagine": false,
+	} {
+		t.Run(path, func(t *testing.T) {
+			got = nil
+			engine.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("POST", path, nil))
+			require.NotNil(t, got)
+			assert.Equal(t, want, got.IsPlayground)
+		})
+	}
+}
