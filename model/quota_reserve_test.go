@@ -490,7 +490,7 @@ func testAffQuotaTransfer(t *testing.T) {
 
 	var message *common.Message
 	require.ErrorAs(t, user.TransferAffQuotaToQuota(transfer+1), &message)
-	assert.Equal(t, "Invitation quota is insufficient!", message.Key)
+	assert.Equal(t, "Not enough referral rewards for this transfer", message.Key)
 	assert.Equal(t, transfer, affQuota(user.Id))
 
 	full := newUser(common.MaxWalletQuota - transfer + 1)

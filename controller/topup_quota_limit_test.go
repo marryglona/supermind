@@ -177,12 +177,12 @@ func TestValidateCreditedQuotaRejectsOverflow(t *testing.T) {
 	_, err := validateCreditedQuota(decimal.NewFromInt(int64(common.MaxWalletQuota / 2)))
 	require.NoError(t, err)
 	_, err = validateCreditedQuota(decimal.Zero)
-	require.EqualError(t, err, "Top-up quota must be greater than 0")
+	require.EqualError(t, err, "The top-up must add more than 0 to the balance")
 	_, err = validateCreditedQuota(decimal.NewFromInt(common.MaxWalletQuota + 1))
 	require.EqualError(
 		t,
 		err,
-		"Top-up quota exceeds the range the system can represent",
+		"This top-up is too large for the system to record",
 	)
 }
 

@@ -248,10 +248,10 @@ func getMaxTopUpAmount() int64 {
 func validateCreditedQuota(quota decimal.Decimal) (int, error) {
 	value, err := common.WalletQuotaFromDecimalStrict(quota)
 	if err != nil {
-		return 0, common.NewMessage("Top-up quota exceeds the range the system can represent")
+		return 0, common.NewMessage("This top-up is too large for the system to record")
 	}
 	if value <= 0 {
-		return 0, common.NewMessage("Top-up quota must be greater than 0")
+		return 0, common.NewMessage("The top-up must add more than 0 to the balance")
 	}
 	return value, nil
 }
