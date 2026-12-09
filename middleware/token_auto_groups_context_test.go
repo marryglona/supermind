@@ -46,3 +46,13 @@ func TestSetupContextForTokenMalformedAutoGroupsFailsClosed(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, []string{}, value)
 }
+
+// The relay states the account balance in a refusal only for a key whose owner
+// allowed it, so the key's permission must reach the request context.
+func TestSetupContextForTokenCarriesTheBalancePermission(t *testing.T) {
+	for _, allow := range []bool{true, false} {
+		ctx := newTokenAutoGroupsContext()
+		require.NoError(t, SetupContextForToken(ctx, &model.Token{Id: 1, UserId: 2, AllowUserQuotaQuery: allow}))
+		assert.Equal(t, allow, common.GetContextKeyBool(ctx, constant.ContextKeyTokenShowsBalance))
+	}
+}

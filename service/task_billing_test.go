@@ -12,12 +12,14 @@ import (
 	"time"
 
 	"github.com/SuperMind/supermind/common"
+	"github.com/SuperMind/supermind/constant"
 	"github.com/SuperMind/supermind/i18n"
 	"github.com/SuperMind/supermind/model"
 	"github.com/SuperMind/supermind/pkg/billingexpr"
 	"github.com/SuperMind/supermind/pkg/jsplugin"
 	relaycommon "github.com/SuperMind/supermind/relay/common"
 	relaytypes "github.com/SuperMind/supermind/relaykit/types"
+	"github.com/SuperMind/supermind/setting/operation_setting"
 	"github.com/SuperMind/supermind/types"
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
@@ -1508,4 +1510,52 @@ func TestSettle_TieredSnapshotWriteBackUsesSettledFactsAndMatchedTier(t *testing
 	assert.Equal(t, float64(5), facts["seconds"])
 	assert.NotContains(t, other, "resolution")
 	assert.NotContains(t, other, "seconds")
+}
+
+// A refusal for a low balance states the account's balance only through a key
+// allowed to show it; the playground's temporary key allows it. Any other key
+// learns only that the balance is too low, even on a /pg path (OWASP ASVS
+// 5.0.0 8.2.3, field-level access).
+func TestBillingSessionRefusalShowsBalanceOnlyWhereAllowed(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	generalSetting := operation_setting.GetGeneralSetting()
+	previousUnit, previousDisplay := common.QuotaPerUnit, generalSetting.QuotaDisplayType
+	t.Cleanup(func() { common.QuotaPerUnit, generalSetting.QuotaDisplayType = previousUnit, previousDisplay })
+	common.QuotaPerUnit = 500000
+	generalSetting.QuotaDisplayType = operation_setting.QuotaDisplayTypeUSD
+	const reserved = 5000
+
+	cases := []struct {
+		name         string
+		wallet       int
+		allowBalance bool
+		playground   bool
+		want         string
+	}{
+		{"empty balance, the key keeps the balance private", 0, false, false, "Insufficient user quota"},
+		{"empty balance, the key allows the balance", 0, true, false, "Insufficient user quota, remaining quota: ＄0.000000"},
+		{"empty balance, a private key on a /pg path", 0, false, true, "Insufficient user quota"},
+		{"low balance, the key keeps the balance private", 1000, false, false, "Not enough quota to pre-consume for this request: ＄0.010000 required"},
+		{"low balance, the key allows the balance", 1000, true, false, "Not enough quota to pre-consume for this request: ＄0.002000 remaining, ＄0.010000 required"},
+		{"low balance, a private key on a /pg path", 1000, false, true, "Not enough quota to pre-consume for this request: ＄0.010000 required"},
+	}
+	for i, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			truncate(t)
+			userID := 1601 + i
+			seedUser(t, userID, tc.wallet)
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+			common.SetContextKey(c, constant.ContextKeyTokenShowsBalance, tc.allowBalance)
+			info := &relaycommon.RelayInfo{UserId: userID, IsPlayground: tc.playground, OriginModelName: "test-model"}
+			info.UserSetting.BillingPreference = "wallet_only"
+
+			session, apiErr := NewBillingSession(c, info, reserved)
+
+			require.Nil(t, session)
+			require.NotNil(t, apiErr)
+			assert.Equal(t, relaytypes.ErrorCodeInsufficientUserQuota, apiErr.GetErrorCode())
+			assert.Equal(t, tc.want, apiErr.Error())
+		})
+	}
 }
