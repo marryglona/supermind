@@ -1,0 +1,206 @@
+/*
+Copyright (C) 2023-2026 SuperMind
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+*/
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createInstance } from 'i18next'
+import { I18nextProvider, initReactI18next } from 'react-i18next'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+
+import { BillingHistoryDialog } from '@/features/wallet/components/dialogs/billing-history-dialog'
+import en from '@/i18n/locales/en.json'
+import ru from '@/i18n/locales/ru.json'
+import { api } from '@/lib/api'
+
+const PAGE_SIZE = 10
+const TOTAL_RECORDS = 25
+
+const i18n = createInstance()
+
+beforeEach(async () => {
+  await i18n.use(initReactI18next).init({
+    lng: 'en',
+    fallbackLng: false,
+    nsSeparator: false,
+    resources: { en, ru },
+    interpolation: { escapeValue: false },
+  })
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+function billingPage(page: number) {
+  const first = (page - 1) * PAGE_SIZE
+  const count = Math.min(PAGE_SIZE, TOTAL_RECORDS - first)
+  return {
+    data: {
+      success: true,
+      data: {
+        total: TOTAL_RECORDS,
+        items: Array.from({ length: count }, (_, index) => ({
+          id: first + index,
+          status: 'success',
+          amount: 10,
+          money: 10,
+          trade_no: `order-${first + index}`,
+          payment_method: 'stripe',
+          create_time: 1,
+        })),
+      },
+    },
+  }
+}
+
+function renderDialog() {
+  return render(
+    <I18nextProvider i18n={i18n}>
+      <BillingHistoryDialog open onOpenChange={vi.fn()} />
+    </I18nextProvider>
+  )
+}
+
+it('gives every button in the billing history a name', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue(billingPage(1))
+  renderDialog()
+  await screen.findByText('order-0')
+
+  const dialog = screen.getByRole('dialog')
+  for (const button of within(dialog).getAllByRole('button')) {
+    expect(button).toHaveAccessibleName()
+  }
+  expect(
+    within(dialog).getAllByRole('button', { name: /^Copy order number: / })
+  ).toHaveLength(PAGE_SIZE)
+  expect(
+    within(dialog).getByRole('button', { name: 'Copy order number: order-3' })
+  ).toBeInTheDocument()
+  const pages = within(dialog).getByRole('navigation', { name: 'Page' })
+  expect(
+    within(pages).getByRole('button', { name: 'Go to previous page' })
+  ).toHaveAttribute('aria-disabled', 'true')
+  expect(
+    within(pages).getByRole('button', { name: 'Go to next page' })
+  ).toHaveAttribute('aria-disabled', 'false')
+})
+
+it('names the billing history buttons in Russian', async () => {
+  await i18n.changeLanguage('ru')
+  vi.spyOn(api, 'get').mockResolvedValue(billingPage(1))
+  renderDialog()
+  await screen.findByText('order-0')
+
+  const dialog = screen.getByRole('dialog')
+  expect(
+    within(dialog).getAllByRole('button', {
+      name: /^Копировать номер заказа: order-\d+$/,
+    })
+  ).toHaveLength(PAGE_SIZE)
+  expect(
+    within(dialog).getByRole('button', {
+      name: 'Перейти на следующую страницу',
+    })
+  ).toBeInTheDocument()
+})
+
+it('keeps keyboard focus on the page button while the next page loads', async () => {
+  let resolveSecondPage: (value: ReturnType<typeof billingPage>) => void = () =>
+    undefined
+  vi.spyOn(api, 'get')
+    .mockResolvedValueOnce(billingPage(1))
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveSecondPage = resolve
+      })
+    )
+  const user = userEvent.setup()
+  renderDialog()
+  await screen.findByText('order-0')
+
+  const next = screen.getByRole('button', { name: 'Go to next page' })
+  await user.click(next)
+
+  expect(api.get).toHaveBeenCalledTimes(2)
+  expect(next).toBeInTheDocument()
+  expect(next).toHaveFocus()
+
+  const counter = within(
+    screen.getByRole('navigation', { name: 'Page' })
+  ).getByText('/').parentElement
+  expect(counter).toHaveAttribute('aria-live', 'polite')
+  expect(counter).toHaveTextContent('2/3')
+
+  resolveSecondPage(billingPage(2))
+  await screen.findByText('order-10')
+  expect(next).toHaveFocus()
+  expect(
+    screen.getByRole('button', { name: 'Go to previous page' })
+  ).toHaveAttribute('aria-disabled', 'false')
+})
+
+it('keeps focus on the next-page button when it reaches the last page', async () => {
+  vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+    const page = Number(new URLSearchParams(url.split('?')[1]).get('p'))
+    return billingPage(page)
+  })
+  const user = userEvent.setup()
+  renderDialog()
+  await screen.findByText('order-0')
+
+  const next = screen.getByRole('button', { name: 'Go to next page' })
+  await user.click(next)
+  await screen.findByText('order-10')
+  await user.keyboard('{Enter}')
+  await screen.findByText('order-20')
+
+  expect(next).toHaveFocus()
+  expect(next).toHaveAttribute('aria-disabled', 'true')
+  await user.keyboard('{Enter}')
+  await user.click(next)
+  expect(api.get).toHaveBeenCalledTimes(3)
+  expect(screen.getByText('order-20')).toBeInTheDocument()
+})
+
+it('ignores the previous-page button on the first page', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue(billingPage(1))
+  const user = userEvent.setup()
+  renderDialog()
+  await screen.findByText('order-0')
+
+  const previous = screen.getByRole('button', { name: 'Go to previous page' })
+  await user.click(previous)
+  previous.focus()
+  await user.keyboard('{Enter}')
+  await user.keyboard(' ')
+
+  expect(api.get).toHaveBeenCalledTimes(1)
+  expect(previous).toHaveFocus()
+})
+
+it('keeps both page buttons out of the tab order when there is one page', async () => {
+  const onePage = billingPage(1)
+  onePage.data.data.total = 3
+  onePage.data.data.items = onePage.data.data.items.slice(0, 3)
+  vi.spyOn(api, 'get').mockResolvedValue(onePage)
+  renderDialog()
+  await screen.findByText('order-0')
+
+  for (const name of ['Go to previous page', 'Go to next page']) {
+    expect(screen.getByRole('button', { name })).toBeDisabled()
+  }
+})

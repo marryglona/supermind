@@ -17,14 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import {
   MagnifyingGlassIcon,
-  CopyIcon,
-  CheckIcon,
   CaretLeftIcon,
   CaretRightIcon,
 } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { CopyButton } from '@/components/copy-button'
 import { Dialog } from '@/components/dialog'
 import { StatusBadge } from '@/components/status-badge'
 import {
@@ -49,7 +48,6 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { formatCurrencyFromUSD } from '@/lib/currency'
 import { formatNumber } from '@/lib/format'
 
@@ -86,7 +84,6 @@ export function BillingHistoryDialog({
   } = useBillingHistory()
 
   const [confirmTradeNo, setConfirmTradeNo] = useState<string | null>(null)
-  const { copyToClipboard, copiedText } = useCopyToClipboard({ notify: false })
 
   const totalPages = Math.ceil(total / pageSize)
 
@@ -205,18 +202,12 @@ export function BillingHistoryDialog({
                             <code className='text-foreground truncate font-mono text-sm'>
                               {record.trade_no}
                             </code>
-                            <Button
-                              variant='ghost'
-                              size='sm'
-                              className='size-5 p-0'
-                              onClick={() => copyToClipboard(record.trade_no)}
-                            >
-                              {copiedText === record.trade_no ? (
-                                <CheckIcon className='size-3' />
-                              ) : (
-                                <CopyIcon className='size-3' />
-                              )}
-                            </Button>
+                            <CopyButton
+                              value={record.trade_no}
+                              className='size-6'
+                              iconClassName='size-3'
+                              aria-label={`${t('Copy order number')}: ${record.trade_no}`}
+                            />
                             {isAdmin && record.user_id != null && (
                               <StatusBadge
                                 label={`${t('User ID')}: ${record.user_id}`}
@@ -290,24 +281,34 @@ export function BillingHistoryDialog({
             )}
           </div>
 
-          {/* Pagination */}
-          {!loading && records.length > 0 && (
+          {/* Keyboard focus stays on the page button that was pressed: the
+              pagination stays mounted while the next page loads (the hook
+              keeps the previous records until then), and with several pages a
+              page button at either end stays focusable instead of being
+              natively disabled. */}
+          {records.length > 0 && (
             <div className='flex flex-col items-center gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between'>
               <div className='text-muted-foreground text-xs sm:text-sm'>
                 {t('Showing')} {(page - 1) * pageSize + 1}-
                 {Math.min(page * pageSize, total)} {t('of')} {total}
               </div>
-              <div className='flex items-center gap-2'>
+              <nav aria-label={t('Page')} className='flex items-center gap-2'>
                 <Button
                   variant='outline'
                   size='sm'
                   onClick={() => handlePageChange(page - 1)}
                   disabled={page <= 1}
-                  className='size-8 p-0'
+                  focusableWhenDisabled={totalPages > 1}
+                  className='size-8 p-0 data-disabled:pointer-events-none data-disabled:opacity-50'
+                  aria-label={t('Go to previous page')}
                 >
                   <CaretLeftIcon className='size-4' />
                 </Button>
-                <div className='text-muted-foreground flex items-center gap-1 text-sm'>
+                <div
+                  className='text-muted-foreground flex items-center gap-1 text-sm'
+                  aria-live='polite'
+                  aria-atomic='true'
+                >
                   <span className='font-medium'>{page}</span>
                   <span>/</span>
                   <span>{totalPages}</span>
@@ -317,11 +318,13 @@ export function BillingHistoryDialog({
                   size='sm'
                   onClick={() => handlePageChange(page + 1)}
                   disabled={page >= totalPages}
-                  className='size-8 p-0'
+                  focusableWhenDisabled={totalPages > 1}
+                  className='size-8 p-0 data-disabled:pointer-events-none data-disabled:opacity-50'
+                  aria-label={t('Go to next page')}
                 >
                   <CaretRightIcon className='size-4' />
                 </Button>
-              </div>
+              </nav>
             </div>
           )}
         </div>
