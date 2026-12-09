@@ -225,23 +225,25 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   --info-border: color-mix(in oklch, var(--info) 35%, transparent);
   --overlay-scrim: oklch(0.2 0.01 270 / 35%);
 
-  /* Categorical palette, fixed order. Fills for marks; the -text variants
-     are readable at 4.5:1 on cards and the page. */
+  /* Categorical palette, fixed order. Fills for marks reach 3:1 on cards
+     and the page (WCAG 1.4.11), with neighbors in the order still apart
+     for protan and deutan readers; the -text variants are readable at
+     4.5:1 there, also on a 12% tint of their fill. */
   --chart-1: var(--brand);
   --chart-2: #257de0;
-  --chart-3: #f2a600;
+  --chart-3: #b98510;
   --chart-4: #6a4ce2;
-  --chart-5: #00b894;
-  --chart-6: #f47230;
-  --chart-7: #1ea7d8;
+  --chart-5: #19a381;
+  --chart-6: #ef6640;
+  --chart-7: #3c9bc0;
   --chart-8: #008a17;
   --chart-1-text: var(--signal);
   --chart-2-text: oklch(0.5 0.16 258);
-  --chart-3-text: var(--warning-text);
+  --chart-3-text: oklch(0.5 0.105 70);
   --chart-4-text: oklch(0.48 0.2 285);
-  --chart-5-text: oklch(0.5 0.09 175);
-  --chart-6-text: oklch(0.54 0.15 45);
-  --chart-7-text: oklch(0.51 0.1 230);
+  --chart-5-text: oklch(0.49 0.09 175);
+  --chart-6-text: oklch(0.53 0.15 45);
+  --chart-7-text: oklch(0.5 0.1 230);
   --chart-8-text: oklch(0.49 0.14 145);
   --chart-grid: var(--border);
   --chart-axis: var(--subtle-foreground);
