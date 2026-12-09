@@ -78,7 +78,7 @@ export function ExportLogsDialog() {
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (nextOpen) {
-      const defaults = getDefaultTimeRange()
+      const defaults = getDefaultTimeRange('common')
       setRange({
         start: searchParams.startTime
           ? new Date(searchParams.startTime)
