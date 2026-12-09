@@ -18,6 +18,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { TranslateIcon, CheckIcon } from '@phosphor-icons/react'
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -34,17 +35,36 @@ import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
+// The language picked last in any language menu. A pick still loading when a
+// later one is made must not save itself over it.
+let lastPickedLanguage: string | undefined
+
 /**
  * The interface languages as menu items, each with a check on the current
  * one. A signed-in user's choice is also saved to the account.
  */
 export function LanguageMenuItems() {
-  const { i18n } = useTranslation()
+  const { t, i18n } = useTranslation()
   const user = useAuthStore((s) => s.auth.user)
   const currentLanguage = normalizeInterfaceLanguage(i18n.language)
   const handleChangeLanguage = useCallback(
     async (code: string) => {
+      lastPickedLanguage = code
+      // The language on screen. `i18n` from useTranslation is a snapshot of
+      // this render, so read it before the change and not after the await.
+      const previousLanguage = i18n.resolvedLanguage ?? 'en'
       await i18n.changeLanguage(code)
+      if (lastPickedLanguage !== code) return
+      // Each language loads in its own chunk. i18next switches even when that
+      // load fails (offline, or a newer deploy removed the chunk) and does not
+      // retry it in this page, so return to the language that was working.
+      if (!i18n.hasResourceBundle(code, 'translation')) {
+        await i18n.changeLanguage(previousLanguage)
+        toast.error(
+          t('Could not load this language. Reload the page and try again.')
+        )
+        return
+      }
       if (user) {
         try {
           await api.put('/api/user/self', { language: code })
@@ -53,7 +73,7 @@ export function LanguageMenuItems() {
         }
       }
     },
-    [i18n, user]
+    [i18n, t, user]
   )
 
   return INTERFACE_LANGUAGE_OPTIONS.map((lang) => (

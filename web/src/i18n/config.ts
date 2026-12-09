@@ -15,18 +15,66 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import i18n from 'i18next'
+import i18n, { type BackendModule, type InitOptions } from 'i18next'
 import LanguageDetector from 'i18next-browser-languagedetector'
 import { initReactI18next } from 'react-i18next'
 
-import { toIntlLocale } from './languages'
-import en from './locales/en.json'
-import ru from './locales/ru.json'
+import { type InterfaceLanguageCode, toIntlLocale } from './languages'
 
-export const resources = {
-  en,
-  ru,
-} as const
+type LocaleFile = { translation: Record<string, string> }
+
+// Each locale is its own chunk, so the browser downloads only the interface
+// language instead of every translation in the entry bundle.
+const LOCALE_LOADERS: Record<
+  InterfaceLanguageCode,
+  () => Promise<{ default: LocaleFile }>
+> = {
+  en: () => import('./locales/en.json'),
+  ru: () => import('./locales/ru.json'),
+}
+
+export const localeChunkBackend: BackendModule = {
+  type: 'backend',
+  init: () => undefined,
+  // With two parameters, i18next takes the returned promise instead of a
+  // callback.
+  read(language: string, namespace: string) {
+    const load = LOCALE_LOADERS[language as InterfaceLanguageCode]
+    if (!load) {
+      throw new Error(`No locale file for "${language}"`)
+    }
+    return load()
+      .then((locale) => locale.default[namespace as 'translation'])
+      .catch((error: unknown) => {
+        // i18next reports a failed load only in debug mode, and the interface
+        // then shows the English source keys: leave a trace of why.
+        // eslint-disable-next-line no-console
+        console.error(`Failed to load the "${language}" locale:`, error)
+        throw error
+      })
+  },
+}
+
+export const i18nOptions: InitOptions = {
+  // Russian has every English key (see the locale tests), so a Russian
+  // interface does not download English as its fallback. Any other language
+  // resolves to English.
+  fallbackLng: { ru: [], default: ['en'] },
+  supportedLngs: ['en', 'ru'],
+  load: 'currentOnly',
+  // Read the stored language inside init() rather than on the next tick:
+  // main.tsx then runs initializeFrontendCache(), which can clear storage.
+  initAsync: false,
+  nsSeparator: false, // Allow literal colons in keys (e.g., URLs, labels)
+  debug: import.meta.env.DEV,
+  interpolation: {
+    escapeValue: false, // not needed for react as it escapes by default
+  },
+  detection: {
+    order: ['localStorage', 'navigator'],
+    caches: ['localStorage'],
+  },
+}
 
 // Screen readers pick pronunciation from <html lang>, so keep it in step with
 // the interface language (index.html starts with "en").
@@ -35,23 +83,11 @@ i18n.on('languageChanged', (language) => {
     toIntlLocale(i18n.resolvedLanguage || language) ?? 'en'
 })
 
-i18n
+/** Settles once the interface language is loaded; render after it. */
+export const i18nReady = i18n
   .use(LanguageDetector)
   .use(initReactI18next)
-  .init({
-    resources,
-    fallbackLng: 'en',
-    supportedLngs: ['en', 'ru'],
-    load: 'currentOnly',
-    nsSeparator: false, // Allow literal colons in keys (e.g., URLs, labels)
-    debug: import.meta.env.DEV,
-    interpolation: {
-      escapeValue: false, // not needed for react as it escapes by default
-    },
-    detection: {
-      order: ['localStorage', 'navigator'],
-      caches: ['localStorage'],
-    },
-  })
+  .use(localeChunkBackend)
+  .init(i18nOptions)
 
 export default i18n

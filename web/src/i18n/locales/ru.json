@@ -1613,6 +1613,7 @@
     "Could not download the plugin code. Try again later.": "Не удалось скачать код плагина. Повторите попытку позже.",
     "Could not load the changelog": "Не удалось загрузить историю изменений",
     "Could not load the usage guide": "Не удалось загрузить руководство",
+    "Could not load this language. Reload the page and try again.": "Не удалось загрузить этот язык. Перезагрузите страницу и повторите попытку.",
     "Could not load this source": "Не удалось загрузить этот источник",
     "Could not look up the code. Try again later.": "Не удалось найти код. Попробуйте позже.",
     "Could not show the changelog": "Не удалось показать историю изменений",

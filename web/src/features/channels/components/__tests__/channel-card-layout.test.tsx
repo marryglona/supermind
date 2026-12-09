@@ -1,0 +1,176 @@
+/*
+Copyright (C) 2023-2026 SuperMind
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+*/
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterProvider,
+} from '@tanstack/react-router'
+import { cleanup, render, screen, within } from '@testing-library/react'
+import { createInstance } from 'i18next'
+import { I18nextProvider } from 'react-i18next'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { api } from '@/lib/api'
+
+import type { Channel } from '../../types'
+import { ChannelsProvider } from '../channels-provider'
+import { ChannelsTable } from '../channels-table'
+
+// jsdom does not lay out, so these cases pin the structure that keeps long
+// labels (the Russian ones in particular) from running into each other.
+const i18n = createInstance()
+await i18n.init({
+  lng: 'en',
+  resources: { en: { translation: {} } },
+  initAsync: false,
+})
+const clients: QueryClient[] = []
+const CHANNEL_ID = 7
+
+const channel: Channel = {
+  id: CHANNEL_ID,
+  type: 1,
+  key: '',
+  status: 1,
+  name: 'Primary OpenAI account for the EU region',
+  created_time: 0,
+  test_time: 0,
+  response_time: 0,
+  other: '',
+  balance: 0,
+  balance_updated_time: 0,
+  models: 'gpt-4o',
+  group: 'default',
+  used_quota: 0,
+  other_info: '',
+  remark: '',
+  max_input_tokens: 0,
+  channel_info: {
+    is_multi_key: false,
+    multi_key_size: 0,
+    multi_key_polling_index: 0,
+    multi_key_mode: 'random',
+  },
+  settings: '{}',
+}
+
+beforeEach(() => {
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  localStorage.clear()
+})
+
+afterEach(() => {
+  cleanup()
+  localStorage.clear()
+  clients.splice(0).forEach((client) => client.clear())
+  vi.restoreAllMocks()
+})
+
+async function renderChannelCard(): Promise<HTMLElement> {
+  vi.spyOn(api, 'get').mockImplementation(async (url) => {
+    if (url === '/api/channel') {
+      return {
+        data: {
+          success: true,
+          data: { items: [channel], total: 1, type_counts: {} },
+        },
+      }
+    }
+    return { data: { success: true, data: ['default'] } }
+  })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  clients.push(client)
+  const root = createRootRoute()
+  const auth = createRoute({ getParentRoute: () => root, id: '_authenticated' })
+  const channelsRoute = createRoute({
+    getParentRoute: () => auth,
+    path: 'channels/',
+    component: () => (
+      <ChannelsProvider>
+        <ChannelsTable />
+      </ChannelsProvider>
+    ),
+  })
+  const router = createRouter({
+    routeTree: root.addChildren([auth.addChildren([channelsRoute])]),
+    history: createMemoryHistory({ initialEntries: ['/channels/'] }),
+  })
+  await router.load()
+  render(
+    <I18nextProvider i18n={i18n}>
+      <QueryClientProvider client={client}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </I18nextProvider>
+  )
+  const name = await screen.findByText(channel.name)
+  const card = name.closest<HTMLElement>('[data-slot=data-table-card]')
+  expect(card).not.toBeNull()
+  return card as HTMLElement
+}
+
+// jsdom computes no layout, so these tests pin the classes that produce it;
+// the widths themselves were measured in a browser at 320 to 1920 px.
+describe('channel card layout', () => {
+  it('sets the number of card columns by the width of the content pane, not the window', async () => {
+    const card = await renderChannelCard()
+
+    const grid = card.parentElement
+    expect(grid).toHaveClass(
+      'grid-cols-1',
+      '@3xl/content:grid-cols-2',
+      '@6xl/content:grid-cols-3'
+    )
+    expect(grid).not.toHaveClass('lg:grid-cols-3')
+  })
+
+  it('gives the name a growing block with an 8rem minimum and keeps priority and weight in one group that wraps as a whole', async () => {
+    const card = await renderChannelCard()
+    const name = within(card).getByText(channel.name)
+    const priority = within(card).getByText('Priority')
+    const weight = within(card).getByText('Weight')
+
+    const spinners = priority.parentElement?.parentElement
+    expect(weight.parentElement?.parentElement).toBe(spinners)
+    const identityRow = spinners?.parentElement
+    expect(identityRow).toHaveClass('flex', 'flex-wrap')
+    const identity = [...(identityRow?.children ?? [])].find((child) =>
+      child.contains(name)
+    )
+    expect(identity).toHaveClass('min-w-32', 'flex-1')
+    expect(identity?.contains(priority)).toBe(false)
+    expect(card.contains(identityRow as Node)).toBe(true)
+  })
+
+  it('puts the balance, response time and last test in one list of three equal columns, apart from priority and weight', async () => {
+    const card = await renderChannelCard()
+
+    const terms = ['Used / Remaining', 'Response', 'Last Tested'].map((label) =>
+      within(card).getByText(label, { selector: 'dt' })
+    )
+    const list = terms[0].closest('dl')
+    expect(list).toHaveClass('grid', 'grid-cols-3')
+    expect(terms.map((term) => term.closest('dl'))).toEqual([list, list, list])
+    expect(list?.contains(within(card).getByText('Priority'))).toBe(false)
+  })
+})
