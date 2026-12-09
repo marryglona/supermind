@@ -7,11 +7,14 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/constant"
 	"github.com/SuperMind/supermind/i18n"
+	"github.com/SuperMind/supermind/logger"
 	"github.com/SuperMind/supermind/model"
+	relaycommon "github.com/SuperMind/supermind/relay/common"
 	"github.com/SuperMind/supermind/relaykit/dto"
 	"github.com/SuperMind/supermind/relaykit/types"
 	"github.com/SuperMind/supermind/setting/system_setting"
@@ -93,6 +96,84 @@ func TestQuotaReminderFiresOncePerDrop(t *testing.T) {
 				balance += change
 			}
 			assert.Equal(t, tc.want, got)
+		})
+	}
+}
+
+// Whether a charge earns a reminder is decided when the charge settles; only
+// the sending happens later. An administrator switching reminders off right
+// after does not take back the reminder of a charge that crossed the threshold
+// while they were on.
+func TestQuotaReminderIsDecidedWhenTheChargeSettles(t *testing.T) {
+	previousEnabled, previousThreshold := common.QuotaRemindEnabled, common.QuotaRemindThreshold
+	previousRedis, previousNotifyLimit := common.RedisEnabled, constant.NotifyLimitCount
+	previousClient, previousWorker := httpClient, system_setting.WorkerUrl
+	fetch := system_setting.GetFetchSetting()
+	previousFetch := *fetch
+	t.Cleanup(func() {
+		common.QuotaRemindEnabled, common.QuotaRemindThreshold = previousEnabled, previousThreshold
+		common.RedisEnabled, constant.NotifyLimitCount = previousRedis, previousNotifyLimit
+		httpClient, system_setting.WorkerUrl = previousClient, previousWorker
+		*fetch = previousFetch
+	})
+	common.QuotaRemindThreshold = 1000
+	common.RedisEnabled, constant.NotifyLimitCount = false, 100
+
+	received := make(chan WebhookPayload, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var payload WebhookPayload
+		if err := common.DecodeJson(r.Body, &payload); err == nil {
+			// A late delivery after a failed wait must not block the server's close.
+			select {
+			case received <- payload:
+			default:
+			}
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	t.Cleanup(server.Close)
+	httpClient, system_setting.WorkerUrl = server.Client(), ""
+	fetch.EnableSSRFProtection = false
+	setting := dto.UserSetting{NotifyType: dto.NotifyTypeWebhook, WebhookUrl: server.URL}
+
+	// Each charge takes a balance of 1500 to 900, across the threshold.
+	for _, tc := range []struct {
+		name   string
+		charge func()
+	}{
+		{
+			name: "wallet",
+			charge: func() {
+				checkAndSendQuotaNotify(&relaycommon.RelayInfo{UserId: 1, UserQuota: 1500, UserSetting: setting}, 600, 0)
+			},
+		},
+		{
+			name: "subscription",
+			charge: func() {
+				checkAndSendSubscriptionQuotaNotify(&relaycommon.RelayInfo{
+					UserId:                                1,
+					UserSetting:                           setting,
+					SubscriptionId:                        1,
+					SubscriptionAmountTotal:               2000,
+					SubscriptionAmountUsedAfterPreConsume: 1100,
+					SubscriptionPreConsumed:               600,
+				})
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			common.QuotaRemindEnabled = true
+			tc.charge()
+			common.QuotaRemindEnabled = false
+
+			select {
+			case payload := <-received:
+				assert.Equal(t, dto.NotifyTypeQuotaExceed, payload.Type)
+				// The balance it reports is the one the charge left.
+				assert.Contains(t, payload.Values, logger.FormatQuota(900))
+			case <-time.After(5 * time.Second):
+				require.Fail(t, "the reminder of a charge that crossed the threshold was not sent")
+			}
 		})
 	}
 }
