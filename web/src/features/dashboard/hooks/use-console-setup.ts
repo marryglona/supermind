@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next'
 import {
   apiKeyCountQueryOptions,
   channelCountQueryOptions,
+  firstAnswerPending,
   uptimeQueryOptions,
 } from '@/features/dashboard/lib/overview-queries'
 import { useStatus } from '@/hooks/use-status'
@@ -30,10 +31,15 @@ export interface ConsoleSetupItem {
   id: string
   label: string
   done: boolean
-  link: Pick<LinkProps, 'to' | 'params'>
+  /** Where the step is done; none when that page is switched off. */
+  link?: Pick<LinkProps, 'to' | 'params'>
+  /** The link's text when it is not "Set up", such as the page it opens. */
+  action?: string
 }
 
-function contentSection(section: string): ConsoleSetupItem['link'] {
+function contentSection(
+  section: string
+): NonNullable<ConsoleSetupItem['link']> {
   return { to: '/system-settings/content/$section', params: { section } }
 }
 
@@ -59,10 +65,6 @@ export function useConsoleSetup(enabled: boolean): {
   })
   if (!enabled) return { items: [], pending: false }
 
-  const firstAnswerPending = (query: {
-    isLoading: boolean
-    failureCount: number
-  }) => query.isLoading && query.failureCount === 0
   const pending =
     (!status && !statusError) ||
     firstAnswerPending(channels) ||
