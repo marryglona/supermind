@@ -28,15 +28,74 @@ import (
 func TestBillingStatLookupErrors(t *testing.T) {
 	previous := common.DisplayTokenStatEnabled
 	t.Cleanup(func() { common.DisplayTokenStatEnabled = previous })
-	common.DisplayTokenStatEnabled = true
-	for name, handler := range map[string]gin.HandlerFunc{"subscription": GetSubscription, "usage": GetUsage} {
-		t.Run(name, func(t *testing.T) {
-			rec := httptest.NewRecorder()
-			ctx, _ := gin.CreateTestContext(rec)
-			require.NotPanics(t, func() { handler(ctx) })
-			var result struct{ Error types.OpenAIError }
-			require.NoError(t, common.Unmarshal(rec.Body.Bytes(), &result))
-			require.NotEmpty(t, result.Error.Type)
+	for _, perKeyStats := range []bool{true, false} {
+		common.DisplayTokenStatEnabled = perKeyStats
+		for name, handler := range map[string]gin.HandlerFunc{"subscription": GetSubscription, "usage": GetUsage} {
+			t.Run(fmt.Sprintf("%s/per-key stats %t", name, perKeyStats), func(t *testing.T) {
+				rec := httptest.NewRecorder()
+				ctx, _ := gin.CreateTestContext(rec)
+				require.NotPanics(t, func() { handler(ctx) })
+				var result struct{ Error types.OpenAIError }
+				require.NoError(t, common.Unmarshal(rec.Body.Bytes(), &result))
+				require.NotEmpty(t, result.Error.Type)
+			})
+		}
+	}
+}
+
+// With per-key stats off, the OpenAI-compatible billing endpoints give the
+// account's balance only to a key whose owner allowed it; any other key gets
+// its own limit (OWASP ASVS 5.0.0 8.2.3, field-level access).
+func TestBillingEndpointsShowAccountBalanceOnlyToAllowedKeys(t *testing.T) {
+	database := modelManagementDB(t, "sqlite", "")
+	require.NoError(t, database.AutoMigrate(&model.Token{}))
+	previousStats, previousUnit := common.DisplayTokenStatEnabled, common.QuotaPerUnit
+	t.Cleanup(func() { common.DisplayTokenStatEnabled, common.QuotaPerUnit = previousStats, previousUnit })
+	common.QuotaPerUnit = 500000
+	owner := model.User{Username: "balance-owner", AffCode: "balance-owner", Quota: 900000, UsedQuota: 100000}
+	require.NoError(t, database.Create(&owner).Error)
+	newKey := func(name string, allowBalance bool) model.Token {
+		token := model.Token{
+			UserId: owner.Id, Name: name, Key: strings.Repeat(name[:1], 48), Status: common.TokenStatusEnabled,
+			RemainQuota: 200000, UsedQuota: 50000, AllowUserQuotaQuery: allowBalance,
+		}
+		require.NoError(t, database.Create(&token).Error)
+		return token
+	}
+	allowed, private := newKey("allowed", true), newKey("private", false)
+
+	tests := []struct {
+		name         string
+		perKeyStats  bool
+		token        model.Token
+		wantLimitUSD float64
+		wantUsage    float64 // hundredths of a dollar
+	}{
+		{"per-key stats off, the key allows the balance", false, allowed, 2, 20},
+		{"per-key stats off, the key keeps the balance private", false, private, 0.5, 10},
+		{"per-key stats on, the key allows the balance", true, allowed, 0.5, 10},
+		{"per-key stats on, the key keeps the balance private", true, private, 0.5, 10},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			common.DisplayTokenStatEnabled = tc.perKeyStats
+			call := func(handler gin.HandlerFunc) []byte {
+				recorder := httptest.NewRecorder()
+				ctx, _ := gin.CreateTestContext(recorder)
+				ctx.Set("id", owner.Id)
+				ctx.Set("token_id", tc.token.Id)
+				handler(ctx)
+				require.Equal(t, http.StatusOK, recorder.Code)
+				return recorder.Body.Bytes()
+			}
+
+			var subscription OpenAISubscriptionResponse
+			require.NoError(t, common.Unmarshal(call(GetSubscription), &subscription))
+			assert.InDelta(t, tc.wantLimitUSD, subscription.HardLimitUSD, 1e-9)
+
+			var usage OpenAIUsageResponse
+			require.NoError(t, common.Unmarshal(call(GetUsage), &usage))
+			assert.InDelta(t, tc.wantUsage, usage.TotalUsage, 1e-9)
 		})
 	}
 }

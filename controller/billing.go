@@ -8,25 +8,32 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// showsAccountBalance reports whether the billing endpoints answer a key with
+// its owner's balance rather than its own limit. With per-key stats turned
+// off, the balance still goes only to a key whose owner allowed it ("Show
+// account balance through this key"), as GET /api/usage/token does.
+func showsAccountBalance(token *model.Token) bool {
+	return !common.DisplayTokenStatEnabled && token.AllowUserQuotaQuery
+}
+
 func GetSubscription(c *gin.Context) {
 	var remainQuota int
 	var usedQuota int
-	var err error
-	var token *model.Token
 	var expiredTime int64
-	if common.DisplayTokenStatEnabled {
-		tokenId := c.GetInt("token_id")
-		token, err = model.GetTokenById(tokenId)
-		if err == nil {
+	var keyLimit *model.Token
+	token, err := model.GetTokenById(c.GetInt("token_id"))
+	if err == nil {
+		if showsAccountBalance(token) {
+			userId := c.GetInt("id")
+			remainQuota, err = model.GetUserQuota(userId, false)
+			if err == nil {
+				usedQuota, err = model.GetUserUsedQuota(userId)
+			}
+		} else {
+			keyLimit = token
 			expiredTime = token.ExpiredTime
 			remainQuota = token.RemainQuota
 			usedQuota = token.UsedQuota
-		}
-	} else {
-		userId := c.GetInt("id")
-		remainQuota, err = model.GetUserQuota(userId, false)
-		if err == nil {
-			usedQuota, err = model.GetUserUsedQuota(userId)
 		}
 	}
 	if expiredTime <= 0 {
@@ -54,7 +61,7 @@ func GetSubscription(c *gin.Context) {
 	default:
 		amount = amount / common.QuotaPerUnit
 	}
-	if token != nil && token.UnlimitedQuota {
+	if keyLimit != nil && keyLimit.UnlimitedQuota {
 		amount = 100000000
 	}
 	subscription := OpenAISubscriptionResponse{
@@ -70,17 +77,13 @@ func GetSubscription(c *gin.Context) {
 
 func GetUsage(c *gin.Context) {
 	var quota int
-	var err error
-	var token *model.Token
-	if common.DisplayTokenStatEnabled {
-		tokenId := c.GetInt("token_id")
-		token, err = model.GetTokenById(tokenId)
-		if err == nil {
+	token, err := model.GetTokenById(c.GetInt("token_id"))
+	if err == nil {
+		if showsAccountBalance(token) {
+			quota, err = model.GetUserUsedQuota(c.GetInt("id"))
+		} else {
 			quota = token.UsedQuota
 		}
-	} else {
-		userId := c.GetInt("id")
-		quota, err = model.GetUserUsedQuota(userId)
 	}
 	if err != nil {
 		openAIError := types.OpenAIError{
