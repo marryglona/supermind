@@ -7460,6 +7460,9 @@
     "Daily token usage by model across the last 7 days": "Ежедневное использование токенов по моделям за последние 7 дней",
     "Token share by model author across the last 7 days": "Доля токенов по автору модели за последние 7 дней",
     "Daily token usage by model across the last 30 days": "Ежедневное использование токенов по моделям за последние 30 дней",
-    "Token share by model author across the last 30 days": "Доля токенов по автору модели за последние 30 дней"
+    "Token share by model author across the last 30 days": "Доля токенов по автору модели за последние 30 дней",
+    "Not enough money for this request": "Недостаточно средств для этого запроса",
+    "Your balance or plan allowance does not cover this request. Add money or choose a plan, then retry.": "Баланса или лимита тарифа не хватает на этот запрос. Пополните баланс или выберите тариф, затем повторите запрос.",
+    "Your balance or plan allowance does not cover this request. Ask an administrator to add money, then retry.": "Баланса или лимита тарифа не хватает на этот запрос. Попросите администратора пополнить баланс, затем повторите запрос."
   }
 }

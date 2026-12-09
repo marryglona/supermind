@@ -23,11 +23,16 @@ export const MODEL_PRICING_SETTINGS_PATH =
   '/system-settings/billing/model-pricing'
 
 const MODEL_PRICE_ERROR_CODE = 'model_price_error'
+// The relay's code when the balance or the plan allowance cannot cover a
+// request (types.ErrorCodeInsufficientUserQuota).
+const INSUFFICIENT_BALANCE_ERROR_CODE = 'insufficient_user_quota'
 export const FALLBACK_ERROR_CONTENT = 'An unknown error occurred'
+
+type MessageErrorKind = 'generic' | 'model-price' | 'insufficient-balance'
 
 type MessageErrorState = {
   content: string
-  kind: 'generic' | 'model-price'
+  kind: MessageErrorKind
   showSettingsLink: boolean
 }
 
@@ -48,11 +53,16 @@ export function getMessageErrorState(
   }
 
   const content = getMessageContent(message) || FALLBACK_ERROR_CONTENT
-  const isModelPriceError = message.errorCode === MODEL_PRICE_ERROR_CODE
+  let kind: MessageErrorKind = 'generic'
+  if (message.errorCode === MODEL_PRICE_ERROR_CODE) {
+    kind = 'model-price'
+  } else if (message.errorCode === INSUFFICIENT_BALANCE_ERROR_CODE) {
+    kind = 'insufficient-balance'
+  }
 
   return {
     content,
-    kind: isModelPriceError ? 'model-price' : 'generic',
-    showSettingsLink: isModelPriceError && isAdmin,
+    kind,
+    showSettingsLink: kind === 'model-price' && isAdmin,
   }
 }

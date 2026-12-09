@@ -16,15 +16,26 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import {
+  CaretDownIcon,
   WarningCircleIcon,
   WarningIcon,
   GearSixIcon,
+  PlusIcon,
+  WalletIcon,
 } from '@phosphor-icons/react'
+import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible'
+import { useSidebarModuleVisibility } from '@/hooks/use-sidebar-config'
+import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
 import {
@@ -56,6 +67,16 @@ export function MessageError({
 
   if (!errorState) {
     return null
+  }
+
+  if (errorState.kind === 'insufficient-balance') {
+    return (
+      <InsufficientBalanceError
+        className={className}
+        details={errorState.content}
+        actions={actions}
+      />
+    )
   }
 
   if (errorState.kind === 'model-price') {
@@ -98,6 +119,70 @@ export function MessageError({
         </p>
         {actions}
       </AlertDescription>
+    </Alert>
+  )
+}
+
+interface InsufficientBalanceErrorProps {
+  className: string
+  details: string
+  actions?: ReactNode
+}
+
+/**
+ * The balance or the plan allowance cannot cover the request: say so in the
+ * client's words, link to the wallet unless the sidebar hides it, and keep the
+ * server's text (with its request id) under Details for support.
+ */
+function InsufficientBalanceError(props: InsufficientBalanceErrorProps) {
+  const { t } = useTranslation()
+  const isVisible = useSidebarModuleVisibility()
+  const canOpenWallet = isVisible('/wallet')
+
+  return (
+    <Alert tone='warning' className={props.className}>
+      <WalletIcon />
+      <AlertTitle>{t('Not enough money for this request')}</AlertTitle>
+      <AlertDescription>
+        {canOpenWallet
+          ? t(
+              'Your balance or plan allowance does not cover this request. Add money or choose a plan, then retry.'
+            )
+          : t(
+              'Your balance or plan allowance does not cover this request. Ask an administrator to add money, then retry.'
+            )}
+      </AlertDescription>
+      {/* Outside the description, which underlines every link it holds. */}
+      <div className='flex flex-col items-start gap-1 pt-2 group-has-[>svg]/alert:col-start-2'>
+        {canOpenWallet && (
+          <Link
+            to='/wallet'
+            className={cn(buttonVariants({ size: 'sm', variant: 'outline' }))}
+          >
+            <PlusIcon aria-hidden='true' data-icon='inline-start' />
+            {t('Add Funds')}
+          </Link>
+        )}
+        <Collapsible className='w-full'>
+          <CollapsibleTrigger
+            render={
+              <Button variant='ghost' size='xs' className='group -ml-2' />
+            }
+          >
+            <CaretDownIcon
+              aria-hidden='true'
+              className='transition-transform group-aria-expanded:rotate-180'
+            />
+            {t('Details')}
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <p className='text-muted-foreground pt-1 font-mono text-xs break-all'>
+              {props.details}
+            </p>
+          </CollapsibleContent>
+        </Collapsible>
+        {props.actions}
+      </div>
     </Alert>
   )
 }
