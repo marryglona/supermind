@@ -531,6 +531,29 @@ it('asks the server for the keys of the chosen status, so keys on later pages ar
   )
 })
 
+it('keeps a selection on the key that was picked when the status filter shows other keys', async () => {
+  await renderKeysPage()
+  const staging = { ...key, id: 8, name: 'staging', status: 2 }
+  vi.mocked(api.get).mockImplementation(async (url) => {
+    const status = new URL(url, 'http://localhost').searchParams.get('status')
+    const items = status === '2' ? [staging] : [key]
+    return { data: { success: true, data: { items, total: 1 } } }
+  })
+  const user = userEvent.setup()
+  const production = screen.getByRole('row', { name: /production/ })
+  await user.click(
+    within(production).getByRole('checkbox', { name: 'Select row' })
+  )
+
+  await user.click(screen.getByRole('button', { name: /^Status/ }))
+  await user.click(await screen.findByRole('option', { name: 'Disabled' }))
+
+  const stagingRow = await screen.findByRole('row', { name: /staging/ })
+  expect(
+    within(stagingRow).getByRole('checkbox', { name: 'Select row' })
+  ).not.toBeChecked()
+})
+
 it.each([true, false])(
   'fetches a full key only on explicit copy and honors permission success=%s',
   async (success) => {
