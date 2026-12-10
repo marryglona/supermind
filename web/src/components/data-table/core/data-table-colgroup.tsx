@@ -25,20 +25,11 @@ export function DataTableColgroup<TData>({
   table: TanstackTable<TData>
 }) {
   const columns = table.getVisibleLeafColumns()
-  const sizedColumns = columns.filter(
-    (column) => !isContentSizedColumn(column.id)
-  )
-  const totalSize = sizedColumns.reduce((sum, col) => sum + col.getSize(), 0)
 
   return (
     <colgroup>
       {columns.map((column) => {
-        const width = getColumnWidth(
-          table,
-          column.id,
-          column.getSize(),
-          totalSize
-        )
+        const width = getColumnWidth(table, column.id, column.getSize())
 
         return <col key={column.id} style={{ width }} />
       })}
@@ -49,8 +40,7 @@ export function DataTableColgroup<TData>({
 function getColumnWidth<TData>(
   table: TanstackTable<TData>,
   columnId: string,
-  columnSize: number,
-  totalSize: number
+  columnSize: number
 ) {
   if (isContentSizedColumn(columnId)) {
     return '1%'
@@ -60,9 +50,5 @@ function getColumnWidth<TData>(
     return `${columnSize}px`
   }
 
-  if (totalSize <= 0) {
-    return undefined
-  }
-
-  return `${(columnSize / totalSize) * 100}%`
+  return undefined
 }

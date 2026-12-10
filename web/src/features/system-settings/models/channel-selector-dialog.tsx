@@ -16,7 +16,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { MagnifyingGlassIcon } from '@phosphor-icons/react'
-import type { ColumnDef, RowSelectionState } from '@tanstack/react-table'
+import type {
+  ColumnDef,
+  RowSelectionState,
+  Table as TanstackTable,
+} from '@tanstack/react-table'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -354,6 +358,9 @@ export function ChannelSelectorDialog({
           splitHeaderScrollClassName='h-full'
           bodyContainerClassName='[scrollbar-gutter:stable]'
           splitHeader
+          // Columns keep their share of the dialog, so choosing Custom, which
+          // swaps in a URL field, does not move the other columns.
+          colgroup={<ProportionalColgroup table={table} />}
           getColumnClassName={(columnId, part) => {
             if (columnId === 'select') return 'w-11 text-center align-middle'
             if (columnId === 'status') {
@@ -370,5 +377,20 @@ export function ChannelSelectorDialog({
         </div>
       </div>
     </Dialog>
+  )
+}
+
+function ProportionalColgroup<TData>(props: { table: TanstackTable<TData> }) {
+  const columns = props.table.getVisibleLeafColumns()
+  const total = columns.reduce((sum, column) => sum + column.getSize(), 0)
+  return (
+    <colgroup>
+      {columns.map((column) => (
+        <col
+          key={column.id}
+          style={{ width: `${(column.getSize() / total) * 100}%` }}
+        />
+      ))}
+    </colgroup>
   )
 }

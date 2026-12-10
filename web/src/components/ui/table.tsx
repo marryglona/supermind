@@ -96,12 +96,16 @@ function TableRow({ className, ...props }: React.ComponentProps<'tr'>) {
   )
 }
 
+// A plain header label wraps rather than widen its column past what the cells
+// need: on a narrow screen a long Russian label such as «Информация о
+// приглашении» otherwise made the whole table scroll. Sortable headers keep
+// their one-line button.
 function TableHead({ className, ...props }: React.ComponentProps<'th'>) {
   return (
     <th
       data-slot='table-head'
       className={cn(
-        'text-muted-foreground h-9 px-3 text-left align-middle font-medium whitespace-nowrap [&:has([role=checkbox])]:pr-0',
+        'text-muted-foreground h-9 px-3 py-1.5 text-left align-middle font-medium text-balance [&:has([role=checkbox])]:pr-0',
         className
       )}
       {...props}

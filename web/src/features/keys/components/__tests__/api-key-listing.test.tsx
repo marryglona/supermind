@@ -166,10 +166,12 @@ it('shows desktop remaining and used amounts side by side without labels, with t
   expect(trigger).not.toHaveTextContent(/Remaining|Used amount/)
   expect(
     trigger.querySelector('[data-slot="api-key-quota-values"]')
-  ).toHaveClass('grid-cols-2')
+    // Both amounts keep their full width in the table instead of shrinking
+    // to an ellipsis: the column takes the width they need.
+  ).toHaveClass('grid-cols-[max-content_max-content]')
   expect(within(trigger).getByText('80')).toHaveClass('text-left')
   expect(within(trigger).getByText('120')).toHaveClass('text-right')
-  expect(trigger.parentElement).toHaveClass('max-w-45')
+  expect(trigger.parentElement).toHaveClass('w-fit')
   expect(trigger).not.toHaveTextContent('$')
   expect(trigger.querySelector('svg')).toBeNull()
   expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40')

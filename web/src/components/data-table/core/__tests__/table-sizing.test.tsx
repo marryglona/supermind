@@ -1,0 +1,85 @@
+/*
+Copyright (C) 2023-2026 SuperMind
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+*/
+import {
+  type ColumnDef,
+  getCoreRowModel,
+  useReactTable,
+} from '@tanstack/react-table'
+import { render, screen } from '@testing-library/react'
+import { expect, it } from 'vitest'
+
+import { DataTableView } from '../data-table-view'
+
+type Row = { name: string; note: string }
+
+const rows: Row[] = [{ name: 'alpha', note: 'first' }]
+const NAME_SIZE = 400
+
+// A declared size, a column without one (TanStack counts 150 px) and the
+// content-sized actions column: the mix every admin table has.
+const columns: ColumnDef<Row>[] = [
+  { accessorKey: 'name', header: 'Name', size: NAME_SIZE },
+  { accessorKey: 'note', header: 'Note' },
+  { id: 'actions', header: 'Actions', cell: () => 'edit' },
+]
+
+function Fixture(props: { resizable?: boolean; empty?: boolean }) {
+  const table = useReactTable({
+    data: props.empty ? [] : rows,
+    columns,
+    getCoreRowModel: getCoreRowModel(),
+    enableColumnResizing: props.resizable,
+  })
+  return <DataTableView table={table} applyHeaderSize />
+}
+
+function nameHeader() {
+  return screen.getByText('Name').closest('th') as HTMLElement
+}
+
+function colWidths() {
+  return [...document.querySelectorAll('colgroup > col')].map(
+    (col) => (col as HTMLElement).style.width
+  )
+}
+
+it('sizes a fixed table by its content instead of declared sizes', () => {
+  render(<Fixture />)
+  const table = screen.getByRole('table')
+
+  // No floor from the declared sizes (400 + 150 + 150): it made tables wider
+  // than the screen and cut their last columns.
+  expect(table.style.minWidth).toBe('')
+  // Only the actions column keeps a width, as narrow as its buttons.
+  expect(colWidths()).toEqual(['', '', '1%'])
+  expect(nameHeader().style.width).toBe('')
+})
+
+it('keeps declared widths and their floor where the user resizes columns', () => {
+  render(<Fixture resizable />)
+  const table = screen.getByRole('table')
+
+  expect(table.style.minWidth).toBe('700px')
+  expect(colWidths()).toEqual([`${NAME_SIZE}px`, '150px', '1%'])
+  expect(nameHeader().style.width).toBe(`${NAME_SIZE}px`)
+})
+
+it('leaves an empty resizable table without a floor', () => {
+  render(<Fixture resizable empty />)
+  expect(screen.getByRole('table').style.minWidth).toBe('')
+})

@@ -369,6 +369,10 @@ export function ApiKeysTable() {
       )}
       skeletonKeyPrefix='api-keys-skeleton'
       applyHeaderSize
+      // Statuses, groups and limits are short words: shown whole, the column
+      // takes their width instead of cutting «Срок истёк» to «Срок…» when the
+      // table sizes its columns by content.
+      tableClassName='[&_[data-slot=status-badge]]:min-w-max'
       toolbarProps={{
         collapsibleOnMobile: true,
         searchPlaceholder: t('Filter by name...'),

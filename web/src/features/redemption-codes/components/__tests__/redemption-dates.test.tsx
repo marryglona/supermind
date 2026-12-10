@@ -29,9 +29,6 @@ const PAST = 1_000_000_000
 const FUTURE = 4_000_000_000
 const QUOTA = 100
 const MS_PER_SECOND = 1000
-// Content width of the table pane on a 1920 px screen with the sidebar open,
-// measured in Chromium. The table's minimum width must fit in it.
-const WIDE_DESKTOP_PANE_WIDTH = 1486
 // A whole date and time on one line. Matches "2025-12-09 12:45:44"; rejects
 // the clipped "2025-12-09 12:45:4".
 // https://regex101.com/?regex=%5E%5Cd%7B4%7D-%5Cd%7B2%7D-%5Cd%7B2%7D%20%5Cd%7B2%7D%3A%5Cd%7B2%7D%3A%5Cd%7B2%7D%24&testString=2025-12-09%2012%3A45%3A44
@@ -71,16 +68,6 @@ function DateCells(props: { code: Redemption }) {
   )
 }
 
-function TableFloor() {
-  const columns = useRedemptionsColumns()
-  const { table } = useDataTable({ data: [code(FUTURE)], columns })
-  // DataTableView sets the table's minimum width to the sum of column sizes.
-  const floor = table
-    .getVisibleLeafColumns()
-    .reduce((sum, column) => sum + column.getSize(), 0)
-  return <output>{floor}</output>
-}
-
 function timeIn(testId: string) {
   const time = screen.getByTestId(testId).querySelector('time')
   expect(time).not.toBeNull()
@@ -110,11 +97,4 @@ test('keeps the Never badge for a code without an expiry date', () => {
   const cell = screen.getByTestId('expired_time')
   expect(cell).toHaveTextContent('Never')
   expect(cell.querySelector('time')).toBeNull()
-})
-
-test('fits on a wide desktop, so no column slides under the pinned actions', () => {
-  render(<TableFloor />)
-
-  const floor = Number(screen.getByRole('status').textContent)
-  expect(floor).toBeLessThanOrEqual(WIDE_DESKTOP_PANE_WIDTH)
 })

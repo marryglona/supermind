@@ -193,6 +193,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
      (3:1 against the surfaces it sits on). */
   --border: oklch(0.915 0.004 270);
   --border-strong: oklch(0.85 0.006 270);
+  /* Scrollbar thumb: 3.4:1 on the card, so a table that scrolls sideways shows it. */
+  --scrollbar-thumb: oklch(0 0 0 / 45%);
   --input: oklch(0.63 0.012 270);
 
   /* Status tones: fill/text, tinted surface, tinted border. Errors lean
@@ -326,6 +328,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
   --border: oklch(1 0 0 / 7%);
   --border-strong: oklch(1 0 0 / 12%);
+  /* Scrollbar thumb: 3.2:1 on the card. */
+  --scrollbar-thumb: oklch(1 0 0 / 35%);
   --input: #63667a;
 
   /* Errors lean orange so they never read as the pink brand. */

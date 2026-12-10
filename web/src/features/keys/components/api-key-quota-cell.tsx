@@ -103,7 +103,9 @@ export function ApiKeyQuotaCell(props: ApiKeyQuotaCellProps) {
             )
       }
       className={
-        props.variant === 'card' ? 'space-y-2.5' : 'max-w-45 space-y-1.5'
+        // In the table the two amounts sit side by side at their own width
+        // and the bar spans them, instead of spreading over a fixed 180 px.
+        props.variant === 'card' ? 'space-y-2.5' : 'w-fit min-w-24 space-y-1.5'
       }
       triggerClassName={props.variant === 'card' ? 'py-0' : undefined}
       afterTrigger={
@@ -122,10 +124,10 @@ export function ApiKeyQuotaCell(props: ApiKeyQuotaCellProps) {
       <span
         data-slot='api-key-quota-values'
         className={cn(
-          'grid w-full min-w-0 items-baseline gap-x-2 gap-y-1 text-sm',
+          'grid items-baseline gap-y-1 text-sm',
           props.variant === 'card'
-            ? 'grid-cols-[auto_minmax(0,1fr)]'
-            : 'grid-cols-2'
+            ? 'w-full min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2'
+            : 'grid-cols-[max-content_max-content] justify-between gap-x-4'
         )}
       >
         {props.variant === 'card' && (
