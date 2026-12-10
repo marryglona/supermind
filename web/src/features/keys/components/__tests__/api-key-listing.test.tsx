@@ -492,8 +492,15 @@ it('keeps an unlimited key with no quota left enabled', async () => {
   expect(row).not.toHaveClass(...DISABLED_ROW_DESKTOP.split(' '))
 })
 
-it('filters a key stored as enabled but past its expiry under Expired, not Enabled', async () => {
+it('asks the server for the keys of the chosen status, so keys on later pages are found', async () => {
   await renderKeysPage(1, { expired_time: anHourAgo() })
+  // The server matches the status as a request would find the key now: this
+  // key is stored as enabled but past its expiry.
+  vi.mocked(api.get).mockImplementation(async (url) => {
+    const status = new URL(url, 'http://localhost').searchParams.get('status')
+    const items = status === '1' ? [] : [{ ...key, expired_time: anHourAgo() }]
+    return { data: { success: true, data: { items, total: items.length } } }
+  })
   const user = userEvent.setup()
 
   await user.click(screen.getByRole('button', { name: /^Status/ }))
@@ -503,11 +510,48 @@ it('filters a key stored as enabled but past its expiry under Expired, not Enabl
       screen.queryByRole('row', { name: /production/ })
     ).not.toBeInTheDocument()
   )
+  expect(api.get).toHaveBeenLastCalledWith('/api/token/?p=1&size=20&status=1')
+  expect(screen.getByRole('option', { name: 'Enabled' })).toHaveAttribute(
+    'aria-checked',
+    'true'
+  )
 
   await user.click(screen.getByRole('option', { name: 'Expired' }))
   expect(
     await screen.findByRole('row', { name: /production/ })
   ).toBeInTheDocument()
+  expect(api.get).toHaveBeenLastCalledWith('/api/token/?p=1&size=20&status=3')
+  expect(screen.getByRole('option', { name: 'Expired' })).toHaveAttribute(
+    'aria-checked',
+    'true'
+  )
+  expect(screen.getByRole('option', { name: 'Enabled' })).toHaveAttribute(
+    'aria-checked',
+    'false'
+  )
+})
+
+it('keeps a selection on the key that was picked when the status filter shows other keys', async () => {
+  await renderKeysPage()
+  const staging = { ...key, id: 8, name: 'staging', status: 2 }
+  vi.mocked(api.get).mockImplementation(async (url) => {
+    const status = new URL(url, 'http://localhost').searchParams.get('status')
+    const items = status === '2' ? [staging] : [key]
+    return { data: { success: true, data: { items, total: 1 } } }
+  })
+  const user = userEvent.setup()
+  const production = screen.getByRole('row', { name: /production/ })
+  await user.click(
+    within(production).getByRole('checkbox', { name: 'Select row' })
+  )
+
+  await user.click(screen.getByRole('button', { name: /^Status/ }))
+  await user.click(await screen.findByRole('option', { name: 'Disabled' }))
+
+  const stagingRow = await screen.findByRole('row', { name: /staging/ })
+  expect(
+    within(stagingRow).getByRole('checkbox', { name: 'Select row' })
+  ).not.toBeChecked()
 })
 
 it.each([true, false])(
