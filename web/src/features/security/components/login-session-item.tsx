@@ -22,7 +22,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { toIntlLocale } from '@/i18n/languages'
 import dayjs from '@/lib/dayjs'
-import { formatTimestampRelative } from '@/lib/format'
+import { formatTimestampRelative, isJustNow } from '@/lib/format'
 import type { LoginSession } from '@/stores/auth-store'
 
 import { loginMethodLabel, sessionDevice } from './login-session-utils'
@@ -35,6 +35,9 @@ interface LoginSessionItemProps {
 export function LoginSessionItem({ session, onRevoke }: LoginSessionItemProps) {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
+  const now = Date.now()
+  const lastActiveMs = session.last_active_at * 1000
+  const expires = dayjs.unix(session.expires_at).format('YYYY-MM-DD HH:mm')
   const maxTouchPoints =
     session.current && typeof navigator !== 'undefined'
       ? navigator.maxTouchPoints
@@ -64,14 +67,18 @@ export function LoginSessionItem({ session, onRevoke }: LoginSessionItemProps) {
           })}
         </p>
         <p className='text-muted-foreground mt-1 text-xs'>
-          {t('Last active {{time}} · Expires {{expires}}', {
-            time: formatTimestampRelative(
-              session.last_active_at,
-              'seconds',
-              locale
-            ),
-            expires: dayjs.unix(session.expires_at).format('YYYY-MM-DD HH:mm'),
-          })}
+          {/* The server's clock can run ahead of the browser's, so a session
+              active a moment ago may carry a time a few seconds ahead. */}
+          {isJustNow(Math.min(lastActiveMs, now), now)
+            ? t('Last active just now · Expires {{expires}}', { expires })
+            : t('Last active {{time}} · Expires {{expires}}', {
+                time: formatTimestampRelative(
+                  lastActiveMs,
+                  'milliseconds',
+                  locale
+                ),
+                expires,
+              })}
         </p>
       </div>
       <Button

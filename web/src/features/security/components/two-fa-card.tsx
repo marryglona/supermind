@@ -103,7 +103,7 @@ export function TwoFACard() {
                 <div className='min-w-0 space-y-1'>
                   <div className='flex flex-wrap items-center gap-2'>
                     <p className='text-sm font-medium'>
-                      {t('Two-Step Verification')}
+                      {t('Authenticator app')}
                     </p>
                     {status.enabled ? (
                       <StatusBadge

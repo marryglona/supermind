@@ -191,6 +191,16 @@ export function formatTimestampToDate(
 }
 
 /**
+ * Whether a past moment is less than a minute old. The console writes such a
+ * moment as "Just now" instead of "0 seconds ago".
+ * @param timestampMs - The moment, in milliseconds
+ * @param now - The current time, in milliseconds
+ */
+export function isJustNow(timestampMs: number, now: number): boolean {
+  return timestampMs <= now && now - timestampMs < 60_000
+}
+
+/**
  * Format timestamp as relative time, e.g. "30 seconds ago".
  * @param timestamp - Timestamp in seconds or milliseconds
  * @param unit - Unit of the timestamp ('seconds' or 'milliseconds')

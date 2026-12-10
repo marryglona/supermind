@@ -19,7 +19,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { toIntlLocale } from '@/i18n/languages'
 
-import { formatTimestampRelative } from '../format'
+import { formatTimestampRelative, isJustNow } from '../format'
 
 const NOW_SECONDS = 1_765_300_000
 const HOUR = 3600
@@ -68,3 +68,13 @@ test.each([
     ).toBe(expected)
   }
 )
+
+test.each([
+  ['the same moment', 0, true],
+  ['59.999 seconds before', 59_999, true],
+  ['a minute before', 60_000, false],
+  ['a second after', -1000, false],
+])('isJustNow is %s → %s', (_case, msBefore, expected) => {
+  const now = NOW_SECONDS * 1000
+  expect(isJustNow(now - msBefore, now)).toBe(expected)
+})
