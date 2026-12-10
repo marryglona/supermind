@@ -312,3 +312,43 @@ func TestCloudflareEmbeddingResponseCompatibility(t *testing.T) {
 		})
 	}
 }
+
+// With no endpoint chosen, a channel test sends a request of the endpoint its
+// model goes to, on that endpoint's path. A bge rerank model went to
+// /v1/embeddings, and nomic-embed-text or a MokaAI model went to
+// /v1/embeddings with a chat body.
+func TestChannelTestSendsTheRequestOfItsDefaultEndpoint(t *testing.T) {
+	for _, tt := range []struct {
+		model       string
+		channelType int
+		wantPath    string
+		wantRequest dto.Request
+	}{
+		{"text-embedding-3-small", constant.ChannelTypeOpenAI, "/v1/embeddings", &dto.EmbeddingRequest{}},
+		{"nomic-embed-text", constant.ChannelTypeOllama, "/v1/embeddings", &dto.EmbeddingRequest{}},
+		{"BAAI/bge-m3", constant.ChannelTypeSiliconFlow, "/v1/embeddings", &dto.EmbeddingRequest{}},
+		// MokaAI serves only embedding models, whatever their names.
+		{"any-model", constant.ChannelTypeMokaAI, "/v1/embeddings", &dto.EmbeddingRequest{}},
+		{"BAAI/bge-reranker-v2-m3", constant.ChannelTypeSiliconFlow, "/v1/rerank", &dto.RerankRequest{}},
+		{"rerank-v3.5", constant.ChannelTypeCohere, "/v1/rerank", &dto.RerankRequest{}},
+		{"gpt-5-codex", constant.ChannelTypeOpenAI, "/v1/responses", &dto.OpenAIResponsesRequest{}},
+		// The codex rule comes first, for the path and the body alike.
+		{"codex-embed", constant.ChannelTypeOpenAI, "/v1/responses", &dto.OpenAIResponsesRequest{}},
+		{"gpt-4o-mini", constant.ChannelTypeOpenAI, "/v1/chat/completions", &dto.GeneralOpenAIRequest{}},
+	} {
+		t.Run(tt.model, func(t *testing.T) {
+			endpointInfo, ok := common.GetDefaultEndpointInfo(defaultTestEndpoint(tt.channelType, tt.model))
+			require.True(t, ok)
+			assert.Equal(t, tt.wantPath, endpointInfo.Path)
+			request := buildTestRequest(tt.model, "", &model.Channel{Type: tt.channelType}, false)
+			assert.IsType(t, tt.wantRequest, request)
+		})
+	}
+}
+
+// A VolcEngine seedream model is tested on the image endpoint, as before the
+// shared name rules.
+func TestChannelTestSendsSeedreamToTheImageEndpoint(t *testing.T) {
+	assert.Equal(t, constant.EndpointTypeImageGeneration,
+		defaultTestEndpoint(constant.ChannelTypeVolcEngine, "doubao-seedream-4-0"))
+}
