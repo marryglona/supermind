@@ -17,6 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import dayjs from 'dayjs'
 
+import { getPeriodStart } from '@/lib/time'
+
 import type { QuotaDataItem } from '../types'
 
 /** The periods the overview switches between, shortest first. */
@@ -63,26 +65,16 @@ const HOUR_SECONDS = 3600
 /**
  * The window a period covers at `now` (Unix seconds): 24 whole hours or
  * 7 and 30 whole days, the last one still open, so every bar of the chart is
- * a full hour or day. The previous window has the same length, so a change
- * compares like with like while the current hour or day is still counting.
- *
- * Hours start on the UTC hour, where the server stamps its usage rows, so in
- * a time zone half an hour off UTC the oldest hour is not cut in two. Days
- * start at local midnight.
+ * a full hour or day (`getPeriodStart`, shared with the analytics). The
+ * previous window has the same length, so a change compares like with like
+ * while the current hour or day is still counting.
  */
 export function overviewWindow(
   period: OverviewPeriod,
   now: number
 ): OverviewWindow {
   const { days, granularity } = PERIOD_SHAPE[period]
-  const start =
-    granularity === 'hour'
-      ? Math.floor(now / HOUR_SECONDS) * HOUR_SECONDS - 23 * HOUR_SECONDS
-      : dayjs
-          .unix(now)
-          .startOf('day')
-          .subtract(days - 1, 'day')
-          .unix()
+  const start = getPeriodStart(days, now)
   const elapsed = now - start
   return {
     start,

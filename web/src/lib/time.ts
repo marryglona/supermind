@@ -95,18 +95,37 @@ export const PERIOD_LABEL_KEYS = {
   365: '1 year',
 } as const
 
-/**
- * Calculate a rolling date range ending at the current moment.
- * Example: 1 day means the last 24 hours, not yesterday 00:00 to today 23:59.
- */
-export function getRollingDateRange(
-  days: number,
-  fromDate: Date = new Date()
-): { start: Date; end: Date } {
-  const end = new Date(fromDate)
-  const start = new Date(end.getTime() - days * 24 * 60 * 60 * 1000)
+const HOUR_SECONDS = 3600
 
-  return { start, end }
+/**
+ * Where a look-back period named in `PERIOD_LABEL_KEYS` starts at `now`
+ * (Unix seconds). "24 hours" is 24 whole hours, the current one still open;
+ * "7 days" and longer are as many whole days, today included and still open.
+ * Every screen that offers a period counts it this way, so its chart has one
+ * bar per hour or day and its totals agree from screen to screen.
+ *
+ * Hours start on the UTC hour, where the server stamps its usage rows, so in
+ * a time zone half an hour off UTC the oldest hour is not cut in two. Days
+ * start at local midnight.
+ */
+export function getPeriodStart(days: number, now: number): number {
+  if (days <= 1) {
+    return Math.floor(now / HOUR_SECONDS) * HOUR_SECONDS - 23 * HOUR_SECONDS
+  }
+  return dayjs
+    .unix(now)
+    .startOf('day')
+    .subtract(days - 1, 'day')
+    .unix()
+}
+
+/** The look-back period of `days` that ends at `now`, see `getPeriodStart`. */
+export function getPeriodRange(
+  days: number,
+  now: Date = new Date()
+): { start: Date; end: Date } {
+  const start = getPeriodStart(days, Math.floor(now.getTime() / 1000))
+  return { start: new Date(start * 1000), end: new Date(now) }
 }
 
 /**

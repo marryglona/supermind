@@ -16,12 +16,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { api } from '@/lib/api'
+import dayjs from '@/lib/dayjs'
 
+import { overviewWindow } from '../../../lib/overview'
 import { UserCharts } from '../user-charts'
 
 vi.mock('@/lib/vchart', () => ({
@@ -35,6 +37,7 @@ afterEach(() => {
   client?.clear()
   localStorage.clear()
   vi.restoreAllMocks()
+  vi.useRealTimers()
 })
 
 function renderUserCharts(onFiltersChange = vi.fn()): ReturnType<typeof vi.fn> {
@@ -71,4 +74,21 @@ it('looks back 30 days when the user counts by week', async () => {
   expect(onFiltersChange).toHaveBeenCalledWith(
     expect.objectContaining({ timeGranularity: 'week', selectedRange: 30 })
   )
+})
+
+it('asks for the same 7 days as the overview, from midnight six days ago', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 8, 18, 40, 20))
+  const now = Math.floor(Date.now() / 1000)
+  renderUserCharts()
+
+  await waitFor(() => expect(api.get).toHaveBeenCalled())
+  const { params } = vi.mocked(api.get).mock.calls[0][1] as {
+    params: { start_timestamp: number; end_timestamp: number }
+  }
+  expect(params.start_timestamp).toBe(overviewWindow('7d', now).start)
+  expect(dayjs.unix(params.start_timestamp).format('YYYY-MM-DD HH:mm')).toBe(
+    '2026-12-02 00:00'
+  )
+  expect(params.end_timestamp).toBe(now)
 })
