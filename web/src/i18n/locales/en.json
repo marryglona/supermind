@@ -7496,6 +7496,8 @@
     "No enabled channel offers a model to the chosen group. Add a channel or enable one to start chatting.": "No enabled channel offers a model to the chosen group. Add a channel or enable one to start chatting.",
     "The chosen group has no models yet. Ask your administrator to add one.": "The chosen group has no models yet. Ask your administrator to add one.",
     "You can also choose another group in the model selector.": "You can also choose another group in the model selector.",
-    "Open Channels": "Open Channels"
+    "Open Channels": "Open Channels",
+    "No enabled channel offers a model to your groups yet. Add a channel or enable one, and its models appear here.": "No enabled channel offers a model to your groups yet. Add a channel or enable one, and its models appear here.",
+    "No models are available to your account yet. Ask your administrator to add one.": "No models are available to your account yet. Ask your administrator to add one."
   }
 }

@@ -216,16 +216,27 @@ describe('pricing controls', () => {
         expect(filterByQuotaType(models, quotaType)).toEqual(
           included ? [model] : []
         )
-        expect(
-          screen.getByRole('button', {
-            name: new RegExp(`^${label}\\s*${included ? 1 : 0}$`),
-          })
-        ).toBeVisible()
+        // A type no model has is not offered at all.
+        const chip = screen.queryByRole('button', {
+          name: new RegExp(`^${label}\\s*\\d+$`),
+        })
+        if (included) {
+          expect(chip).toHaveAccessibleName(new RegExp(`^${label}\\s*1$`))
+        } else {
+          expect(chip).toBeNull()
+        }
       }
       expect(filterByQuotaType(models, 'all')).toEqual([model])
-      expect(
-        screen.getByRole('button', { name: /^All Models\s*1$/ })
-      ).toBeVisible()
+      // With no type to pick, the section would offer "All Models" alone.
+      const all = screen.queryByRole('button', { name: /^All Models\s*1$/ })
+      if (matches.length > 0) {
+        expect(all).toBeVisible()
+      } else {
+        expect(all).toBeNull()
+        expect(
+          screen.queryByRole('button', { name: 'Pricing Type' })
+        ).toBeNull()
+      }
     }
   )
 
@@ -298,15 +309,87 @@ describe('pricing controls', () => {
       screen.getByRole('button', { name: /^All Vendors\s*1$/ })
     ).toBeVisible()
     expect(screen.getByRole('button', { name: /^Vendor A\s*1$/ })).toBeVisible()
-    expect(screen.queryByRole('button', { name: /^Vendor B\s*1$/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Vendor B/ })).toBeNull()
+    // The tag "chat" still has the image model; the Chat endpoint has none.
     expect(screen.getByRole('button', { name: /^Chat\s*1$/ })).toBeVisible()
-    expect(screen.getByRole('button', { name: /^Chat\s*0$/ })).toBeVisible()
+    expect(screen.queryByRole('button', { name: /^Chat\s*0$/ })).toBeNull()
     expect(
-      screen.getByRole('button', { name: /^Token-based\s*0$/ })
+      screen.getByRole('button', { name: /^Per Request\s*1$/ })
     ).toBeVisible()
+    expect(screen.queryByRole('button', { name: /^Token-based/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Task billing/ })).toBeNull()
+  })
+
+  it('offers only the filter options some model has and drops a section left with "All" alone', () => {
+    const model: PricingModel = {
+      id: 1,
+      model_name: 'chat-model',
+      billing_mode: 'tiered_expr',
+      billing_expr: 'tier("base", p * 1 + c * 1)',
+      enable_groups: ['default'],
+      supported_endpoint_types: ['openai'],
+    }
+    render(
+      <PricingSidebar
+        {...toolbarProps()}
+        groups={['default', 'premium']}
+        models={[model]}
+      />
+    )
+
+    const endpointSection = screen
+      .getByRole('button', { name: 'Endpoint Type' })
+      .closest('[data-slot="collapsible"]') as HTMLElement
     expect(
-      screen.getByRole('button', { name: /^Task billing\s*0$/ })
-    ).toBeVisible()
+      within(endpointSection)
+        .getAllByRole('button')
+        .filter((button) => button.hasAttribute('aria-pressed'))
+        .map((button) => button.textContent)
+    ).toEqual(['All Types1', 'Chat1'])
+    expect(screen.getByRole('button', { name: /^default\s*x1$/ })).toBeVisible()
+    // No model is enabled in the premium group.
+    expect(screen.queryByRole('button', { name: /^premium/ })).toBeNull()
+    // No vendor and no tag: those sections would offer "All" alone.
+    expect(screen.queryByRole('button', { name: 'Vendors' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Model Tags' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Pricing Type' })).toBeVisible()
+  })
+
+  it('keeps a selected option without models so it can be cleared', async () => {
+    const props = toolbarProps()
+    const model: PricingModel = {
+      id: 1,
+      model_name: 'chat-model',
+      enable_groups: ['default'],
+      supported_endpoint_types: ['openai'],
+    }
+    render(
+      <PricingSidebar
+        {...props}
+        groups={['default', 'premium']}
+        groupFilter='premium'
+        endpointTypeFilter='gemini'
+        vendors={[{ id: 1, name: 'Vendor A' }]}
+        vendorFilter='Vendor A'
+        models={[model]}
+      />
+    )
+
+    const gemini = screen.getByRole('button', { name: /^Gemini\s*0$/ })
+    expect(gemini).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      screen.getByRole('button', { name: /^premium\s*x3$/ })
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      screen.getByRole('button', { name: /^Vendor A\s*0$/ })
+    ).toHaveAttribute('aria-pressed', 'true')
+    // The other endpoint types without models stay hidden.
+    expect(screen.queryByRole('button', { name: /^Rerank/ })).toBeNull()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: /^All Types\s*1$/ })
+    )
+    expect(props.onEndpointTypeChange).toHaveBeenCalledWith('all')
   })
 
   it('changes the token unit and keeps the selected unit pressed when clicked again', async () => {
@@ -368,7 +451,16 @@ describe('pricing controls', () => {
   })
 
   it('opens mobile filters from the left, selects a group, and restores focus on close', async () => {
-    const props = toolbarProps()
+    const props = {
+      ...toolbarProps(),
+      models: [
+        {
+          id: 1,
+          model_name: 'example-model',
+          enable_groups: ['default', 'premium'],
+        },
+      ],
+    }
     const user = userEvent.setup()
     const { rerender } = render(<PricingToolbar {...props} />)
     await user.click(screen.getByRole('button', { name: 'Filter' }))
