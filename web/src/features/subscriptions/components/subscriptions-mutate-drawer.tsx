@@ -370,7 +370,9 @@ export function SubscriptionsMutateDrawer({
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>
-                        {t('Quota ({{currency}})', { currency: currencyLabel })}
+                        {t('Plan allowance ({{currency}})', {
+                          currency: currencyLabel,
+                        })}
                       </FormLabel>
                       <FormControl>
                         <DraftNumberInput
@@ -379,8 +381,8 @@ export function SubscriptionsMutateDrawer({
                           step={tokensOnly ? 1 : 0.01}
                           placeholder={
                             tokensOnly
-                              ? t('Enter quota in tokens')
-                              : t('Enter quota in {{currency}}', {
+                              ? t('Enter an amount in tokens')
+                              : t('Enter an amount in {{currency}}', {
                                   currency: currencyLabel,
                                 })
                           }
@@ -389,7 +391,7 @@ export function SubscriptionsMutateDrawer({
                       </FormControl>
                       <FormDescription>
                         {t(
-                          'Total quota included in the plan, usable per billing period. 0 means unlimited.'
+                          'Amount the plan includes for each reset period, or for its whole term if it does not reset. 0 means unlimited.'
                         )}
                       </FormDescription>
                       <FormMessage />
@@ -545,7 +547,9 @@ export function SubscriptionsMutateDrawer({
                   render={({ field }) => (
                     <FormItem className={sideDrawerSwitchItemClassName()}>
                       <FormLabel className='!mt-0'>
-                        {t('Allow wallet balance after quota used up')}
+                        {t(
+                          'Charge the wallet balance once the plan allowance is used up'
+                        )}
                       </FormLabel>
                       <FormControl>
                         <Switch
@@ -643,13 +647,13 @@ export function SubscriptionsMutateDrawer({
               </div>
             </SideDrawerSection>
 
-            {/* Quota Reset */}
+            {/* Allowance reset */}
             <SideDrawerSection>
               <h3 className='text-ui flex items-center gap-2 font-semibold'>
                 <IconBadge tone='neutral' size='xs'>
                   <ArrowsClockwiseIcon />
                 </IconBadge>
-                {t('Quota Reset')}
+                {t('Allowance reset')}
               </h3>
 
               <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>

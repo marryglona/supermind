@@ -162,7 +162,7 @@ export function auditFieldLabel(key: string, t: TFunction): string {
     case 'base_url':
       return t('Base URL')
     case 'quota':
-      return t('Quota')
+      return t('Amount')
     case 'admin_info':
       return t('Operator Admin')
     case 'audit_info':

@@ -93,7 +93,7 @@ test('the page shows the log modules in order, each with its own controls', asyn
   const recording = screen.getByRole('group', { name: 'Log recording' })
   expect(within(recording).getAllByRole('switch')).toHaveLength(1)
   expect(
-    within(recording).getByRole('switch', { name: 'Record quota usage' })
+    within(recording).getByRole('switch', { name: 'Record request usage' })
   ).toBeVisible()
   const search = screen.getByRole('group', { name: 'Log search and export' })
   expect(

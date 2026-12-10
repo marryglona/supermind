@@ -51,7 +51,7 @@ export function RedemptionsExportDialog(props: RedemptionsExportDialogProps) {
     const headers: string[] = []
     if (includeName) headers.push(t('Name'))
     headers.push(t('Code'))
-    if (includeQuota) headers.push(t('Quota'))
+    if (includeQuota) headers.push(t('Amount'))
 
     const rows = props.data.keys.map((key) => {
       const row: string[] = []
@@ -157,7 +157,7 @@ export function RedemptionsExportDialog(props: RedemptionsExportDialogProps) {
                 checked={includeQuota}
                 onCheckedChange={setIncludeQuota}
               />
-              <Label htmlFor={`${id}-quota`}>{t('Include quota')}</Label>
+              <Label htmlFor={`${id}-quota`}>{t('Include amount')}</Label>
             </div>
           </div>
         </div>

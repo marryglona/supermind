@@ -360,7 +360,7 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
                   <FormLabel>{t('Question')}</FormLabel>
                   <FormControl>
                     <Input
-                      placeholder={t('How to reset my quota?')}
+                      placeholder={t('How do I top up my balance?')}
                       {...field}
                     />
                   </FormControl>
@@ -380,7 +380,7 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
                   <FormControl>
                     <Textarea
                       placeholder={t(
-                        'Visit Settings → General and adjust quota options...'
+                        'Open Wallet and choose a top-up amount...'
                       )}
                       rows={8}
                       {...field}

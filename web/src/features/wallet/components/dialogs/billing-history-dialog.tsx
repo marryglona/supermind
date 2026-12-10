@@ -340,7 +340,7 @@ export function BillingHistoryDialog({
             <AlertDialogTitle>{t('Complete Order')}</AlertDialogTitle>
             <AlertDialogDescription>
               {t(
-                'Are you sure you want to manually complete this order? The user will be credited with the corresponding quota.'
+                'Are you sure you want to manually complete this order? The order amount will be added to the user’s balance.'
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
