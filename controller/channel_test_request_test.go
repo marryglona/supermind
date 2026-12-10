@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -18,6 +19,8 @@ import (
 	"github.com/SuperMind/supermind/relay/helper"
 	"github.com/SuperMind/supermind/relaykit/dto"
 	"github.com/SuperMind/supermind/relaykit/types"
+	"github.com/SuperMind/supermind/service"
+	"github.com/SuperMind/supermind/setting/config"
 	"github.com/SuperMind/supermind/setting/model_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/samber/lo"
@@ -315,8 +318,8 @@ func TestCloudflareEmbeddingResponseCompatibility(t *testing.T) {
 
 // With no endpoint chosen, a channel test sends a request of the endpoint its
 // model goes to, on that endpoint's path. A bge rerank model went to
-// /v1/embeddings, and nomic-embed-text or a MokaAI model went to
-// /v1/embeddings with a chat body.
+// /v1/embeddings. nomic-embed-text, a MokaAI model and a VolcEngine seedream
+// model went to their endpoint with a chat body.
 func TestChannelTestSendsTheRequestOfItsDefaultEndpoint(t *testing.T) {
 	for _, tt := range []struct {
 		model       string
@@ -331,6 +334,7 @@ func TestChannelTestSendsTheRequestOfItsDefaultEndpoint(t *testing.T) {
 		{"any-model", constant.ChannelTypeMokaAI, "/v1/embeddings", &dto.EmbeddingRequest{}},
 		{"BAAI/bge-reranker-v2-m3", constant.ChannelTypeSiliconFlow, "/v1/rerank", &dto.RerankRequest{}},
 		{"rerank-v3.5", constant.ChannelTypeCohere, "/v1/rerank", &dto.RerankRequest{}},
+		{"doubao-seedream-4-5-251128", constant.ChannelTypeVolcEngine, "/v1/images/generations", &dto.ImageRequest{}},
 		{"gpt-5-codex", constant.ChannelTypeOpenAI, "/v1/responses", &dto.OpenAIResponsesRequest{}},
 		// The codex rule comes first, for the path and the body alike.
 		{"codex-embed", constant.ChannelTypeOpenAI, "/v1/responses", &dto.OpenAIResponsesRequest{}},
@@ -346,9 +350,66 @@ func TestChannelTestSendsTheRequestOfItsDefaultEndpoint(t *testing.T) {
 	}
 }
 
-// A VolcEngine seedream model is tested on the image endpoint, as before the
-// shared name rules.
-func TestChannelTestSendsSeedreamToTheImageEndpoint(t *testing.T) {
-	assert.Equal(t, constant.EndpointTypeImageGeneration,
-		defaultTestEndpoint(constant.ChannelTypeVolcEngine, "doubao-seedream-4-0"))
+// A VolcEngine seedream channel test reaches the image endpoint of the Ark
+// API with an image request, and leaves the size to the model: 1024x1024 is
+// below the minimum of Seedream 4.5 and 5.0-lite. A stub stands in for Ark, so
+// the test generates no paid image.
+func TestSeedreamChannelTestSendsAnImageRequestToArk(t *testing.T) {
+	const seedream = "doubao-seedream-4-5-251128"
+	gin.SetMode(gin.TestMode)
+	originalDB, originalLogDB := model.DB, model.LOG_DB
+	originalRedisEnabled, originalSQLitePath := common.RedisEnabled, common.SQLitePath
+	originalMainDatabaseType, originalLogDatabaseType := common.MainDatabaseType(), common.LogDatabaseType()
+	common.RedisEnabled = false
+	common.SQLitePath = "file:seedream_channel_test?mode=memory&cache=shared"
+	common.SetDatabaseTypes(common.DatabaseTypeSQLite, common.DatabaseTypeSQLite)
+	t.Setenv("SQL_DSN", "local")
+	require.NoError(t, model.InitDB())
+	model.LOG_DB = model.DB
+	require.NoError(t, model.DB.AutoMigrate(&model.User{}, &model.Channel{}, &model.Ability{}, &model.Log{}))
+	before := config.GlobalConfig.ExportAllConfigs()
+	t.Cleanup(func() {
+		_ = config.UpdateConfigFromMap(config.GlobalConfig.Get("billing_setting"), map[string]string{"billing_mode": before["billing_setting.billing_mode"], "billing_expr": before["billing_setting.billing_expr"]})
+		if sqlDB, err := model.DB.DB(); err == nil {
+			_ = sqlDB.Close()
+		}
+		model.DB, model.LOG_DB = originalDB, originalLogDB
+		common.RedisEnabled, common.SQLitePath = originalRedisEnabled, originalSQLitePath
+		common.SetDatabaseTypes(originalMainDatabaseType, originalLogDatabaseType)
+	})
+	require.NoError(t, config.UpdateConfigFromMap(config.GlobalConfig.Get("billing_setting"), map[string]string{
+		"billing_mode": `{"` + seedream + `":"tiered_expr"}`,
+		"billing_expr": `{"` + seedream + `":"tier(\"base\", p * 1 + c * 1)"}`,
+	}))
+	service.InitHttpClient()
+
+	var upstreamPath string
+	var upstreamBody map[string]any
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		upstreamPath = r.URL.Path
+		assert.NoError(t, common.DecodeJson(r.Body, &upstreamBody))
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"model":"` + seedream + `","created":1765000000,"data":[{"url":"https://example.invalid/cat.png","size":"2048x2048"}],"usage":{"generated_images":1,"output_tokens":16384,"total_tokens":16384}}`))
+	}))
+	defer upstream.Close()
+
+	root := model.User{Username: "root", Role: common.RoleRootUser, Status: common.UserStatusEnabled, Group: "default"}
+	require.NoError(t, model.DB.Create(&root).Error)
+	channel := &model.Channel{Type: constant.ChannelTypeVolcEngine, Key: "test-ark-key", BaseURL: &upstream.URL, Models: seedream, Group: "default", Name: "ark"}
+	require.NoError(t, model.DB.Create(channel).Error)
+
+	result := testChannel(context.Background(), channel, root.Id, seedream, "", false)
+
+	require.NoError(t, result.localErr)
+	assert.Equal(t, "/api/v3/images/generations", upstreamPath)
+	assert.Equal(t, seedream, upstreamBody["model"])
+	assert.NotEmpty(t, upstreamBody["prompt"])
+	assert.EqualValues(t, 1, upstreamBody["n"])
+	assert.NotContains(t, upstreamBody, "size")
+	assert.NotContains(t, upstreamBody, "messages")
+
+	// An image test on another channel type keeps its explicit size.
+	imageRequest, ok := buildTestRequest("gpt-image-1", string(constant.EndpointTypeImageGeneration), &model.Channel{Type: constant.ChannelTypeOpenAI}, false).(*dto.ImageRequest)
+	require.True(t, ok)
+	assert.Equal(t, "1024x1024", imageRequest.Size)
 }

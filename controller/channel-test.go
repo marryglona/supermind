@@ -728,11 +728,11 @@ func detectErrorMessageFromJSONBytes(jsonBytes []byte) string {
 func buildTestRequest(model string, endpointType string, channel *model.Channel, isStream bool) dto.Request {
 	testResponsesInput := json.RawMessage(`[{"role":"user","content":"hi"}]`)
 
-	// With no endpoint type chosen, a test sent to the responses, embeddings or
-	// rerank endpoint carries that endpoint's request.
+	// With no endpoint type chosen, the test carries the request of the
+	// endpoint it is sent to. A chat test keeps the model-specific chat request
+	// below.
 	if endpointType == "" {
-		switch endpoint := defaultTestEndpoint(channel.Type, model); endpoint {
-		case constant.EndpointTypeOpenAIResponse, constant.EndpointTypeEmbeddings, constant.EndpointTypeJinaRerank:
+		if endpoint := defaultTestEndpoint(channel.Type, model); endpoint != constant.EndpointTypeOpenAI {
 			endpointType = string(endpoint)
 		}
 	}
@@ -747,13 +747,19 @@ func buildTestRequest(model string, endpointType string, channel *model.Channel,
 				Input: []any{"hello world"},
 			}
 		case constant.EndpointTypeImageGeneration:
-			// Return an ImageRequest.
-			return &dto.ImageRequest{
+			imageRequest := &dto.ImageRequest{
 				Model:  model,
 				Prompt: "a cute cat",
 				N:      lo.ToPtr(uint(1)),
 				Size:   "1024x1024",
 			}
+			// Seedream models accept different sizes, and 1024x1024 is below
+			// the minimum of Seedream 4.5 and 5.0-lite, so a VolcEngine test
+			// leaves each model its default size.
+			if channel.Type == constant.ChannelTypeVolcEngine {
+				imageRequest.Size = ""
+			}
+			return imageRequest
 		case constant.EndpointTypeJinaRerank:
 			// Return a RerankRequest.
 			return &dto.RerankRequest{
