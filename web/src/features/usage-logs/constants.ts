@@ -43,6 +43,14 @@ export const DEFAULT_LOGS_DATA = {
   total: 0,
 }
 
+/**
+ * Rows per page of every log table, unless the address names a page size or
+ * the reader picked one in any table's pager (it is stored). A refresh of a
+ * hundred rows took seconds on a slow CPU, so a desktop starts at fifty.
+ */
+export const DEFAULT_PAGE_SIZE = 50
+export const MOBILE_PAGE_SIZE = 20
+
 // ============================================================================
 // Log Type Enum
 // ============================================================================
