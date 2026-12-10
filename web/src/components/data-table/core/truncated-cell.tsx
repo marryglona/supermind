@@ -52,7 +52,7 @@ export function TruncatedCell({
       <div
         tabIndex={tabIndex}
         className={cn(
-          'block max-w-full min-w-0 truncate',
+          'focus-ring block max-w-full min-w-0 truncate',
           cellClassName,
           className
         )}

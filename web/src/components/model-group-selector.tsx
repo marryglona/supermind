@@ -177,7 +177,6 @@ export const ModelGroupSelector: React.FC<ModelGroupSelectorProps> = ({
       className={cn(
         'h-8 max-w-[15rem] justify-start gap-2 border px-2.5 font-medium shadow-none',
         'bg-background/80 hover:bg-accent/70 text-foreground',
-        'focus:!ring-0 focus:!outline-none',
         className
       )}
       disabled={disabled}
@@ -219,7 +218,7 @@ export const ModelGroupSelector: React.FC<ModelGroupSelectorProps> = ({
           return (
             <button
               className={cn(
-                'flex min-w-0 items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-xs leading-4 transition-colors',
+                'focus-ring flex min-w-0 items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-xs leading-4 transition-colors focus-visible:-outline-offset-2',
                 isSelected
                   ? 'bg-brand-subtle text-foreground'
                   : 'text-muted-foreground hover:bg-accent hover:text-foreground'

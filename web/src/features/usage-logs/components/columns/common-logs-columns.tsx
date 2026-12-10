@@ -589,7 +589,8 @@ export function useCommonLogsColumns(
                       {affinity && (
                         <button
                           type='button'
-                          className='text-warning-text absolute -top-1 -right-1 leading-none'
+                          className='text-warning-text focus-ring absolute -top-1 -right-1 rounded-full leading-none'
+                          aria-label={t('Channel Affinity')}
                           onClick={(e) => {
                             e.stopPropagation()
                             setAffinityTarget({
@@ -669,7 +670,7 @@ export function useCommonLogsColumns(
             return (
               <button
                 type='button'
-                className='flex items-center gap-1.5 text-left'
+                className='focus-ring flex items-center gap-1.5 rounded-sm text-left'
                 onClick={(e) => {
                   e.stopPropagation()
                   setSelectedUserId(log.user_id)
@@ -841,7 +842,7 @@ export function useCommonLogsColumns(
           <>
             <button
               type='button'
-              className='group flex max-w-[200px] items-center gap-1 text-left text-xs'
+              className='group focus-ring flex max-w-[200px] items-center gap-1 rounded-sm text-left text-xs'
               onClick={() => setDialogOpen(true)}
               title={t('Click to view full details')}
             >

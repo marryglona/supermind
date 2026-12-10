@@ -17,13 +17,27 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import { Collapsible as CollapsiblePrimitive } from '@base-ui/react/collapsible'
 
+import { cn } from '@/lib/utils'
+
 function Collapsible({ ...props }: CollapsiblePrimitive.Root.Props) {
   return <CollapsiblePrimitive.Root data-slot='collapsible' {...props} />
 }
 
-function CollapsibleTrigger({ ...props }: CollapsiblePrimitive.Trigger.Props) {
+function CollapsibleTrigger({
+  className,
+  ...props
+}: CollapsiblePrimitive.Trigger.Props) {
   return (
-    <CollapsiblePrimitive.Trigger data-slot='collapsible-trigger' {...props} />
+    <CollapsiblePrimitive.Trigger
+      data-slot='collapsible-trigger'
+      className={(state) =>
+        cn(
+          'focus-ring',
+          typeof className === 'function' ? className(state) : className
+        )
+      }
+      {...props}
+    />
   )
 }
 

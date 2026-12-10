@@ -59,7 +59,7 @@ test('feature code leaves the focus indicator to the shared utilities', () => {
   const primitives = (path: string) => path.startsWith('components/ui/')
   expect(
     offences(
-      /focus(-visible|-within)?:ring-|focus(-visible)?:outline-none|(^|[^\w-])ring-ring(?![\w-])/,
+      /focus(-visible|-within)?:!?ring-|focus(-visible)?:!?outline-(none|hidden)|(^|[^\w-])ring-ring(?![\w-])/,
       primitives
     )
   ).toEqual([])

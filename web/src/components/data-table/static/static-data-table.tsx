@@ -85,7 +85,7 @@ export function StaticDataTable<TData = unknown>(
       className={cn(
         staticDataTableClassNames.container,
         props.scrollLabel &&
-          'overflow-x-auto focus-visible:outline-ring focus-visible:-outline-offset-2',
+          'focus-ring overflow-x-auto focus-visible:-outline-offset-2',
         className
       )}
       {...containerProps}
