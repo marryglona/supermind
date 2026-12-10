@@ -7493,6 +7493,8 @@
     "It is removed from your saved conversations for good.": "Он будет удалён из сохранённых диалогов без возможности восстановления.",
     "This conversation is not saved.": "Этот диалог не сохранён.",
     "Reload": "Перезагрузить",
-    "Save as a new conversation": "Сохранить как новый диалог"
+    "Save as a new conversation": "Сохранить как новый диалог",
+    "Group: {{group}}": "Группа: {{group}}",
+    "Your balance, spend and top-ups are in the wallet.": "Баланс, расходы и пополнения — в кошельке."
   }
 }

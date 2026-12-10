@@ -19,6 +19,7 @@ import { useTranslation } from 'react-i18next'
 
 import { SectionPageLayout } from '@/components/layout'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useSidebarModuleVisibility } from '@/hooks/use-sidebar-config'
 import { useStatus } from '@/hooks/use-status'
 
 import { CheckinCalendarCard } from './components/checkin-calendar-card'
@@ -30,6 +31,7 @@ export function Profile() {
   const { t } = useTranslation()
   const { profile, loading, refreshProfile } = useProfile()
   const { status } = useStatus()
+  const isVisible = useSidebarModuleVisibility()
 
   const checkinEnabled = status?.checkin_enabled === true
   const turnstileEnabled = !!(
@@ -45,7 +47,11 @@ export function Profile() {
       <SectionPageLayout.Title>{t('Profile')}</SectionPageLayout.Title>
       <SectionPageLayout.Content>
         <div className='flex w-full flex-col gap-6'>
-          <ProfileHeader profile={profile} loading={loading} />
+          <ProfileHeader
+            profile={profile}
+            loading={loading}
+            showWalletLink={isVisible('/wallet')}
+          />
 
           <section
             aria-labelledby='profile-settings'

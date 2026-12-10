@@ -15,10 +15,50 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from '@tanstack/react-router'
 import { render, screen } from '@testing-library/react'
 import { expect, it } from 'vitest'
 
 import { ProfileHeader } from '../components/profile-header'
+import type { UserProfile } from '../types'
+
+const profile: UserProfile = {
+  id: 12,
+  username: 'ops',
+  display_name: 'Ops',
+  group: 'default',
+  role: 1,
+  quota: 1_250_000,
+  used_quota: 500_000,
+  request_count: 4321,
+  status: 1,
+  aff_count: 0,
+  aff_quota: 0,
+  aff_history_quota: 0,
+  created_time: 0,
+}
+
+async function renderHeader(props: { showWalletLink: boolean }) {
+  const router = createRouter({
+    routeTree: createRootRoute({
+      component: () => (
+        <ProfileHeader
+          profile={profile}
+          loading={false}
+          showWalletLink={props.showWalletLink}
+        />
+      ),
+    }),
+    history: createMemoryHistory({ initialEntries: ['/profile'] }),
+  })
+  render(<RouterProvider router={router} />)
+  await screen.findByText('@ops')
+}
 
 it('wraps a long display name rather than squeezing it between identity badges on mobile', () => {
   const displayName = 'Operations-Europe-Enterprise-Account-Administrator'
@@ -40,6 +80,7 @@ it('wraps a long display name rather than squeezing it between identity badges o
         aff_history_quota: 0,
         created_time: 0,
       }}
+      showWalletLink={false}
     />
   )
   expect(screen.getByRole('heading', { name: displayName })).toHaveClass(
@@ -47,4 +88,30 @@ it('wraps a long display name rather than squeezing it between identity badges o
     '[overflow-wrap:anywhere]'
   )
   expect(screen.getByText('#12')).toBeVisible()
+})
+
+it('shows who the account is, and leaves the money to the wallet it links to', async () => {
+  await renderHeader({ showWalletLink: true })
+
+  expect(screen.getByRole('heading', { name: 'Ops' })).toBeVisible()
+  expect(screen.getByText('Group: default')).toBeVisible()
+  for (const figure of ['Current Balance', 'Total spend', 'API Requests']) {
+    expect(screen.queryByText(figure)).not.toBeInTheDocument()
+  }
+  for (const figure of ['$2.50', '$1.00', '4.3K']) {
+    expect(screen.queryByText(figure)).not.toBeInTheDocument()
+  }
+  expect(screen.getByRole('link', { name: 'Wallet' })).toHaveAttribute(
+    'href',
+    '/wallet'
+  )
+})
+
+it('offers no wallet link when the wallet is hidden from the user', async () => {
+  await renderHeader({ showWalletLink: false })
+
+  expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  expect(
+    screen.queryByText('Your balance, spend and top-ups are in the wallet.')
+  ).not.toBeInTheDocument()
 })

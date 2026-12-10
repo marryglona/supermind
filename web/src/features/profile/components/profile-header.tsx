@@ -15,14 +15,16 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { ArrowRightIcon } from '@phosphor-icons/react'
+import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
 import { StatusBadge } from '@/components/status-badge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getUserAvatarFallback, getUserAvatarStyle } from '@/lib/avatar'
-import { formatCompactNumber, formatQuota } from '@/lib/format'
 import { getRoleLabel } from '@/lib/roles'
 
 import { getDisplayName } from '../lib'
@@ -35,9 +37,20 @@ import type { UserProfile } from '../types'
 interface ProfileHeaderProps {
   profile: UserProfile | null
   loading: boolean
+  /** Whether the wallet is open to this user (an admin can hide it). */
+  showWalletLink: boolean
 }
 
-export function ProfileHeader({ profile, loading }: ProfileHeaderProps) {
+/**
+ * Who the account is: name, role, ID, username, email and group. Money
+ * (balance, spend, requests) lives in the wallet and on the overview, so
+ * the card points to the wallet instead of repeating its figures.
+ */
+export function ProfileHeader({
+  profile,
+  loading,
+  showWalletLink,
+}: ProfileHeaderProps) {
   const { t } = useTranslation()
 
   if (loading) {
@@ -59,17 +72,7 @@ export function ProfileHeader({ profile, loading }: ProfileHeaderProps) {
             </div>
           </div>
         </CardContent>
-        <div className='border-t'>
-          <div className='grid grid-cols-1 divide-y sm:grid-cols-3 sm:divide-x sm:divide-y-0'>
-            {['balance', 'usage', 'requests'].map((key) => (
-              <div key={key} className='px-4 py-3.5 sm:px-5 sm:py-4'>
-                <Skeleton className='h-3.5 w-20' />
-                <Skeleton className='mt-2 h-7 w-28' />
-                <Skeleton className='mt-1.5 h-3.5 w-24' />
-              </div>
-            ))}
-          </div>
-        </div>
+        {showWalletLink && <WalletLink />}
       </Card>
     )
   }
@@ -81,27 +84,6 @@ export function ProfileHeader({ profile, loading }: ProfileHeaderProps) {
   const avatarFallback = getUserAvatarFallback(avatarName)
   const avatarFallbackStyle = getUserAvatarStyle(avatarName)
   const roleLabel = getRoleLabel(profile.role)
-  const stats: {
-    label: string
-    value: string
-    description: string
-  }[] = [
-    {
-      label: t('Current Balance'),
-      value: formatQuota(profile.quota),
-      description: t('Available for requests'),
-    },
-    {
-      label: t('Total spend'),
-      value: formatQuota(profile.used_quota),
-      description: t('Spent on requests, all time'),
-    },
-    {
-      label: t('API Requests'),
-      value: formatCompactNumber(profile.request_count),
-      description: t('Total requests made'),
-    },
-  ]
 
   return (
     <Card className='gap-0 py-0'>
@@ -145,31 +127,31 @@ export function ProfileHeader({ profile, loading }: ProfileHeaderProps) {
               {profile.group && (
                 <>
                   <span>•</span>
-                  <span className='truncate'>{profile.group}</span>
+                  <span className='truncate'>
+                    {t('Group: {{group}}', { group: profile.group })}
+                  </span>
                 </>
               )}
             </div>
           </div>
         </div>
       </CardContent>
-      <div className='border-t'>
-        <div className='grid grid-cols-3 divide-x'>
-          {stats.map((item) => (
-            <div key={item.label} className='min-w-0 px-3 py-3 sm:px-5 sm:py-4'>
-              <div className='text-subtle-foreground text-2xs truncate font-medium tracking-[0.08em] uppercase'>
-                {item.label}
-              </div>
-
-              <div className='text-foreground mt-2 truncate font-mono text-lg font-semibold tracking-tight tabular-nums sm:text-2xl'>
-                {item.value}
-              </div>
-              <div className='text-muted-foreground mt-1 hidden text-xs md:block'>
-                {item.description}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+      {showWalletLink && <WalletLink />}
     </Card>
+  )
+}
+
+function WalletLink() {
+  const { t } = useTranslation()
+  return (
+    <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t px-4 py-3 sm:px-5'>
+      <p className='text-muted-foreground text-sm'>
+        {t('Your balance, spend and top-ups are in the wallet.')}
+      </p>
+      <Link to='/wallet' className={buttonVariants({ variant: 'outline' })}>
+        {t('Wallet')}
+        <ArrowRightIcon aria-hidden='true' data-icon='inline-end' />
+      </Link>
+    </div>
   )
 }
