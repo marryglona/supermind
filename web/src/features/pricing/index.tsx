@@ -18,9 +18,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ErrorState } from '@/components/error-state'
 import { SectionPageLayout } from '@/components/layout'
 
 import {
+  CatalogEmptyState,
   LoadingSkeleton,
   EmptyState,
   SearchBar,
@@ -48,6 +50,8 @@ export function Pricing() {
     endpointMap,
     autoGroups,
     isLoading,
+    error,
+    refetch,
     priceRate,
     usdExchangeRate,
   } = usePricingData()
@@ -103,6 +107,8 @@ export function Pricing() {
     [usableGroup]
   )
 
+  const catalogUnavailable = !isLoading && (models?.length ?? 0) === 0
+
   const handleClearAll = useCallback(() => {
     clearFilters()
     clearSearch()
@@ -150,9 +156,19 @@ export function Pricing() {
     <SectionPageLayout>
       <SectionPageLayout.Title>{t('Models')}</SectionPageLayout.Title>
       <SectionPageLayout.Content>
-        {isLoading ? (
-          <LoadingSkeleton viewMode={viewMode} />
-        ) : (
+        {isLoading && <LoadingSkeleton viewMode={viewMode} />}
+        {/* With no model at all there is nothing to search or filter, and a
+            failed load is not an empty catalog. */}
+        {catalogUnavailable &&
+          (error ? (
+            <ErrorState
+              description={t('Failed to load models')}
+              onRetry={() => void refetch()}
+            />
+          ) : (
+            <CatalogEmptyState />
+          ))}
+        {!isLoading && !catalogUnavailable && (
           <div className='flex flex-col gap-4'>
             <div className='max-w-3xl'>
               <p className='text-foreground text-sm font-medium'>

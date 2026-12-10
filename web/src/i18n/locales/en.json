@@ -7491,6 +7491,8 @@
     "Search plugins": "Search plugins",
     "Paste JavaScript source here": "Paste JavaScript source here",
     "Search by username, name, or email": "Search by username, name, or email",
-    "Search by order number": "Search by order number"
+    "Search by order number": "Search by order number",
+    "No enabled channel offers a model to your groups yet. Add a channel or enable one, and its models appear here.": "No enabled channel offers a model to your groups yet. Add a channel or enable one, and its models appear here.",
+    "No models are available to your account yet. Ask your administrator to add one.": "No models are available to your account yet. Ask your administrator to add one."
   }
 }
