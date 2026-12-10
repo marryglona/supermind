@@ -2,6 +2,8 @@ package controller
 
 import (
 	"bytes"
+	"context"
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -77,6 +79,52 @@ func openPlaygroundConversationTestDB(t *testing.T, dialect string) *gorm.DB {
 	// A second run must find nothing to change.
 	require.NoError(t, db.AutoMigrate(&model.PlaygroundConversation{}))
 	return db
+}
+
+// openIdleConnections opens n connections and returns them to db's pool, so
+// the requests of a race test do not wait to dial the database one by one.
+func openIdleConnections(t *testing.T, db *gorm.DB, n int) {
+	t.Helper()
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	sqlDB.SetMaxIdleConns(n)
+	conns := make([]*sql.Conn, n)
+	for i := range conns {
+		conns[i], err = sqlDB.Conn(context.Background())
+		require.NoError(t, err)
+	}
+	for _, conn := range conns {
+		require.NoError(t, conn.Close())
+	}
+}
+
+// concurrentTabs is how many requests a race test sends at once. On
+// PostgreSQL each statement sees the latest commit, so two requests rarely
+// overlap: with the row locks removed, two requests failed none of 20 runs,
+// and sixteen failed 12 or more.
+const concurrentTabs = 16
+
+// sendFromTabs runs request once per tab, all released together, and counts
+// the response statuses.
+func sendFromTabs(t *testing.T, db *gorm.DB, request func(tab int) int) map[int]int {
+	t.Helper()
+	openIdleConnections(t, db, concurrentTabs)
+	statuses := make([]int, concurrentTabs)
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for i := range statuses {
+		wg.Go(func() {
+			<-start
+			statuses[i] = request(i)
+		})
+	}
+	close(start)
+	wg.Wait()
+	counts := map[int]int{}
+	for _, status := range statuses {
+		counts[status]++
+	}
+	return counts
 }
 
 func createPlaygroundConversationTestUser(t *testing.T, db *gorm.DB, name string) *model.User {
@@ -222,17 +270,12 @@ func TestPlaygroundConversations(t *testing.T) {
 				created = stored
 			})
 
-			t.Run("of two saves based on the same revision one lands", func(t *testing.T) {
-				statuses := make([]int, 2)
-				var wg sync.WaitGroup
-				for i := range statuses {
-					wg.Go(func() {
-						body := map[string]any{"title": "tab " + strconv.Itoa(i), "messages": json.RawMessage(`[]`), "revision": created.Revision}
-						statuses[i] = servePlaygroundConversation(t, UpdatePlaygroundConversation, http.MethodPut, created.ID, body, alice.Id).Code
-					})
-				}
-				wg.Wait()
-				assert.ElementsMatch(t, []int{http.StatusOK, http.StatusConflict}, statuses)
+			t.Run("of saves based on the same revision one lands", func(t *testing.T) {
+				counts := sendFromTabs(t, db, func(tab int) int {
+					body := map[string]any{"title": "tab " + strconv.Itoa(tab), "messages": json.RawMessage(`[]`), "revision": created.Revision}
+					return servePlaygroundConversation(t, UpdatePlaygroundConversation, http.MethodPut, created.ID, body, alice.Id).Code
+				})
+				assert.Equal(t, map[int]int{http.StatusOK: 1, http.StatusConflict: concurrentTabs - 1}, counts)
 				var stored model.PlaygroundConversation
 				require.NoError(t, db.First(&stored, created.ID).Error)
 				assert.Equal(t, created.Revision+1, stored.Revision)
@@ -280,16 +323,11 @@ func TestPlaygroundConversations(t *testing.T) {
 					seeded[i] = model.PlaygroundConversation{UserId: alice.Id, Messages: "[]", Revision: 1, CreatedAt: 1, UpdatedAt: 1}
 				}
 				require.NoError(t, db.CreateInBatches(seeded, 100).Error)
-				// One place is left; two tabs take it at once.
-				statuses := make([]int, 2)
-				var wg sync.WaitGroup
-				for i := range statuses {
-					wg.Go(func() {
-						statuses[i] = servePlaygroundConversation(t, CreatePlaygroundConversation, http.MethodPost, 0, map[string]any{"messages": json.RawMessage(`[]`)}, alice.Id).Code
-					})
-				}
-				wg.Wait()
-				assert.ElementsMatch(t, []int{http.StatusOK, http.StatusConflict}, statuses)
+				// One place is left; several tabs take it at once.
+				counts := sendFromTabs(t, db, func(int) int {
+					return servePlaygroundConversation(t, CreatePlaygroundConversation, http.MethodPost, 0, map[string]any{"messages": json.RawMessage(`[]`)}, alice.Id).Code
+				})
+				assert.Equal(t, map[int]int{http.StatusOK: 1, http.StatusConflict: concurrentTabs - 1}, counts)
 				status, body := callPlaygroundConversation(t, CreatePlaygroundConversation, http.MethodPost, 0, map[string]any{"messages": json.RawMessage(`[]`)}, alice.Id)
 				assert.Equal(t, http.StatusConflict, status)
 				assert.Equal(t, "PLAYGROUND_CONVERSATION_LIMIT", playgroundConversationErrorCode(t, body))
