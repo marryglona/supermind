@@ -795,6 +795,9 @@ func (user *User) delete(identity *AuthSessionIdentity) (int64, error) {
 		if removedOverrides, err = deleteUserAuthorizationOverridesWithTx(tx, user.Id); err != nil {
 			return err
 		}
+		if err := deletePlaygroundConversationsWithTx(tx, user.Id); err != nil {
+			return err
+		}
 		return tx.Delete(user).Error
 	}); err != nil {
 		return 0, err
@@ -837,6 +840,9 @@ func (user *User) HardDelete() (int64, error) {
 			return err
 		}
 		if removedOverrides, err = deleteUserAuthorizationOverridesWithTx(tx, user.Id); err != nil {
+			return err
+		}
+		if err := deletePlaygroundConversationsWithTx(tx, user.Id); err != nil {
 			return err
 		}
 		return tx.Unscoped().Delete(user).Error

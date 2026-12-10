@@ -62,6 +62,7 @@ func TestMain(m *testing.M) {
 		&SystemTaskLock{},
 		&UserAccessToken{},
 		&CasbinRule{},
+		&PlaygroundConversation{},
 	); err != nil {
 		panic("failed to migrate: " + err.Error())
 	}
@@ -80,6 +81,7 @@ func truncateTables(t *testing.T) {
 		DB.Exec("DELETE FROM two_fas")
 		DB.Exec("DELETE FROM tokens")
 		DB.Exec("DELETE FROM user_access_tokens")
+		DB.Exec("DELETE FROM playground_conversations")
 		DB.Exec("DELETE FROM users")
 		DB.Exec("DELETE FROM logs")
 		DB.Exec("DELETE FROM channels")
