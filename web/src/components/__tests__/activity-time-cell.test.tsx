@@ -16,14 +16,22 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { render, screen } from '@testing-library/react'
-import { expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 
 import { TimestampCell } from '@/components/activity-time-cell'
 import { formatTimestampToDate } from '@/lib/format'
 
+afterEach(() => {
+  vi.useRealTimers()
+})
+
 // The tooltip with the date is visual only, so the time carries it too.
 test('a relative time tells a screen reader the date its tooltip shows', () => {
   const now = Date.UTC(2026, 11, 10, 12)
+  // The cell measures from the `now` it is given, never from the clock: a
+  // clock a week away must not change the text.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(now + 7 * 24 * 3600 * 1000)
   const hoursBefore = 23
   const timestamp = now / 1000 - hoursBefore * 3600
   render(

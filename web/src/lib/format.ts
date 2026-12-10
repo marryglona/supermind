@@ -208,19 +208,22 @@ export function isJustNow(timestampMs: number, now: number): boolean {
  * @param style - `short` abbreviates the unit for narrow cells ("9 hr. ago",
  *   «9 ч назад»). Do not use `narrow`: in Russian it drops "назад" and writes
  *   the past as a minus sign («-9 ч»).
+ * @param now - The moment to measure from, in milliseconds; a view that
+ *   ticks its own clock passes it so the text agrees with its other checks.
  */
 export function formatTimestampRelative(
   timestamp?: number,
   unit: 'seconds' | 'milliseconds' = 'seconds',
   locales?: Intl.LocalesArgument,
-  style: 'long' | 'short' = 'long'
+  style: 'long' | 'short' = 'long',
+  now: number = Date.now()
 ): string {
   if (!timestamp || timestamp === -1 || timestamp === 0) {
     return '-'
   }
 
   const ms = unit === 'seconds' ? timestamp * 1000 : timestamp
-  const diffSeconds = Math.round((ms - Date.now()) / 1000)
+  const diffSeconds = Math.round((ms - now) / 1000)
   const absSeconds = Math.abs(diffSeconds)
   const formatter = new Intl.RelativeTimeFormat(locales, {
     numeric: 'always',

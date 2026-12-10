@@ -60,7 +60,13 @@ export function TimestampCell(props: TimestampCellProps) {
   const now = props.now ?? Date.now()
   const relativeTime = isJustNow(timestampMs, now)
     ? props.justNowLabel
-    : formatTimestampRelative(props.timestamp, 'seconds', props.locale)
+    : formatTimestampRelative(
+        props.timestamp,
+        'seconds',
+        props.locale,
+        'long',
+        now
+      )
   const [relativePrefix, relativeNumber, relativeSuffix] = relativeTime.split(
     /(\p{Number}+(?:[.,\u00a0\u202f]\p{Number}+)*)/u
   )
