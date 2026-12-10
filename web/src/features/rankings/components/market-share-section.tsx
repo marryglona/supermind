@@ -30,7 +30,7 @@ import { VCHART_OPTION } from '@/lib/vchart'
 
 import { formatShare, formatTokens } from '../lib/format'
 import type { RankingPeriod, VendorRanking, VendorShareSeries } from '../types'
-import { VendorLink } from './entity-links'
+import { UNKNOWN_VENDOR, VendorLink } from './entity-links'
 
 const PERIOD_DESCRIPTIONS: Record<RankingPeriod, string> = {
   today: 'Token share by model author across the last 24 hours',
@@ -92,6 +92,13 @@ export function MarketShareSection(props: MarketShareSectionProps) {
 
   const spec = useMemo(() => {
     if (orderedPoints.length === 0) return null
+    // The server's placeholders, in the reader's words, as in the list.
+    const vendorName = (datum: Record<string, unknown>) => {
+      const name = String(datum?.vendor ?? '')
+      if (name === OTHER_VENDORS) return t('Other')
+      if (name === UNKNOWN_VENDOR) return t('Unknown')
+      return name
+    }
     return {
       type: 'bar' as const,
       data: [{ id: 'vendor-share', values: orderedPoints }],
@@ -131,8 +138,7 @@ export function MarketShareSection(props: MarketShareSectionProps) {
         mark: {
           content: [
             {
-              key: (datum: Record<string, unknown>) =>
-                String(datum?.vendor ?? ''),
+              key: vendorName,
               value: (datum: Record<string, unknown>) =>
                 `${(Number(datum?.share) * 100).toFixed(1)}% · ${formatTokens(Number(datum?.tokens) || 0)}`,
             },
@@ -145,8 +151,7 @@ export function MarketShareSection(props: MarketShareSectionProps) {
           },
           content: [
             {
-              key: (datum: Record<string, unknown>) =>
-                String(datum?.vendor ?? ''),
+              key: vendorName,
               value: (datum: Record<string, unknown>) =>
                 Number(datum?.share) || 0,
             },
@@ -166,7 +171,7 @@ export function MarketShareSection(props: MarketShareSectionProps) {
       },
       animationAppear: { duration: 500 },
     }
-  }, [colourMap, orderedPoints])
+  }, [colourMap, orderedPoints, t])
 
   const visible = props.rows.slice(0, MAX_VENDORS_IN_LIST)
 

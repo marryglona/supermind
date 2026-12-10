@@ -43,7 +43,7 @@ type TooltipLineItem = {
   shapeSize?: number
 }
 
-type DashboardChartColors = Pick<
+export type DashboardChartColors = Pick<
   ChartColors,
   'series' | 'other' | 'neutral' | 'text' | 'grid' | 'surface'
 >
@@ -69,7 +69,7 @@ const OTHER_SERIES_ALPHA = 0.14
  * hovering a legend entry brings its series forward, and the crosshair
  * marks the period under the pointer.
  */
-function dashboardChartLook(colors: DashboardChartColors) {
+export function dashboardChartLook(colors: DashboardChartColors) {
   const themed = colors.series.length > 0
   const other = themed
     ? withAlpha(colors.neutral, OTHER_SERIES_ALPHA)

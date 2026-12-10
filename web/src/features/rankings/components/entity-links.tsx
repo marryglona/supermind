@@ -16,8 +16,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { Link } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 
 import { cn } from '@/lib/utils'
+
+/** The server's vendor for a model it cannot place (`service/rankings.go`). */
+export const UNKNOWN_VENDOR = 'Unknown'
 
 type EntityLinkBaseProps = {
   className?: string
@@ -66,6 +70,12 @@ type VendorLinkProps = EntityLinkBaseProps & {
  * wraps.
  */
 export function VendorLink(props: VendorLinkProps) {
+  const { t } = useTranslation()
+  // No vendor of the catalog bears that name: a link would open an empty
+  // list, so the placeholder stays plain text, in the reader's language.
+  if (props.vendor === UNKNOWN_VENDOR) {
+    return <span className={props.className}>{t('Unknown')}</span>
+  }
   return (
     <Link
       to='/pricing'

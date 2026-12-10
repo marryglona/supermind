@@ -25,6 +25,7 @@ import { useChartTheme } from '@/lib/use-chart-theme'
 import { VCHART_OPTION } from '@/lib/vchart'
 
 import { formatTokens } from '../lib/format'
+import { buildModelHistorySpec } from '../lib/model-history-chart'
 import type { ModelHistorySeries, ModelRanking, RankingPeriod } from '../types'
 import { ModelLeaderboard } from './model-leaderboard'
 
@@ -34,8 +35,6 @@ const PERIOD_DESCRIPTIONS: Record<RankingPeriod, string> = {
   month: 'Daily token usage by model across the last 30 days',
   year: 'Weekly token usage by model across the past year',
 }
-
-const TOOLTIP_MAX_ROWS = 10
 
 type ModelsSectionProps = {
   history: ModelHistorySeries
@@ -50,110 +49,24 @@ type ModelsSectionProps = {
  */
 export function ModelsSection(props: ModelsSectionProps) {
   const { t } = useTranslation()
-  const { resolvedTheme, themeName, themeReady } = useChartTheme()
-
-  // Order points so the largest model appears at the bottom of every stack.
-  const orderedPoints = useMemo(() => {
-    const order = new Map(
-      props.history.models.map((m, idx) => [m.name, idx] as const)
-    )
-    return [...props.history.points].sort((a, b) => {
-      const tsCmp = a.ts.localeCompare(b.ts)
-      if (tsCmp !== 0) return tsCmp
-      return (order.get(a.model) ?? 999) - (order.get(b.model) ?? 999)
-    })
-  }, [props.history])
+  const { resolvedTheme, themeName, themeReady, colors } = useChartTheme()
 
   const totalTokens = useMemo(
     () => props.history.models.reduce((s, model) => s + model.total, 0),
     [props.history.models]
   )
 
-  const spec = useMemo(() => {
-    if (orderedPoints.length === 0) return null
-    return {
-      type: 'bar' as const,
-      data: [{ id: 'models-history', values: orderedPoints }],
-      xField: 'label',
-      yField: 'tokens',
-      seriesField: 'model',
-      stack: true,
-      legends: { visible: false },
-      axes: [
-        {
-          orient: 'bottom',
-          label: {
-            style: { fontSize: 10 },
-            autoHide: true,
-            autoLimit: true,
-          },
-          tick: { visible: false },
-        },
-        {
-          orient: 'left',
-          label: {
-            formatMethod: (val: number | string) => formatTokens(Number(val)),
-            style: { fontSize: 10 },
-          },
-          grid: {
-            visible: true,
-            style: { lineDash: [3, 3] },
-          },
-        },
-      ],
-      tooltip: {
-        mark: {
-          content: [
-            {
-              key: (datum: Record<string, unknown>) =>
-                String(datum?.model ?? ''),
-              value: (datum: Record<string, unknown>) =>
-                formatTokens(Number(datum?.tokens) || 0),
-            },
-          ],
-        },
-        dimension: {
-          title: {
-            value: (datum: Record<string, unknown>) =>
-              String(datum?.label ?? ''),
-          },
-          content: [
-            {
-              key: (datum: Record<string, unknown>) =>
-                String(datum?.model ?? ''),
-              value: (datum: Record<string, unknown>) =>
-                Number(datum?.tokens) || 0,
-            },
-          ],
-          updateContent: (
-            array: Array<{ key: string; value: string | number }>
-          ) => {
-            array.sort((a, b) => Number(b.value) - Number(a.value))
-            const sum = array.reduce((s, x) => s + (Number(x.value) || 0), 0)
-            const visible = array.slice(0, TOOLTIP_MAX_ROWS)
-            const overflow = array.slice(TOOLTIP_MAX_ROWS)
-            const result = visible.map((item) => ({
-              key: item.key,
-              value: formatTokens(Number(item.value) || 0),
-            }))
-            if (overflow.length > 0) {
-              const otherSum = overflow.reduce(
-                (s, item) => s + (Number(item.value) || 0),
-                0
-              )
-              result.push({
-                key: t('+{{count}} more', { count: overflow.length }),
-                value: formatTokens(otherSum),
-              })
-            }
-            result.unshift({ key: t('Total:'), value: formatTokens(sum) })
-            return result
-          },
-        },
-      },
-      animationAppear: { duration: 500 },
-    }
-  }, [orderedPoints, t])
+  const spec = useMemo(
+    () =>
+      buildModelHistorySpec({
+        history: props.history,
+        period: props.period,
+        colors,
+        t,
+        now: Date.now(),
+      }),
+    [props.history, props.period, colors, t]
+  )
 
   return (
     <section className='bg-card min-w-0 overflow-hidden rounded-lg border'>

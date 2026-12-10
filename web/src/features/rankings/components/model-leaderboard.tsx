@@ -108,9 +108,7 @@ function ModelList(props: {
                   : 'text-muted-foreground truncate text-xs'
               }
             >
-              <VendorLink vendor={row.vendor}>
-                {row.vendor.toLowerCase()}
-              </VendorLink>
+              <VendorLink vendor={row.vendor} />
             </p>
           </div>
           <div className='shrink-0 text-right'>
