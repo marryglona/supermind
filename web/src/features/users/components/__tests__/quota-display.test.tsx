@@ -140,34 +140,34 @@ it('shows balance above secondary usage text and opens quota details on click', 
     </I18nextProvider>
   )
   expect(
-    screen.getByRole('columnheader', { name: 'Available Balance ($)' })
+    screen.getByRole('columnheader', { name: 'Available Balance' })
   ).toHaveAttribute('data-sortable', 'true')
   expect(screen.getAllByRole('columnheader')).toHaveLength(1)
   const cells = screen.getAllByRole('cell')
-  expect(within(cells[0]).getByText('0.0038')).toBeInTheDocument()
+  expect(within(cells[0]).getByText('$0.0038')).toBeInTheDocument()
   expect(cells).toHaveLength(1)
   expect(
     within(cells[0]).queryByText('Available Balance')
   ).not.toBeInTheDocument()
-  expect(within(cells[0]).getByText('0.0022')).toBeInTheDocument()
-  expect(screen.getByText('0.0038').parentElement).toHaveClass('grid-cols-1')
+  expect(within(cells[0]).getByText('$0.0022')).toBeInTheDocument()
+  expect(screen.getByText('$0.0038').parentElement).toHaveClass('grid-cols-1')
   expect(screen.getByText('Used amount').parentElement).toHaveAttribute(
     'data-table-text',
     'secondary'
   )
   expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
-  expect(screen.queryByText('0.006')).not.toBeInTheDocument()
+  expect(screen.queryByText('$0.006')).not.toBeInTheDocument()
   const trigger = screen.getByRole('button', {
-    name: 'Available Balance 0.0038; Used amount 0.0022',
+    name: 'Available Balance $0.0038; Used amount $0.0022',
   })
   // The visible words appear, in order, in the accessible name (WCAG 2.5.3).
-  expect(trigger).toHaveTextContent(/^0\.0038 Used amount 0\.0022$/)
+  expect(trigger).toHaveTextContent(/^\$0\.0038 Used amount \$0\.0022$/)
   await userEvent.click(trigger)
-  const detail = await screen.findByRole('dialog', { name: 'Quota ($)' })
+  const detail = await screen.findByRole('dialog', { name: 'Quota' })
   expect(within(detail).getByText('Available Balance')).toBeInTheDocument()
   expect(within(detail).getByText('Total Used')).toBeInTheDocument()
-  expect(within(detail).getByText('0.0038')).toBeInTheDocument()
-  expect(within(detail).getByText('0.0022')).toBeInTheDocument()
+  expect(within(detail).getByText('$0.0038')).toBeInTheDocument()
+  expect(within(detail).getByText('$0.0022')).toBeInTheDocument()
   expect(within(detail).queryByRole('progressbar')).not.toBeInTheDocument()
   await userEvent.keyboard('{Escape}')
   await waitFor(() =>
@@ -188,16 +188,16 @@ it.each([0, 500000])(
       expect(screen.getAllByRole('cell')[0]).toHaveTextContent(/^No Quota$/)
       expect(screen.queryByText('Used amount')).not.toBeInTheDocument()
       await userEvent.click(screen.getByRole('button', { name: 'No Quota' }))
-      const detail = await screen.findByRole('dialog', { name: 'Quota ($)' })
-      expect(within(detail).getAllByText('0')).toHaveLength(2)
+      const detail = await screen.findByRole('dialog', { name: 'Quota' })
+      expect(within(detail).getAllByText('$0')).toHaveLength(2)
       return
     }
     expect(screen.queryByText('No Quota')).not.toBeInTheDocument()
     expect(
-      within(screen.getAllByRole('cell')[0]).getByText('0')
+      within(screen.getAllByRole('cell')[0]).getByText('$0')
     ).toBeInTheDocument()
     expect(
-      within(screen.getAllByRole('cell')[0]).getByText('1')
+      within(screen.getAllByRole('cell')[0]).getByText('$1')
     ).toBeInTheDocument()
   }
 )
@@ -208,16 +208,16 @@ it('preserves negative balances in details opened with the keyboard', async () =
       <QuotaTable remaining={-500000} used={1000000} />
     </I18nextProvider>
   )
-  expect(screen.getByText('-1')).toHaveClass('text-destructive')
-  expect(screen.getByText('2')).toBeInTheDocument()
+  expect(screen.getByText('-$1')).toHaveClass('text-destructive')
+  expect(screen.getByText('$2')).toBeInTheDocument()
   await userEvent.tab()
   await userEvent.keyboard('{Enter}')
   const detail = await screen.findByRole('dialog')
-  expect(within(detail).getByText('-1')).toBeInTheDocument()
-  expect(within(detail).getByText('2')).toBeInTheDocument()
+  expect(within(detail).getByText('-$1')).toBeInTheDocument()
+  expect(within(detail).getByText('$2')).toBeInTheDocument()
 })
 
-it('shows the custom symbol only in the column header', () => {
+it('puts the custom symbol on every amount instead of the column header', () => {
   useSystemConfigStore.getState().setConfig({
     currency: {
       ...DEFAULT_CURRENCY_CONFIG,
@@ -232,16 +232,13 @@ it('shows the custom symbol only in the column header', () => {
     </I18nextProvider>
   )
   expect(
-    screen.getByRole('columnheader', { name: 'Available Balance (🐱)' })
-  ).toBeInTheDocument()
-  for (const cell of screen.getAllByRole('cell')) {
-    expect(cell).not.toHaveTextContent('🐱')
-  }
-  expect(
-    within(screen.getAllByRole('cell')[0]).getByText('0.0038')
+    screen.getByRole('columnheader', { name: 'Available Balance' })
   ).toBeInTheDocument()
   expect(
-    within(screen.getAllByRole('cell')[0]).getByText('0.0022')
+    within(screen.getAllByRole('cell')[0]).getByText('🐱 0.0038')
+  ).toBeInTheDocument()
+  expect(
+    within(screen.getAllByRole('cell')[0]).getByText('🐱 0.0022')
   ).toBeInTheDocument()
 })
 
@@ -323,7 +320,7 @@ it('sends balance sorting to the server and keeps invitation details on two line
     screen.getByRole('columnheader', { name: 'User Group' })
   ).toBeInTheDocument()
   await userEvent.click(
-    screen.getByRole('button', { name: 'Available Balance ($)' })
+    screen.getByRole('button', { name: 'Available Balance' })
   )
   await userEvent.click(screen.getByRole('menuitem', { name: 'Desc' }))
   await waitFor(() =>
@@ -348,17 +345,17 @@ it('shows balance above usage on mobile cards in Russian', async () => {
   await i18n.changeLanguage('ru')
   try {
     await renderUsersList()
-    expect(screen.getByText('Доступный баланс ($)')).toBeInTheDocument()
+    expect(screen.getByText('Доступный баланс')).toBeInTheDocument()
     expect(screen.getByText('Использовано')).toBeInTheDocument()
-    expect(screen.getByText('0.0038')).toBeInTheDocument()
-    expect(screen.getByText('0.0022')).toBeInTheDocument()
+    expect(screen.getByText('$0.0038')).toBeInTheDocument()
+    expect(screen.getByText('$0.0022')).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     await userEvent.click(
-      screen.getByRole('button', { name: /Доступный баланс 0.0038/ })
+      screen.getByRole('button', { name: /Доступный баланс \$0\.0038/ })
     )
-    const detail = await screen.findByRole('dialog', { name: 'Квота ($)' })
+    const detail = await screen.findByRole('dialog', { name: 'Квота' })
     expect(within(detail).getByText('Всего использовано')).toBeInTheDocument()
-    expect(within(detail).getByText('0.0022')).toBeInTheDocument()
+    expect(within(detail).getByText('$0.0022')).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
   } finally {
     await i18n.changeLanguage('en')
@@ -395,7 +392,7 @@ it('combines creation and last login into one column with full dates visible dir
   ).not.toBeInTheDocument()
 })
 
-it('updates the header unit and converted amounts together when currency settings change', () => {
+it('updates the symbol and converted amounts together when currency settings change', () => {
   render(
     <I18nextProvider i18n={i18n}>
       <QuotaTable remaining={500000} used={1000000} />
@@ -412,20 +409,17 @@ it('updates the header unit and converted amounts together when currency setting
     })
   )
   expect(
-    screen.getByRole('columnheader', { name: 'Available Balance (¥)' })
+    screen.getByRole('columnheader', { name: 'Available Balance' })
   ).toBeInTheDocument()
   expect(
-    within(screen.getAllByRole('cell')[0]).getByText('7')
+    within(screen.getAllByRole('cell')[0]).getByText('¥ 7')
   ).toBeInTheDocument()
   expect(
-    within(screen.getAllByRole('cell')[0]).getByText('14')
+    within(screen.getAllByRole('cell')[0]).getByText('¥ 14')
   ).toBeInTheDocument()
-  for (const cell of screen.getAllByRole('cell')) {
-    expect(cell).not.toHaveTextContent('¥')
-  }
 })
 
-it('labels raw quota mode as tokens without introducing a currency symbol', () => {
+it('labels raw quota mode as tokens without introducing a currency symbol', async () => {
   useSystemConfigStore.getState().setConfig({
     currency: { ...DEFAULT_CURRENCY_CONFIG, quotaDisplayType: 'TOKENS' },
   })
@@ -442,5 +436,13 @@ it('labels raw quota mode as tokens without introducing a currency symbol', () =
   ).toBeInTheDocument()
   expect(
     within(screen.getAllByRole('cell')[0]).getByText('200')
+  ).toBeInTheDocument()
+  await userEvent.click(
+    screen.getByRole('button', {
+      name: 'Available Balance 100; Used amount 200',
+    })
+  )
+  expect(
+    await screen.findByRole('dialog', { name: 'Quota (Tokens)' })
   ).toBeInTheDocument()
 })
