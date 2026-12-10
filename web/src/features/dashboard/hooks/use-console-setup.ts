@@ -17,12 +17,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import { useQuery } from '@tanstack/react-query'
 import type { LinkProps } from '@tanstack/react-router'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 
 import {
   apiKeyCountQueryOptions,
   channelCountQueryOptions,
   firstAnswerPending,
+  modelsWithoutMetadataCountQueryOptions,
   uptimeQueryOptions,
 } from '@/features/dashboard/lib/overview-queries'
 import { useStatus } from '@/hooks/use-status'
@@ -44,10 +46,40 @@ function contentSection(
 }
 
 /**
+ * Models the catalog lists without a description of their own. The count
+ * leads while any are left; a failed read shows the step as not done.
+ */
+function modelMetadataItem(
+  undescribed: number | undefined,
+  t: TFunction
+): ConsoleSetupItem {
+  const link: NonNullable<ConsoleSetupItem['link']> = {
+    to: '/models/$section',
+    params: { section: 'metadata' },
+  }
+  if (!undescribed) {
+    return {
+      id: 'model-metadata',
+      label: t('Model metadata'),
+      done: undescribed === 0,
+      link,
+    }
+  }
+  return {
+    id: 'model-metadata',
+    label: t('Missing metadata: {{count}}', { count: undescribed }),
+    done: false,
+    link,
+    action: t('Model metadata'),
+  }
+}
+
+/**
  * What a super admin still has to set up for the console to show its work:
- * a channel, an API key, usage statistics, and every content module that is
- * switched on but empty. A module switched off is not asked for. `pending`
- * holds until each read has answered once (or failed).
+ * a channel, metadata for every model it serves, an API key, usage
+ * statistics, and every content module that is switched on but empty. A
+ * module switched off is not asked for. `pending` holds until each read has
+ * answered once (or failed).
  */
 export function useConsoleSetup(enabled: boolean): {
   items: ConsoleSetupItem[]
@@ -59,6 +91,10 @@ export function useConsoleSetup(enabled: boolean): {
   const uptimeOn = isOn(status?.uptime_kuma_enabled)
   const channels = useQuery({ ...channelCountQueryOptions, enabled })
   const apiKeys = useQuery({ ...apiKeyCountQueryOptions, enabled })
+  const undescribed = useQuery({
+    ...modelsWithoutMetadataCountQueryOptions,
+    enabled,
+  })
   const uptime = useQuery({
     ...uptimeQueryOptions,
     enabled: enabled && uptimeOn,
@@ -69,6 +105,7 @@ export function useConsoleSetup(enabled: boolean): {
     (!status && !statusError) ||
     firstAnswerPending(channels) ||
     firstAnswerPending(apiKeys) ||
+    firstAnswerPending(undescribed) ||
     firstAnswerPending(uptime)
   const listed = (key: string) =>
     Array.isArray(status?.[key]) && (status[key] as unknown[]).length > 0
@@ -80,6 +117,7 @@ export function useConsoleSetup(enabled: boolean): {
       done: (channels.data ?? 0) > 0,
       link: { to: '/channels' },
     },
+    modelMetadataItem(undescribed.data, t),
     {
       id: 'api-keys',
       label: t('API Keys'),

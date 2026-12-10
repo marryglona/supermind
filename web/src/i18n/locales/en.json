@@ -7497,6 +7497,7 @@
     "Reload": "Reload",
     "Save as a new conversation": "Save as a new conversation",
     "Group: {{group}}": "Group: {{group}}",
-    "Your balance, spend and top-ups are in the wallet.": "Your balance, spend and top-ups are in the wallet."
+    "Your balance, spend and top-ups are in the wallet.": "Your balance, spend and top-ups are in the wallet.",
+    "Missing metadata: {{count}}": "Missing metadata: {{count}}"
   }
 }

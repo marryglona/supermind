@@ -117,6 +117,8 @@ async function renderOverview(options: {
   subscriptions?: unknown[]
   recentLogs?: Promise<unknown>
   laterUsage?: Promise<unknown>
+  // Models the catalog lists without metadata; none unless given.
+  undescribedModels?: string[] | Error | Promise<string[]>
   path?: string
 }) {
   useAuthStore
@@ -144,6 +146,12 @@ async function renderOverview(options: {
       if (url === '/api/channel') return { items: [], total: 0 }
       if (url.startsWith('/api/token/?')) return { items: [], total: 2 }
       if (url === '/api/data/perf-metrics/summary') return { models: [] }
+      if (url === '/api/models/missing') {
+        if (options.undescribedModels instanceof Error) {
+          throw options.undescribedModels
+        }
+        return options.undescribedModels ?? []
+      }
       throw new Error(`unexpected read of ${url}`)
     }
     return { data: { success: true, data: await answer() } }
@@ -248,6 +256,7 @@ test("a user sees the period's figures against the period before, and no setup",
   expect(screen.queryByText('Console setup')).not.toBeInTheDocument()
   expect(reads((url) => url === '/api/channel')).toHaveLength(0)
   expect(reads((url) => url.startsWith('/api/token/'))).toHaveLength(0)
+  expect(reads((url) => url === '/api/models/missing')).toHaveLength(0)
   expect(reads((url) => url === '/api/data/perf-metrics/summary')).toHaveLength(
     0
   )
@@ -294,7 +303,7 @@ test('a super admin is asked only for the modules that are switched on and empty
       await screen.findByRole('heading', { name: 'Console setup', level: 2 })
     ).closest('section') as HTMLElement
   )
-  expect(setup.getByText('3 of 5')).toBeVisible()
+  expect(setup.getByText('4 of 6')).toBeVisible()
   // What is left links to where it is set up; what is done says so.
   expect(setup.getByRole('link', { name: 'Set up Channels' })).toHaveAttribute(
     'href',
@@ -303,7 +312,12 @@ test('a super admin is asked only for the modules that are switched on and empty
   expect(
     setup.getByRole('link', { name: 'Set up Announcements' })
   ).toHaveAttribute('href', '/system-settings/content/announcements')
-  for (const done of ['API Keys', 'Data Dashboard', 'API Addresses']) {
+  for (const done of [
+    'Model metadata',
+    'API Keys',
+    'Data Dashboard',
+    'API Addresses',
+  ]) {
     expect(setup.getByText(done)).toHaveTextContent(`${done}, Done`)
     expect(
       setup.queryByRole('link', { name: `Set up ${done}` })
@@ -323,6 +337,77 @@ test('a super admin is asked only for the modules that are switched on and empty
     screen.queryByRole('heading', { name: 'Performance' })
   ).not.toBeInTheDocument()
   expect(reads((url) => url === '/api/uptime/status')).toHaveLength(0)
+})
+
+test('a super admin sees how many served models have no metadata', async () => {
+  await renderOverview({
+    role: ROLE.SUPER_ADMIN,
+    undescribedModels: ['gpt-5.1', 'qwen3-max'],
+  })
+
+  const setup = within(
+    (
+      await screen.findByRole('heading', { name: 'Console setup', level: 2 })
+    ).closest('section') as HTMLElement
+  )
+  const item = setup.getByText('Missing metadata: 2')
+  expect(item).not.toHaveTextContent('Done')
+  expect(setup.getByRole('link', { name: 'Model metadata' })).toHaveAttribute(
+    'href',
+    '/models/metadata'
+  )
+  // Counted as the catalog sees them: a name rule describes a model too.
+  expect(reads((url) => url === '/api/models/missing')).toEqual([
+    ['/api/models/missing', { params: { match_rules: true } }],
+  ])
+})
+
+test('a failed metadata read leaves that step open, without a count', async () => {
+  await renderOverview({
+    role: ROLE.SUPER_ADMIN,
+    undescribedModels: new Error('metadata read failed'),
+  })
+
+  const setup = within(
+    (
+      await screen.findByRole('heading', { name: 'Console setup', level: 2 })
+    ).closest('section') as HTMLElement
+  )
+  expect(setup.getByText('Model metadata')).not.toHaveTextContent('Done')
+  expect(
+    setup.getByRole('link', { name: 'Set up Model metadata' })
+  ).toHaveAttribute('href', '/models/metadata')
+  expect(
+    setup.queryByText('Missing metadata', { exact: false })
+  ).not.toBeInTheDocument()
+})
+
+test('the setup waits for the metadata count, so the step does not change under the reader', async () => {
+  const undescribed = deferred<string[]>()
+  await renderOverview({
+    role: ROLE.SUPER_ADMIN,
+    undescribedModels: undescribed.promise,
+  })
+
+  await kpi('Spend').findByText('+100% vs previous 24 hours')
+  expect(screen.queryByText('Console setup')).not.toBeInTheDocument()
+
+  await act(async () => undescribed.resolve(['qwen3-max']))
+
+  const setup = within(
+    (
+      await screen.findByRole('heading', { name: 'Console setup', level: 2 })
+    ).closest('section') as HTMLElement
+  )
+  expect(setup.getByText('Missing metadata: 1')).toBeVisible()
+})
+
+test('an admin who is not the super admin gets no setup and reads no metadata', async () => {
+  await renderOverview({ role: ROLE.ADMIN, undescribedModels: ['gpt-5.1'] })
+
+  await screen.findByRole('heading', { name: 'Recent requests', level: 2 })
+  expect(screen.queryByText('Console setup')).not.toBeInTheDocument()
+  expect(reads((url) => url === '/api/models/missing')).toHaveLength(0)
 })
 
 test('the period lives in the address and reads its own window', async () => {

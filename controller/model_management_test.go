@@ -677,6 +677,64 @@ export function parseTaskResult() { return {}; }
 				modelManagementRequest(t, SyncUpstreamPreview, "GET", "/api/models/sync_upstream/preview?locale=zh", nil, &preview)
 				assert.False(t, preview.Success)
 			})
+
+			t.Run("missing_models_can_follow_name_rules", func(t *testing.T) {
+				// Names start with "mm-" so rows other subtests leave behind do not count.
+				abilities := []model.Ability{
+					{Model: "mm-plain", Group: "default", ChannelId: 9101, Enabled: true},
+					{Model: "mm-zeta", Group: "default", ChannelId: 9101, Enabled: true},
+					{Model: "mm-zeta", Group: "default", ChannelId: 9102, Enabled: true},
+					{Model: "mm-ruled-a", Group: "default", ChannelId: 9101, Enabled: true},
+					{Model: "mm-x-suffixmm", Group: "default", ChannelId: 9101, Enabled: true},
+					{Model: "mm-has-containsmm-in", Group: "default", ChannelId: 9101, Enabled: true},
+					{Model: "mm-exact", Group: "default", ChannelId: 9101, Enabled: true},
+					{Model: "mm-hidden", Group: "default", ChannelId: 9101, Enabled: true},
+					{Model: "mm-deleted", Group: "default", ChannelId: 9101, Enabled: true},
+					{Model: "mm-disabled", Group: "default", ChannelId: 9102, Enabled: false},
+				}
+				require.NoError(t, db.Create(&abilities).Error)
+				records := []model.Model{
+					{ModelName: "mm-ruled-", NameRule: model.NameRulePrefix, Status: 1},
+					{ModelName: "-suffixmm", NameRule: model.NameRuleSuffix, Status: 1},
+					{ModelName: "containsmm", NameRule: model.NameRuleContains, Status: 1},
+					{ModelName: "mm-exact", Status: 1},
+					// Hidden from the catalog, but described: nothing to fill in.
+					{ModelName: "mm-hidden", Status: 0},
+					{ModelName: "mm-deleted", Status: 1},
+				}
+				names := make([]string, 0, len(records))
+				for i := range records {
+					require.NoError(t, records[i].Insert())
+					names = append(names, records[i].ModelName)
+				}
+				require.NoError(t, db.Delete(&records[len(records)-1]).Error)
+				t.Cleanup(func() {
+					require.NoError(t, db.Where("channel_id IN ?", []int{9101, 9102}).Delete(&model.Ability{}).Error)
+					require.NoError(t, db.Unscoped().Where("model_name IN ?", names).Delete(&model.Model{}).Error)
+				})
+				missing := func(path string) []string {
+					var response struct {
+						Success bool     `json:"success"`
+						Data    []string `json:"data"`
+					}
+					modelManagementRequest(t, GetMissingModels, "GET", path, nil, &response)
+					require.True(t, response.Success)
+					ours := make([]string, 0)
+					for _, name := range response.Data {
+						if strings.HasPrefix(name, "mm-") {
+							ours = append(ours, name)
+						}
+					}
+					return ours
+				}
+				// As the catalog resolves metadata: rules count, a deleted
+				// record does not, and only enabled routes are listed, once.
+				assert.Equal(t, []string{"mm-deleted", "mm-plain", "mm-zeta"}, missing("/api/models/missing?match_rules=true"))
+				assert.Equal(t, []string{"mm-deleted", "mm-plain", "mm-zeta"}, missing("/api/models/missing?match_rules=1"))
+				// Without the parameter the endpoint keeps its exact-name answer,
+				// which metadata sync previews rely on.
+				assert.ElementsMatch(t, []string{"mm-plain", "mm-zeta", "mm-ruled-a", "mm-x-suffixmm", "mm-has-containsmm-in", "mm-deleted"}, missing("/api/models/missing"))
+			})
 		})
 	}
 }
