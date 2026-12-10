@@ -345,7 +345,7 @@ export function MultiSelect(props: MultiSelectProps) {
                           }
                           onPointerDown={(event) => event.stopPropagation()}
                           title={t('Click to copy')}
-                          className='max-w-[16rem] cursor-pointer truncate rounded-sm hover:underline'
+                          className='focus-ring max-w-[16rem] cursor-pointer truncate rounded-sm hover:underline'
                         >
                           {label}
                         </button>
@@ -374,7 +374,7 @@ export function MultiSelect(props: MultiSelectProps) {
                     }}
                     onPointerDown={(event) => event.stopPropagation()}
                     title={t('Show All')}
-                    className='bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground flex h-[calc(--spacing(5.25))] w-fit cursor-pointer items-center justify-center rounded-sm px-1.5 text-xs font-medium whitespace-nowrap transition-colors'
+                    className='bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground focus-ring flex h-[calc(--spacing(5.25))] w-fit cursor-pointer items-center justify-center rounded-sm px-1.5 text-xs font-medium whitespace-nowrap transition-colors'
                   >
                     {t('+{{count}} more', { count: hiddenCount })}
                   </button>
@@ -391,7 +391,7 @@ export function MultiSelect(props: MultiSelectProps) {
                       }}
                       onPointerDown={(event) => event.stopPropagation()}
                       title={t('Collapse')}
-                      className='bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground flex h-[calc(--spacing(5.25))] w-fit cursor-pointer items-center justify-center rounded-sm px-1.5 text-xs font-medium whitespace-nowrap transition-colors'
+                      className='bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground focus-ring flex h-[calc(--spacing(5.25))] w-fit cursor-pointer items-center justify-center rounded-sm px-1.5 text-xs font-medium whitespace-nowrap transition-colors'
                     >
                       {t('Collapse')}
                     </button>

@@ -60,7 +60,13 @@ export function TimestampCell(props: TimestampCellProps) {
   const now = props.now ?? Date.now()
   const relativeTime = isJustNow(timestampMs, now)
     ? props.justNowLabel
-    : formatTimestampRelative(props.timestamp, 'seconds', props.locale)
+    : formatTimestampRelative(
+        props.timestamp,
+        'seconds',
+        props.locale,
+        'long',
+        now
+      )
   const [relativePrefix, relativeNumber, relativeSuffix] = relativeTime.split(
     /(\p{Number}+(?:[.,\u00a0\u202f]\p{Number}+)*)/u
   )
@@ -81,6 +87,8 @@ export function TimestampCell(props: TimestampCellProps) {
           <span className='tabular-nums'>{relativeNumber}</span>
         )}
         {relativeSuffix}
+        {/* The tooltip is visual only; a screen reader gets the date here. */}
+        <span className='sr-only'>, {absoluteTime}</span>
       </TooltipTrigger>
       <TooltipContent>
         <span className='tabular-nums'>{absoluteTime}</span>
@@ -108,7 +116,11 @@ export function ActivityTimeCell(props: {
         'grid min-w-0 gap-y-1 text-xs font-normal',
         props.layout === 'columns'
           ? 'grid-flow-col grid-cols-2 grid-rows-[auto_1fr] items-start gap-x-3'
-          : 'grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2'
+          : 'grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2',
+        // Stacked relative times are focusable targets under 24 px high. WCAG
+        // 2.5.8 wants their centres 24 px apart: one line (16 to 19 px) plus
+        // 8 px keeps that; the 4 px gap left them 1 to 4 px short.
+        props.layout !== 'columns' && props.format !== 'absolute' && 'gap-y-2'
       )}
     >
       <span className='text-muted-foreground'>{t('Created')}</span>

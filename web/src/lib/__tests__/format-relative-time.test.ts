@@ -69,6 +69,22 @@ test.each([
   }
 )
 
+// A view with its own clock (the API keys table ticks every 30 seconds)
+// passes it, so the text agrees with the "Just now" and expiry checks made
+// against the same moment instead of drifting with the wall clock.
+test('formatTimestampRelative measures from the given now, not the clock', () => {
+  const now = (NOW_SECONDS + HOUR) * 1000
+  expect(
+    formatTimestampRelative(
+      NOW_SECONDS - 9 * HOUR,
+      'seconds',
+      'en',
+      'long',
+      now
+    )
+  ).toBe('10 hours ago')
+})
+
 test.each([
   ['the same moment', 0, true],
   ['59.999 seconds before', 59_999, true],

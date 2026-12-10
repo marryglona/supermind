@@ -204,7 +204,7 @@ export function useDrawingLogsColumns(
             <>
               <button
                 type='button'
-                className='group text-left text-xs'
+                className='group focus-ring rounded-sm text-left text-xs'
                 onClick={() => setDialogOpen(true)}
                 title={t('Click to view image')}
               >
@@ -238,7 +238,7 @@ export function useDrawingLogsColumns(
             <>
               <button
                 type='button'
-                className='group flex max-w-[220px] items-center text-left text-xs'
+                className='group focus-ring flex max-w-[220px] items-center rounded-sm text-left text-xs'
                 onClick={() => setDialogOpen(true)}
                 title={t('Click to view full prompt')}
               >

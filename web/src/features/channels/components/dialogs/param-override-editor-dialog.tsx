@@ -1961,7 +1961,7 @@ export function ParamOverrideEditorDialog(
                               }
                             }}
                             className={cn(
-                              'cursor-pointer rounded-lg border p-2.5 transition-colors',
+                              'focus-ring cursor-pointer rounded-lg border p-2.5 transition-colors focus-visible:-outline-offset-2',
                               isActive
                                 ? 'border-brand bg-brand-subtle'
                                 : 'hover:bg-muted/50',

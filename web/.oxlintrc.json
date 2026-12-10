@@ -102,6 +102,7 @@
     "prefer-object-has-own": "warn",
     "prefer-object-spread": "warn",
     "prefer-template": "warn",
+    "project/focus-style": "error",
     "project/heading-type-scale": "error",
     "project/intl-locale": "error",
     "project/no-faded-text": "error",
@@ -248,6 +249,12 @@
       "rules": {
         "no-console": "off",
         "prefer-node-protocol": "off"
+      }
+    },
+    {
+      "files": ["**/__tests__/**/*.{ts,tsx}", "**/*.test.{ts,tsx}"],
+      "rules": {
+        "project/focus-style": "off"
       }
     }
   ]

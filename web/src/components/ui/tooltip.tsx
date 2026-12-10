@@ -36,8 +36,24 @@ function Tooltip({ ...props }: TooltipPrimitive.Root.Props) {
   return <TooltipPrimitive.Root data-slot='tooltip' {...props} />
 }
 
-function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props) {
-  return <TooltipPrimitive.Trigger data-slot='tooltip-trigger' {...props} />
+// The tooltip opens from the keyboard too, so its trigger shows keyboard
+// focus like every other control (web/AGENTS.md 3.10).
+function TooltipTrigger({
+  className,
+  ...props
+}: TooltipPrimitive.Trigger.Props) {
+  return (
+    <TooltipPrimitive.Trigger
+      data-slot='tooltip-trigger'
+      className={(state) =>
+        cn(
+          'focus-ring',
+          typeof className === 'function' ? className(state) : className
+        )
+      }
+      {...props}
+    />
+  )
 }
 
 function TooltipContent({
