@@ -163,7 +163,7 @@ it('shows balance above secondary usage text and opens quota details on click', 
   // The visible words appear, in order, in the accessible name (WCAG 2.5.3).
   expect(trigger).toHaveTextContent(/^\$0\.0038 Used amount \$0\.0022$/)
   await userEvent.click(trigger)
-  const detail = await screen.findByRole('dialog', { name: 'Quota' })
+  const detail = await screen.findByRole('dialog', { name: 'Balance' })
   expect(within(detail).getByText('Available Balance')).toBeInTheDocument()
   expect(within(detail).getByText('Total Used')).toBeInTheDocument()
   expect(within(detail).getByText('$0.0038')).toBeInTheDocument()
@@ -185,14 +185,14 @@ it.each([0, 500000])(
       </I18nextProvider>
     )
     if (used === 0) {
-      expect(screen.getAllByRole('cell')[0]).toHaveTextContent(/^No Quota$/)
+      expect(screen.getAllByRole('cell')[0]).toHaveTextContent(/^No balance$/)
       expect(screen.queryByText('Used amount')).not.toBeInTheDocument()
-      await userEvent.click(screen.getByRole('button', { name: 'No Quota' }))
-      const detail = await screen.findByRole('dialog', { name: 'Quota' })
+      await userEvent.click(screen.getByRole('button', { name: 'No balance' }))
+      const detail = await screen.findByRole('dialog', { name: 'Balance' })
       expect(within(detail).getAllByText('$0')).toHaveLength(2)
       return
     }
-    expect(screen.queryByText('No Quota')).not.toBeInTheDocument()
+    expect(screen.queryByText('No balance')).not.toBeInTheDocument()
     expect(
       within(screen.getAllByRole('cell')[0]).getByText('$0')
     ).toBeInTheDocument()
@@ -353,7 +353,7 @@ it('shows balance above usage on mobile cards in Russian', async () => {
     await userEvent.click(
       screen.getByRole('button', { name: /Доступный баланс \$0\.0038/ })
     )
-    const detail = await screen.findByRole('dialog', { name: 'Квота' })
+    const detail = await screen.findByRole('dialog', { name: 'Баланс' })
     expect(within(detail).getByText('Всего использовано')).toBeInTheDocument()
     expect(within(detail).getByText('$0.0022')).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
@@ -443,6 +443,6 @@ it('labels raw quota mode as tokens without introducing a currency symbol', asyn
     })
   )
   expect(
-    await screen.findByRole('dialog', { name: 'Quota (Tokens)' })
+    await screen.findByRole('dialog', { name: 'Balance (Tokens)' })
   ).toBeInTheDocument()
 })

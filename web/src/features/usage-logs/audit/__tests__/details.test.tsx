@@ -532,15 +532,15 @@ it('shows the quota target and committed balances before operator information', 
     },
   })
   expect(
-    within(dialog).getByText('Override quota for user “1” (ID: 42)')
+    within(dialog).getByText('Override balance for user “1” (ID: 42)')
   ).toBeVisible()
   const target = within(dialog).getByText('Target username')
   const operator = within(dialog).getByText('Operator')
   expect(
     target.compareDocumentPosition(operator) & Node.DOCUMENT_POSITION_FOLLOWING
   ).toBeTruthy()
-  expect(within(dialog).getByText('Quota before adjustment')).toBeVisible()
-  expect(within(dialog).getByText('Quota after adjustment')).toBeVisible()
+  expect(within(dialog).getByText('Balance before adjustment')).toBeVisible()
+  expect(within(dialog).getByText('Balance after adjustment')).toBeVisible()
   expect(within(dialog).getByText('$1')).toBeVisible()
   expect(within(dialog).getAllByText('-$1')).toHaveLength(2)
   await user.click(within(dialog).getByRole('button', { name: 'Copy User ID' }))
@@ -567,13 +567,15 @@ it('shows failed quota attempts without claiming a balance change', async () => 
     },
   })
   expect(within(dialog).getByText('Failed')).toBeVisible()
-  expect(within(dialog).getByText('Decrease user quota (ID: 42)')).toBeVisible()
+  expect(
+    within(dialog).getByText('Decrease user balance (ID: 42)')
+  ).toBeVisible()
   expect(
     within(dialog).getByText('Insufficient permission to adjust this user')
   ).toBeVisible()
   expect(within(dialog).getByText('$1')).toBeVisible()
-  expect(within(dialog).queryByText('Quota before adjustment')).toBeNull()
-  expect(within(dialog).queryByText('Quota after adjustment')).toBeNull()
+  expect(within(dialog).queryByText('Balance before adjustment')).toBeNull()
+  expect(within(dialog).queryByText('Balance after adjustment')).toBeNull()
   expect(dialog).not.toHaveTextContent('→')
 })
 
@@ -593,9 +595,9 @@ it('distinguishes unchanged zero quota from missing or legacy balance metadata',
     },
     i18n.t
   )
-  expect(unchanged.summary).toBe('Override user quota (ID: 42)')
+  expect(unchanged.summary).toBe('Override user balance (ID: 42)')
   expect(unchanged.operation?.description).toBe(
-    'Requested quota: $0 · Quota unchanged · $0 → $0'
+    'Requested amount: $0 · Balance unchanged · $0 → $0'
   )
   const missing = buildAuditDetails(
     {
@@ -609,9 +611,9 @@ it('distinguishes unchanged zero quota from missing or legacy balance metadata',
   )
   expect(missing.summary).toContain('Target not recorded')
   expect(missing.operation?.description).toBe(
-    'Requested quota: ¥1.000000 quota · Not recorded → Not recorded'
+    'Requested amount: ¥1.000000 quota · Not recorded → Not recorded'
   )
-  expect(missing.operation?.description).not.toContain('Quota unchanged')
+  expect(missing.operation?.description).not.toContain('Balance unchanged')
   const legacy = buildAuditDetails(
     {
       ...entry,

@@ -68,11 +68,11 @@ export function ResetSubscriptionsDialog() {
     <ConfirmDialog
       open={isOpen}
       onOpenChange={(nextOpen) => !nextOpen && setOpen(null)}
-      title={t('Reset subscription quota')}
+      title={t('Reset plan allowance')}
       desc={t('Reset all active subscriptions under {{plan}}?', {
         plan: planLabel,
       })}
-      confirmText={t('Reset quota')}
+      confirmText={t('Reset allowance')}
       handleConfirm={handleConfirm}
       disabled={!plan?.id}
       isLoading={resetting}

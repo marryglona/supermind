@@ -240,7 +240,7 @@ export function CreemProductDialog({
             name='quota'
             render={({ field }) => (
               <FormItem>
-                <FormLabel>{t('Quota')}</FormLabel>
+                <FormLabel>{t('Added to balance (quota units)')}</FormLabel>
                 <FormControl>
                   <Input
                     type='number'
@@ -250,7 +250,7 @@ export function CreemProductDialog({
                   />
                 </FormControl>
                 <FormDescription>
-                  {t('Amount of quota to credit to user account.')}
+                  {t('Credited to the buyer’s balance after payment.')}
                 </FormDescription>
                 <FormMessage />
               </FormItem>

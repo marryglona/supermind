@@ -46,7 +46,7 @@ const getGroupDefaults = (settings: BillingSettings) => ({
 const BILLING_SECTIONS = [
   {
     id: 'quota',
-    titleKey: 'Quota Settings',
+    titleKey: 'Balance Settings',
     build: (settings: BillingSettings) => (
       <QuotaSettingsSection
         defaultValues={{

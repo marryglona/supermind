@@ -178,7 +178,7 @@ export function TaskDetailsDialog(props: TaskDetailsDialogProps) {
             />
             <DetailRow label={t('Group')} value={props.log.group || '-'} />
             <DetailRow
-              label={t('Quota')}
+              label={t('Cost')}
               value={formatLogQuota(props.log.quota)}
               mono
             />

@@ -14,7 +14,7 @@ Use these English terms and definitions as a reference when translating the proj
 | Spend | What requests have cost; "spent" where a verb reads better. |
 | Key limit | How much an API key may spend; a key with no limit is bounded only by the balance or a subscription. |
 | Plan allowance | The amount a subscription includes for each reset period, or for its whole term when the plan does not reset. |
-| Quota | The internal billing unit. Do not show the word to a client, who reads balance, spend, key limit or plan allowance instead. Admin screens still use it in places; new admin text prefers the same words. |
+| Quota | The internal billing unit. Do not show the word to a client, who reads balance, spend, key limit or plan allowance instead. Admin screens use the same words and name the unit only as "quota units" on a field entered in it, or for events about the unit itself. |
 
 ## Models and Billing
 

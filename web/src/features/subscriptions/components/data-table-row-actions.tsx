@@ -84,13 +84,13 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
               variant='ghost'
               size='icon-sm'
               onClick={handleResetSubscriptions}
-              aria-label={t('Reset subscription quota')}
+              aria-label={t('Reset plan allowance')}
             />
           }
         >
           <ArrowCounterClockwiseIcon />
         </TooltipTrigger>
-        <TooltipContent>{t('Reset subscription quota')}</TooltipContent>
+        <TooltipContent>{t('Reset plan allowance')}</TooltipContent>
       </Tooltip>
 
       <Tooltip>

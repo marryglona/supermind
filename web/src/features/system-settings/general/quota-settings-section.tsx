@@ -113,7 +113,7 @@ export function QuotaSettingsSection({
     })
 
   return (
-    <SettingsSection title={t('Quota Settings')}>
+    <SettingsSection title={t('Balance Settings')}>
       <FormNavigationGuard when={isDirty} />
 
       <Form {...form}>
@@ -129,7 +129,7 @@ export function QuotaSettingsSection({
               name='QuotaForNewUser'
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t('New User Quota')}</FormLabel>
+                  <FormLabel>{t('Starting Balance')}</FormLabel>
                   <FormControl>
                     <Input
                       type='number'
@@ -141,12 +141,9 @@ export function QuotaSettingsSection({
                     />
                   </FormControl>
                   <FormDescription>
-                    {t(
-                      'Initial quota given to new users ({{formattedQuota}})',
-                      {
-                        formattedQuota: formatQuotaInputValue(field.value),
-                      }
-                    )}
+                    {t('New users start with a balance of {{amount}}', {
+                      amount: formatQuotaInputValue(field.value),
+                    })}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -175,7 +172,7 @@ export function QuotaSettingsSection({
                   </FormControl>
                   <FormDescription>
                     {t(
-                      'Skip pre-consumption when the wallet balance and limited API key balance both exceed this amount. Set to 0 to always pre-consume. Subscriptions and asynchronous tasks always reserve quota.'
+                      'Skip pre-consumption when the wallet balance and limited API key balance both exceed this amount. Set to 0 to always pre-consume. Subscriptions and asynchronous tasks always pre-consume.'
                     )}
                   </FormDescription>
                   <FormMessage />
@@ -251,12 +248,9 @@ export function QuotaSettingsSection({
                     />
                   </FormControl>
                   <FormDescription>
-                    {t(
-                      'Quota given to users who invite others ({{formattedQuota}})',
-                      {
-                        formattedQuota: formatQuotaInputValue(field.value),
-                      }
-                    )}
+                    {t('The inviter earns {{amount}} in referral rewards', {
+                      amount: formatQuotaInputValue(field.value),
+                    })}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -280,9 +274,12 @@ export function QuotaSettingsSection({
                     />
                   </FormControl>
                   <FormDescription>
-                    {t('Quota given to invited users ({{formattedQuota}})', {
-                      formattedQuota: formatQuotaInputValue(field.value),
-                    })}
+                    {t(
+                      'The invited user gets {{amount}} added to the balance',
+                      {
+                        amount: formatQuotaInputValue(field.value),
+                      }
+                    )}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -299,7 +296,7 @@ export function QuotaSettingsSection({
                       <FormLabel>{t('Pre-Consume for Free Models')}</FormLabel>
                       <FormDescription>
                         {t(
-                          'When enabled, zero-cost models also pre-consume quota before final settlement.'
+                          'When enabled, zero-cost models also go through pre-consumption before final settlement.'
                         )}
                       </FormDescription>
                     </SettingsSwitchContent>
@@ -328,7 +325,7 @@ export function QuotaSettingsSection({
                     />
                   </FormControl>
                   <FormDescription>
-                    {t('External link for users to purchase quota')}
+                    {t('External link where users top up their balance')}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

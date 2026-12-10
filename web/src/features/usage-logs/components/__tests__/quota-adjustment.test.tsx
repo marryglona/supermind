@@ -100,33 +100,33 @@ const cases = [
       to: 1000000,
     },
     english:
-      'Increase quota for user “quota-owner” (ID: 42) · Requested quota: $1 · $1 → $2',
+      'Increase balance for user “quota-owner” (ID: 42) · Requested amount: $1 · $1 → $2',
     russian:
-      'Увеличить квоту пользователя «quota-owner» (ID: 42) · Запрошенная сумма: $1 · $1 → $2',
+      'Увеличить баланс пользователя «quota-owner» (ID: 42) · Запрошенная сумма: $1 · $1 → $2',
   },
   {
     action: 'user.quota_add',
     params: { quota: 500000 },
     english:
-      'Increase user quota · Target not recorded · Requested quota: $1 · Not recorded → Not recorded',
+      'Increase user balance · Target not recorded · Requested amount: $1 · Not recorded → Not recorded',
     russian:
-      'Увеличить квоту пользователя · Объект не записан · Запрошенная сумма: $1 · Не записано → Не записано',
+      'Увеличить баланс пользователя · Объект не записан · Запрошенная сумма: $1 · Не записано → Не записано',
   },
   {
     action: 'user.quota_subtract',
     params: { quota: 500000 },
     english:
-      'Decrease user quota · Target not recorded · Requested quota: $1 · Not recorded → Not recorded',
+      'Decrease user balance · Target not recorded · Requested amount: $1 · Not recorded → Not recorded',
     russian:
-      'Уменьшить квоту пользователя · Объект не записан · Запрошенная сумма: $1 · Не записано → Не записано',
+      'Уменьшить баланс пользователя · Объект не записан · Запрошенная сумма: $1 · Не записано → Не записано',
   },
   {
     action: 'user.quota_override',
     params: { from: 500000, to: 0 },
     english:
-      'Override user quota · Target not recorded · Requested quota: $0 · $1 → $0',
+      'Override user balance · Target not recorded · Requested amount: $0 · $1 → $0',
     russian:
-      'Заменить квоту пользователя · Объект не записан · Запрошенная сумма: $0 · $1 → $0',
+      'Заменить баланс пользователя · Объект не записан · Запрошенная сумма: $0 · $1 → $0',
   },
 ]
 
@@ -206,8 +206,8 @@ describe('quota adjustment log localization', () => {
       if ('target_user_id' in scenario.params) {
         const dialog = within(screen.getByRole('dialog'))
         expect(dialog.getByText('quota-owner')).toBeVisible()
-        expect(dialog.getByText('Квота до изменения')).toBeVisible()
-        expect(dialog.getByText('Квота после изменения')).toBeVisible()
+        expect(dialog.getByText('Баланс до изменения')).toBeVisible()
+        expect(dialog.getByText('Баланс после изменения')).toBeVisible()
       }
     }
   )
@@ -222,7 +222,7 @@ describe('quota adjustment log localization', () => {
       },
     }
     expect(renderAuditContent(other, i18n.t)).toBe(
-      'Increase user quota · Target not recorded · Requested quota: legacy formatted quota · Not recorded → Not recorded'
+      'Increase user balance · Target not recorded · Requested amount: legacy formatted quota · Not recorded → Not recorded'
     )
     expect(
       renderAuditContent({ op: { action: 'unknown', params: {} } }, i18n.t)

@@ -937,7 +937,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
         )}
 
         {quotaOperation && (
-          <DetailSection label={t('Quota adjustment details')}>
+          <DetailSection label={t('Balance adjustment details')}>
             <AuditDetailFields fields={quotaOperation.fields} />
           </DetailSection>
         )}

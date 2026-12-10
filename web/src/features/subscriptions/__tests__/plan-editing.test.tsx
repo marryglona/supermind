@@ -57,7 +57,7 @@ test.each([
       </SubscriptionsProvider>
     )
     const priceField = screen.getByRole('spinbutton', { name: 'Plan Price' })
-    const quotaField = screen.getByRole('spinbutton', { name: /^Quota \(/ })
+    const quotaField = screen.getByRole('spinbutton', { name: /^Plan allowance \(/ })
     await user.click(priceField)
     await user.clear(priceField)
     expect(priceField).toHaveValue(null)
