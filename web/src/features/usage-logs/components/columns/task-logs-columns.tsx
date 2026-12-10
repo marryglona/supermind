@@ -53,7 +53,7 @@ function TaskDetailsCell(props: {
       <div className='flex max-w-[220px] flex-col items-start gap-1'>
         <button
           type='button'
-          className='text-foreground inline-flex items-center gap-1 text-xs font-medium hover:underline'
+          className='text-foreground focus-ring inline-flex items-center gap-1 rounded-sm text-xs font-medium hover:underline'
           onClick={() => setDialogOpen(true)}
         >
           <EyeIcon className='size-3' aria-hidden='true' />
@@ -128,7 +128,7 @@ export function useTaskLogsColumns(
             return (
               <button
                 type='button'
-                className='flex items-center gap-1.5 text-left'
+                className='focus-ring flex items-center gap-1.5 rounded-sm text-left'
                 onClick={(e) => {
                   e.stopPropagation()
                   setSelectedUserId(log.user_id)
