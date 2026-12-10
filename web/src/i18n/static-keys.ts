@@ -918,6 +918,7 @@ export const STATIC_I18N_KEYS = [
   'Must be 1 or less',
   'Must be at least 0.1',
   'Must be at least 0.002',
+  'Must be at least 1',
   // Sentences rendered with <Trans>, which the t('...') scan does not see.
   '<count>{{number}}</count> model',
   '<count>{{number}}</count> models',

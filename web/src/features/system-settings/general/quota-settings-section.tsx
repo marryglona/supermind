@@ -129,7 +129,7 @@ export function QuotaSettingsSection({
               name='QuotaForNewUser'
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t('Starting Balance')}</FormLabel>
+                  <FormLabel>{t('Starting Balance (quota units)')}</FormLabel>
                   <FormControl>
                     <Input
                       type='number'
@@ -236,7 +236,7 @@ export function QuotaSettingsSection({
               name='QuotaForInviter'
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t('Inviter Reward')}</FormLabel>
+                  <FormLabel>{t('Inviter Reward (quota units)')}</FormLabel>
                   <FormControl>
                     <Input
                       type='number'
@@ -262,7 +262,7 @@ export function QuotaSettingsSection({
               name='QuotaForInvitee'
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t('Invitee Reward')}</FormLabel>
+                  <FormLabel>{t('Invitee Reward (quota units)')}</FormLabel>
                   <FormControl>
                     <Input
                       type='number'

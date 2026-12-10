@@ -214,7 +214,7 @@ export function CreemProductsVisualEditor({
               },
               {
                 id: 'quota',
-                header: t('Added to balance'),
+                header: t('Added to balance (quota units)'),
                 cell: (product) => (
                   <span className='font-mono text-sm'>
                     {formatQuotaShort(product.quota)}
@@ -288,7 +288,7 @@ export function CreemProductsVisualEditor({
                   </div>
                   <div className='flex items-center gap-2'>
                     <span className='text-muted-foreground min-w-16'>
-                      {t('Added to balance')}:
+                      {t('Added to balance (quota units)')}:
                     </span>
                     <span className='font-mono'>
                       {formatQuotaShort(product.quota)}

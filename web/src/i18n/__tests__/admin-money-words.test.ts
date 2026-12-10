@@ -40,6 +40,7 @@ const ADMIN_MONEY_SCREENS = [
   'features/system-settings/billing',
   'features/system-settings/general/quota-settings-section.tsx',
   'features/system-settings/general/checkin-settings-section.tsx',
+  'features/system-settings/content/faq-section.tsx',
   'features/system-settings/integrations/creem-product-dialog.tsx',
   'features/system-settings/integrations/creem-products-visual-editor.tsx',
   'features/system-settings/maintenance/log-settings-section.tsx',
@@ -69,13 +70,22 @@ function sourceFiles(path: string): string[] {
   )
 }
 
-// Every single-quoted literal that is a translation key: the keys a screen
-// passes to t() directly and those it keeps in maps.
-function translationKeys(file: string): string[] {
+// Every quoted string literal of a file.
+function literals(file: string): string[] {
   const text = readFileSync(file, 'utf8')
-  return [...text.matchAll(/'((?:[^'\\\n]|\\.)*)'/g)]
-    .map((match) => match[1].replaceAll("\\'", "'"))
-    .filter((key) => Object.hasOwn(en.translation, key))
+  return [...text.matchAll(/'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"/g)].map(
+    (match) => (match[1] ?? match[2]).replaceAll(/\\(['"])/g, '$1')
+  )
+}
+
+// The translation keys a screen passes to t() directly and those it keeps
+// in maps.
+function translationKeys(file: string): string[] {
+  return literals(file).filter((key) => Object.hasOwn(en.translation, key))
+}
+
+function screenFiles(): string[] {
+  return ADMIN_MONEY_SCREENS.flatMap((screen) => sourceFiles(join(SRC, screen)))
 }
 
 test.each(['en', 'ru'] as const)(
@@ -83,20 +93,30 @@ test.each(['en', 'ru'] as const)(
   (lng) => {
     const translation: Record<string, string> = (lng === 'en' ? en : ru)
       .translation
-    const offences = ADMIN_MONEY_SCREENS.flatMap((screen) =>
-      sourceFiles(join(SRC, screen)).flatMap((file) =>
-        translationKeys(file)
-          .filter((key) => !INTERNAL_UNIT_KEYS.has(key))
-          .filter((key) =>
-            BILLING_WORD[lng].test(
-              translation[key]
-                .replaceAll(INTERPOLATION, '')
-                .replaceAll(UNIT_NAME[lng], '')
-            )
+    const offences = screenFiles().flatMap((file) =>
+      translationKeys(file)
+        .filter((key) => !INTERNAL_UNIT_KEYS.has(key))
+        .filter((key) =>
+          BILLING_WORD[lng].test(
+            translation[key]
+              .replaceAll(INTERPOLATION, '')
+              .replaceAll(UNIT_NAME[lng], '')
           )
-          .map((key) => `${relative(SRC, file)}: ${key}`)
-      )
+        )
+        .map((key) => `${relative(SRC, file)}: ${key}`)
     )
     expect(offences).toEqual([])
   }
 )
+
+// Text about quota that is no translation key, such as a validation message,
+// would show in English in both languages and escape the check above.
+test('admin money screens show no quota text outside the translations', () => {
+  const offences = screenFiles().flatMap((file) =>
+    literals(file)
+      .filter((text) => /\s/.test(text) && BILLING_WORD.en.test(text))
+      .filter((text) => !Object.hasOwn(en.translation, text))
+      .map((text) => `${relative(SRC, file)}: ${text}`)
+  )
+  expect(offences).toEqual([])
+})
