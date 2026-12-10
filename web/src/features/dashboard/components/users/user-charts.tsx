@@ -34,7 +34,7 @@ import {
 } from '@/features/dashboard/lib'
 import type { UserChartsFilters } from '@/features/dashboard/types'
 import { requireServerSuccess } from '@/lib/server-error-message'
-import { getRollingDateRange, type TimeGranularity } from '@/lib/time'
+import { getPeriodRange, type TimeGranularity } from '@/lib/time'
 import { useChartTheme } from '@/lib/use-chart-theme'
 import { VChart } from '@/lib/vchart'
 
@@ -69,14 +69,14 @@ export function UserCharts(props: UserChartsProps) {
   const { resolvedTheme, themeName, themeReady, colors } = useChartTheme()
 
   // The selection is owned by the dashboard parent so it persists across
-  // sub-section switches; the rolling window is derived from the chosen range.
+  // sub-section switches; the window of the chosen period is derived from it.
   const timeGranularity = props.filters.timeGranularity
   const selectedRange = props.filters.selectedRange
   const topUserLimit = props.filters.topUserLimit
   const onFiltersChange = props.onFiltersChange
 
   const timeRange = useMemo(() => {
-    const { start, end } = getRollingDateRange(selectedRange)
+    const { start, end } = getPeriodRange(selectedRange)
     return {
       start_timestamp: Math.floor(start.getTime() / 1000),
       end_timestamp: Math.floor(end.getTime() / 1000),
