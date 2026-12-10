@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import { UsersIcon, CircleNotchIcon } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
-import { VChart } from '@visactor/react-vchart'
 import { useMemo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -37,7 +36,7 @@ import type { UserChartsFilters } from '@/features/dashboard/types'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { getRollingDateRange, type TimeGranularity } from '@/lib/time'
 import { useChartTheme } from '@/lib/use-chart-theme'
-import { VCHART_OPTION } from '@/lib/vchart'
+import { VChart } from '@/lib/vchart'
 
 import { ChartViewport } from '../ui/chart-viewport'
 
@@ -241,7 +240,6 @@ export function UserCharts(props: UserChartsProps) {
                       theme: themeName,
                       background: 'transparent',
                     }}
-                    option={VCHART_OPTION}
                   />
                 )}
               </ChartViewport>

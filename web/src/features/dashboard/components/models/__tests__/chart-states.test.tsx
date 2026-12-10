@@ -21,8 +21,8 @@ import { expect, it, vi } from 'vitest'
 import { ConsumptionDistributionChart } from '../consumption-distribution-chart'
 import { ModelCharts } from '../model-charts'
 
-vi.mock('@visactor/react-vchart', () => ({ VChart: () => <canvas /> }))
-vi.mock('@visactor/vchart', () => ({
+vi.mock('@/lib/vchart', () => ({
+  VChart: () => <canvas />,
   ThemeManager: { registerTheme: vi.fn(), setCurrentTheme: vi.fn() },
 }))
 

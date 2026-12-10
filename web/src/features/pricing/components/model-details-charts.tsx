@@ -15,7 +15,6 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { VChart } from '@visactor/react-vchart'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -23,7 +22,7 @@ import { getSuccessRateLevel } from '@/features/performance-metrics/lib/format'
 import { useThemeRadiusPx } from '@/lib/theme-radius'
 import { useChartTheme } from '@/lib/use-chart-theme'
 import { cn } from '@/lib/utils'
-import { VCHART_OPTION } from '@/lib/vchart'
+import { VChart } from '@/lib/vchart'
 
 import type { LatencyTimePoint, UptimeDayPoint } from '../lib/mock-stats'
 
@@ -164,7 +163,6 @@ export function LatencyTrendChart(props: {
             theme: themeName,
             background: 'transparent',
           }}
-          option={VCHART_OPTION}
         />
       )}
     </div>
@@ -296,7 +294,6 @@ export function UptimeTrendChart(props: {
             theme: themeName,
             background: 'transparent',
           }}
-          option={VCHART_OPTION}
         />
       )}
     </div>
@@ -381,7 +378,6 @@ export function ThroughputBarChart(props: {
             theme: themeName,
             background: 'transparent',
           }}
-          option={VCHART_OPTION}
         />
       )}
     </div>

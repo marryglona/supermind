@@ -55,7 +55,7 @@ const EMPTY_CHART_COLORS: ChartColors = {
 }
 
 let themeManagerPromise: Promise<
-  (typeof import('@visactor/vchart'))['ThemeManager']
+  (typeof import('@/lib/vchart'))['ThemeManager']
 > | null = null
 
 /**
@@ -233,9 +233,7 @@ export function useChartTheme() {
     let cancelled = false
     const updateTheme = async () => {
       if (!themeManagerPromise) {
-        themeManagerPromise = import('@visactor/vchart').then(
-          (m) => m.ThemeManager
-        )
+        themeManagerPromise = import('@/lib/vchart').then((m) => m.ThemeManager)
       }
       // The theme provider puts the light/dark class on <html> in an effect
       // that runs after this one; awaiting here reads the tokens after it.

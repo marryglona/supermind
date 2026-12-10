@@ -21,15 +21,15 @@ import {
   QueryClientProvider,
 } from '@tanstack/react-query'
 import { act, render, screen, waitFor } from '@testing-library/react'
-import { ThemeManager } from '@visactor/vchart'
 import { expect, it, vi } from 'vitest'
 
 import { api } from '@/lib/api'
+import { ThemeManager } from '@/lib/vchart'
 
 import { UserCharts } from '../user-charts'
 
-vi.mock('@visactor/react-vchart', () => ({ VChart: () => <canvas /> }))
-vi.mock('@visactor/vchart', () => ({
+vi.mock('@/lib/vchart', () => ({
+  VChart: () => <canvas />,
   ThemeManager: { registerTheme: vi.fn(), setCurrentTheme: vi.fn() },
 }))
 

@@ -24,8 +24,8 @@ import { api } from '@/lib/api'
 
 import { UserCharts } from '../user-charts'
 
-vi.mock('@visactor/react-vchart', () => ({ VChart: () => <canvas /> }))
-vi.mock('@visactor/vchart', () => ({
+vi.mock('@/lib/vchart', () => ({
+  VChart: () => <canvas />,
   ThemeManager: { registerTheme: vi.fn(), setCurrentTheme: vi.fn() },
 }))
 

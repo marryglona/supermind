@@ -28,7 +28,6 @@ import {
   CardholderIcon,
 } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
-import { VChart } from '@visactor/react-vchart'
 import type { EventParamsDefinition, IVChart } from '@visactor/vchart'
 import {
   Fragment,
@@ -90,7 +89,7 @@ import { requireServerSuccess } from '@/lib/server-error-message'
 import { computeTimeRange } from '@/lib/time'
 import { chartSeriesColors, useChartTheme } from '@/lib/use-chart-theme'
 import { cn } from '@/lib/utils'
-import { VCHART_OPTION } from '@/lib/vchart'
+import { VChart } from '@/lib/vchart'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { FlowNodeFilterControl } from './flow-node-filter'
@@ -512,7 +511,6 @@ export function FlowCharts(props: FlowChartsProps) {
         theme: themeName,
         background: 'transparent',
       }}
-      option={VCHART_OPTION}
       onReady={(instance: IVChart) => {
         chartInstanceRef.current = instance
       }}

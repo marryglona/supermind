@@ -18,5 +18,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 /// <reference types="@rsbuild/core/types" />
 
 declare module '@visactor/react-vchart' {
-  export const VChart: React.ComponentType<Record<string, unknown>>
+  export const VChartSimple: React.ComponentType<Record<string, unknown>>
 }

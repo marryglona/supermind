@@ -18,7 +18,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { ArrowRightIcon } from '@phosphor-icons/react'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { VChart } from '@visactor/react-vchart'
 import { useId, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -34,7 +33,7 @@ import { useSidebarModuleVisibility } from '@/hooks/use-sidebar-config'
 import { useThemeRadiusPx } from '@/lib/theme-radius'
 import { accentSeriesColors, useChartTheme } from '@/lib/use-chart-theme'
 import { cn } from '@/lib/utils'
-import { VCHART_OPTION } from '@/lib/vchart'
+import { VChart } from '@/lib/vchart'
 
 import { ChartViewport } from '../ui/chart-viewport'
 
@@ -159,7 +158,6 @@ export function SpendChartPanel(props: {
                 theme: themeName,
                 background: 'transparent',
               }}
-              option={VCHART_OPTION}
             />
           )}
         </ChartViewport>
