@@ -363,7 +363,12 @@ export function ApiKeysMutateDrawer({
     }
   }
 
-  const onInvalid: SubmitErrorHandler<ApiKeyFormValues> = () => {
+  const onInvalid: SubmitErrorHandler<ApiKeyFormValues> = (errors) => {
+    // Quantity sits in the folded Advanced Settings. Unfold them when it is
+    // wrong, or when it is what makes the name too long (a batch adds a
+    // suffix to each name), so the cause is on screen.
+    const batch = (form.getValues('tokenCount') ?? 1) > 1
+    if (errors.tokenCount || (errors.name && batch)) setAdvancedOpen(true)
     toast.error(t('Please fix the highlighted fields before saving'))
   }
 
@@ -390,6 +395,9 @@ export function ApiKeysMutateDrawer({
   const quotaPlaceholder = tokensOnly
     ? t('Enter an amount in tokens')
     : t('Enter an amount in {{currency}}', { currency: currencyLabel })
+  const submitLabel = isUpdate
+    ? { idle: t('Save changes'), busy: t('Saving...') }
+    : { idle: t('Create API Key'), busy: t('Creating...') }
   const autoGroupsMode = form.watch('auto_groups_mode')
   const unlimitedQuota = form.watch('unlimited_quota')
 
@@ -543,7 +551,7 @@ export function ApiKeysMutateDrawer({
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>{t('Expiration Time')}</FormLabel>
-                    <div className='grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center'>
+                    <div className='flex flex-col gap-2'>
                       <FormControl>
                         <DateTimePicker
                           value={field.value ?? undefined}
@@ -595,33 +603,6 @@ export function ApiKeysMutateDrawer({
                   </FormItem>
                 )}
               />
-
-              {!isUpdate && (
-                <FormField
-                  control={form.control}
-                  name='tokenCount'
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('Quantity')}</FormLabel>
-                      <FormControl>
-                        <DraftNumberInput
-                          {...field}
-                          min='1'
-                          placeholder={t('Number of keys to create')}
-                          emptyValue={1}
-                          onValueChange={field.onChange}
-                        />
-                      </FormControl>
-                      <FormDescription>
-                        {t(
-                          'Create multiple API keys at once (random suffix will be added to names)'
-                        )}
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              )}
             </SideDrawerSection>
 
             <SideDrawerSection>
@@ -696,7 +677,13 @@ export function ApiKeysMutateDrawer({
                   <SideDrawerSectionHeader
                     className='flex-1'
                     title={t('Advanced Settings')}
-                    description={t('Set API key access restrictions')}
+                    description={
+                      isUpdate
+                        ? t('Set API key access restrictions')
+                        : t(
+                            'Create several keys at once and set access restrictions'
+                          )
+                    }
                     icon={<SlidersHorizontalIcon className='size-4' />}
                   />
                   <CaretDownIcon
@@ -708,6 +695,32 @@ export function ApiKeysMutateDrawer({
                 </CollapsibleTrigger>
                 <CollapsibleContent>
                   <div className='flex flex-col gap-4 pt-2'>
+                    {!isUpdate && (
+                      <FormField
+                        control={form.control}
+                        name='tokenCount'
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>{t('Quantity')}</FormLabel>
+                            <FormControl>
+                              <DraftNumberInput
+                                {...field}
+                                min='1'
+                                placeholder={t('Number of keys to create')}
+                                emptyValue={1}
+                                onValueChange={field.onChange}
+                              />
+                            </FormControl>
+                            <FormDescription>
+                              {t(
+                                'Create multiple API keys at once (random suffix will be added to names)'
+                              )}
+                            </FormDescription>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    )}
                     <FormField
                       control={form.control}
                       name='model_limits'
@@ -805,7 +818,7 @@ export function ApiKeysMutateDrawer({
             disabled={!isFormInitialized || isSubmitting}
             className='w-full sm:w-auto'
           >
-            {isSubmitting ? t('Saving...') : t('Save changes')}
+            {isSubmitting ? submitLabel.busy : submitLabel.idle}
           </Button>
         </SheetFooter>
       </SheetContent>

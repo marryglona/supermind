@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -23,6 +24,8 @@ import {
   type RenderResult,
 } from '@testing-library/react'
 import { afterEach, describe, expect, test } from 'vitest'
+
+import ru from '@/i18n/locales/ru.json'
 
 import type { Redemption } from '../../types'
 
@@ -379,5 +382,28 @@ describe('redemption drawer', () => {
 
     expect(updates[0]?.id).toBe(2)
     expect(updates[0]?.quota).toBe(1000001)
+  })
+})
+
+describe('redemption drawer expiry presets', () => {
+  // The month preset used the key "1M", which Russian translates as
+  // «1 млн» (one million tokens) for the catalog's price unit.
+  test('spells the presets out in Russian instead of borrowing the token unit', async () => {
+    const original = redemption(1)
+    apiClient.get = async () => ({ data: { success: true, data: original } })
+    await renderDrawer(original)
+    await waitForLoadedForm()
+
+    i18n.addResourceBundle('ru', 'translation', ru.translation)
+    try {
+      await act(() => i18n.changeLanguage('ru'))
+      for (const name of ['Никогда', '1 месяц', '1 неделя', '1 день']) {
+        expect(screen.getByRole('button', { name })).toBeVisible()
+      }
+      expect(screen.queryByRole('button', { name: '1 млн' })).toBeNull()
+    } finally {
+      i18n.removeResourceBundle('ru', 'translation')
+      await act(() => i18n.changeLanguage('en'))
+    }
   })
 })
