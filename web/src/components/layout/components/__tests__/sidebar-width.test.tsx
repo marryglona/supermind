@@ -1,0 +1,150 @@
+/*
+Copyright (C) 2023-2026 SuperMind
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+*/
+import { act, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+
+import { useSidebar } from '@/components/ui/sidebar'
+import { useAuthStore, type AuthUser } from '@/stores/auth-store'
+
+import { AuthenticatedLayout } from '../authenticated-layout'
+
+vi.mock('../app-header', () => ({
+  AppHeader: () => <header />,
+}))
+
+vi.mock('../app-sidebar', () => ({
+  AppSidebar: () => {
+    const { state, toggleSidebar } = useSidebar()
+    return (
+      <nav aria-label='Sidebar' data-state={state}>
+        <button type='button' onClick={toggleSidebar}>
+          Toggle
+        </button>
+      </nav>
+    )
+  },
+}))
+
+vi.mock('@/components/command-menu', () => ({
+  CommandMenu: () => null,
+}))
+
+vi.mock('../status-bar', () => ({
+  StatusBar: () => null,
+}))
+
+const WIDE_QUERY = '(min-width: 1280px)'
+const originalMatchMedia = window.matchMedia
+let screenWidth = 1024
+type ChangeListener = (event: MediaQueryListEvent) => void
+const listeners = new Set<ChangeListener>()
+
+function setMatchMedia(matchMedia: typeof window.matchMedia) {
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: matchMedia,
+  })
+}
+
+function resizeTo(width: number) {
+  act(() => {
+    screenWidth = width
+    window.innerWidth = width
+    const event = { matches: width >= 1280 } as MediaQueryListEvent
+    for (const listener of listeners) listener(event)
+  })
+}
+
+beforeEach(() => {
+  useAuthStore.getState().auth.setUser({ id: 1 } as AuthUser)
+  // Only the wide-screen query follows the simulated width; every other
+  // query keeps the shared test setup's answer.
+  setMatchMedia((query: string) => {
+    if (query !== WIDE_QUERY) return originalMatchMedia(query)
+    return {
+      ...originalMatchMedia(query),
+      matches: screenWidth >= 1280,
+      addEventListener: (_: string, listener: ChangeListener) => {
+        listeners.add(listener)
+      },
+      removeEventListener: (_: string, listener: ChangeListener) => {
+        listeners.delete(listener)
+      },
+    } as MediaQueryList
+  })
+})
+
+afterEach(() => {
+  useAuthStore.getState().auth.reset()
+  setMatchMedia(originalMatchMedia)
+  listeners.clear()
+  document.cookie = 'sidebar_state=; path=/; max-age=0'
+  screenWidth = 1024
+  window.innerWidth = 1024
+})
+
+function renderLayoutAt(width: number) {
+  screenWidth = width
+  window.innerWidth = width
+  render(
+    <AuthenticatedLayout>
+      <p>Page</p>
+    </AuthenticatedLayout>
+  )
+}
+
+function sidebarState() {
+  return screen
+    .getByRole('navigation', { name: 'Sidebar' })
+    .getAttribute('data-state')
+}
+
+test('starts as the icon rail from 768 to 1279 px', () => {
+  renderLayoutAt(1024)
+  expect(sidebarState()).toBe('collapsed')
+})
+
+test('starts expanded from 1280 px', () => {
+  renderLayoutAt(1280)
+  expect(sidebarState()).toBe('expanded')
+})
+
+test('follows the screen width until the user chooses', () => {
+  renderLayoutAt(1440)
+  resizeTo(1180)
+  expect(sidebarState()).toBe('collapsed')
+  resizeTo(1366)
+  expect(sidebarState()).toBe('expanded')
+})
+
+test('keeps the state the user chose at every width', async () => {
+  renderLayoutAt(1024)
+  await userEvent.click(screen.getByRole('button', { name: 'Toggle' }))
+  expect(sidebarState()).toBe('expanded')
+  expect(document.cookie).toContain('sidebar_state=true')
+
+  resizeTo(900)
+  expect(sidebarState()).toBe('expanded')
+})
+
+test('opens collapsed on a wide screen when the user collapsed it before', () => {
+  document.cookie = 'sidebar_state=false; path=/'
+  renderLayoutAt(1920)
+  expect(sidebarState()).toBe('collapsed')
+})
