@@ -91,8 +91,11 @@ export const ModelCardGrid = memo(function ModelCardGrid(
   }
 
   return (
-    <div className='flex flex-col gap-4 sm:gap-5'>
-      <div className='grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3'>
+    <div className='@container/model-cards flex flex-col gap-4 sm:gap-5'>
+      {/* Columns follow the width left beside the filters, not the window:
+          a card keeps at least 17rem, so a name and its prices fit, and
+          35rem and 53rem are two and three such cards with their gaps. */}
+      <div className='grid grid-cols-1 gap-3 sm:gap-4 @min-[35rem]/model-cards:grid-cols-2 @min-[53rem]/model-cards:grid-cols-3'>
         {pagedModels.map((model) => (
           <ModelCard
             key={model.id ?? model.model_name}

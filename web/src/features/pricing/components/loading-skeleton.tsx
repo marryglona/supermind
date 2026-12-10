@@ -49,7 +49,7 @@ export function LoadingSkeleton(props: LoadingSkeletonProps) {
             </div>
           ))}
         </div>
-        <div className='flex min-w-0 flex-col gap-4'>
+        <div className='@container/model-cards flex min-w-0 flex-col gap-4'>
           <div className='flex flex-wrap items-center justify-between gap-3 border-b pb-3'>
             <Skeleton className='h-7 w-20' />
             <div className='flex flex-wrap gap-2'>
@@ -72,7 +72,9 @@ export function LoadingSkeleton(props: LoadingSkeletonProps) {
               ))}
             </div>
           ) : (
-            <div className='grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3'>
+            // The same columns as the cards, so the page does not jump when
+            // they arrive.
+            <div className='grid grid-cols-1 gap-3 sm:gap-4 @min-[35rem]/model-cards:grid-cols-2 @min-[53rem]/model-cards:grid-cols-3'>
               {Array.from({ length: 6 }, (_, index) => (
                 <Card key={index} className='gap-3'>
                   <CardHeader className='flex flex-row gap-3'>
@@ -88,7 +90,7 @@ export function LoadingSkeleton(props: LoadingSkeletonProps) {
                       <Skeleton className='h-3.5 w-full' />
                       <Skeleton className='h-3.5 w-4/5' />
                     </div>
-                    <div className='mt-auto flex flex-col gap-1.5 border-t pt-3'>
+                    <div className='flex flex-col gap-1.5 border-t pt-3'>
                       <Skeleton className='h-4 w-16' />
                       <div className='grid grid-cols-3 gap-3'>
                         <Skeleton className='h-10' />

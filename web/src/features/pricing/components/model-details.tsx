@@ -64,6 +64,7 @@ import { useBillingTime } from '../hooks/use-billing-time'
 import { usePricingData } from '../hooks/use-pricing-data'
 import type { ParsedTaskTier, ParsedTier } from '../lib/billing-expr'
 import { formatBillingCondition } from '../lib/billing-expression/condition-display'
+import { getBillingModeLabelKey, isFixedPriceLabel } from '../lib/billing-mode'
 import { getTierCachePricingMode } from '../lib/cache-pricing'
 import {
   formatTaskUsageUnitPrice,
@@ -1290,6 +1291,13 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
     baseModel.billing_mode === 'tiered_expr' && Boolean(baseModel.billing_expr)
 
   const simpleTaskPricing = hasSimpleTaskPricing(baseModel)
+  // The tier table compares prices that change from one request to another.
+  // A fixed price is listed in full under Base Price, so it gets no table
+  // headed "Prices vary".
+  const showsPriceTable =
+    isDynamic &&
+    !simpleTaskPricing &&
+    !isFixedPriceLabel(getBillingModeLabelKey(props.model))
   const taskTiers = getTaskPricingDisplayTiers(
     baseModel.billing_expr,
     baseModel.billing_usage_schema
@@ -1334,7 +1342,7 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
                 showRechargePrice={showRechargePrice}
               />
             )}
-            {isDynamic && !simpleTaskPricing && (
+            {showsPriceTable && (
               <DynamicPricingBreakdown
                 modelName={baseModel.model_name}
                 billingExpr={baseModel.billing_expr}

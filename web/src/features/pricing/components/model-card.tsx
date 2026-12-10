@@ -28,6 +28,7 @@ import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { DEFAULT_TOKEN_UNIT } from '../constants'
 import { useBillingTime } from '../hooks/use-billing-time'
+import { getBillingModeLabelKey } from '../lib/billing-mode'
 import {
   getCardExamplePrice,
   getDynamicDisplayGroupRatio,
@@ -62,6 +63,16 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   // Prices summarise the model-level price when ordinary requests pay it.
   const model = useMemo(() => withBasePricing(props.model), [props.model])
   const tokenUnitLabel = tokenUnit === 'K' ? '1K' : '1M'
+  // A model without a description shows none rather than the same filler line
+  // on every card.
+  const description = props.model.description?.trim()
+  // The caption names only what the price lines do not already say: a price
+  // that changes from one request to another, or a task's billing. A fixed
+  // token or request price, and an unset one, read from the lines themselves.
+  const billingModeLabel = getBillingModeLabelKey(props.model)
+  const showsBillingModeCaption =
+    billingModeLabel === 'Dynamic Pricing' ||
+    billingModeLabel === 'Task billing'
   const tags = parseTags(props.model.tags)
   const groups = props.model.enable_groups || []
   const endpoints = props.model.supported_endpoint_types || []
@@ -239,10 +250,9 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           )}
         </div>
         <div className='min-w-0 flex-1'>
-          <h3
-            className='line-clamp-2 font-mono text-sm leading-snug font-semibold [overflow-wrap:anywhere]'
-            title={props.model.model_name}
-          >
+          {/* The name is what a request sends, so it is never cut: a long
+              one takes as many lines as it needs. */}
+          <h3 className='font-mono text-sm leading-snug font-semibold [overflow-wrap:anywhere]'>
             {props.model.model_name}
           </h3>
           {props.model.vendor_name && (
@@ -262,34 +272,43 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
         />
       </CardHeader>
       <CardContent className='flex flex-1 flex-col gap-3'>
-        <div className='flex min-w-0 flex-col gap-1.5'>
-          <p className='text-muted-foreground line-clamp-2 text-xs leading-5 break-words'>
-            {props.model.description || t('No description available.')}
-          </p>
-          {tags.length > 0 && (
-            <div
-              role='group'
-              aria-label={t('Tags')}
-              className='text-muted-foreground flex min-w-0 items-baseline gap-1.5 text-xs'
-            >
-              <span className='shrink-0'>{t('Tags')}</span>
-              <span className='truncate' title={tags.join(', ')}>
-                {tags.slice(0, 2).join(', ')}
-              </span>
-              {tags.length > 2 && (
-                <span className='shrink-0' title={tags.slice(2).join(', ')}>
-                  +{tags.length - 2}
+        {(description || tags.length > 0) && (
+          <div className='flex min-w-0 flex-col gap-1.5'>
+            {description && (
+              <p className='text-muted-foreground line-clamp-2 text-xs leading-5 break-words'>
+                {description}
+              </p>
+            )}
+            {tags.length > 0 && (
+              <div
+                role='group'
+                aria-label={t('Tags')}
+                className='text-muted-foreground flex min-w-0 items-baseline gap-1.5 text-xs'
+              >
+                <span className='shrink-0'>{t('Tags')}</span>
+                <span className='truncate' title={tags.join(', ')}>
+                  {tags.slice(0, 2).join(', ')}
                 </span>
-              )}
-            </div>
-          )}
-        </div>
+                {tags.length > 2 && (
+                  <span className='shrink-0' title={tags.slice(2).join(', ')}>
+                    +{tags.length - 2}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+        {/* The pricing follows the header. A card shorter than the others
+            in its row keeps the spare height above the footer, not as a gap
+            under the name. */}
         <div
           role='group'
           aria-label={t('Pricing')}
-          className='mt-auto flex min-w-0 flex-col gap-2 border-t pt-3'
+          className='flex min-w-0 flex-col gap-2 border-t pt-3'
         >
-          <ModelBillingModeBadge model={props.model} appearance='caption' />
+          {showsBillingModeCaption && (
+            <ModelBillingModeBadge model={props.model} appearance='caption' />
+          )}
           {dynamicSummary?.providerCount && (
             <span className='text-muted-foreground text-xs break-words'>
               {t('{{count}} providers', {
@@ -303,13 +322,11 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
             {priceSummary}
           </div>
         </div>
+        {/* Each field takes the width it needs, and the endpoints move to
+            their own line when both do not fit, instead of two equal halves
+            that cut the endpoints to "open…" beside a short group name. */}
         {(groups.length > 0 || endpoints.length > 0) && (
-          <dl
-            className={cn(
-              'grid min-w-0 grid-cols-2 gap-3 text-xs',
-              (groups.length === 0 || endpoints.length === 0) && 'grid-cols-1'
-            )}
-          >
+          <dl className='flex min-w-0 flex-wrap gap-x-4 gap-y-1 text-xs'>
             {groups.length > 0 && (
               <div className='flex min-w-0 items-baseline gap-1.5'>
                 <dt className='text-muted-foreground shrink-0'>

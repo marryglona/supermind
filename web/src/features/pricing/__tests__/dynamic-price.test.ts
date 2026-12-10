@@ -503,16 +503,41 @@ describe('task dynamic pricing', () => {
       ),
       'Task billing'
     )
+    assert.equal(getBillingModeLabelKey(pricingModel({})), 'Unset price')
+  })
+
+  // Every price is an expression: Dynamic must not mark a price that is the
+  // same for every request, or every card in the catalogue says it.
+  test.each([
+    ['one token price', 'tier("base", p * 2 + c * 8)', 'Token-based'],
+    ['one price per request', 'tier("request", fixed(0.01))', 'Per Request'],
+    [
+      'context length tiers',
+      'len <= 200000 ? tier("standard", p * 3 + c * 15) : tier("long_context", p * 6 + c * 22.5)',
+      'Dynamic Pricing',
+    ],
+    [
+      'a time of day price',
+      'hour("Asia/Shanghai") >= 9 && hour("Asia/Shanghai") < 18 ? tier("peak", p * 0.3 + c * 1.2) : tier("off_peak", p * 0.15 + c * 0.6)',
+      'Dynamic Pricing',
+    ],
+    [
+      'a request rule',
+      'v1:(tier("base", p * 2 + c * 8)) * (header("x-priority") == "high" ? 2 : 1)',
+      'Dynamic Pricing',
+    ],
+    [
+      'an expression the console cannot read',
+      'tier("custom", max(p * 2 + c * 8, 100))',
+      'Dynamic Pricing',
+    ],
+  ])('names %s %s as %s', (_case, expression, label) => {
     assert.equal(
       getBillingModeLabelKey(
-        pricingModel({
-          billing_mode: 'tiered_expr',
-          billing_expr: 'tier("base", p * 2 + c * 8)',
-        })
+        pricingModel({ billing_mode: 'tiered_expr', billing_expr: expression })
       ),
-      'Dynamic Pricing'
+      label
     )
-    assert.equal(getBillingModeLabelKey(pricingModel({})), 'Unset price')
   })
 
   test('marks task usage field labels as schema-owned so they are not translated', () => {
