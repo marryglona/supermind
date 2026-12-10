@@ -315,6 +315,10 @@ export function useCommonLogsColumns(
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const currency = useSystemConfigStore((state) => state.config.currency)
   return useMemo(() => {
+    // What a request cost follows what it was: time, model, tokens, cost
+    // and timing lead, so the cost shows without scrolling the table at
+    // usual desktop widths (measured down to 1024 px). Who sent it and where
+    // it went (channel, user, key) come after.
     const columns: ColumnDef<UsageLog>[] = [
       {
         accessorKey: 'created_at',
@@ -347,6 +351,142 @@ export function useCommonLogsColumns(
         },
         enableHiding: false,
         size: 180,
+      },
+      {
+        accessorKey: 'model_name',
+        header: t('Model'),
+        cell: function ModelCell({ row }) {
+          const log = row.original
+          if (!isDisplayableLogType(log.type)) return null
+
+          const modelInfo = formatModelName(log)
+          const requestPlugins = parseLogOther(log.other)?.request_plugins
+
+          return (
+            <div className='flex w-fit flex-col gap-0.5'>
+              <ModelBadge
+                modelName={modelInfo.name}
+                actualModel={modelInfo.actualModel}
+                responseModel={modelInfo.responseModel}
+              />
+              {requestPlugins?.length ? (
+                <RequestPluginLogMarker items={requestPlugins} />
+              ) : null}
+            </div>
+          )
+        },
+        meta: { mobileTitle: true },
+      },
+      {
+        accessorKey: 'prompt_tokens',
+        header: t('Tokens', { context: 'usage' }),
+        cell: ({ row }) => {
+          const log = row.original
+          if (!isDisplayableLogType(log.type)) return null
+
+          const other = parseLogOther(log.other)
+
+          const promptTokens = log.prompt_tokens || 0
+          const completionTokens = log.completion_tokens || 0
+          if (promptTokens === 0 && completionTokens === 0) {
+            return <span className='text-muted-foreground text-xs'>-</span>
+          }
+
+          const cacheReadTokens = other?.cache_tokens || 0
+          const cacheWrite5m = other?.cache_creation_tokens_5m || 0
+          const cacheWrite1h = other?.cache_creation_tokens_1h || 0
+          const hasSplitCache = cacheWrite5m > 0 || cacheWrite1h > 0
+          const cacheWriteTokens = hasSplitCache
+            ? cacheWrite5m + cacheWrite1h
+            : other?.cache_creation_tokens || 0
+
+          return (
+            <div className='flex flex-col gap-0.5'>
+              <span className='font-mono text-xs font-medium tabular-nums'>
+                {formatNumber(promptTokens, locale)} /{' '}
+                {formatNumber(completionTokens, locale)}
+              </span>
+              {(cacheReadTokens > 0 || cacheWriteTokens > 0) && (
+                <div className='text-2xs flex items-center gap-1'>
+                  {cacheReadTokens > 0 && (
+                    <span className='text-subtle-foreground'>
+                      {t('Cache')}↓ {formatNumber(cacheReadTokens, locale)}
+                    </span>
+                  )}
+                  {cacheWriteTokens > 0 && (
+                    <span className='text-subtle-foreground'>
+                      ↑ {formatNumber(cacheWriteTokens, locale)}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          )
+        },
+      },
+      {
+        accessorKey: 'quota',
+        header: t('Cost'),
+        cell: ({ row }) => {
+          const log = row.original
+          if (!isDisplayableLogType(log.type)) return null
+
+          const quota = row.getValue('quota') as number
+          const other = parseLogOther(log.other)
+          return (
+            <LogCostDisplay
+              quota={quota}
+              other={other}
+              showBillingSource={showBillingSource}
+            />
+          )
+        },
+      },
+      {
+        accessorKey: 'use_time',
+        header: t('Timing'),
+        cell: ({ row }) => {
+          const log = row.original
+          if (!isTimingLogType(log.type)) return null
+
+          const useTime = row.getValue('use_time') as number
+          const other = parseLogOther(log.other)
+
+          return (
+            <TimingMetricsCell
+              useTimeSec={useTime}
+              completionTokens={log.completion_tokens}
+              frtMs={other?.frt}
+              isStream={log.is_stream}
+            />
+          )
+        },
+      },
+      {
+        accessorKey: 'is_stream',
+        header: t('Stream'),
+        cell: ({ row }) => {
+          const log = row.original
+          if (!isTimingLogType(log.type)) return null
+
+          const useTime = row.getValue('use_time') as number
+          const other = parseLogOther(log.other)
+          const tokensPerSecond =
+            useTime > 0 && log.completion_tokens > 0
+              ? log.completion_tokens / useTime
+              : null
+
+          return (
+            <StreamTpsCell
+              isStream={log.is_stream}
+              isTask={other?.is_task === true}
+              isSyncTask={other?.task_sync === true}
+              tokensPerSecond={tokensPerSecond}
+              streamStatus={other?.stream_status}
+            />
+          )
+        },
+        meta: { label: t('Stream') },
       },
     ]
 
@@ -636,230 +776,90 @@ export function useCommonLogsColumns(
       },
       size: 160,
     })
-    columns.push(
-      {
-        accessorKey: 'model_name',
-        header: t('Model'),
-        cell: function ModelCell({ row }) {
-          const log = row.original
-          if (!isDisplayableLogType(log.type)) return null
+    columns.push({
+      accessorKey: 'content',
+      header: t('Details'),
+      cell: function DetailsCell({ row }) {
+        const { t, i18n } = useTranslation()
+        const [dialogOpen, setDialogOpen] = useState(false)
+        const log = row.original
+        const other = parseLogOther(log.other)
 
-          const modelInfo = formatModelName(log)
-          const requestPlugins = parseLogOther(log.other)?.request_plugins
-
-          return (
-            <div className='flex w-fit flex-col gap-0.5'>
-              <ModelBadge
-                modelName={modelInfo.name}
-                actualModel={modelInfo.actualModel}
-                responseModel={modelInfo.responseModel}
-              />
-              {requestPlugins?.length ? (
-                <RequestPluginLogMarker items={requestPlugins} />
-              ) : null}
-            </div>
-          )
-        },
-        meta: { mobileTitle: true },
-      },
-      {
-        accessorKey: 'is_stream',
-        header: t('Stream'),
-        cell: ({ row }) => {
-          const log = row.original
-          if (!isTimingLogType(log.type)) return null
-
-          const useTime = row.getValue('use_time') as number
-          const other = parseLogOther(log.other)
-          const tokensPerSecond =
-            useTime > 0 && log.completion_tokens > 0
-              ? log.completion_tokens / useTime
-              : null
-
-          return (
-            <StreamTpsCell
-              isStream={log.is_stream}
-              isTask={other?.is_task === true}
-              isSyncTask={other?.task_sync === true}
-              tokensPerSecond={tokensPerSecond}
-              streamStatus={other?.stream_status}
-            />
-          )
-        },
-        meta: { label: t('Stream') },
-      },
-      {
-        accessorKey: 'prompt_tokens',
-        header: t('Tokens', { context: 'usage' }),
-        cell: ({ row }) => {
-          const log = row.original
-          if (!isDisplayableLogType(log.type)) return null
-
-          const other = parseLogOther(log.other)
-
-          const promptTokens = log.prompt_tokens || 0
-          const completionTokens = log.completion_tokens || 0
-          if (promptTokens === 0 && completionTokens === 0) {
-            return <span className='text-muted-foreground text-xs'>-</span>
-          }
-
-          const cacheReadTokens = other?.cache_tokens || 0
-          const cacheWrite5m = other?.cache_creation_tokens_5m || 0
-          const cacheWrite1h = other?.cache_creation_tokens_1h || 0
-          const hasSplitCache = cacheWrite5m > 0 || cacheWrite1h > 0
-          const cacheWriteTokens = hasSplitCache
-            ? cacheWrite5m + cacheWrite1h
-            : other?.cache_creation_tokens || 0
-
-          return (
-            <div className='flex flex-col gap-0.5'>
-              <span className='font-mono text-xs font-medium tabular-nums'>
-                {formatNumber(promptTokens, locale)} /{' '}
-                {formatNumber(completionTokens, locale)}
-              </span>
-              {(cacheReadTokens > 0 || cacheWriteTokens > 0) && (
-                <div className='text-2xs flex items-center gap-1'>
-                  {cacheReadTokens > 0 && (
-                    <span className='text-subtle-foreground'>
-                      {t('Cache')}↓ {formatNumber(cacheReadTokens, locale)}
-                    </span>
-                  )}
-                  {cacheWriteTokens > 0 && (
-                    <span className='text-subtle-foreground'>
-                      ↑ {formatNumber(cacheWriteTokens, locale)}
-                    </span>
-                  )}
-                </div>
+        const pricingData = usePricingData(
+          log.type === 2 &&
+            other?.is_task === true &&
+            other.billing_mode === 'tiered_expr'
+        )
+        const usageSchema = pluginUsageSchema(
+          pricingData.models.find(
+            (model) => model.model_name === log.model_name
+          ),
+          other?.admin_info?.task_plugin?.key
+        )
+        const segments = buildDetailSegments(
+          log,
+          other,
+          t,
+          isAdmin,
+          i18n.language,
+          usageSchema
+        )
+        const primary = segments[0]
+        const hasMore = segments.length > 1
+        let primaryTextClass = 'text-foreground'
+        if (primary?.muted) {
+          primaryTextClass = 'text-subtle-foreground'
+        } else if (primary?.danger) {
+          primaryTextClass = 'text-destructive'
+        }
+        let detailPreview = <span className='text-subtle-foreground'>—</span>
+        if (primary) {
+          detailPreview = (
+            <span
+              className={cn(
+                'truncate leading-snug group-hover:underline',
+                primaryTextClass
               )}
-            </div>
+            >
+              {primary.text}
+              {hasMore && (
+                <span className='text-subtle-foreground ml-0.5'>
+                  +{segments.length - 1}
+                </span>
+              )}
+            </span>
           )
-        },
-      },
-      {
-        accessorKey: 'quota',
-        header: t('Cost'),
-        cell: ({ row }) => {
-          const log = row.original
-          if (!isDisplayableLogType(log.type)) return null
+        } else if (log.content) {
+          detailPreview = (
+            <span className='text-muted-foreground truncate group-hover:underline'>
+              {renderLogContent(other, t) ?? log.content}
+            </span>
+          )
+        }
 
-          const quota = row.getValue('quota') as number
-          const other = parseLogOther(log.other)
-          return (
-            <LogCostDisplay
-              quota={quota}
-              other={other}
-              showBillingSource={showBillingSource}
+        return (
+          <>
+            <button
+              type='button'
+              className='group flex max-w-[200px] items-center gap-1 text-left text-xs'
+              onClick={() => setDialogOpen(true)}
+              title={t('Click to view full details')}
+            >
+              {detailPreview}
+            </button>
+            <DetailsDialog
+              log={log}
+              isAdmin={isAdmin}
+              isRoot={isRoot}
+              open={dialogOpen}
+              onOpenChange={setDialogOpen}
             />
-          )
-        },
+          </>
+        )
       },
-
-      {
-        accessorKey: 'use_time',
-        header: t('Timing'),
-        cell: ({ row }) => {
-          const log = row.original
-          if (!isTimingLogType(log.type)) return null
-
-          const useTime = row.getValue('use_time') as number
-          const other = parseLogOther(log.other)
-
-          return (
-            <TimingMetricsCell
-              useTimeSec={useTime}
-              completionTokens={log.completion_tokens}
-              frtMs={other?.frt}
-              isStream={log.is_stream}
-            />
-          )
-        },
-      },
-
-      {
-        accessorKey: 'content',
-        header: t('Details'),
-        cell: function DetailsCell({ row }) {
-          const { t, i18n } = useTranslation()
-          const [dialogOpen, setDialogOpen] = useState(false)
-          const log = row.original
-          const other = parseLogOther(log.other)
-
-          const pricingData = usePricingData(
-            log.type === 2 &&
-              other?.is_task === true &&
-              other.billing_mode === 'tiered_expr'
-          )
-          const usageSchema = pluginUsageSchema(
-            pricingData.models.find(
-              (model) => model.model_name === log.model_name
-            ),
-            other?.admin_info?.task_plugin?.key
-          )
-          const segments = buildDetailSegments(
-            log,
-            other,
-            t,
-            isAdmin,
-            i18n.language,
-            usageSchema
-          )
-          const primary = segments[0]
-          const hasMore = segments.length > 1
-          let primaryTextClass = 'text-foreground'
-          if (primary?.muted) {
-            primaryTextClass = 'text-subtle-foreground'
-          } else if (primary?.danger) {
-            primaryTextClass = 'text-destructive'
-          }
-          let detailPreview = <span className='text-subtle-foreground'>—</span>
-          if (primary) {
-            detailPreview = (
-              <span
-                className={cn(
-                  'truncate leading-snug group-hover:underline',
-                  primaryTextClass
-                )}
-              >
-                {primary.text}
-                {hasMore && (
-                  <span className='text-subtle-foreground ml-0.5'>
-                    +{segments.length - 1}
-                  </span>
-                )}
-              </span>
-            )
-          } else if (log.content) {
-            detailPreview = (
-              <span className='text-muted-foreground truncate group-hover:underline'>
-                {renderLogContent(other, t) ?? log.content}
-              </span>
-            )
-          }
-
-          return (
-            <>
-              <button
-                type='button'
-                className='group flex max-w-[200px] items-center gap-1 text-left text-xs'
-                onClick={() => setDialogOpen(true)}
-                title={t('Click to view full details')}
-              >
-                {detailPreview}
-              </button>
-              <DetailsDialog
-                log={log}
-                isAdmin={isAdmin}
-                isRoot={isRoot}
-                open={dialogOpen}
-                onOpenChange={setDialogOpen}
-              />
-            </>
-          )
-        },
-        size: 180,
-        maxSize: 200,
-      }
-    )
+      size: 180,
+      maxSize: 200,
+    })
 
     return columns
     // Log formatters read currency settings from the store.

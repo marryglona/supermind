@@ -1,0 +1,186 @@
+/*
+Copyright (C) 2023-2026 SuperMind
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+*/
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterProvider,
+} from '@tanstack/react-router'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, expect, test, vi } from 'vitest'
+
+import { api } from '@/lib/api'
+import { ROLE } from '@/lib/roles'
+import { useAuthStore } from '@/stores/auth-store'
+import { useSystemConfigStore } from '@/stores/system-config-store'
+
+import { LOG_TYPE_ENUM } from '../../constants'
+import { usageLogSchema } from '../../data/schema'
+import { UsageLogsProvider } from '../usage-logs-provider'
+import { UsageLogsTable } from '../usage-logs-table'
+
+const record = usageLogSchema.parse({
+  id: 1,
+  user_id: 1,
+  username: 'tester',
+  created_at: 1788840000,
+  type: LOG_TYPE_ENUM.CONSUME,
+  content: '',
+  channel: 3,
+  channel_name: 'primary',
+  token_name: 'default',
+  model_name: 'gpt-5',
+  prompt_tokens: 120,
+  completion_tokens: 30,
+  use_time: 2,
+  quota: 5000,
+  other: '{}',
+})
+
+// Renders the common usage logs and returns the log list requests it made.
+async function renderLogs(role: number) {
+  useAuthStore.getState().auth.setUser({ id: 1, username: 'tester', role })
+  const get = vi.spyOn(api, 'get').mockImplementation(async (url) => {
+    let data: unknown = { quota: 0, rpm: 0, tpm: 0 }
+    if (url.startsWith('/api/log?') || url.startsWith('/api/log/self?')) {
+      data = { items: [record], total: 1 }
+    } else if (url === '/api/subscription/admin/plans') {
+      data = []
+    } else if (url === '/api/subscription/self') {
+      data = { subscriptions: [] }
+    } else if (url === '/api/group/') {
+      data = []
+    } else if (url === '/api/user/self/groups') {
+      data = {}
+    }
+    return { data: { success: true, data } }
+  })
+  const root = createRootRoute()
+  const auth = createRoute({ getParentRoute: () => root, id: '_authenticated' })
+  const logs = createRoute({
+    getParentRoute: () => auth,
+    path: '/usage-logs/$section',
+    component: () => <UsageLogsTable logCategory='common' />,
+    validateSearch: (search: Record<string, unknown>) => search,
+  })
+  const router = createRouter({
+    routeTree: root.addChildren([auth.addChildren([logs])]),
+    history: createMemoryHistory({ initialEntries: ['/usage-logs/common'] }),
+  })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <UsageLogsProvider>
+        <RouterProvider router={router} />
+      </UsageLogsProvider>
+    </QueryClientProvider>
+  )
+  await screen.findAllByText('$0.01')
+  await waitFor(() => expect(client.isFetching()).toBe(0))
+  return get.mock.calls
+    .map(([url]) => url)
+    .filter(
+      (url) => url.startsWith('/api/log?') || url.startsWith('/api/log/self?')
+    )
+}
+
+function pageSizeOf(url: string): string | null {
+  return new URLSearchParams(url.split('?')[1]).get('page_size')
+}
+
+// The test setup answers every width query as a desktop; a phone matches the
+// logs' 640 px breakpoint. vitest.config restores the spy after each test.
+function emulatePhoneWidth() {
+  const desktop = window.matchMedia
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+    ...desktop(query),
+    matches: query === '(max-width: 640px)' || desktop(query).matches,
+  }))
+}
+
+afterEach(() => {
+  cleanup()
+  useAuthStore.setState(useAuthStore.getInitialState(), true)
+  useSystemConfigStore.setState(useSystemConfigStore.getInitialState(), true)
+  localStorage.clear()
+})
+
+test.each([
+  {
+    reader: 'a client',
+    role: ROLE.USER,
+    headers: [
+      'Time',
+      'Model',
+      'Tokens',
+      'Cost',
+      'Timing',
+      'Stream',
+      'Token',
+      'Details',
+    ],
+  },
+  {
+    reader: 'an admin',
+    role: ROLE.ADMIN,
+    headers: [
+      'Time',
+      'Model',
+      'Tokens',
+      'Cost',
+      'Timing',
+      'Stream',
+      'Channel',
+      'User',
+      'Token',
+      'Details',
+    ],
+  },
+])(
+  'puts the cost right after the model and tokens for $reader, before who sent the request and where it went',
+  async ({ role, headers }) => {
+    await renderLogs(role)
+
+    expect(
+      screen
+        .getAllByRole('columnheader')
+        .map((header) => header.textContent?.trim())
+    ).toEqual(headers)
+  }
+)
+
+test.each([
+  { screen: 'desktop', phone: false, picked: 'none', expected: '50' },
+  { screen: 'desktop', phone: false, picked: '100', expected: '100' },
+  { screen: 'phone', phone: true, picked: 'none', expected: '20' },
+])(
+  'asks for $expected rows on a $screen when the page size picked before is $picked',
+  async ({ phone, picked, expected }) => {
+    if (phone) emulatePhoneWidth()
+    if (picked !== 'none') localStorage.setItem('page-size', picked)
+
+    const requests = await renderLogs(ROLE.USER)
+
+    expect(requests.length).toBeGreaterThan(0)
+    expect(requests.map(pageSizeOf)).toEqual(requests.map(() => expected))
+  }
+)

@@ -39,8 +39,10 @@ import { useAuthStore } from '@/stores/auth-store'
 
 import {
   DEFAULT_LOGS_DATA,
+  DEFAULT_PAGE_SIZE,
   LOG_TYPE_ALL_VALUE,
   LOG_TYPE_ENUM,
+  MOBILE_PAGE_SIZE,
 } from '../constants'
 import { shouldShowBillingSource } from '../lib/billing-source'
 import { useColumnsByCategory } from '../lib/columns'
@@ -132,7 +134,10 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
   } = useTableUrlState({
     search: route.useSearch(),
     navigate: route.useNavigate(),
-    pagination: { defaultPage: 1, defaultPageSize: isMobile ? 20 : 100 },
+    pagination: {
+      defaultPage: 1,
+      defaultPageSize: isMobile ? MOBILE_PAGE_SIZE : DEFAULT_PAGE_SIZE,
+    },
     globalFilter: { enabled: false },
     columnFilters: [
       {
