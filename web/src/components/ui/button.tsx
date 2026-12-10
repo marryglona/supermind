@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import { Button as ButtonPrimitive } from '@base-ui/react/button'
 import { cva, type VariantProps } from 'class-variance-authority'
-import { isValidElement } from 'react'
+import { Children, isValidElement, type ReactNode } from 'react'
 
 import { cn } from '@/lib/utils'
 
@@ -66,12 +66,68 @@ function isNativeButtonRender(render: ButtonPrimitive.Props['render']) {
   return render.type === 'button'
 }
 
+// A flex item's line box is centred, not its letters: browsers round the
+// font's ascent and descent to whole pixels, so Geist's capitals sit up to
+// 1.5px above the middle of a 28px button at 110% zoom. Trimming the label to
+// its cap height and alphabetic baseline puts the capitals in the middle; the
+// margins give back the trimmed space so the label still takes one line
+// height. Browsers without `text-box` keep today's line box.
+const labelClassName =
+  '[text-box:trim-both_cap_alphabetic] supports-[text-box:trim-both_cap_alphabetic]:my-[calc((1lh-1cap)/2)]'
+
+function isText(node: ReactNode): node is string | number {
+  return typeof node === 'string' || typeof node === 'number'
+}
+
+// Wraps each run of text children, such as `Delete (`, `3` and `)`, in one
+// label span. Icons and caller elements stay as they are; whitespace between
+// them is left alone so it does not become an extra flex gap. The children
+// always come back as the same keyed list, and a label is keyed by its place
+// among the runs, so toggling an icon or the text remounts nothing else.
+function wrapLabelText(children: ReactNode): ReactNode[] {
+  const wrapped: ReactNode[] = []
+  let run: Array<string | number> = []
+  let runCount = 0
+  const closeRun = () => {
+    if (run.length === 0) return
+    const text = run.join('')
+    run = []
+    if (!text.trim()) {
+      wrapped.push(text)
+      return
+    }
+    wrapped.push(
+      <span
+        key={`label-${runCount}`}
+        data-slot='button-label'
+        className={labelClassName}
+      >
+        {text}
+      </span>
+    )
+    runCount += 1
+  }
+
+  for (const part of Children.toArray(children)) {
+    if (isText(part)) {
+      run.push(part)
+    } else {
+      closeRun()
+      wrapped.push(part)
+    }
+  }
+  closeRun()
+
+  return wrapped
+}
+
 function Button({
   className,
   variant = 'default',
   size = 'default',
   nativeButton,
   render,
+  children,
   ...props
 }: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
   return (
@@ -81,7 +137,9 @@ function Button({
       nativeButton={nativeButton ?? isNativeButtonRender(render)}
       render={render}
       {...props}
-    />
+    >
+      {wrapLabelText(children)}
+    </ButtonPrimitive>
   )
 }
 
