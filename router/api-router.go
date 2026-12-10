@@ -270,6 +270,16 @@ func SetApiRouter(router *gin.Engine) {
 			tokenRoute.POST("/batch/keys", middleware.CriticalRateLimit("token-key"), middleware.DisableCache(), controller.GetTokenKeysBatch)
 		}
 
+		playgroundRoute := apiRouter.Group("/playground")
+		playgroundRoute.Use(middleware.DisableCache(), middleware.UserAuth())
+		{
+			playgroundRoute.GET("/conversations", controller.ListPlaygroundConversations)
+			playgroundRoute.POST("/conversations", controller.CreatePlaygroundConversation)
+			playgroundRoute.GET("/conversations/:id", controller.GetPlaygroundConversation)
+			playgroundRoute.PUT("/conversations/:id", controller.UpdatePlaygroundConversation)
+			playgroundRoute.DELETE("/conversations/:id", controller.DeletePlaygroundConversation)
+		}
+
 		usageRoute := apiRouter.Group("/usage")
 		usageRoute.Use(middleware.CORS(), middleware.CriticalRateLimit("token-usage"))
 		{

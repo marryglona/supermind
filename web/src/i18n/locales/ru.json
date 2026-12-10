@@ -7474,6 +7474,11 @@
     "Search query to rank the documents against": "Запрос, по которому ранжируются документы",
     "Texts to rank by relevance to the query": "Тексты, которые ранжируются по релевантности запросу",
     "Number of top results to return": "Сколько лучших результатов вернуть",
-    "Include the document text in each result": "Добавлять текст документа в каждый результат"
+    "Include the document text in each result": "Добавлять текст документа в каждый результат",
+    "Conversation not found.": "Разговор не найден.",
+    "This conversation is too large to save.": "Этот разговор слишком большой, его нельзя сохранить.",
+    "Conversation title must be at most {{max}} characters.": "Название разговора должно быть не длиннее {{max}} символов.",
+    "You can keep up to {{limit}} conversations. Delete old ones to start a new one.": "Можно хранить до {{limit}} разговоров. Удалите старые, чтобы начать новый.",
+    "This conversation was changed in another tab. Reload it to continue.": "Этот разговор изменён в другой вкладке. Перезагрузите его, чтобы продолжить."
   }
 }

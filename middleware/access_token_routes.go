@@ -267,6 +267,14 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"PUT /api/models/":                      accessTokenScopeRule("model:write"),
 	"DELETE /api/models/:id":                accessTokenScopeRule("model:write"),
 
+	// router/api-router.go: /api/playground. Saved chats are read and written
+	// only by a browser session, like the playground relay below.
+	"GET /api/playground/conversations":        accessTokenSessionRule,
+	"POST /api/playground/conversations":       accessTokenSessionRule,
+	"GET /api/playground/conversations/:id":    accessTokenSessionRule,
+	"PUT /api/playground/conversations/:id":    accessTokenSessionRule,
+	"DELETE /api/playground/conversations/:id": accessTokenSessionRule,
+
 	// router/relay-router.go
 	"POST /pg/chat/completions": accessTokenSessionRule,
 }
