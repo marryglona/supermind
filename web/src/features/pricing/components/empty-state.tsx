@@ -15,10 +15,15 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { MagnifyingGlassIcon } from '@phosphor-icons/react'
+import { CubeIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
+import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
-import { Button } from '@/components/ui/button'
+import { EmptyState as SharedEmptyState } from '@/components/empty-state'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { ROLE } from '@/lib/roles'
+import { cn } from '@/lib/utils'
+import { useAuthStore } from '@/stores/auth-store'
 
 export interface EmptyStateProps {
   searchQuery?: string
@@ -53,5 +58,43 @@ export function EmptyState(props: EmptyStateProps) {
         </Button>
       )}
     </div>
+  )
+}
+
+/**
+ * The catalog lists no model at all, so there is nothing to search or filter:
+ * the models of the viewer's groups appear once an enabled channel serves them.
+ * An admin can fix it on the Channels page; a client needs an administrator.
+ */
+export function CatalogEmptyState() {
+  const { t } = useTranslation()
+  const role = useAuthStore((state) => state.auth.user?.role)
+  const isAdmin = (role ?? ROLE.GUEST) >= ROLE.ADMIN
+
+  return (
+    <SharedEmptyState
+      icon={CubeIcon}
+      title={t('No models available')}
+      description={
+        isAdmin
+          ? t(
+              'No enabled channel offers a model to your groups yet. Add a channel or enable one, and its models appear here.'
+            )
+          : t(
+              'No models are available to your account yet. Ask your administrator to add one.'
+            )
+      }
+      action={
+        isAdmin ? (
+          <Link
+            to='/channels'
+            className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
+          >
+            {t('Open Channels')}
+          </Link>
+        ) : undefined
+      }
+      bordered
+    />
   )
 }
