@@ -47,7 +47,11 @@ export function getApiKeyFormSchema(t: TFunction, maxAutoGroups = 5) {
       auto_groups_mode: z.enum(['inherit', 'custom']),
       auto_groups: z.array(z.string()),
       cross_group_retry: z.boolean().optional(),
-      tokenCount: z.number().int().min(1).optional(),
+      tokenCount: z
+        .number()
+        .int(t('Enter a whole number of keys, 1 or more'))
+        .min(1, t('Enter a whole number of keys, 1 or more'))
+        .optional(),
     })
     .superRefine((data, ctx) => {
       // The server limits names to 50 bytes; batch keys after the first get a

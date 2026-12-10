@@ -19,7 +19,6 @@ import { CheckIcon, CaretUpDownIcon } from '@phosphor-icons/react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Button } from '@/components/ui/button'
 import {
   Command,
   CommandEmpty,
@@ -28,6 +27,7 @@ import {
   CommandItem,
   CommandList,
 } from '@/components/ui/command'
+import { FIELD_SURFACE } from '@/components/ui/control-styles'
 import {
   Popover,
   PopoverContent,
@@ -96,15 +96,15 @@ export function ApiKeyGroupCombobox({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         render={
-          <Button
+          <button
             type='button'
-            variant='outline'
             role='combobox'
             aria-expanded={open}
             data-auto-group-effect={isAutoSelected ? 'trigger' : undefined}
             disabled={disabled}
             className={cn(
-              'border-input bg-muted/40 hover:bg-muted/55 hover:text-foreground active:bg-background data-popup-open:border-ring data-popup-open:bg-background relative data-popup-open:shadow-[inset_0_0_0_1px_var(--ring)] h-auto min-h-14 w-full justify-between gap-2 rounded-lg px-3 py-2 text-start shadow-none transition-[background-color,border-color,box-shadow] duration-150 sm:min-h-20 sm:gap-3 sm:px-4 sm:py-3',
+              FIELD_SURFACE,
+              'data-popup-open:border-ring relative flex h-8 w-full min-w-0 items-center justify-between gap-2 px-2.5 text-start text-ui',
               isAutoSelected &&
                 cn(
                   AUTO_GROUP_FRAME_CLASS_NAME,
@@ -117,28 +117,24 @@ export function ApiKeyGroupCombobox({
         {isAutoSelected && (
           <AutoGroupFlowBorder shouldReduceMotion={shouldReduceMotion} />
         )}
-        <span className='flex min-w-0 flex-1 items-center justify-between gap-2 sm:gap-3'>
-          <span className='min-w-0'>
-            <span className='block truncate font-medium'>
-              {selectedOption?.label || placeholder || t('Select a group')}
-            </span>
-            {selectedOption?.desc && (
-              <span className='text-muted-foreground text-2xs block truncate sm:text-xs'>
-                {selectedOption.desc}
-              </span>
+        <span className='flex min-w-0 flex-1 items-center justify-between gap-2'>
+          <span
+            className={cn(
+              'min-w-0 truncate',
+              !selectedOption && 'text-subtle-foreground'
             )}
+          >
+            {selectedOption?.label || placeholder || t('Select a group')}
           </span>
-          <span className='hidden sm:block'>
-            <GroupRatioBadge
-              ratio={selectedOption?.ratio}
-              isAuto={isAutoSelected}
-              shouldReduceMotion={shouldReduceMotion}
-            />
-          </span>
+          <GroupRatioBadge
+            ratio={selectedOption?.ratio}
+            isAuto={isAutoSelected}
+            shouldReduceMotion={shouldReduceMotion}
+          />
         </span>
         <CaretUpDownIcon
           aria-hidden='true'
-          className='size-4 shrink-0 opacity-50'
+          className='text-subtle-foreground size-4 shrink-0'
         />
       </PopoverTrigger>
       <PopoverContent

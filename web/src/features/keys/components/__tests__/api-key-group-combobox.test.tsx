@@ -216,3 +216,22 @@ describe('API key group combobox Auto effect', () => {
     setReducedMotion(false)
   })
 })
+
+describe('API key group combobox field', () => {
+  // The form's other fields are 32 px; the trigger used to be 80 px with the
+  // group's description under its name.
+  test('is a one-line field with the name and ratio; the description stays in the list', () => {
+    setReducedMotion(false)
+    render(<Harness initialValue='vip' />)
+
+    const trigger = getTrigger()
+    expect(trigger).toHaveClass('h-8')
+    expect(trigger.className).not.toMatch(/min-h-/)
+    expect(trigger).toHaveTextContent('vip')
+    expect(within(trigger).getByText('3x')).toBeVisible()
+    expect(trigger).not.toHaveTextContent('Priority group')
+
+    fireEvent.click(trigger)
+    expect(getCommandItem('Priority group')).toBeInTheDocument()
+  })
+})

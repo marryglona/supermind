@@ -18,6 +18,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
+import en from '@/i18n/locales/en.json'
 import ru from '@/i18n/locales/ru.json'
 
 import type { ApiKey } from '../../types'
@@ -135,7 +136,7 @@ async function renderCreateDrawer(): Promise<void> {
   )
   await waitFor(
     () => {
-      const saveButton = findButton('Save changes', false)
+      const saveButton = findButton('Create API Key', false)
       expect(saveButton).toBeEnabled()
     },
     { timeout: 1500 }
@@ -227,8 +228,9 @@ describe('API keys mutate drawer Auto group integration', () => {
     expect(findButton('Restore global Auto', true).disabled).toBe(true)
 
     changeInput(getControlByLabel('Name'), 'batch')
+    fireEvent.click(findButton('Advanced Settings', true))
     changeInput(getControlByLabel('Quantity'), '2')
-    fireEvent.click(findButton('Save changes', true))
+    fireEvent.click(findButton('Create API Key', true))
     await waitFor(() => expect(createdPayloads).toHaveLength(2))
 
     expect(createdPayloads.length).toBe(2)
@@ -276,7 +278,7 @@ describe('API keys mutate drawer Auto group integration', () => {
     expect(findButton('Restore global Auto', true).disabled).toBe(false)
 
     changeInput(getControlByLabel('Name'), 'custom')
-    fireEvent.click(findButton('Save changes', true))
+    fireEvent.click(findButton('Create API Key', true))
     await waitFor(() => expect(createdPayloads).toHaveLength(1))
     expect(createdPayloads[0]?.auto_groups).toEqual(['vip'])
   })
@@ -398,7 +400,7 @@ describe('API key expiry across editing sessions', () => {
         screen.getByRole('button', { name: 'Never expires' })
       ).toBeVisible()
       expect(screen.getByLabelText('Time')).toBeDisabled()
-      fireEvent.click(findButton('Save changes', true))
+      fireEvent.click(findButton('Create API Key', true))
       await waitFor(() => expect(payloads).toHaveLength(1))
       expect(payloads[0]?.expired_time).toBe(-1)
     }
@@ -420,7 +422,7 @@ describe('API keys mutate drawer user quota query switch', () => {
     expect(quotaQuerySwitch).not.toBeChecked()
 
     changeInput(getControlByLabel('Name'), 'no-user-quota')
-    fireEvent.click(findButton('Save changes', true))
+    fireEvent.click(findButton('Create API Key', true))
     await waitFor(() => expect(createdPayloads).toHaveLength(1))
     expect(createdPayloads[0]?.allow_user_quota_query).toBe(false)
   })
@@ -473,8 +475,9 @@ describe('API keys mutate drawer batch names', () => {
 
     const name = getControlByLabel('Name')
     changeInput(name, 'n'.repeat(46))
+    fireEvent.click(findButton('Advanced Settings', true))
     changeInput(getControlByLabel('Quantity'), '3')
-    fireEvent.click(findButton('Save changes', true))
+    fireEvent.click(findButton('Create API Key', true))
 
     await waitFor(() => expect(name).toHaveAttribute('aria-invalid', 'true'))
     expect(document.body.textContent).toContain('Token name is too long')
@@ -487,8 +490,9 @@ describe('API keys mutate drawer batch names', () => {
     await renderCreateDrawer()
 
     changeInput(getControlByLabel('Name'), 'n'.repeat(43))
+    fireEvent.click(findButton('Advanced Settings', true))
     changeInput(getControlByLabel('Quantity'), '3')
-    fireEvent.click(findButton('Save changes', true))
+    fireEvent.click(findButton('Create API Key', true))
 
     await waitFor(() => expect(createdPayloads).toHaveLength(3))
     for (const payload of createdPayloads) {
@@ -501,7 +505,7 @@ describe('API keys mutate drawer batch names', () => {
 
 describe('API keys mutate drawer initial focus', () => {
   // The form is inert until the groups load. Without a target, the drawer used
-  // to focus the footer's Close button, so Tab reached Save changes before the
+  // to focus the footer's Close button, so Tab reached the submit button before the
   // fields.
   async function openWhileGroupsLoad(): Promise<() => void> {
     installApiFixtures([])
@@ -529,7 +533,7 @@ describe('API keys mutate drawer initial focus', () => {
     )
     const drawer = screen.getByRole('dialog')
     await waitFor(() => expect(drawer).toHaveFocus())
-    expect(findButton('Save changes', true)).toBeDisabled()
+    expect(findButton('Create API Key', true)).toBeDisabled()
     return releaseGroups
   }
 
@@ -546,7 +550,7 @@ describe('API keys mutate drawer initial focus', () => {
     releaseGroups()
 
     await waitFor(() => expect(getControlByLabel('Name')).toHaveFocus())
-    expect(findButton('Save changes', true)).toBeEnabled()
+    expect(findButton('Create API Key', true)).toBeEnabled()
   })
 
   test('leaves focus where the user moved it while the form was loading', async () => {
@@ -556,7 +560,117 @@ describe('API keys mutate drawer initial focus', () => {
 
     releaseGroups()
 
-    await waitFor(() => expect(findButton('Save changes', true)).toBeEnabled())
+    await waitFor(() =>
+      expect(findButton('Create API Key', true)).toBeEnabled()
+    )
     expect(close).toHaveFocus()
+  })
+})
+
+describe('API keys mutate drawer create form', () => {
+  function hasLabel(text: string): boolean {
+    return [...document.querySelectorAll('label')].some(
+      (label) => label.textContent?.trim() === text
+    )
+  }
+
+  test('names the submit button after creating, not saving', async () => {
+    let releaseCreate = () => undefined as void
+    installApiFixtures([])
+    const createdPost = apiClient.post
+    apiClient.post = async (url, data) => {
+      await new Promise<void>((resolve) => {
+        releaseCreate = resolve
+      })
+      return createdPost(url, data)
+    }
+    await renderCreateDrawer()
+
+    expect(findButton('Create API Key', true)).toBeEnabled()
+    expect(findButton('Save changes', false)).toBeNull()
+
+    changeInput(getControlByLabel('Name'), 'busy')
+    fireEvent.click(findButton('Create API Key', true))
+    await waitFor(() => expect(findButton('Creating...', true)).toBeDisabled())
+    releaseCreate()
+  })
+
+  test('unfolds Advanced Settings when the batch is what makes the name too long', async () => {
+    const createdPayloads: Array<Record<string, unknown>> = []
+    installApiFixtures(createdPayloads)
+    await renderCreateDrawer()
+
+    const advanced = findButton('Advanced Settings', true)
+    fireEvent.click(advanced)
+    changeInput(getControlByLabel('Quantity'), '3')
+    fireEvent.click(advanced)
+    await waitFor(() => expect(hasLabel('Quantity')).toBe(false))
+
+    changeInput(getControlByLabel('Name'), 'n'.repeat(46))
+    fireEvent.click(findButton('Create API Key', true))
+
+    await waitFor(() => expect(hasLabel('Quantity')).toBe(true))
+    expect(document.body.textContent).toContain('Token name is too long')
+    expect(createdPayloads).toHaveLength(0)
+  })
+
+  test('keeps Quantity under Advanced Settings and unfolds them when it is invalid', async () => {
+    const createdPayloads: Array<Record<string, unknown>> = []
+    installApiFixtures(createdPayloads)
+    await renderCreateDrawer()
+    expect(hasLabel('Quantity')).toBe(false)
+
+    const advanced = findButton('Advanced Settings', true)
+    fireEvent.click(advanced)
+    changeInput(getControlByLabel('Quantity'), '0')
+    fireEvent.click(advanced)
+    await waitFor(() => expect(hasLabel('Quantity')).toBe(false))
+
+    changeInput(getControlByLabel('Name'), 'zero')
+    fireEvent.click(findButton('Create API Key', true))
+
+    await waitFor(() =>
+      expect(getControlByLabel('Quantity')).toHaveAttribute(
+        'aria-invalid',
+        'true'
+      )
+    )
+    expect(createdPayloads).toHaveLength(0)
+    expect(document.body.textContent).toContain(
+      'Enter a whole number of keys, 1 or more'
+    )
+  })
+
+  test('spells the expiry presets out in English and Russian', async () => {
+    installApiFixtures([])
+    await renderCreateDrawer()
+    i18n.addResourceBundle('en', 'translation', en.translation)
+    i18n.addResourceBundle('ru', 'translation', ru.translation)
+    const presets = () =>
+      ['Never', '1 Month', '1 Day', '1 Hour'].map((key) =>
+        screen.getByRole('button', { name: i18n.t(key) })
+      )
+    try {
+      await act(() => i18n.changeLanguage('en'))
+      expect(presets().map((button) => button.textContent)).toEqual([
+        'Never',
+        '1 Month',
+        '1 Day',
+        '1 Hour',
+      ])
+      await act(() => i18n.changeLanguage('ru'))
+      expect(presets().map((button) => button.textContent)).toEqual([
+        'Никогда',
+        '1 месяц',
+        '1 день',
+        '1 час',
+      ])
+      expect(findButton('Создать API-ключ', true)).toBeEnabled()
+    } finally {
+      i18n.removeResourceBundle('en', 'translation')
+      i18n.removeResourceBundle('ru', 'translation')
+      i18n.addResourceBundle('en', 'translation', {})
+      await act(() => i18n.changeLanguage('en'))
+    }
   })
 })

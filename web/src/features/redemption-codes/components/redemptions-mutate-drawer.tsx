@@ -363,7 +363,7 @@ export function RedemptionsMutateDrawer({
                               size='sm'
                               onClick={() => handleSetExpiry(1, 0, 0)}
                             >
-                              {t('1M')}
+                              {t('1 Month')}
                             </Button>
                             <Button
                               type='button'
@@ -371,7 +371,7 @@ export function RedemptionsMutateDrawer({
                               size='sm'
                               onClick={() => handleSetExpiry(0, 7, 0)}
                             >
-                              {t('1W')}
+                              {t('1 Week')}
                             </Button>
                             <Button
                               type='button'
