@@ -262,6 +262,14 @@ export function ApiKeysTable() {
     onColumnFiltersChange,
   })
   const shouldSearch = Boolean(globalFilter?.trim() || tokenFilter.trim())
+  // The server pages the keys, so it filters them by status too: filtering
+  // the loaded page would hide the matches on other pages.
+  const statusFilterValue = (
+    columnFilters.find((filter) => filter.id === 'status')?.value as
+      | string[]
+      | undefined
+  )?.[0]
+  const statusFilter = statusFilterValue ? Number(statusFilterValue) : undefined
 
   // Fetch data with React Query
   // eslint-disable-next-line @tanstack/query/exhaustive-deps
@@ -272,6 +280,7 @@ export function ApiKeysTable() {
       pagination.pageSize,
       globalFilter,
       tokenFilter,
+      statusFilter,
       refreshTrigger,
     ],
     queryFn: async () => {
@@ -279,10 +288,12 @@ export function ApiKeysTable() {
         ? await searchApiKeys({
             keyword: globalFilter,
             token: tokenFilter,
+            status: statusFilter,
             p: pagination.pageIndex + 1,
             size: pagination.pageSize,
           })
         : await getApiKeys({
+            status: statusFilter,
             p: pagination.pageIndex + 1,
             size: pagination.pageSize,
           })
@@ -334,6 +345,7 @@ export function ApiKeysTable() {
     onGlobalFilterChange,
     onColumnFiltersChange,
     manualPagination: true,
+    manualFiltering: true,
     totalCount: data?.total || 0,
     ensurePageInRange,
   })
