@@ -15,7 +15,12 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { ChartPieIcon as PieChartIcon } from '@phosphor-icons/react'
+import {
+  ChartPieIcon as PieChartIcon,
+  ChartPieSliceIcon,
+  RankingIcon,
+  TrendUpIcon,
+} from '@phosphor-icons/react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -43,6 +48,12 @@ const CHART_SPEC_KEYS: Record<ModelAnalyticsChartTab, ChartSpecKey> = {
   trend: 'spec_model_line',
   proportion: 'spec_pie',
   top: 'spec_rank_bar',
+}
+
+const CHART_TAB_ICONS: Record<ModelAnalyticsChartTab, typeof TrendUpIcon> = {
+  trend: TrendUpIcon,
+  proportion: ChartPieSliceIcon,
+  top: RankingIcon,
 }
 
 interface ModelChartsProps {
@@ -118,15 +129,19 @@ export function ModelCharts(props: ModelChartsProps) {
             aria-label={t('Model Call Analytics')}
             className='max-w-full flex-wrap group-data-horizontal/tabs:h-auto'
           >
-            {MODEL_ANALYTICS_CHART_OPTIONS.map((tab) => (
-              <TabsTrigger
-                key={tab.value}
-                value={tab.value}
-                className='min-h-8 px-2.5 text-xs'
-              >
-                {t(tab.labelKey)}
-              </TabsTrigger>
-            ))}
+            {MODEL_ANALYTICS_CHART_OPTIONS.map((tab) => {
+              const Icon = CHART_TAB_ICONS[tab.value]
+              return (
+                <TabsTrigger
+                  key={tab.value}
+                  value={tab.value}
+                  className='min-h-8 px-2.5 text-xs'
+                >
+                  <Icon aria-hidden='true' className='size-3.5' />
+                  {t(tab.labelKey)}
+                </TabsTrigger>
+              )
+            })}
           </TabsList>
         </Tabs>
       </header>
