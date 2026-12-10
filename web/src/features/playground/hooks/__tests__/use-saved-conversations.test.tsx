@@ -1,0 +1,472 @@
+/*
+Copyright (C) 2023-2026 SuperMind
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+*/
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { AxiosError, type AxiosResponse } from 'axios'
+import type { ReactNode } from 'react'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+
+import { handleServerError } from '@/lib/handle-server-error'
+import { useAuthStore } from '@/stores/auth-store'
+
+import {
+  createSavedConversation,
+  deleteSavedConversation,
+  getSavedConversation,
+  listSavedConversations,
+  updateSavedConversation,
+} from '../../api'
+import { STORAGE_KEYS } from '../../constants'
+import { CONVERSATION_SAVE_DELAY_MS } from '../../lib'
+import { STORAGE_VERSION } from '../../lib/storage/storage-schema'
+import type {
+  Message,
+  SavedConversation,
+  SavedConversationDetail,
+} from '../../types'
+import {
+  savedConversationsQueryKey,
+  useSavedConversations,
+} from '../use-saved-conversations'
+
+vi.mock('../../api', () => ({
+  createSavedConversation: vi.fn(),
+  deleteSavedConversation: vi.fn(),
+  getSavedConversation: vi.fn(),
+  listSavedConversations: vi.fn(),
+  updateSavedConversation: vi.fn(),
+}))
+vi.mock('@/lib/handle-server-error', () => ({ handleServerError: vi.fn() }))
+
+const USER = { id: 7, username: 'alice', role: 1 }
+// The conversation the chat showed last, kept in this browser.
+const LAST_SHOWN_ID = 42
+const OTHER_ID = 40
+const HTTP_NOT_FOUND = 404
+const HTTP_CONFLICT = 409
+const MESSAGES_KEY = `${STORAGE_KEYS.MESSAGES}:${USER.id}`
+const ACTIVE_KEY = `${STORAGE_KEYS.ACTIVE_CONVERSATION}:${USER.id}`
+
+function messages(...contents: string[]): Message[] {
+  return contents.map((content, index) => ({
+    key: `m${index}`,
+    from: index % 2 === 0 ? 'user' : 'assistant',
+    versions: [{ id: `v${index}`, content }],
+    status: 'complete',
+  }))
+}
+
+function summary(fields: {
+  id: number
+  title: string
+  revision: number
+}): SavedConversation {
+  return { ...fields, created_at: 1, updated_at: fields.revision }
+}
+
+function notFound() {
+  return new AxiosError(
+    'Request failed with status code 404',
+    'ERR_BAD_REQUEST',
+    undefined,
+    undefined,
+    {
+      status: HTTP_NOT_FOUND,
+      data: { success: false, code: 'PLAYGROUND_CONVERSATION_NOT_FOUND' },
+    } as AxiosResponse
+  )
+}
+
+function conflict(code: string) {
+  return new AxiosError(
+    'Request failed with status code 409',
+    'ERR_BAD_REQUEST',
+    undefined,
+    undefined,
+    {
+      status: HTTP_CONFLICT,
+      data: { success: false, code, message: `${code} text` },
+    } as AxiosResponse
+  )
+}
+
+function store(key: string, data: unknown) {
+  localStorage.setItem(key, JSON.stringify({ version: STORAGE_VERSION, data }))
+}
+
+function renderSavedConversations() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  const replaceMessages = vi.fn<(messages: Message[]) => void>()
+  const view = renderHook(() => useSavedConversations({ replaceMessages }), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  })
+  return { ...view, client, replaceMessages }
+}
+
+/** The hook with the conversation shown last open, at revision 3. */
+async function renderWithOpenConversation() {
+  store(ACTIVE_KEY, LAST_SHOWN_ID)
+  vi.mocked(getSavedConversation).mockResolvedValue({
+    ...summary({ id: LAST_SHOWN_ID, title: 'Question', revision: 3 }),
+    messages: messages('Question'),
+  })
+  const view = renderSavedConversations()
+  await waitFor(() => expect(view.result.current.activeId).toBe(LAST_SHOWN_ID))
+  await waitFor(() =>
+    expect(view.result.current.isLoadingConversation).toBe(false)
+  )
+  return view
+}
+
+beforeEach(() => {
+  localStorage.clear()
+  useAuthStore.getState().auth.setUser(USER)
+  vi.mocked(listSavedConversations).mockResolvedValue([])
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  useAuthStore.getState().auth.setUser(null)
+  vi.resetAllMocks()
+})
+
+describe('useSavedConversations', () => {
+  test('moves a history kept in this browser to the server once', async () => {
+    const legacy = messages('Hello', 'Hi there')
+    store(MESSAGES_KEY, legacy)
+    const created = summary({ id: 41, title: 'Hello', revision: 1 })
+    vi.mocked(createSavedConversation).mockResolvedValue(created)
+
+    const { result, replaceMessages } = renderSavedConversations()
+
+    await waitFor(() => expect(result.current.activeId).toBe(created.id))
+    expect(createSavedConversation).toHaveBeenCalledTimes(1)
+    expect(createSavedConversation).toHaveBeenCalledWith({
+      title: 'Hello',
+      messages: legacy,
+    })
+    expect(replaceMessages).toHaveBeenCalledWith(legacy)
+    // A second tab finds nothing left to move.
+    expect(localStorage.getItem(MESSAGES_KEY)).toBeNull()
+    expect(JSON.parse(localStorage.getItem(ACTIVE_KEY) ?? 'null')).toEqual({
+      version: STORAGE_VERSION,
+      data: created.id,
+    })
+  })
+
+  test('keeps the history in this browser when the move fails', async () => {
+    const legacy = messages('Hello', 'Hi there')
+    store(MESSAGES_KEY, legacy)
+    vi.mocked(createSavedConversation).mockRejectedValue(
+      new Error('Network Error')
+    )
+
+    const { result } = renderSavedConversations()
+
+    await waitFor(() => expect(result.current.issue?.kind).toBe('failed'))
+    await waitFor(() =>
+      expect(localStorage.getItem(MESSAGES_KEY)).not.toBeNull()
+    )
+    expect(result.current.activeId).toBeNull()
+  })
+
+  test('opens the conversation shown last', async () => {
+    store(ACTIVE_KEY, LAST_SHOWN_ID)
+    const saved = messages('Question', 'Answer')
+    vi.mocked(getSavedConversation).mockResolvedValue({
+      ...summary({ id: LAST_SHOWN_ID, title: 'Question', revision: 3 }),
+      messages: saved,
+    })
+
+    const { result, replaceMessages } = renderSavedConversations()
+
+    await waitFor(() =>
+      expect(result.current.isLoadingConversation).toBe(false)
+    )
+    expect(getSavedConversation).toHaveBeenCalledWith(LAST_SHOWN_ID)
+    expect(result.current.activeId).toBe(LAST_SHOWN_ID)
+    expect(replaceMessages).toHaveBeenLastCalledWith(saved)
+  })
+
+  test('starts a new chat when the last conversation is gone', async () => {
+    store(ACTIVE_KEY, LAST_SHOWN_ID)
+    vi.mocked(getSavedConversation).mockRejectedValue(notFound())
+
+    const { result, replaceMessages } = renderSavedConversations()
+
+    await waitFor(() =>
+      expect(result.current.isLoadingConversation).toBe(false)
+    )
+    expect(result.current.activeId).toBeNull()
+    expect(replaceMessages).toHaveBeenLastCalledWith([])
+    expect(localStorage.getItem(ACTIVE_KEY)).toBeNull()
+    // Deleted in another tab: nothing to report.
+    expect(handleServerError).not.toHaveBeenCalled()
+  })
+
+  test('reports a conversation the user picked that is gone', async () => {
+    const { result } = renderSavedConversations()
+    await waitFor(() =>
+      expect(result.current.isLoadingConversation).toBe(false)
+    )
+    vi.mocked(getSavedConversation).mockRejectedValue(notFound())
+
+    await act(() => result.current.openConversation(LAST_SHOWN_ID))
+
+    expect(handleServerError).toHaveBeenCalledTimes(1)
+    expect(result.current.activeId).toBeNull()
+  })
+
+  test('saves a complete answer, not one still arriving', async () => {
+    const created = summary({ id: 43, title: 'Question', revision: 1 })
+    vi.mocked(createSavedConversation).mockResolvedValue(created)
+    const { result, client } = renderSavedConversations()
+    await waitFor(() =>
+      expect(result.current.isLoadingConversation).toBe(false)
+    )
+    await waitFor(() =>
+      expect(client.getQueryData(savedConversationsQueryKey(USER.id))).toEqual(
+        []
+      )
+    )
+
+    vi.useFakeTimers()
+    const arriving = messages('Question', 'Partial')
+    arriving[1] = { ...arriving[1], status: 'streaming' }
+    act(() => result.current.scheduleSave(arriving))
+    // Past the save delay, a partial answer has still not been sent.
+    await act(() => vi.advanceTimersByTimeAsync(CONVERSATION_SAVE_DELAY_MS * 2))
+    expect(createSavedConversation).not.toHaveBeenCalled()
+    const complete = messages('Question', 'Answer')
+    act(() => result.current.scheduleSave(complete))
+    await act(() => vi.advanceTimersByTimeAsync(CONVERSATION_SAVE_DELAY_MS))
+    vi.useRealTimers()
+
+    await waitFor(() => expect(result.current.activeId).toBe(created.id))
+    expect(createSavedConversation).toHaveBeenCalledTimes(1)
+    expect(createSavedConversation).toHaveBeenCalledWith({
+      title: 'Question',
+      messages: complete,
+    })
+    expect(updateSavedConversation).not.toHaveBeenCalled()
+    expect(client.getQueryData(savedConversationsQueryKey(USER.id))).toEqual([
+      created,
+    ])
+  })
+
+  test('lists a save that lands before the first list', async () => {
+    // The list request leaves first but answers after the save, without it.
+    let answerList: (list: SavedConversation[]) => void = () => {}
+    vi.mocked(listSavedConversations).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answerList = resolve
+        })
+    )
+    store(MESSAGES_KEY, messages('Hello', 'Hi there'))
+    const created = summary({ id: 41, title: 'Hello', revision: 1 })
+    vi.mocked(createSavedConversation).mockResolvedValue(created)
+
+    const { result, client } = renderSavedConversations()
+    await waitFor(() => expect(result.current.activeId).toBe(created.id))
+    act(() => answerList([]))
+
+    await waitFor(() =>
+      expect(client.getQueryData(savedConversationsQueryKey(USER.id))).toEqual([
+        created,
+      ])
+    )
+    expect(listSavedConversations).toHaveBeenCalledTimes(1)
+  })
+
+  test('deleting the open conversation starts a new chat', async () => {
+    store(ACTIVE_KEY, LAST_SHOWN_ID)
+    const open = summary({ id: LAST_SHOWN_ID, title: 'Question', revision: 3 })
+    const other = summary({ id: 40, title: 'Older', revision: 2 })
+    vi.mocked(listSavedConversations).mockResolvedValue([open, other])
+    vi.mocked(getSavedConversation).mockResolvedValue({
+      ...open,
+      messages: messages('Question', 'Answer'),
+    })
+    vi.mocked(deleteSavedConversation).mockResolvedValue()
+
+    const { result, client, replaceMessages } = renderSavedConversations()
+    await waitFor(() => expect(result.current.activeId).toBe(open.id))
+    await waitFor(() =>
+      expect(result.current.conversationsQuery.isSuccess).toBe(true)
+    )
+
+    await act(() => result.current.deleteConversation(open.id))
+
+    expect(deleteSavedConversation).toHaveBeenCalledWith(open.id)
+    expect(result.current.activeId).toBeNull()
+    expect(replaceMessages).toHaveBeenLastCalledWith([])
+    expect(client.getQueryData(savedConversationsQueryKey(USER.id))).toEqual([
+      other,
+    ])
+  })
+  test('keeps the browser copy until the history reaches the server', async () => {
+    const legacy = messages('Hello', 'Hi there')
+    store(MESSAGES_KEY, legacy)
+    const created = summary({ id: 41, title: 'Hello', revision: 1 })
+    vi.mocked(createSavedConversation)
+      .mockRejectedValueOnce(new AxiosError('Network Error', 'ERR_NETWORK'))
+      .mockResolvedValueOnce(created)
+
+    const { result } = renderSavedConversations()
+    await waitFor(() =>
+      expect(localStorage.getItem(MESSAGES_KEY)).not.toBeNull()
+    )
+
+    act(() => result.current.retrySave())
+
+    await waitFor(() => expect(result.current.activeId).toBe(created.id))
+    // Otherwise the next visit would move it to the server a second time.
+    expect(localStorage.getItem(MESSAGES_KEY)).toBeNull()
+    expect(createSavedConversation).toHaveBeenCalledTimes(2)
+  })
+
+  test('saves the open conversation before opening another', async () => {
+    const { result } = await renderWithOpenConversation()
+    vi.mocked(updateSavedConversation).mockResolvedValue(
+      summary({ id: LAST_SHOWN_ID, title: 'Question', revision: 4 })
+    )
+    let answerOther: (conversation: SavedConversationDetail) => void = () => {}
+    vi.mocked(getSavedConversation).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answerOther = resolve
+        })
+    )
+
+    act(() => result.current.scheduleSave(messages('Question', 'Answer')))
+    act(() => void result.current.openConversation(OTHER_ID))
+
+    await waitFor(() =>
+      expect(getSavedConversation).toHaveBeenCalledWith(OTHER_ID)
+    )
+    expect(updateSavedConversation).toHaveBeenCalledTimes(1)
+    // The input stays closed until the other conversation is shown.
+    expect(result.current.isLoadingConversation).toBe(true)
+    act(() =>
+      answerOther({
+        ...summary({ id: OTHER_ID, title: 'Older', revision: 2 }),
+        messages: messages('Older'),
+      })
+    )
+    await waitFor(() => expect(result.current.activeId).toBe(OTHER_ID))
+    expect(result.current.isLoadingConversation).toBe(false)
+  })
+
+  test('stays on a conversation whose last changes were refused', async () => {
+    const { result } = await renderWithOpenConversation()
+    vi.mocked(updateSavedConversation).mockRejectedValue(
+      conflict('PLAYGROUND_CONVERSATION_STALE')
+    )
+    vi.mocked(getSavedConversation).mockClear()
+
+    act(() => result.current.scheduleSave(messages('Question', 'Answer')))
+    await act(() => result.current.openConversation(OTHER_ID))
+
+    expect(getSavedConversation).not.toHaveBeenCalled()
+    expect(result.current.activeId).toBe(LAST_SHOWN_ID)
+    expect(result.current.issue?.kind).toBe('stale')
+    expect(result.current.isLoadingConversation).toBe(false)
+  })
+
+  test('discarding stale changes shows the saved copy', async () => {
+    const { result, replaceMessages } = await renderWithOpenConversation()
+    vi.mocked(updateSavedConversation).mockRejectedValue(
+      conflict('PLAYGROUND_CONVERSATION_STALE')
+    )
+    act(() => result.current.scheduleSave(messages('Question', 'Mine')))
+    await waitFor(() => expect(result.current.issue?.kind).toBe('stale'))
+    const theirs = messages('Question', 'Theirs')
+    vi.mocked(getSavedConversation).mockResolvedValue({
+      ...summary({ id: LAST_SHOWN_ID, title: 'Question', revision: 4 }),
+      messages: theirs,
+    })
+
+    act(() => result.current.discardChanges())
+
+    await waitFor(() => expect(result.current.issue).toBeNull())
+    await waitFor(() =>
+      expect(replaceMessages).toHaveBeenLastCalledWith(theirs)
+    )
+    expect(result.current.activeId).toBe(LAST_SHOWN_ID)
+  })
+
+  test('a failed load keeps the conversation for the next visit', async () => {
+    store(ACTIVE_KEY, LAST_SHOWN_ID)
+    vi.mocked(getSavedConversation).mockRejectedValue(
+      new AxiosError('Network Error', 'ERR_NETWORK')
+    )
+
+    const { result } = renderSavedConversations()
+
+    await waitFor(() =>
+      expect(result.current.isLoadingConversation).toBe(false)
+    )
+    expect(handleServerError).toHaveBeenCalledTimes(1)
+    expect(result.current.activeId).toBeNull()
+    expect(JSON.parse(localStorage.getItem(ACTIVE_KEY) ?? 'null')).toEqual({
+      version: STORAGE_VERSION,
+      data: LAST_SHOWN_ID,
+    })
+  })
+
+  test('leaving the chat mid-answer keeps the question', async () => {
+    const created = summary({ id: 44, title: 'Question', revision: 1 })
+    vi.mocked(createSavedConversation).mockResolvedValue(created)
+    const { result, unmount } = renderSavedConversations()
+    await waitFor(() =>
+      expect(result.current.isLoadingConversation).toBe(false)
+    )
+    const arriving = messages('Question', 'Partial')
+    arriving[1] = { ...arriving[1], status: 'streaming' }
+    act(() => result.current.scheduleSave(arriving))
+
+    unmount()
+
+    await waitFor(() => expect(createSavedConversation).toHaveBeenCalled())
+    const sent = vi.mocked(createSavedConversation).mock.calls[0][0]
+    expect(sent.messages.map((message) => message.versions[0].content)).toEqual(
+      ['Question', 'Partial']
+    )
+    expect(sent.messages[1].status).not.toBe('streaming')
+  })
+
+  test('signing out drops changes not sent yet', async () => {
+    const { result } = renderSavedConversations()
+    await waitFor(() =>
+      expect(result.current.isLoadingConversation).toBe(false)
+    )
+    vi.useFakeTimers()
+    act(() => result.current.scheduleSave(messages('Question', 'Answer')))
+
+    act(() => useAuthStore.getState().auth.setUser(null))
+    await act(() => vi.advanceTimersByTimeAsync(CONVERSATION_SAVE_DELAY_MS * 2))
+
+    // Its requests would no longer be this user's.
+    expect(createSavedConversation).not.toHaveBeenCalled()
+  })
+})

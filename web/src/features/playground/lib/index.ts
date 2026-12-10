@@ -15,6 +15,9 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+export * from './conversations/conversation-errors'
+export * from './conversations/conversation-saver'
+export * from './conversations/saved-conversation-utils'
 export * from './input/input-control-utils'
 export * from './message/conversation-message-utils'
 export * from './message/message-action-utils'

@@ -25,6 +25,9 @@ import type {
   ChatCompletionResponse,
   ModelOption,
   GroupOption,
+  SavedConversation,
+  SavedConversationDetail,
+  SavedConversationInput,
 } from './types'
 
 /**
@@ -110,4 +113,55 @@ export async function getUserGroups(): Promise<GroupOption[]> {
     ratio: info.ratio,
     desc: info.desc,
   }))
+}
+
+/**
+ * List the signed-in user's saved conversations, most recently saved first.
+ */
+export async function listSavedConversations(): Promise<SavedConversation[]> {
+  const res = await api.get(API_ENDPOINTS.CONVERSATIONS)
+  const items: unknown = requireServerSuccess(res.data)?.data?.items
+  return Array.isArray(items) ? (items as SavedConversation[]) : []
+}
+
+export async function getSavedConversation(
+  id: number
+): Promise<SavedConversationDetail> {
+  const res = await api.get(`${API_ENDPOINTS.CONVERSATIONS}/${id}`, {
+    skipErrorHandler: true,
+  })
+  return requireServerSuccess(res.data).data as SavedConversationDetail
+}
+
+export async function createSavedConversation(
+  input: SavedConversationInput
+): Promise<SavedConversation> {
+  const res = await api.post(API_ENDPOINTS.CONVERSATIONS, input, {
+    skipErrorHandler: true,
+  } as Record<string, unknown>)
+  return requireServerSuccess(res.data).data as SavedConversation
+}
+
+/**
+ * Save a conversation over the given revision. The server refuses a save
+ * based on an older revision with PLAYGROUND_CONVERSATION_STALE.
+ */
+export async function updateSavedConversation(
+  id: number,
+  revision: number,
+  input: SavedConversationInput
+): Promise<SavedConversation> {
+  const res = await api.put(
+    `${API_ENDPOINTS.CONVERSATIONS}/${id}`,
+    { ...input, revision },
+    { skipErrorHandler: true } as Record<string, unknown>
+  )
+  return requireServerSuccess(res.data).data as SavedConversation
+}
+
+export async function deleteSavedConversation(id: number): Promise<void> {
+  const res = await api.delete(`${API_ENDPOINTS.CONVERSATIONS}/${id}`, {
+    skipErrorHandler: true,
+  } as Record<string, unknown>)
+  requireServerSuccess(res.data)
 }

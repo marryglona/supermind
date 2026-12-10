@@ -15,17 +15,15 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { GlobeIcon, PaperclipIcon, TrashIcon } from '@phosphor-icons/react'
-import { useState } from 'react'
+import { GlobeIcon, PaperclipIcon } from '@phosphor-icons/react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
 
 import {
   PromptInputButton,
   PromptInputTools,
   usePromptInputAttachments,
 } from '@/components/ai-elements/prompt-input'
-import { ConfirmDialog } from '@/components/confirm-dialog'
 import {
   Tooltip,
   TooltipContent,
@@ -39,8 +37,7 @@ import { PlaygroundParameterPanel } from './playground-parameter-panel'
 type PlaygroundInputToolsProps = {
   config: PlaygroundConfig
   disabled?: boolean
-  hasMessages?: boolean
-  onClearMessages?: () => void
+  leadingTools?: ReactNode
   onConfigChange: <K extends keyof PlaygroundConfig>(
     key: K,
     value: PlaygroundConfig[K]
@@ -55,110 +52,67 @@ type PlaygroundInputToolsProps = {
 export function PlaygroundInputTools({
   config,
   disabled,
-  hasMessages = false,
-  onClearMessages,
+  leadingTools,
   onConfigChange,
   onParameterEnabledChange,
   parameterEnabled,
 }: PlaygroundInputToolsProps) {
   const { t } = useTranslation()
   const attachments = usePromptInputAttachments()
-  const [clearConfirmOpen, setClearConfirmOpen] = useState(false)
-
-  const handleClearMessages = () => {
-    onClearMessages?.()
-    setClearConfirmOpen(false)
-    toast.success(t('Conversation cleared'))
-  }
-
   return (
-    <>
-      <PromptInputTools>
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <PromptInputButton
-                aria-label={t('Attach images')}
-                className='text-muted-foreground hover:text-foreground font-medium'
-                disabled={disabled}
-                onClick={attachments.openFileDialog}
-                variant='ghost'
-              >
-                <PaperclipIcon size={16} />
-              </PromptInputButton>
-            }
-          />
-          <TooltipContent>
-            <p>{t('Attach images')}</p>
-          </TooltipContent>
-        </Tooltip>
-
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <PromptInputButton
-                aria-label={t('Web search')}
-                aria-pressed={config.webSearch}
-                className={cn(
-                  'font-medium',
-                  config.webSearch
-                    ? 'bg-accent text-signal hover:text-signal'
-                    : 'text-muted-foreground hover:text-foreground'
-                )}
-                disabled={disabled}
-                onClick={() => onConfigChange('webSearch', !config.webSearch)}
-                variant='ghost'
-              >
-                <GlobeIcon size={16} />
-              </PromptInputButton>
-            }
-          />
-          <TooltipContent>
-            <p>
-              {config.webSearch ? t('Web search: on') : t('Web search: off')}
-            </p>
-          </TooltipContent>
-        </Tooltip>
-
-        <PlaygroundParameterPanel
-          config={config}
-          disabled={disabled}
-          onConfigChange={onConfigChange}
-          onParameterEnabledChange={onParameterEnabledChange}
-          parameterEnabled={parameterEnabled}
+    <PromptInputTools>
+      {leadingTools}
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <PromptInputButton
+              aria-label={t('Attach images')}
+              className='text-muted-foreground hover:text-foreground font-medium'
+              disabled={disabled}
+              onClick={attachments.openFileDialog}
+              variant='ghost'
+            >
+              <PaperclipIcon size={16} />
+            </PromptInputButton>
+          }
         />
+        <TooltipContent>
+          <p>{t('Attach images')}</p>
+        </TooltipContent>
+      </Tooltip>
 
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <PromptInputButton
-                aria-label={t('Clear chat history')}
-                className='text-muted-foreground hover:bg-destructive-subtle hover:text-destructive font-medium'
-                disabled={disabled || !hasMessages || !onClearMessages}
-                onClick={() => setClearConfirmOpen(true)}
-                variant='ghost'
-              >
-                <TrashIcon size={16} />
-              </PromptInputButton>
-            }
-          />
-          <TooltipContent>
-            <p>{t('Clear chat history')}</p>
-          </TooltipContent>
-        </Tooltip>
-      </PromptInputTools>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <PromptInputButton
+              aria-label={t('Web search')}
+              aria-pressed={config.webSearch}
+              className={cn(
+                'font-medium',
+                config.webSearch
+                  ? 'bg-accent text-signal hover:text-signal'
+                  : 'text-muted-foreground hover:text-foreground'
+              )}
+              disabled={disabled}
+              onClick={() => onConfigChange('webSearch', !config.webSearch)}
+              variant='ghost'
+            >
+              <GlobeIcon size={16} />
+            </PromptInputButton>
+          }
+        />
+        <TooltipContent>
+          <p>{config.webSearch ? t('Web search: on') : t('Web search: off')}</p>
+        </TooltipContent>
+      </Tooltip>
 
-      <ConfirmDialog
-        destructive
-        desc={t(
-          'All playground messages saved in this browser will be removed. This cannot be undone.'
-        )}
-        confirmText={t('Clear')}
-        handleConfirm={handleClearMessages}
-        open={clearConfirmOpen}
-        onOpenChange={setClearConfirmOpen}
-        title={t('Clear chat history?')}
+      <PlaygroundParameterPanel
+        config={config}
+        disabled={disabled}
+        onConfigChange={onConfigChange}
+        onParameterEnabledChange={onParameterEnabledChange}
+        parameterEnabled={parameterEnabled}
       />
-    </>
+    </PromptInputTools>
   )
 }

@@ -183,3 +183,22 @@ export interface GroupOption {
   ratio: number | string
   desc?: string
 }
+
+/** A conversation saved on the server, as the list returns it. */
+export interface SavedConversation {
+  id: number
+  title: string
+  revision: number
+  created_at: number
+  updated_at: number
+}
+
+/** A saved conversation with its message list, not yet checked. */
+export interface SavedConversationDetail extends SavedConversation {
+  messages: unknown
+}
+
+export interface SavedConversationInput {
+  title: string
+  messages: Message[]
+}
