@@ -7470,6 +7470,10 @@
     "Not enough referral rewards for this transfer": "Not enough referral rewards for this transfer",
     "Check-in failed: the reward could not be added to the balance": "Check-in failed: the reward could not be added to the balance",
     "Subscription purchased with balance, plan: {{plan}}, payment amount: {{amount}}, charged to the balance: {{charged}}": "Subscription purchased with balance, plan: {{plan}}, payment amount: {{amount}}, charged to the balance: {{charged}}",
-    "Copy order number": "Copy order number"
+    "Copy order number": "Copy order number",
+    "Search query to rank the documents against": "Search query to rank the documents against",
+    "Texts to rank by relevance to the query": "Texts to rank by relevance to the query",
+    "Number of top results to return": "Number of top results to return",
+    "Include the document text in each result": "Include the document text in each result"
   }
 }

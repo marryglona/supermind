@@ -7470,6 +7470,10 @@
     "Not enough referral rewards for this transfer": "Недостаточно реферальных вознаграждений для этого перевода",
     "Check-in failed: the reward could not be added to the balance": "Не удалось отметиться: награду не удалось зачислить на баланс",
     "Subscription purchased with balance, plan: {{plan}}, payment amount: {{amount}}, charged to the balance: {{charged}}": "Подписка оформлена с баланса, тариф: {{plan}}, сумма оплаты: {{amount}}, списано с баланса: {{charged}}",
-    "Copy order number": "Копировать номер заказа"
+    "Copy order number": "Копировать номер заказа",
+    "Search query to rank the documents against": "Запрос, по которому ранжируются документы",
+    "Texts to rank by relevance to the query": "Тексты, которые ранжируются по релевантности запросу",
+    "Number of top results to return": "Сколько лучших результатов вернуть",
+    "Include the document text in each result": "Добавлять текст документа в каждый результат"
   }
 }

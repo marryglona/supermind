@@ -347,6 +347,78 @@ function buildEmbeddingSample(lang: Lang, ctx: SampleContext): string {
   ].join('\n')
 }
 
+function buildRerankSample(lang: Lang, ctx: SampleContext): string {
+  const url = `${ctx.baseUrl}${ctx.endpointPath}`
+  const query = 'What is deep learning?'
+  const documents = [
+    'Deep learning is a subset of machine learning.',
+    'The weather is sunny today.',
+  ]
+  const bodyJson = JSON.stringify(
+    { model: ctx.modelName, query, documents, top_n: documents.length },
+    null,
+    2
+  )
+
+  // The OpenAI SDKs have no rerank call, so every sample posts the JSON body.
+  if (lang === 'curl') {
+    return [
+      `curl ${url} \\`,
+      `  -H "Authorization: Bearer $${ctx.apiKeyEnv}" \\`,
+      `  -H "Content-Type: application/json" \\`,
+      `  -d '${bodyJson.replaceAll('\n', '\n     ')}'`,
+    ].join('\n')
+  }
+  if (lang === 'python') {
+    return [
+      'import requests',
+      '',
+      'response = requests.post(',
+      `    "${url}",`,
+      `    headers={"Authorization": "Bearer <YOUR_API_KEY>"},`,
+      '    json={',
+      `        "model": "${ctx.modelName}",`,
+      `        "query": "${query}",`,
+      '        "documents": [',
+      ...documents.map((document) => `            "${document}",`),
+      '        ],',
+      `        "top_n": ${documents.length},`,
+      '    },',
+      ')',
+      '',
+      'for result in response.json()["results"]:',
+      '    print(result["index"], result["relevance_score"])',
+    ].join('\n')
+  }
+  const request = [
+    `const response = await fetch('${url}', {`,
+    `  method: 'POST',`,
+    `  headers: {`,
+    `    Authorization: \`Bearer \${process.env.${ctx.apiKeyEnv}}\`,`,
+    `    'Content-Type': 'application/json',`,
+    `  },`,
+    `  body: JSON.stringify(${bodyJson.replaceAll('\n', '\n  ')}),`,
+    `})`,
+    '',
+  ]
+  if (lang === 'typescript') {
+    return [
+      `type RerankResult = { index: number; relevance_score: number }`,
+      '',
+      ...request,
+      `const data = (await response.json()) as { results: RerankResult[] }`,
+      `for (const result of data.results) {`,
+      `  console.log(result.index, result.relevance_score)`,
+      `}`,
+    ].join('\n')
+  }
+  return [
+    ...request,
+    `const data = await response.json()`,
+    `console.log(data.results)`,
+  ].join('\n')
+}
+
 function buildImageSample(lang: Lang, ctx: SampleContext): string {
   const url = `${ctx.baseUrl}${ctx.endpointPath}`
   const prompt = 'A serene koi pond at sunset, ukiyo-e style.'
@@ -426,9 +498,8 @@ function buildSample(
 ): string {
   if (endpointType === 'anthropic') return buildAnthropicSample(lang, ctx)
   if (endpointType === 'gemini') return buildGeminiSample(lang, ctx)
-  if (endpointType === 'embeddings' || endpointType === 'jina-rerank') {
-    return buildEmbeddingSample(lang, ctx)
-  }
+  if (endpointType === 'embeddings') return buildEmbeddingSample(lang, ctx)
+  if (endpointType === 'jina-rerank') return buildRerankSample(lang, ctx)
   if (endpointType === 'image-generation') return buildImageSample(lang, ctx)
   return buildChatSample(lang, ctx)
 }
