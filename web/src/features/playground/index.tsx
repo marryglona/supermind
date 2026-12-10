@@ -15,7 +15,12 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { useTranslation } from 'react-i18next'
+
 import { PlaygroundChat } from './components/chat/playground-chat'
+import { ConversationList } from './components/conversations/conversation-list'
+import { ConversationSaveAlert } from './components/conversations/conversation-save-alert'
+import { ConversationTools } from './components/conversations/conversation-tools'
 import { PlaygroundInput } from './components/input/playground-input'
 import {
   useChatHandler,
@@ -25,6 +30,7 @@ import {
 } from './hooks'
 
 export function Playground() {
+  const { t } = useTranslation()
   const {
     config,
     parameterEnabled,
@@ -37,7 +43,7 @@ export function Playground() {
     setGroups,
     updateConfig,
     updateParameterEnabled,
-    clearMessages,
+    conversations,
   } = usePlaygroundState()
 
   const { sendChat, stopGeneration, isGenerating } = useChatHandler({
@@ -60,9 +66,29 @@ export function Playground() {
     sendChat,
   })
 
-  const handleClearMessages = () => {
+  const openConversation = (id: number) => {
+    if (id === conversations.activeId) return
     handleEditOpenChange(false)
-    clearMessages()
+    void conversations.openConversation(id)
+  }
+
+  const startNewConversation = () => {
+    handleEditOpenChange(false)
+    void conversations.startNewConversation()
+  }
+
+  const conversationListProps = {
+    conversations: conversations.conversationsQuery.data,
+    isLoading: conversations.conversationsQuery.isPending,
+    isError: conversations.conversationsQuery.isError,
+    onRetry: () => void conversations.conversationsQuery.refetch(),
+    activeId: conversations.activeId,
+    // The chat stays on its conversation while an answer arrives or while
+    // the alert waits for a decision about its unsaved changes.
+    disabled: isGenerating || conversations.issue !== null,
+    onSelect: openConversation,
+    onNew: startNewConversation,
+    onDelete: (id: number) => void conversations.deleteConversation(id),
   }
 
   const { isLoadingModels } = usePlaygroundOptions({
@@ -74,45 +100,63 @@ export function Playground() {
   })
 
   return (
-    <div className='relative flex size-full min-h-0 flex-col overflow-hidden'>
-      {/* Full-width scroll container: scrolling works even over side whitespace */}
-      <div className='flex min-h-0 flex-1 flex-col overflow-hidden'>
-        <PlaygroundChat
-          messages={messages}
-          isLoadingMessages={isLoadingMessages}
-          onRegenerateMessage={handleRegenerateMessage}
-          onEditMessage={handleEditMessage}
-          onDeleteMessage={handleDeleteMessage}
-          onSelectPrompt={handleSendMessage}
-          isGenerating={isGenerating}
-          editingKey={editingMessageKey}
-          onCancelEdit={handleEditOpenChange}
-          onSaveEdit={(newContent) => applyEdit(newContent, false)}
-          onSaveEditAndSubmit={(newContent) => applyEdit(newContent, true)}
-        />
-      </div>
+    <div className='@container/playground flex size-full min-h-0 overflow-hidden'>
+      <aside
+        aria-label={t('Conversations')}
+        className='bg-background hidden w-64 shrink-0 border-r @4xl/playground:flex'
+      >
+        <ConversationList {...conversationListProps} className='flex-1' />
+      </aside>
+      <div className='relative flex size-full min-h-0 min-w-0 flex-col overflow-hidden'>
+        {/* Full-width scroll container: scrolling works even over side whitespace */}
+        <div className='flex min-h-0 flex-1 flex-col overflow-hidden'>
+          <PlaygroundChat
+            messages={messages}
+            isLoadingMessages={isLoadingMessages}
+            onRegenerateMessage={handleRegenerateMessage}
+            onEditMessage={handleEditMessage}
+            onDeleteMessage={handleDeleteMessage}
+            onSelectPrompt={handleSendMessage}
+            isGenerating={isGenerating}
+            editingKey={editingMessageKey}
+            onCancelEdit={handleEditOpenChange}
+            onSaveEdit={(newContent) => applyEdit(newContent, false)}
+            onSaveEditAndSubmit={(newContent) => applyEdit(newContent, true)}
+          />
+        </div>
 
-      {/* Input area: center content and constrain to the same container width */}
-      <div className='mx-auto w-full max-w-4xl'>
-        <PlaygroundInput
-          config={config}
-          disabled={isGenerating}
-          groups={groups}
-          groupValue={config.group}
-          isGenerating={isGenerating}
-          isModelLoading={isLoadingModels}
-          modelValue={config.model}
-          models={models}
-          onGroupChange={(value) => updateConfig('group', value)}
-          onConfigChange={updateConfig}
-          onClearMessages={handleClearMessages}
-          onModelChange={(value) => updateConfig('model', value)}
-          onParameterEnabledChange={updateParameterEnabled}
-          onStop={stopGeneration}
-          onSubmit={handleSendMessage}
-          parameterEnabled={parameterEnabled}
-          hasMessages={messages.length > 0}
-        />
+        {/* Input area: center content and constrain to the same container width */}
+        <div className='mx-auto w-full max-w-4xl'>
+          {conversations.issue && (
+            <div className='px-4 pb-2'>
+              <ConversationSaveAlert
+                issue={conversations.issue}
+                disabled={isGenerating}
+                onDiscard={conversations.discardChanges}
+                onSaveAsNew={conversations.saveAsNewConversation}
+                onRetry={conversations.retrySave}
+              />
+            </div>
+          )}
+          <PlaygroundInput
+            config={config}
+            disabled={isGenerating || isLoadingMessages}
+            groups={groups}
+            groupValue={config.group}
+            isGenerating={isGenerating}
+            isModelLoading={isLoadingModels}
+            modelValue={config.model}
+            models={models}
+            onGroupChange={(value) => updateConfig('group', value)}
+            onConfigChange={updateConfig}
+            onModelChange={(value) => updateConfig('model', value)}
+            onParameterEnabledChange={updateParameterEnabled}
+            onStop={stopGeneration}
+            onSubmit={handleSendMessage}
+            parameterEnabled={parameterEnabled}
+            leadingTools={<ConversationTools {...conversationListProps} />}
+          />
+        </div>
       </div>
     </div>
   )

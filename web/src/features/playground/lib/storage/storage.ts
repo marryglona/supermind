@@ -337,6 +337,28 @@ export function saveParameterEnabled(
 }
 
 /**
+ * Check, repair and trim a stored message list, as the chat shows it.
+ * Throws when the value is not a message list.
+ */
+export function normalizeStoredMessages(value: unknown): Message[] {
+  const parsed = messagesSchema.parse(value) as Message[]
+  const normalized = parsed.map(normalizeStoredMessageForLoad)
+  return sanitizeMessagesOnLoad(
+    trimMessagesByContentSize(trimMessages(normalized))
+  )
+}
+
+/**
+ * The message list as it is stored: the newest messages within the size
+ * limits, without fields kept only in memory such as attached images.
+ */
+export function prepareMessagesForStorage(messages: Message[]): Message[] {
+  return messagesSchema.parse(
+    trimMessagesByContentSize(trimMessages(messages))
+  ) as Message[]
+}
+
+/**
  * Load messages from localStorage
  */
 export function loadMessages(): Message[] | null {
@@ -344,25 +366,7 @@ export function loadMessages(): Message[] | null {
     const saved = readStoredValue(STORAGE_KEYS.MESSAGES)
     if (!saved) return null
 
-    const parsed = messagesSchema.parse(unwrapStoredValue(saved)) as Message[]
-    const normalized = parsed.map(normalizeStoredMessageForLoad)
-    const normalizedChanged = normalized.some(
-      (message, index) => message !== parsed[index]
-    )
-    const trimmed = trimMessages(normalized)
-    const sizeTrimmed = trimMessagesByContentSize(trimmed)
-    const sanitized = sanitizeMessagesOnLoad(sizeTrimmed)
-
-    if (
-      normalizedChanged ||
-      trimmed !== normalized ||
-      sizeTrimmed !== trimmed ||
-      sanitized !== sizeTrimmed
-    ) {
-      saveMessages(sanitized)
-    }
-
-    return sanitized
+    return normalizeStoredMessages(unwrapStoredValue(saved))
   } catch (error) {
     // eslint-disable-next-line no-console
     console.error('Failed to load messages:', error)
@@ -371,18 +375,60 @@ export function loadMessages(): Message[] | null {
 }
 
 /**
+ * Take the chat history an earlier version kept in this browser, removing it
+ * so a second tab does not move it to the server again. Returns null when
+ * there is none.
+ */
+export function takeLegacyMessages(): Message[] | null {
+  const messages = loadMessages()
+  removeLegacyMessages()
+  return messages && messages.length > 0 ? messages : null
+}
+
+/** Removes the chat history an earlier version kept in this browser. */
+export function removeLegacyMessages(): void {
+  const key = getUserStorageKey(STORAGE_KEYS.MESSAGES)
+  if (key) localStorage.removeItem(key)
+}
+
+/**
  * Save messages to localStorage
  */
 export function saveMessages(messages: Message[]): void {
   try {
     // Store only what loadMessages would keep so history never outgrows the quota
-    const trimmed = trimMessagesByContentSize(trimMessages(messages))
-    const parsed = messagesSchema.parse(trimmed) as Message[]
-    writeStoredValue(STORAGE_KEYS.MESSAGES, parsed)
+    writeStoredValue(STORAGE_KEYS.MESSAGES, prepareMessagesForStorage(messages))
   } catch (error) {
     // eslint-disable-next-line no-console
     console.error('Failed to save messages:', error)
   }
+}
+
+/**
+ * The id of the saved conversation the chat showed last, or null for a new
+ * conversation.
+ */
+export function loadActiveConversationId(): number | null {
+  try {
+    const saved = unwrapStoredValue(
+      readStoredValue(STORAGE_KEYS.ACTIVE_CONVERSATION)
+    )
+    return typeof saved === 'number' && Number.isSafeInteger(saved) && saved > 0
+      ? saved
+      : null
+  } catch {
+    return null
+  }
+}
+
+export function saveActiveConversationId(id: number | null): void {
+  const key = getUserStorageKey(STORAGE_KEYS.ACTIVE_CONVERSATION)
+  if (!key) return
+  if (id === null) {
+    localStorage.removeItem(key)
+    return
+  }
+  writeStoredValue(STORAGE_KEYS.ACTIVE_CONVERSATION, id)
 }
 
 /**

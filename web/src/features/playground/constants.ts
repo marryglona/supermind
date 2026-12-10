@@ -37,6 +37,7 @@ export const API_ENDPOINTS = {
   USER_MODELS: '/api/user/models',
   USER_GROUPS: '/api/user/self/groups',
   SELF_LOGS: '/api/log/self',
+  CONVERSATIONS: '/api/playground/conversations',
 } as const
 
 // The relay names each request in this response header. The usage log of
@@ -75,6 +76,8 @@ export const STORAGE_KEYS = {
   CONFIG: 'playground_config',
   MESSAGES: 'playground_messages',
   PARAMETER_ENABLED: 'playground_parameter_enabled',
+  // The saved conversation the chat shows, so it opens there again.
+  ACTIVE_CONVERSATION: 'playground_active_conversation',
 } as const
 
 // Error messages
