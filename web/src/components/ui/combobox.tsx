@@ -142,7 +142,7 @@ function OptionCombobox(props: LegacyComboboxProps) {
           aria-describedby={props['aria-describedby']}
           aria-invalid={props['aria-invalid']}
           placeholder={
-            props.searchPlaceholder ?? props.placeholder ?? t('Search...')
+            props.searchPlaceholder ?? props.placeholder ?? t('Search')
           }
           triggerAriaLabel={props['aria-label'] ?? t('Open')}
           className='h-full min-h-8 w-full'

@@ -48,6 +48,14 @@ Use these English terms and definitions as a reference when translating the proj
 | Proxy | Address of the proxy server. |
 | Model Mapping | Replacement of a model name in a request body. |
 
+## Placeholders
+
+The text inside an empty field follows one rule in both languages, checked by `web/src/i18n/__tests__/placeholder-text.test.ts`:
+
+- A placeholder never ends with an ellipsis ("..." or "…"). The only exception is a value pattern, where "..." stands for the characters the user types (`org-...`). Progress text such as "Loading..." is not a placeholder and keeps its ellipsis.
+- A field that searches a list as the user types reads "Search …": "Search models", "Search by name", "Search by API key" («Поиск моделей», «Поиск по имени», «Поиск по API-ключу»). Do not use "Filter" for it. Such a field shows the magnifying glass at its start (`InputGroup` with `MagnifyingGlassIcon`, as the data table toolbar does); a command menu input (`CommandInput`) draws it itself.
+- A criteria field of a filter form that is applied with a button, such as the usage log filters, and a select or combobox name the value they take ("Model Name", "Group") and show no magnifying glass.
+
 ## Security and Token Terminology
 
 - **Two-Factor Authentication (2FA)** adds a second authentication factor to protect an account.

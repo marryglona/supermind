@@ -154,7 +154,7 @@ export function CreemProductsVisualEditor({
         <div className='relative flex-1'>
           <MagnifyingGlassIcon className='text-muted-foreground absolute top-2.5 left-2.5 size-4' />
           <Input
-            placeholder={t('Search products...')}
+            placeholder={t('Search products')}
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
             className='pl-9'

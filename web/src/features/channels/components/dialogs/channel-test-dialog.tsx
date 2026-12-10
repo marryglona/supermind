@@ -24,6 +24,7 @@ import {
   CircleNotchIcon,
   GearSixIcon,
   TrashIcon,
+  MagnifyingGlassIcon,
 } from '@phosphor-icons/react'
 import { useQueryClient } from '@tanstack/react-query'
 import type {
@@ -60,7 +61,11 @@ import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Combobox } from '@/components/ui/combobox'
-import { Input } from '@/components/ui/input'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
 import {
   Sheet,
@@ -1114,12 +1119,17 @@ function ChannelTestDialogContent({
                 </div>
               </div>
               <div className='flex flex-col gap-2 sm:flex-row sm:items-center'>
-                <Input
-                  placeholder={t('Filter models...')}
-                  value={searchTerm}
-                  onChange={handleSearchTermChange}
-                  className='sm:w-64'
-                />
+                <InputGroup className='sm:w-64'>
+                  <InputGroupAddon aria-hidden='true'>
+                    <MagnifyingGlassIcon />
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    aria-label={t('Search models')}
+                    placeholder={t('Search models')}
+                    value={searchTerm}
+                    onChange={handleSearchTermChange}
+                  />
+                </InputGroup>
               </div>
             </div>
 

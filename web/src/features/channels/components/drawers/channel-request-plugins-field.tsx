@@ -71,7 +71,7 @@ export function ChannelRequestPluginsField(
     (instance) => !props.value.includes(instance.id)
   )
   let placeholder = t('Add an instance')
-  if (instancesQuery.isPending) placeholder = t('Loading...')
+  if (instancesQuery.isPending) placeholder = t('Loading')
   else if (instancesQuery.isError) {
     placeholder = t('Instances could not be loaded')
   }

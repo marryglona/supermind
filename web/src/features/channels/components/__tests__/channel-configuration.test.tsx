@@ -2082,7 +2082,7 @@ test('model configuration keeps unchecked candidates searchable and supports cat
   expect(dialog.getByRole('checkbox', { name: 'gpt-two' })).not.toBeChecked()
   await user.click(dialog.getByRole('checkbox', { name: 'gpt-one' }))
   expect(category).toHaveAttribute('aria-checked', 'mixed')
-  const search = dialog.getByRole('textbox', { name: 'Search models...' })
+  const search = dialog.getByRole('textbox', { name: 'Search models' })
   await user.type(search, 'gpt-')
   await user.click(
     dialog.getByRole('button', { name: 'Select all matching models' })

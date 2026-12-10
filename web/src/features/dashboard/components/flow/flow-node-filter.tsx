@@ -129,7 +129,7 @@ export function FlowNodeFilterControl(props: FlowNodeFilterControlProps) {
               </PopoverDescription>
             </PopoverHeader>
             <Command>
-              <CommandInput placeholder={t('Filter by node')} />
+              <CommandInput placeholder={t('Search nodes')} />
               <CommandList>
                 <CommandEmpty>{t('No nodes')}</CommandEmpty>
                 {optionsByStage.map((group) => {

@@ -15,6 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { MagnifyingGlassIcon } from '@phosphor-icons/react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -26,7 +27,11 @@ import { ErrorState } from '@/components/error-state'
 import { LoadingState } from '@/components/loading-state'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -488,16 +493,20 @@ export function SyncWizardDialog(props: {
                     </SelectGroup>
                   </SelectContent>
                 </Select>
-                <Input
-                  className='w-full sm:w-64'
-                  placeholder={t('Search models...')}
-                  aria-label={t('Search models')}
-                  value={search}
-                  onChange={(event) => {
-                    setSearch(event.target.value)
-                    setPage(0)
-                  }}
-                />
+                <InputGroup className='w-full sm:w-64'>
+                  <InputGroupAddon aria-hidden='true'>
+                    <MagnifyingGlassIcon />
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    placeholder={t('Search models')}
+                    aria-label={t('Search models')}
+                    value={search}
+                    onChange={(event) => {
+                      setSearch(event.target.value)
+                      setPage(0)
+                    }}
+                  />
+                </InputGroup>
               </div>
               <div className='space-y-3'>
                 <div className='flex flex-wrap items-center gap-3'>

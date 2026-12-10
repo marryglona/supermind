@@ -145,7 +145,7 @@ export function ApiKeyGroupCombobox({
       >
         <Command shouldFilter={false}>
           <CommandInput
-            placeholder={t('Search...')}
+            placeholder={t('Search')}
             value={searchValue}
             onValueChange={setSearchValue}
           />

@@ -379,9 +379,7 @@ export function FAQSection({ enabled, data }: FAQSectionProps) {
                   <FormLabel>{t('Answer')}</FormLabel>
                   <FormControl>
                     <Textarea
-                      placeholder={t(
-                        'Open Wallet and choose a top-up amount...'
-                      )}
+                      placeholder={t('Open Wallet and choose a top-up amount')}
                       rows={8}
                       {...field}
                     />

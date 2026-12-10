@@ -66,10 +66,10 @@ export function CommandMenu() {
       open={open}
       onOpenChange={setOpen}
       title={t('Command')}
-      description={t('Type a command or search...')}
+      description={t('Type a command or search')}
     >
       <Command>
-        <CommandInput placeholder={t('Type a command or search...')} />
+        <CommandInput placeholder={t('Type a command or search')} />
         <CommandList>
           <ScrollArea className='h-72 pe-1'>
             <CommandEmpty>{t('No results found.')}</CommandEmpty>

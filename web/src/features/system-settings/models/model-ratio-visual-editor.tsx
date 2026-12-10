@@ -598,7 +598,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
           <DataTableToolbar
             key={toolbarVersion}
             table={table}
-            searchPlaceholder={t('Search models...')}
+            searchPlaceholder={t('Search models')}
             searchDebounceMs={250}
             filters={[
               {

@@ -348,7 +348,7 @@ export function ModelMutateDrawer(props: {
                             <FormLabel>{t('Description')}</FormLabel>
                             <FormControl>
                               <Textarea
-                                placeholder={t('Describe this model...')}
+                                placeholder={t('Describe this model')}
                                 rows={3}
                                 {...field}
                               />
@@ -416,7 +416,7 @@ export function ModelMutateDrawer(props: {
                               <TagInput
                                 value={field.value || []}
                                 onChange={field.onChange}
-                                placeholder={t('Add tags...')}
+                                placeholder={t('Add tags')}
                               />
                             </FormControl>
                             <FormDescription>
@@ -492,8 +492,8 @@ export function ModelMutateDrawer(props: {
                             if (value) handleFillEndpointTemplate(value)
                           }}
                           className='w-[200px]'
-                          placeholder={t('Load template...')}
-                          aria-label={t('Load template...')}
+                          placeholder={t('Load template')}
+                          aria-label={t('Load template')}
                         />
                       </div>
 

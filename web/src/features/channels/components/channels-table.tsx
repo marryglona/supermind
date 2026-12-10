@@ -19,6 +19,7 @@ import {
   EyeIcon,
   EyeSlashIcon,
   ArrowsClockwiseIcon,
+  MagnifyingGlassIcon,
 } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
@@ -42,7 +43,11 @@ import {
   useDataTableViewMode,
 } from '@/components/data-table'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '@/components/ui/input-group'
 import {
   Tooltip,
   TooltipContent,
@@ -558,20 +563,25 @@ export function ChannelsTable() {
           afterTable={<ChannelPriorityStatus order={priorityOrder} />}
           toolbarProps={{
             collapsibleOnMobile: true,
-            searchPlaceholder: t('Filter by name, ID, or key...'),
+            searchPlaceholder: t('Search by name, ID, or key'),
             searchDebounceMs: 500,
             onReset: () => {
               resetModelFilterInput()
             },
             additionalSearch: (
-              <Input
-                placeholder={t('Filter by model...')}
-                value={modelFilterInput}
-                onChange={onModelFilterInputChange}
-                onCompositionStart={onModelFilterCompositionStart}
-                onCompositionEnd={onModelFilterCompositionEnd}
-                className='w-full sm:w-[150px] lg:w-[180px]'
-              />
+              <InputGroup className='w-full sm:w-[150px] lg:w-[180px]'>
+                <InputGroupAddon aria-hidden='true'>
+                  <MagnifyingGlassIcon />
+                </InputGroupAddon>
+                <InputGroupInput
+                  placeholder={t('Search by model')}
+                  aria-label={t('Search by model')}
+                  value={modelFilterInput}
+                  onChange={onModelFilterInputChange}
+                  onCompositionStart={onModelFilterCompositionStart}
+                  onCompositionEnd={onModelFilterCompositionEnd}
+                />
+              </InputGroup>
             ),
             filters: [
               {

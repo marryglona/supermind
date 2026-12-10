@@ -246,7 +246,7 @@ export function UsersTable() {
       applyHeaderSize
       toolbarProps={{
         collapsibleOnMobile: true,
-        searchPlaceholder: t('Filter by username, name or email...'),
+        searchPlaceholder: t('Search by username, name, or email'),
         searchDebounceMs: 500,
         filters: [
           {
