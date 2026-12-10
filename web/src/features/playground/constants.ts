@@ -36,7 +36,12 @@ export const API_ENDPOINTS = {
   CHAT_COMPLETIONS: '/pg/chat/completions',
   USER_MODELS: '/api/user/models',
   USER_GROUPS: '/api/user/self/groups',
+  SELF_LOGS: '/api/log/self',
 } as const
+
+// The relay names each request in this response header. The usage log of
+// the request carries the same id.
+export const RELAY_REQUEST_ID_HEADER = 'x-oneapi-request-id'
 
 // Default group — uses 'default' as the safe fallback; auto-group is
 // only selected when the backend confirms it is available for the user.

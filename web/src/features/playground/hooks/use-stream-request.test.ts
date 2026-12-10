@@ -54,6 +54,12 @@ class FakeStreamSource {
     this.streamed = true
   }
 
+  emitOpen(headers: Record<string, string[]>) {
+    for (const listener of this.listeners.get('open') ?? []) {
+      listener({ headers } as unknown as Event & { data?: string })
+    }
+  }
+
   emit(type: string, data?: string) {
     for (const listener of this.listeners.get(type) ?? []) {
       listener({ data, readyState: this.readyState } as Event & {
@@ -276,5 +282,56 @@ describe('stream termination', () => {
 
     expect(events).toEqual(['error:Connection closed:undefined'])
     expect(streamingStates.at(-1)).toBe(false)
+  })
+})
+
+describe('answer usage', () => {
+  test('reports the relay request id and the usage chunk', async () => {
+    const source = new FakeStreamSource()
+    const controller = createStreamRequestController({
+      getHeaders: async () => ({}),
+      createSource: () => source,
+      setStreaming: () => undefined,
+    })
+    const requestIds: string[] = []
+    const usages: unknown[] = []
+    let completed = false
+
+    await controller.send(payload, {
+      ...noopCallbacks,
+      onRequestId: (id) => requestIds.push(id),
+      onUsage: (usage) => usages.push(usage),
+      onComplete: () => {
+        completed = true
+      },
+    })
+    source.emitOpen({ 'x-oneapi-request-id': ['req-1'] })
+    source.emit(
+      'message',
+      JSON.stringify({
+        model: 'gpt-5-mini',
+        choices: [{ delta: { content: 'Hi' } }],
+      })
+    )
+    // The relay sends the usage in a last chunk without choices.
+    source.emit(
+      'message',
+      JSON.stringify({
+        model: 'gpt-5-mini',
+        choices: [],
+        usage: {
+          prompt_tokens: 478,
+          completion_tokens: 160,
+          total_tokens: 638,
+        },
+      })
+    )
+    source.emit('message', '[DONE]')
+
+    expect(requestIds).toEqual(['req-1'])
+    expect(usages).toEqual([
+      { model: 'gpt-5-mini', promptTokens: 478, completionTokens: 160 },
+    ])
+    expect(completed).toBe(true)
   })
 })

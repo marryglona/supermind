@@ -7475,6 +7475,8 @@
     "Texts to rank by relevance to the query": "Тексты, которые ранжируются по релевантности запросу",
     "Number of top results to return": "Сколько лучших результатов вернуть",
     "Include the document text in each result": "Добавлять текст документа в каждый результат",
+    "Tokens: {{input}} in / {{output}} out": "Токены: {{input}} на входе / {{output}} на выходе",
+    "Cost: {{amount}}": "Стоимость: {{amount}}",
     "Conversation not found.": "Разговор не найден.",
     "This conversation is too large to save.": "Этот разговор слишком большой, его нельзя сохранить.",
     "Conversation title must be at most {{max}} characters.": "Название разговора должно быть не длиннее {{max}} символов.",

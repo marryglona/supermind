@@ -45,6 +45,22 @@ export function updateAssistantMessageWithError(
 }
 
 /**
+ * Update the message with this key, preserving the array when absent.
+ */
+export function updateMessageByKey(
+  messages: Message[],
+  key: string,
+  updater: (message: Message) => Message
+): Message[] {
+  const index = messages.findIndex((message) => message.key === key)
+  if (index === -1) return messages
+
+  const updated = [...messages]
+  updated[index] = updater(messages[index])
+  return updated
+}
+
+/**
  * Update the most recent assistant message, preserving the array when absent.
  */
 export function updateLastAssistantMessage(

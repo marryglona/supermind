@@ -7475,6 +7475,8 @@
     "Texts to rank by relevance to the query": "Texts to rank by relevance to the query",
     "Number of top results to return": "Number of top results to return",
     "Include the document text in each result": "Include the document text in each result",
+    "Tokens: {{input}} in / {{output}} out": "Tokens: {{input}} in / {{output}} out",
+    "Cost: {{amount}}": "Cost: {{amount}}",
     "Conversation not found.": "Conversation not found.",
     "This conversation is too large to save.": "This conversation is too large to save.",
     "Conversation title must be at most {{max}} characters.": "Conversation title must be at most {{max}} characters.",
