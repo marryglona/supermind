@@ -389,6 +389,11 @@ export function ApiKeysTable() {
       )}
       skeletonKeyPrefix='api-keys-skeleton'
       applyHeaderSize
+      // Statuses and limits are short words: shown whole, the column takes
+      // their width instead of cutting «Срок истёк» to «Срок…» when the table
+      // sizes its columns by content. A badge in a capped cell (the group,
+      // up to 200 px with a tooltip) still ends in an ellipsis.
+      tableClassName='[&_.truncate_[data-slot=status-badge]]:min-w-0 [&_[data-slot=status-badge]]:min-w-max'
       toolbarProps={{
         collapsibleOnMobile: true,
         searchPlaceholder: t('Search by name'),

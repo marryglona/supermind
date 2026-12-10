@@ -256,6 +256,12 @@ function getHeaderSizeStyle<TData>(
     return undefined
   }
 
+  // Declared sizes are widths only where the user resizes columns; elsewhere
+  // the column takes the width its content needs (see getTableSizing).
+  if (header.getContext().table.options.enableColumnResizing !== true) {
+    return undefined
+  }
+
   return { width: header.getSize() }
 }
 

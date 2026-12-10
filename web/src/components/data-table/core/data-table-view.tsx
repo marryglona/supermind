@@ -235,16 +235,21 @@ function getTableSizing<TData>(props: DataTableViewProps<TData>): {
     return {}
   }
 
-  // Column sizes are proportions of the available width; the floor keeps wide
-  // tables from squeezing every cell into an ellipsis and scrolls them instead.
-  // Empty tables skip it so the empty state stays centered in the viewport.
+  // Only tables whose columns the user resizes take their declared sizes as
+  // widths, with their sum as the floor so a resized column keeps its size.
+  // Every other table lets the browser size each column by its content: a
+  // column gets what its cells need and the spare width goes where content
+  // wants it, instead of cutting cells while space is left over elsewhere.
+  // Declared sizes were proportions and a floor (150 px for a column without
+  // one) that made the admin tables wider than wide screens.
+  const resizable = props.table.options.enableColumnResizing === true
   const declaredWidth = props.table
     .getVisibleLeafColumns()
     .reduce((sum, column) => sum + column.getSize(), 0)
   const hasRows = props.table.getRowModel().rows.length > 0
   return {
     colgroup: <DataTableColgroup table={props.table} />,
-    style: hasRows ? { minWidth: declaredWidth } : undefined,
+    style: resizable && hasRows ? { minWidth: declaredWidth } : undefined,
   }
 }
 

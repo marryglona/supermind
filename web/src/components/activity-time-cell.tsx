@@ -116,7 +116,9 @@ export function ActivityTimeCell(props: {
         'grid min-w-0 gap-y-1 text-xs font-normal',
         props.layout === 'columns'
           ? 'grid-flow-col grid-cols-2 grid-rows-[auto_1fr] items-start gap-x-3'
-          : 'grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2',
+          : 'grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 in-data-[slot=table-cell]:grid-cols-[auto_max-content]',
+        // In a table cell the times are shown whole: the column takes their
+        // width rather than cut «7 дней назад» to «7 …».
         // Stacked relative times are focusable targets under 24 px high. WCAG
         // 2.5.8 wants their centres 24 px apart: one line (16 to 19 px) plus
         // 8 px keeps that; the 4 px gap left them 1 to 4 px short.
