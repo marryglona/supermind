@@ -7477,11 +7477,11 @@
     "Include the document text in each result": "Добавлять текст документа в каждый результат",
     "Tokens: {{input}} in / {{output}} out": "Токены: {{input}} на входе / {{output}} на выходе",
     "Cost: {{amount}}": "Стоимость: {{amount}}",
-    "Conversation not found.": "Разговор не найден.",
-    "This conversation is too large to save.": "Этот разговор слишком большой, его нельзя сохранить.",
-    "Conversation title must be at most {{max}} characters.": "Название разговора должно быть не длиннее {{max}} символов.",
-    "You can keep up to {{limit}} conversations. Delete old ones to start a new one.": "Можно хранить до {{limit}} разговоров. Удалите старые, чтобы начать новый.",
-    "This conversation was changed in another tab. Reload it to continue.": "Этот разговор изменён в другой вкладке. Перезагрузите его, чтобы продолжить.",
-    "Your saved conversations have reached the {{size}} MB limit. Delete old ones to save more.": "Сохранённые разговоры заняли все {{size}} МБ. Удалите старые, чтобы сохранить новые."
+    "Conversation not found.": "Диалог не найден.",
+    "This conversation is too large to save.": "Этот диалог слишком большой, его нельзя сохранить.",
+    "Conversation title must be at most {{max}} characters.": "Название диалога должно быть не длиннее {{max}} символов.",
+    "You can keep up to {{limit}} conversations. Delete old ones to start a new one.": "Можно хранить до {{limit}} диалогов. Удалите старые, чтобы начать новый.",
+    "This conversation was changed in another tab. Reload it to continue.": "Этот диалог изменён в другой вкладке. Перезагрузите его, чтобы продолжить.",
+    "Your saved conversations have reached the {{size}} MB limit. Delete old ones to save more.": "Сохранённые диалоги заняли все {{size}} МБ. Удалите старые, чтобы сохранить новые."
   }
 }
