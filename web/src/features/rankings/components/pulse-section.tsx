@@ -119,10 +119,7 @@ function MoverRow(props: { row: RankingMover; intent: 'up' | 'down' }) {
           {props.row.model_name}
         </ModelLink>
         <p className='text-muted-foreground text-2xs truncate'>
-          #{props.row.current_rank} ·{' '}
-          <VendorLink vendor={props.row.vendor}>
-            {props.row.vendor.toLowerCase()}
-          </VendorLink>
+          #{props.row.current_rank} · <VendorLink vendor={props.row.vendor} />
         </p>
       </div>
       <span
