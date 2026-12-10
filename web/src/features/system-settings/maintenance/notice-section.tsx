@@ -88,7 +88,7 @@ export function NoticeSection({ defaultValue }: NoticeSectionProps) {
                   <Textarea
                     rows={8}
                     placeholder={t(
-                      'Planned maintenance on Friday at 22:00 UTC...'
+                      'Planned maintenance on Friday at 22:00 UTC'
                     )}
                     {...field}
                   />

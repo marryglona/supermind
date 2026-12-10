@@ -21,6 +21,7 @@ import {
   PlusIcon,
   TableIcon,
   TrashIcon,
+  MagnifyingGlassIcon,
 } from '@phosphor-icons/react'
 import {
   useEffect,
@@ -36,7 +37,11 @@ import { JsonCodeEditor } from '@/components/json-code-editor'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { ComboboxInput } from '@/components/ui/combobox-input'
-import { Input } from '@/components/ui/input'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '@/components/ui/input-group'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 type MappingField = 'from' | 'to'
@@ -448,12 +453,17 @@ export function ModelMappingEditor(props: ModelMappingEditorProps) {
             <div className='space-y-2'>
               {showFilter && (
                 <div className='space-y-1'>
-                  <Input
-                    aria-label={t('Filter mappings')}
-                    placeholder={t('Filter by model name')}
-                    value={filter}
-                    onChange={(event) => setFilter(event.target.value)}
-                  />
+                  <InputGroup>
+                    <InputGroupAddon aria-hidden='true'>
+                      <MagnifyingGlassIcon />
+                    </InputGroupAddon>
+                    <InputGroupInput
+                      aria-label={t('Filter mappings')}
+                      placeholder={t('Search by model name')}
+                      value={filter}
+                      onChange={(event) => setFilter(event.target.value)}
+                    />
+                  </InputGroup>
                   {filterKeyword && (
                     <p className='text-muted-foreground text-xs'>
                       {t('Showing {{shown}} of {{total}} mappings', {

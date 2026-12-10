@@ -172,7 +172,7 @@ export function Pricing() {
               onChange={setSearchInput}
               onClear={clearSearch}
               placeholder={t(
-                'Search model name, provider, endpoint, or tag...'
+                'Search by model name, provider, endpoint, or tag'
               )}
               className='max-w-xl'
             />

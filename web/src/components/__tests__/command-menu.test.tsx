@@ -177,14 +177,12 @@ test('the menu title names the open dialog and is not on the page while closed',
   const search = await screen.findByRole('button', {
     name: 'Search or command',
   })
-  expect(
-    screen.queryByText('Type a command or search...')
-  ).not.toBeInTheDocument()
+  expect(screen.queryByText('Type a command or search')).not.toBeInTheDocument()
 
   await userEvent.click(search)
 
   const dialog = await screen.findByRole('dialog', { name: 'Command' })
-  expect(dialog).toHaveAccessibleDescription('Type a command or search...')
+  expect(dialog).toHaveAccessibleDescription('Type a command or search')
 })
 
 test('regular users only find their own console pages in search', async () => {
@@ -243,7 +241,7 @@ test('a settings page is found by its own name and reads "Section › Page"', as
   )
 
   await userEvent.type(
-    screen.getByPlaceholderText('Type a command or search...'),
+    screen.getByPlaceholderText('Type a command or search'),
     'Currency'
   )
 

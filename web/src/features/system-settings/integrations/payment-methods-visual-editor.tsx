@@ -168,7 +168,7 @@ export function PaymentMethodsVisualEditor({
         <div className='relative flex-1'>
           <MagnifyingGlassIcon className='text-muted-foreground absolute top-2.5 left-2.5 size-4' />
           <Input
-            placeholder={t('Search payment methods...')}
+            placeholder={t('Search payment methods')}
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
             className='pl-9'

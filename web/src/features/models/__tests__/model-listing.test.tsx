@@ -514,7 +514,7 @@ it('opens the warning icon’s own model reason and closes it on an outside clic
   expect(
     screen.getByRole('checkbox', { name: 'Select channel-only' })
   ).not.toBeChecked()
-  await user.click(screen.getByPlaceholderText('Filter by model name...'))
+  await user.click(screen.getByPlaceholderText('Search by model name'))
   await waitFor(() =>
     expect(
       screen.queryByRole('dialog', { name: 'Unavailable' })

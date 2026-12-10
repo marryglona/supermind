@@ -338,7 +338,7 @@ export function ChannelSelectorDialog({
           <div className='relative flex-1'>
             <MagnifyingGlassIcon className='text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2' />
             <Input
-              placeholder={t('Search by name or URL...')}
+              placeholder={t('Search by name or URL')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className='ps-9'

@@ -226,7 +226,7 @@ export function UpstreamRatioSyncTable(props: UpstreamRatioSyncTableProps) {
                 setSearch(event.target.value)
                 table.setPageIndex(0)
               }}
-              placeholder={t('Search model name...')}
+              placeholder={t('Search by model name')}
               aria-label={t('Search models')}
               className='ps-8'
               disabled={props.isDisabled}

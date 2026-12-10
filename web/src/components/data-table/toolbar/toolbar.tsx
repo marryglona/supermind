@@ -60,7 +60,7 @@ type SearchDraft = {
 export type DataTableToolbarProps<TData> = {
   table: Table<TData>
   /**
-   * Placeholder for the default search input. Defaults to `t('Filter...')`.
+   * Placeholder for the default search input. Defaults to `t('Search')`.
    */
   searchPlaceholder?: string
   /**
@@ -172,7 +172,7 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
     !!props.table.getState().globalFilter ||
     !!props.hasAdditionalFilters
 
-  const placeholder = props.searchPlaceholder ?? t('Filter...')
+  const placeholder = props.searchPlaceholder ?? t('Search')
   const currentSearchValue = props.searchKey
     ? ((props.table.getColumn(props.searchKey)?.getFilterValue() as string) ??
       '')

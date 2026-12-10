@@ -310,8 +310,8 @@ export function EditTagDialog({ open, onOpenChange }: EditTagDialogProps) {
                       }
                     }}
                     className='flex-1'
-                    placeholder={t('Add from available models...')}
-                    aria-label={t('Add from available models...')}
+                    placeholder={t('Add from available models')}
+                    aria-label={t('Add from available models')}
                   />
                 </div>
 

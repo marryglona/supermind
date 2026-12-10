@@ -128,7 +128,7 @@ export function RateLimitVisualEditor({
         <div className='relative flex-1'>
           <MagnifyingGlassIcon className='text-muted-foreground absolute top-2.5 left-2.5 size-4' />
           <Input
-            placeholder={t('Search group names...')}
+            placeholder={t('Search by group name')}
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
             className='pl-9'

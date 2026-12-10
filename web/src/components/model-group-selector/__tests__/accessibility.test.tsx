@@ -56,10 +56,10 @@ it('starts with an empty model search each time the selector reopens', async () 
 
   const trigger = screen.getByRole('combobox', { name: 'Select model' })
   await user.click(trigger)
-  await user.type(screen.getByPlaceholderText('Search models...'), 'claude')
+  await user.type(screen.getByPlaceholderText('Search models'), 'claude')
   await user.keyboard('{Escape}')
   await user.click(trigger)
 
-  expect(screen.getByPlaceholderText('Search models...')).toHaveValue('')
+  expect(screen.getByPlaceholderText('Search models')).toHaveValue('')
   expect(screen.getAllByRole('option')).toHaveLength(2)
 })

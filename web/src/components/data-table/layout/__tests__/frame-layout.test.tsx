@@ -44,7 +44,7 @@ function Fixture(props: { toolbar?: React.ReactNode }) {
       columns={columns}
       showPagination={false}
       toolbar={props.toolbar}
-      toolbarProps={{ searchPlaceholder: 'Filter by name...' }}
+      toolbarProps={{ searchPlaceholder: 'Search by name' }}
     />
   )
 }
