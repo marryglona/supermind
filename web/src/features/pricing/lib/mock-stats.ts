@@ -688,6 +688,32 @@ const EMBEDDING_PARAMS: SupportedParameter[] = [
   },
 ]
 
+const RERANK_PARAMS: SupportedParameter[] = [
+  {
+    name: 'query',
+    type: 'string',
+    required: true,
+    descriptionKey: 'Search query to rank the documents against',
+  },
+  {
+    name: 'documents',
+    type: 'array',
+    required: true,
+    descriptionKey: 'Texts to rank by relevance to the query',
+  },
+  {
+    name: 'top_n',
+    type: 'integer',
+    range: '>= 1',
+    descriptionKey: 'Number of top results to return',
+  },
+  {
+    name: 'return_documents',
+    type: 'boolean',
+    descriptionKey: 'Include the document text in each result',
+  },
+]
+
 const IMAGE_PARAMS: SupportedParameter[] = [
   {
     name: 'prompt',
@@ -761,15 +787,25 @@ const VIDEO_PARAMS: SupportedParameter[] = [
   },
 ]
 
-type ApiCategory = 'reasoning' | 'embedding' | 'image' | 'video' | 'chat'
+type ApiCategory =
+  | 'reasoning'
+  | 'embedding'
+  | 'rerank'
+  | 'image'
+  | 'video'
+  | 'chat'
 
 /**
  * Refine the broad PROFILE_BY_NAME bucket into an API-shape category. The
  * `image` bucket from `PROFILE_BY_NAME` lumps still-image and video models
- * together (because their performance profiles overlap); for the API tab we
- * need to distinguish them so the request-parameter table is accurate.
+ * together (because their performance profiles overlap), and the `embedding`
+ * bucket holds rerank models; for the API tab we need to distinguish them so
+ * the request-parameter table is accurate.
  */
 function apiCategoryOf(model: PricingModel): ApiCategory {
+  // A rerank model is named after its endpoint, as the server's rule reads
+  // it: matches "rerank-v3.5" and "BAAI/bge-reranker-v2-m3", not "bge-m3".
+  if (/rerank/i.test(model.model_name)) return 'rerank'
   const profile = PROFILE_BY_NAME(model.model_name)
   if (profile === 'embedding' || profile === 'reasoning') return profile
   if (profile === 'image') {
@@ -791,6 +827,7 @@ export function buildSupportedParameters(
   const cat = apiCategoryOf(model)
   if (cat === 'reasoning') return REASONING_PARAMS
   if (cat === 'embedding') return EMBEDDING_PARAMS
+  if (cat === 'rerank') return RERANK_PARAMS
   if (cat === 'image') return IMAGE_PARAMS
   if (cat === 'video') return VIDEO_PARAMS
   return COMMON_CHAT_PARAMS
@@ -810,7 +847,7 @@ export function buildRateLimits(model: PricingModel): RateLimit[] {
   const cat = apiCategoryOf(model)
   const baseSeed = hashStringToSeed(`${model.model_name}:rl`)
   const isHeavy = cat === 'image' || cat === 'video'
-  const isLight = cat === 'embedding'
+  const isLight = cat === 'embedding' || cat === 'rerank'
   let baseRpm = 500
   let baseTpm = 200_000
   let baseRpd = 10_000
