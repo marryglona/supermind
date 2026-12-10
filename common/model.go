@@ -56,3 +56,22 @@ func IsImageGenerationModel(modelName string) bool {
 	}
 	return false
 }
+
+// IsRerankModel reports a model that answers on the rerank endpoint, named
+// after it as rerank models are (rerank-v3.5, bge-reranker, jina-reranker).
+func IsRerankModel(modelName string) bool {
+	return strings.Contains(strings.ToLower(modelName), "rerank")
+}
+
+// IsEmbeddingModel reports a model that answers on the embeddings endpoint,
+// recognized by its family name: "embed" (text-embedding-3-small,
+// nomic-embed-text), m3e, or bge. A bge rerank model is a rerank model.
+func IsEmbeddingModel(modelName string) bool {
+	name := strings.ToLower(modelName)
+	if strings.Contains(name, "rerank") {
+		return false
+	}
+	return strings.Contains(name, "embed") ||
+		strings.HasPrefix(name, "m3e") ||
+		strings.Contains(name, "bge-")
+}

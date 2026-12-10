@@ -1,8 +1,13 @@
 package common
 
-import "github.com/SuperMind/supermind/constant"
+import (
+	"slices"
 
-// GetEndpointTypesByChannelType returns the preferred endpoint types. All channels support the OpenAI endpoint.
+	"github.com/SuperMind/supermind/constant"
+)
+
+// GetEndpointTypesByChannelType returns the endpoint types a model answers on
+// through a channel of this type, the preferred one first.
 func GetEndpointTypesByChannelType(channelType int, modelName string) []constant.EndpointType {
 	// The DeepSeek Search and Fetch routing names serve only their endpoint.
 	switch modelName {
@@ -66,6 +71,21 @@ func GetEndpointTypesByChannelType(channelType int, modelName string) []constant
 		} else {
 			endpointTypes = []constant.EndpointType{constant.EndpointTypeOpenAI}
 		}
+	}
+	// An embedding or rerank model answers on that endpoint only, whatever chat
+	// protocols its channel type serves. A vLLM or SGLang channel answers only
+	// on the routes of its preset, so there the rule holds when the preset has
+	// a route for that endpoint.
+	var modelEndpoint constant.EndpointType
+	switch {
+	case IsRerankModel(modelName):
+		modelEndpoint = constant.EndpointTypeJinaRerank
+	case IsEmbeddingModel(modelName):
+		modelEndpoint = constant.EndpointTypeEmbeddings
+	}
+	usesPreset := channelType == constant.ChannelTypeVLLM || channelType == constant.ChannelTypeSGLang
+	if modelEndpoint != "" && (!usesPreset || slices.Contains(endpointTypes, modelEndpoint)) {
+		return []constant.EndpointType{modelEndpoint}
 	}
 	if IsImageGenerationModel(modelName) {
 		// add to first

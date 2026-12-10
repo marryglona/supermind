@@ -53,6 +53,24 @@ func normalizeChannelTestEndpoint(channel *model.Channel, endpointType string) s
 	return normalized
 }
 
+// defaultTestEndpoint is the endpoint a channel test sends model to when no
+// endpoint type was chosen, recognized by the model's name. The first
+// matching rule wins: codex, VolcEngine seedream, embeddings, then rerank.
+func defaultTestEndpoint(channelType int, model string) constant.EndpointType {
+	switch {
+	case strings.Contains(strings.ToLower(model), "codex"):
+		return constant.EndpointTypeOpenAIResponse
+	case channelType == constant.ChannelTypeVolcEngine && strings.Contains(model, "seedream"):
+		return constant.EndpointTypeImageGeneration
+	// MokaAI serves only embedding models, whatever their names.
+	case channelType == constant.ChannelTypeMokaAI || common.IsEmbeddingModel(model):
+		return constant.EndpointTypeEmbeddings
+	case common.IsRerankModel(model):
+		return constant.EndpointTypeJinaRerank
+	}
+	return constant.EndpointTypeOpenAI
+}
+
 // providerTestEndpoints are the endpoints a task plugin channel test tries when
 // its plugin's relay routes do not serve the default one, in this order.
 var providerTestEndpoints = []constant.EndpointType{
@@ -151,31 +169,8 @@ func testChannel(ctx context.Context, channel *model.Channel, testUserID int, te
 			requestPath = endpointInfo.Path
 		}
 	} else {
-		// Otherwise, use the existing endpoint detection rules.
-
-		if strings.Contains(strings.ToLower(testModel), "rerank") {
-			requestPath = "/v1/rerank"
-		}
-
-		// Check for an embedding model.
-		if strings.Contains(strings.ToLower(testModel), "embedding") ||
-			strings.HasPrefix(testModel, "m3e") || // m3e models
-			strings.Contains(testModel, "bge-") || // bge models
-			strings.Contains(testModel, "embed") ||
-			channel.Type == constant.ChannelTypeMokaAI { // Other embedding models
-			requestPath = "/v1/embeddings" // Use the embeddings endpoint.
-		}
-
-		// VolcEngine image generation models
-		if channel.Type == constant.ChannelTypeVolcEngine && strings.Contains(testModel, "seedream") {
-			requestPath = "/v1/images/generations"
-		}
-
-		// responses-only models
-		if strings.Contains(strings.ToLower(testModel), "codex") {
-			requestPath = "/v1/responses"
-		}
-
+		endpointInfo, _ := common.GetDefaultEndpointInfo(defaultTestEndpoint(channel.Type, testModel))
+		requestPath = endpointInfo.Path
 	}
 	// A task plugin channel tests on an endpoint its relay routes serve for the
 	// model: the default one when they serve it, else the first they serve.
@@ -733,6 +728,15 @@ func detectErrorMessageFromJSONBytes(jsonBytes []byte) string {
 func buildTestRequest(model string, endpointType string, channel *model.Channel, isStream bool) dto.Request {
 	testResponsesInput := json.RawMessage(`[{"role":"user","content":"hi"}]`)
 
+	// With no endpoint type chosen, a test sent to the responses, embeddings or
+	// rerank endpoint carries that endpoint's request.
+	if endpointType == "" {
+		switch endpoint := defaultTestEndpoint(channel.Type, model); endpoint {
+		case constant.EndpointTypeOpenAIResponse, constant.EndpointTypeEmbeddings, constant.EndpointTypeJinaRerank:
+			endpointType = string(endpoint)
+		}
+	}
+
 	// Build the test request for the requested endpoint type.
 	if endpointType != "" {
 		switch constant.EndpointType(endpointType) {
@@ -811,36 +815,6 @@ func buildTestRequest(model string, endpointType string, channel *model.Channel,
 				req.StreamOptions = &dto.StreamOptions{IncludeUsage: true}
 			}
 			return req
-		}
-	}
-
-	// Keep the existing detection rules when no endpoint matches.
-	if strings.Contains(strings.ToLower(model), "rerank") {
-		return &dto.RerankRequest{
-			Model:     model,
-			Query:     "What is Deep Learning?",
-			Documents: []any{"Deep Learning is a subset of machine learning.", "Machine learning is a field of artificial intelligence."},
-			TopN:      lo.ToPtr(2),
-		}
-	}
-
-	// Check for an embedding model.
-	if strings.Contains(strings.ToLower(model), "embedding") ||
-		strings.HasPrefix(model, "m3e") ||
-		strings.Contains(model, "bge-") {
-		// Return an EmbeddingRequest.
-		return &dto.EmbeddingRequest{
-			Model: model,
-			Input: []any{"hello world"},
-		}
-	}
-
-	// Responses-only models (e.g. codex series)
-	if strings.Contains(strings.ToLower(model), "codex") {
-		return &dto.OpenAIResponsesRequest{
-			Model:  model,
-			Input:  json.RawMessage(`[{"role":"user","content":"hi"}]`),
-			Stream: lo.ToPtr(isStream),
 		}
 	}
 
