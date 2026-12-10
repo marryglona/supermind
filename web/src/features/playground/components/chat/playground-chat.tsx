@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -53,6 +53,10 @@ interface PlaygroundChatProps {
   onEditMessage?: (message: MessageType) => void
   onDeleteMessage?: (message: MessageType) => void
   onSelectPrompt?: (prompt: string) => void
+  /** The starter prompts wait until a model is chosen. */
+  promptsDisabled?: boolean
+  /** Why the chat cannot start, shown in the empty chat instead of the prompts. */
+  emptyNotice?: ReactNode
   isGenerating?: boolean
   isLoadingMessages?: boolean
   editingKey?: string | null
@@ -69,6 +73,8 @@ export function PlaygroundChat({
   onEditMessage,
   onDeleteMessage,
   onSelectPrompt,
+  promptsDisabled,
+  emptyNotice,
   isGenerating = false,
   isLoadingMessages = false,
   editingKey,
@@ -193,7 +199,12 @@ export function PlaygroundChat({
 
   if (visibleMessages.length === 0 && onSelectPrompt) {
     chatContent = [
-      <PlaygroundEmptyState key='empty' onSelectPrompt={onSelectPrompt} />,
+      <PlaygroundEmptyState
+        key='empty'
+        notice={emptyNotice}
+        onSelectPrompt={onSelectPrompt}
+        promptsDisabled={promptsDisabled}
+      />,
     ]
   }
 

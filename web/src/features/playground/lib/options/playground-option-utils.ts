@@ -30,6 +30,19 @@ export function getModelFallback(
   return models[0].value
 }
 
+/**
+ * Whether the chat can send with this model: the list of the chosen group has
+ * finished loading and holds it. While another group's list loads, `models`
+ * still holds the previous group's models.
+ */
+export function isModelAvailable(
+  models: ModelOption[],
+  model: string,
+  isLoading: boolean
+): boolean {
+  return !isLoading && models.some((option) => option.value === model)
+}
+
 export function shouldClearModelForGroup(
   models: ModelOption[],
   currentModel: string

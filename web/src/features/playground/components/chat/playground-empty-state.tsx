@@ -21,6 +21,7 @@ import {
   GraduationCapIcon,
   NotepadIcon,
 } from '@phosphor-icons/react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { TerminalCaret } from '@/components/terminal-caret'
@@ -28,6 +29,10 @@ import { Button } from '@/components/ui/button'
 
 type PlaygroundEmptyStateProps = {
   onSelectPrompt: (prompt: string) => void
+  /** The prompts wait until a model is chosen. */
+  promptsDisabled?: boolean
+  /** Why the chat cannot start, shown instead of the prompts. */
+  notice?: ReactNode
 }
 
 const starterPrompts = [
@@ -39,6 +44,8 @@ const starterPrompts = [
 
 export function PlaygroundEmptyState({
   onSelectPrompt,
+  promptsDisabled = false,
+  notice,
 }: PlaygroundEmptyStateProps) {
   const { t } = useTranslation()
 
@@ -56,33 +63,38 @@ export function PlaygroundEmptyState({
             {t('Start a new chat')}
             <TerminalCaret />
           </h2>
-          <p className='text-muted-foreground max-w-lg text-sm leading-6 text-pretty'>
-            {t(
-              'Test a model with a starter prompt, or write your own request below.'
-            )}
-          </p>
+          {!notice && (
+            <p className='text-muted-foreground max-w-lg text-sm leading-6 text-pretty'>
+              {t(
+                'Test a model with a starter prompt, or write your own request below.'
+              )}
+            </p>
+          )}
         </div>
 
-        <div className='grid gap-2 sm:grid-cols-2'>
-          {starterPrompts.map(({ icon: Icon, text }) => {
-            const prompt = t(text)
+        {notice ?? (
+          <div className='grid gap-2 sm:grid-cols-2'>
+            {starterPrompts.map(({ icon: Icon, text }) => {
+              const prompt = t(text)
 
-            return (
-              <Button
-                className='h-auto min-h-11 justify-start gap-2 px-3 py-2.5 text-left whitespace-normal'
-                key={text}
-                onClick={() => onSelectPrompt(prompt)}
-                variant='outline'
-              >
-                <Icon
-                  aria-hidden='true'
-                  className='text-muted-foreground size-4'
-                />
-                <span>{prompt}</span>
-              </Button>
-            )
-          })}
-        </div>
+              return (
+                <Button
+                  className='h-auto min-h-11 justify-start gap-2 px-3 py-2.5 text-left whitespace-normal'
+                  disabled={promptsDisabled}
+                  key={text}
+                  onClick={() => onSelectPrompt(prompt)}
+                  variant='outline'
+                >
+                  <Icon
+                    aria-hidden='true'
+                    className='text-muted-foreground size-4'
+                  />
+                  <span>{prompt}</span>
+                </Button>
+              )
+            })}
+          </div>
+        )}
       </div>
     </section>
   )

@@ -7491,6 +7491,11 @@
     "Save as a new conversation": "Сохранить как новый диалог",
     "Group: {{group}}": "Группа: {{group}}",
     "Your balance, spend and top-ups are in the wallet.": "Баланс, расходы и пополнения — в кошельке.",
-    "Missing metadata: {{count}}": "Нет метаданных: {{count}}"
+    "Missing metadata: {{count}}": "Нет метаданных: {{count}}",
+    "Choose a model to send a message": "Выберите модель, чтобы отправить сообщение",
+    "No enabled channel offers a model to the chosen group. Add a channel or enable one to start chatting.": "Ни один включённый канал не предоставляет модели выбранной группе. Добавьте канал или включите существующий, чтобы начать чат.",
+    "The chosen group has no models yet. Ask your administrator to add one.": "В выбранной группе пока нет моделей. Попросите администратора добавить модель.",
+    "You can also choose another group in the model selector.": "Можно также выбрать другую группу в окне выбора модели.",
+    "Open Channels": "Открыть каналы"
   }
 }
