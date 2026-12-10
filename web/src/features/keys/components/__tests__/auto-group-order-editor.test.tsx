@@ -47,7 +47,7 @@ await i18n.use(initReactI18next).init({
         'Remove {{group}}': 'Remove {{group}}',
         'Restore global Auto': 'Restore global Auto',
         Ratio: 'Ratio',
-        'Search...': 'Search...',
+        Search: 'Search',
         'No group found.': 'No group found.',
         'Select a group': 'Select a group',
         'Using the complete global Auto order ({{count}} groups)':

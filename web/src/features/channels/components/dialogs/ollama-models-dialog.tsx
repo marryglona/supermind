@@ -479,7 +479,7 @@ export function OllamaModelsDialog({
               <div className='relative sm:w-72'>
                 <MagnifyingGlassIcon className='text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2' />
                 <Input
-                  placeholder={t('Search models...')}
+                  placeholder={t('Search models')}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   className='pl-9'

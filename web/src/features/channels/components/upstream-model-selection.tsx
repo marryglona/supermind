@@ -19,6 +19,7 @@ import {
   ArrowsLeftRightIcon,
   CaretDownIcon,
   InfoIcon,
+  MagnifyingGlassIcon,
 } from '@phosphor-icons/react'
 import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -31,7 +32,11 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
-import { Input } from '@/components/ui/input'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
@@ -278,12 +283,17 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
 
   return (
     <div className='space-y-3'>
-      <Input
-        aria-label={t('Search models...')}
-        placeholder={t('Search models...')}
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-      />
+      <InputGroup>
+        <InputGroupAddon aria-hidden='true'>
+          <MagnifyingGlassIcon />
+        </InputGroupAddon>
+        <InputGroupInput
+          aria-label={t('Search models')}
+          placeholder={t('Search models')}
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+      </InputGroup>
       {!showChanges && (
         <div className='flex items-center justify-between gap-2'>
           <span className='text-muted-foreground text-xs'>

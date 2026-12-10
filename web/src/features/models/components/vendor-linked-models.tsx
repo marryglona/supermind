@@ -230,7 +230,7 @@ export function VendorLinkedModels({
             'Assign models from the model list to see them here.'
           )}
           toolbarProps={{
-            searchPlaceholder: t('Filter by model name...'),
+            searchPlaceholder: t('Search by model name'),
             searchDebounceMs: 300,
           }}
         />

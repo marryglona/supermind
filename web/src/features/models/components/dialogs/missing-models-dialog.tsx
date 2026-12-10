@@ -173,7 +173,7 @@ export function MissingModelsDialog({
                   setSearchTerm(event.target.value)
                   setCurrentPage(1)
                 }}
-                placeholder={t('Search models...')}
+                placeholder={t('Search models')}
                 className='pl-9'
                 aria-label={t('Search missing models')}
               />

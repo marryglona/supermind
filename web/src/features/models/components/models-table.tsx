@@ -253,7 +253,7 @@ export function ModelsTable() {
         { columnId: 'actions', side: 'right' },
       ]}
       toolbarProps={{
-        searchPlaceholder: t('Filter by model name...'),
+        searchPlaceholder: t('Search by model name'),
         searchDebounceMs: 500,
         filters: [
           {

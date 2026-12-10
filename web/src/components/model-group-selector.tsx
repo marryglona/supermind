@@ -258,7 +258,7 @@ export const ModelGroupSelector: React.FC<ModelGroupSelectorProps> = ({
       <CommandInput
         className='h-8 text-[13px]'
         onValueChange={setSearchQuery}
-        placeholder={t('Search models...')}
+        placeholder={t('Search models')}
         value={searchQuery}
       />
       <CommandList

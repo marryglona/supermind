@@ -139,7 +139,7 @@ export function ResetPasswordConfirm({
               type='email'
               value={email || ''}
               disabled
-              placeholder={t('Waiting for email...')}
+              placeholder={t('Waiting for email')}
             />
           </div>
 

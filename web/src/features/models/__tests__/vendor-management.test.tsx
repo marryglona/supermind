@@ -244,7 +244,7 @@ describe('vendor management', () => {
     expect(screen.getByRole('cell', { name: '24' })).toBeVisible()
     const user = userEvent.setup()
     await user.type(
-      screen.getByPlaceholderText('Filter by model name...'),
+      screen.getByPlaceholderText('Search by model name'),
       'example'
     )
     await waitFor(() =>

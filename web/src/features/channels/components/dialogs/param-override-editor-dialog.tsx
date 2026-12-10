@@ -1918,7 +1918,7 @@ export function ParamOverrideEditorDialog(
                     <Input
                       value={operationSearch}
                       onChange={(e) => setOperationSearch(e.target.value)}
-                      placeholder={t('Search rules...')}
+                      placeholder={t('Search rules')}
                       className='h-8 pl-8 text-xs'
                     />
                   </div>

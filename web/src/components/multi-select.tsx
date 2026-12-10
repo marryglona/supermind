@@ -122,7 +122,7 @@ function splitDraft(value: string): { completed: string[]; draft: string } {
  */
 export function MultiSelect(props: MultiSelectProps) {
   const { t } = useTranslation()
-  const placeholder = props.placeholder ?? t('Select items...')
+  const placeholder = props.placeholder ?? t('Select items')
 
   // Anchor the popup to the chips container so its width tracks the entire
   // input row, not just the leftover space at the end of wrapped chips.

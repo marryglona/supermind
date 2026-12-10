@@ -466,7 +466,7 @@ export function PluginsTable(props: PluginsTableProps) {
         )}
         cardGridClassName='grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3'
         toolbarProps={{
-          searchPlaceholder: t('Filter plugins...'),
+          searchPlaceholder: t('Search plugins'),
           additionalSearch: (
             <PluginKindSwitch
               value={kind}

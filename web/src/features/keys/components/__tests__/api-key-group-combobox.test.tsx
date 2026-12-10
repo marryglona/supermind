@@ -47,7 +47,7 @@ await i18n.use(initReactI18next).init({
       translation: {
         Auto: 'Auto',
         Ratio: 'Ratio',
-        'Search...': 'Search...',
+        Search: 'Search',
         'No group found.': 'No group found.',
         'Select a group': 'Select a group',
       },
@@ -176,7 +176,7 @@ describe('API key group combobox Auto effect', () => {
     const trigger = getTrigger()
     fireEvent.click(trigger)
 
-    fireEvent.input(screen.getByPlaceholderText('Search...'), {
+    fireEvent.input(screen.getByPlaceholderText('Search'), {
       target: { value: 'vip' },
     })
 
