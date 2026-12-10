@@ -33,18 +33,17 @@ export function UserQuotaCell(props: UserQuotaCellProps) {
   useSystemConfigStore((state) => state.config.currency)
 
   const { meta: currency } = getCurrencyDisplay()
-  const quotaUnit = currency.kind === 'tokens' ? t('Tokens') : currency.symbol
+  // Amounts carry their currency sign; token counts name their unit here.
+  const detailsTitle =
+    currency.kind === 'tokens' ? `${t('Quota')} (${t('Tokens')})` : t('Quota')
   const hasQuota = props.remaining !== 0 || props.used !== 0
-  const formattedRemaining = formatQuotaWithCurrency(props.remaining, {
-    showSymbol: false,
-  })
-  const formattedUsed = formatQuotaWithCurrency(props.used, {
-    showSymbol: false,
-  })
+  // With the currency sign, as every other admin table shows money.
+  const formattedRemaining = formatQuotaWithCurrency(props.remaining)
+  const formattedUsed = formatQuotaWithCurrency(props.used)
 
   return (
     <QuotaDetailsPopover
-      title={`${t('Quota')} (${quotaUnit})`}
+      title={detailsTitle}
       triggerLabel={
         hasQuota
           ? `${t('Available Balance')} ${formattedRemaining}; ${t('Used amount')} ${formattedUsed}`
