@@ -32,8 +32,8 @@ import { useAuthStore } from '@/stores/auth-store'
 
 import { Dashboard } from '../index'
 
-vi.mock('@visactor/react-vchart', () => ({ VChart: () => <canvas /> }))
-vi.mock('@visactor/vchart', () => ({
+vi.mock('@/lib/vchart', () => ({
+  VChart: () => <canvas />,
   ThemeManager: { registerTheme: vi.fn(), setCurrentTheme: vi.fn() },
 }))
 

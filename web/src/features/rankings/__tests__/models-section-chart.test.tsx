@@ -30,7 +30,7 @@ type Spec = Record<string, unknown> & {
 const drawn = vi.hoisted(() => ({ specs: [] as Spec[] }))
 const accent = 'rgba(200, 0, 80, 1.00)'
 
-vi.mock('@visactor/react-vchart', () => ({
+vi.mock('@/lib/vchart', () => ({
   VChart: (props: { spec: Spec }) => {
     drawn.specs.push(props.spec)
     return null

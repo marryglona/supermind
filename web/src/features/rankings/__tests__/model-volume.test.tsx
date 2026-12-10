@@ -20,9 +20,9 @@ import { expect, it, vi } from 'vitest'
 
 import { ModelsSection } from '../components/models-section'
 
-vi.mock('@visactor/react-vchart', () => ({ VChart: () => null }))
-vi.mock('@visactor/vchart', () => ({
-  ThemeManager: { setCurrentTheme: vi.fn() },
+vi.mock('@/lib/vchart', () => ({
+  VChart: () => null,
+  ThemeManager: { registerTheme: vi.fn(), setCurrentTheme: vi.fn() },
 }))
 
 it('includes volume grouped under Others even when the leaderboard is capped', () => {

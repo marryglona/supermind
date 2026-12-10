@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { ChartPieIcon as PieChartIcon } from '@phosphor-icons/react'
-import { VChart } from '@visactor/react-vchart'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -34,7 +33,7 @@ import type {
 import { useThemeRadiusPx } from '@/lib/theme-radius'
 import type { TimeGranularity } from '@/lib/time'
 import { useChartTheme } from '@/lib/use-chart-theme'
-import { VCHART_OPTION } from '@/lib/vchart'
+import { VChart } from '@/lib/vchart'
 
 import { ChartViewport } from '../ui/chart-viewport'
 
@@ -146,7 +145,6 @@ export function ModelCharts(props: ModelChartsProps) {
               theme: themeName,
               background: 'transparent',
             }}
-            option={VCHART_OPTION}
           />
         )}
       </ChartViewport>

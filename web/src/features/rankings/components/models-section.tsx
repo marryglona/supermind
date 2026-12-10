@@ -16,13 +16,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { ChartBarIcon, TrophyIcon } from '@phosphor-icons/react'
-import { VChart } from '@visactor/react-vchart'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ChartViewport } from '@/features/dashboard/components/ui/chart-viewport'
 import { useChartTheme } from '@/lib/use-chart-theme'
-import { VCHART_OPTION } from '@/lib/vchart'
+import { VChart } from '@/lib/vchart'
 
 import { formatTokens } from '../lib/format'
 import { buildModelHistorySpec } from '../lib/model-history-chart'
@@ -109,7 +108,6 @@ export function ModelsSection(props: ModelsSectionProps) {
               theme: themeName,
               background: 'transparent',
             }}
-            option={VCHART_OPTION}
           />
         )}
       </ChartViewport>

@@ -46,6 +46,33 @@
     "no-console": "warn",
     "no-duplicate-imports": "error",
     "no-nested-ternary": "error",
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "@visactor/vchart",
+            "allowTypeImports": true,
+            "message": "Import VChart from @/lib/vchart, which registers only the chart types the console draws; this entry loads them all."
+          },
+          {
+            "name": "@visactor/react-vchart",
+            "message": "Import VChart from @/lib/vchart, which registers only the chart types the console draws; this entry loads them all."
+          }
+        ],
+        "patterns": [
+          {
+            "group": [
+              "@visactor/vchart/**",
+              "!@visactor/vchart/esm/theme/**",
+              "@visactor/react-vchart/**"
+            ],
+            "allowTypeImports": true,
+            "message": "Import VChart from @/lib/vchart, which registers only the chart types the console draws; a deep import goes around it, and some of these paths load every chart type."
+          }
+        ]
+      }
+    ],
     "no-new-wrappers": "error",
     "no-regex-spaces": "error",
     "no-unsafe-finally": "warn",
@@ -204,6 +231,16 @@
       "files": ["src/routes/**/*.{ts,tsx}"],
       "rules": {
         "react/only-export-components": "off"
+      }
+    },
+    {
+      "files": [
+        "src/lib/vchart.tsx",
+        "**/__tests__/**/*.{ts,tsx}",
+        "**/*.test.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": "off"
       }
     },
     {

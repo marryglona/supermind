@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { ChartPieIcon } from '@phosphor-icons/react'
-import { VChart } from '@visactor/react-vchart'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -26,7 +25,7 @@ import {
   entitySeriesSlots,
   useChartTheme,
 } from '@/lib/use-chart-theme'
-import { VCHART_OPTION } from '@/lib/vchart'
+import { VChart } from '@/lib/vchart'
 
 import { formatShare, formatTokens } from '../lib/format'
 import type { RankingPeriod, VendorRanking, VendorShareSeries } from '../types'
@@ -207,7 +206,6 @@ export function MarketShareSection(props: MarketShareSectionProps) {
                 theme: themeName,
                 background: 'transparent',
               }}
-              option={VCHART_OPTION}
             />
           )}
         </ChartViewport>

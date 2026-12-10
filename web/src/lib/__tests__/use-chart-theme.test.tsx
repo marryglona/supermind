@@ -33,7 +33,7 @@ const themeManager = vi.hoisted(() => ({
   setCurrentTheme: vi.fn(),
 }))
 
-vi.mock('@visactor/vchart', () => ({ ThemeManager: themeManager }))
+vi.mock('@/lib/vchart', () => ({ ThemeManager: themeManager }))
 
 // jsdom neither computes custom properties nor has a canvas, so the token
 // lookup is replaced at that boundary with the theme class it would read.

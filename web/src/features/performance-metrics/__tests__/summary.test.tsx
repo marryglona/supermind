@@ -32,8 +32,8 @@ const chart = vi.hoisted(() =>
     }) => null
   )
 )
-vi.mock('@visactor/react-vchart', () => ({ VChart: chart }))
-vi.mock('@visactor/vchart', () => ({
+vi.mock('@/lib/vchart', () => ({
+  VChart: chart,
   ThemeManager: { registerTheme: vi.fn(), setCurrentTheme: vi.fn() },
 }))
 
