@@ -5155,7 +5155,17 @@
         "tags": [
           "Model Management"
         ],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "match_rules",
+            "in": "query",
+            "description": "true: a model described by a name rule (prefix, suffix, contains) also counts as configured, as the public catalog resolves metadata. Default: only an exact-name record counts.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success",

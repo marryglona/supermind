@@ -230,10 +230,16 @@ export async function previewUpstreamDiff(params?: {
 // ============================================================================
 
 /**
- * Get missing models (used but not configured)
+ * Get missing models (used but not configured). With `matchRules` a model
+ * described by a name rule counts as configured, as the public catalog
+ * resolves metadata; without it only an exact-name record does.
  */
-export async function getMissingModels(): Promise<MissingModelsResponse> {
-  const res = await api.get('/api/models/missing')
+export async function getMissingModels(params?: {
+  matchRules?: boolean
+}): Promise<MissingModelsResponse> {
+  const res = await api.get('/api/models/missing', {
+    params: params?.matchRules ? { match_rules: true } : undefined,
+  })
   return res.data
 }
 

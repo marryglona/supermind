@@ -65,7 +65,9 @@ export function MissingModelsDialog({
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: modelsQueryKeys.missing(),
     queryFn: async () => {
-      const response = await getMissingModels()
+      // As the catalog and the overview's setup step count them: a model a
+      // name rule describes is not missing.
+      const response = await getMissingModels({ matchRules: true })
       if (!response.success) {
         throw createServerError(response, t('Operation failed'))
       }

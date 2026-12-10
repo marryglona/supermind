@@ -1,5 +1,7 @@
 package model
 
+import "slices"
+
 // GetMissingModels returns model names that are referenced in the system
 func GetMissingModels() ([]string, error) {
 	// Get the distinct enabled models.
@@ -26,5 +28,33 @@ func GetMissingModels() ([]string, error) {
 			missing = append(missing, name)
 		}
 	}
+	return missing, nil
+}
+
+// GetModelsWithoutMetadata returns, sorted, the enabled model names that no
+// metadata record describes, by exact name or by a name rule. The public
+// catalog resolves metadata the same way (resolveModelMetadata), so these are
+// the models it lists without a description, vendor or icon of their own.
+func GetModelsWithoutMetadata() ([]string, error) {
+	var names []string
+	if err := DB.Table("abilities").Where("enabled = ?", true).Distinct("model").Pluck("model", &names).Error; err != nil {
+		return nil, err
+	}
+	if len(names) == 0 {
+		return []string{}, nil
+	}
+	// Name and rule are all resolveModelMetadata reads.
+	var records []Model
+	if err := DB.Select("id", "model_name", "name_rule").Find(&records).Error; err != nil {
+		return nil, err
+	}
+	resolved := resolveModelMetadata(records, names)
+	missing := make([]string, 0)
+	for _, name := range names {
+		if _, ok := resolved[name]; !ok {
+			missing = append(missing, name)
+		}
+	}
+	slices.Sort(missing)
 	return missing, nil
 }
