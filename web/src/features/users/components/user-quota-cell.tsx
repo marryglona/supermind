@@ -35,7 +35,9 @@ export function UserQuotaCell(props: UserQuotaCellProps) {
   const { meta: currency } = getCurrencyDisplay()
   // Amounts carry their currency sign; token counts name their unit here.
   const detailsTitle =
-    currency.kind === 'tokens' ? `${t('Quota')} (${t('Tokens')})` : t('Quota')
+    currency.kind === 'tokens'
+      ? `${t('Balance')} (${t('Tokens')})`
+      : t('Balance')
   const hasQuota = props.remaining !== 0 || props.used !== 0
   // With the currency sign, as every other admin table shows money.
   const formattedRemaining = formatQuotaWithCurrency(props.remaining)
@@ -47,7 +49,7 @@ export function UserQuotaCell(props: UserQuotaCellProps) {
       triggerLabel={
         hasQuota
           ? `${t('Available Balance')} ${formattedRemaining}; ${t('Used amount')} ${formattedUsed}`
-          : t('No Quota')
+          : t('No balance')
       }
       details={[
         { label: t('Available Balance'), value: formattedRemaining },
@@ -76,7 +78,7 @@ export function UserQuotaCell(props: UserQuotaCellProps) {
         </span>
       ) : (
         <StatusBadge
-          label={t('No Quota')}
+          label={t('No balance')}
           variant='neutral'
           copyable={false}
           className='font-normal'

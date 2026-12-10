@@ -247,10 +247,10 @@ export function RedemptionsMutateDrawer({
   const currencyLabel = getCurrencyLabel()
   const tokensOnly = currencyMeta.kind === 'tokens'
   const quotaStep = getEditableQuotaStep()
-  const quotaLabel = t('Quota ({{currency}})', { currency: currencyLabel })
+  const quotaLabel = t('Amount ({{currency}})', { currency: currencyLabel })
   const quotaPlaceholder = tokensOnly
-    ? t('Enter quota in tokens')
-    : t('Enter quota in {{currency}}', { currency: currencyLabel })
+    ? t('Enter an amount in tokens')
+    : t('Enter an amount in {{currency}}', { currency: currencyLabel })
   let submitButtonLabel = t('Save changes')
   if (isLoadingRedemption) {
     submitButtonLabel = t('Loading...')
@@ -324,10 +324,15 @@ export function RedemptionsMutateDrawer({
                         </FormControl>
                         <FormDescription>
                           {tokensOnly
-                            ? t('Enter the quota amount in tokens')
-                            : t('Enter the quota amount in {{currency}}', {
-                                currency: currencyLabel,
-                              })}
+                            ? t(
+                                'Added to the balance when the code is redeemed, in tokens'
+                              )
+                            : t(
+                                'Added to the balance when the code is redeemed, in {{currency}}',
+                                {
+                                  currency: currencyLabel,
+                                }
+                              )}
                         </FormDescription>
                         <FormMessage />
                       </FormItem>

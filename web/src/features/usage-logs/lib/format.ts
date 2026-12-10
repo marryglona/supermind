@@ -487,9 +487,9 @@ const AUDIT_TEMPLATES: Record<string, string> = {
   'user.delete': 'Deleted user {{username}} (ID: {{id}})',
   'user.account_delete': 'Account deletion',
   'user.manage': 'Performed {{action}} on user {{username}} (ID: {{id}})',
-  'user.quota_add': 'Increased user quota by {{quota}}',
-  'user.quota_subtract': 'Decreased user quota by {{quota}}',
-  'user.quota_override': 'Overrode user quota from {{from}} to {{to}}',
+  'user.quota_add': 'Increased user balance by {{quota}}',
+  'user.quota_subtract': 'Decreased user balance by {{quota}}',
+  'user.quota_override': 'Overrode user balance from {{from}} to {{to}}',
   'user.binding_clear': 'Cleared {{bindingType}} binding for user {{username}}',
   'user.2fa_disable': 'Force-disabled two-factor authentication for the user',
   'user.passkey_register': 'Registered a passkey',
@@ -565,7 +565,7 @@ const AUDIT_TEMPLATES: Record<string, string> = {
   'subscription.bind': 'Bound a subscription',
   'subscription.order_complete': 'Completed subscription order for the user',
   'subscription.user_quota_reset':
-    'Administrator reset the quota of subscription plan {{plan_title}} (ID: {{plan_id}})',
+    'Administrator reset the plan allowance of subscription plan {{plan_title}} (ID: {{plan_id}})',
   // Logs
   'log.clear': 'Cleared historical logs',
   'log.cleanup_start': 'Log cleanup task started.',

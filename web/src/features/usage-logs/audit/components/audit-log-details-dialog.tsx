@@ -110,7 +110,7 @@ export function AuditLogDetailsDialog(props: { entry: AuditLog }) {
         <DetailSection
           label={
             detail.quotaOperation
-              ? t('Quota adjustment details')
+              ? t('Balance adjustment details')
               : t('Token operation details')
           }
         >

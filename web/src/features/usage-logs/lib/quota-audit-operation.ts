@@ -21,16 +21,16 @@ type Translate = (key: string, opts?: Record<string, unknown>) => string
 
 const QUOTA_OPERATIONS: Record<string, { label: string; named: string }> = {
   'user.quota_add': {
-    label: 'Increase user quota',
-    named: 'Increase quota for user “{{name}}”',
+    label: 'Increase user balance',
+    named: 'Increase balance for user “{{name}}”',
   },
   'user.quota_subtract': {
-    label: 'Decrease user quota',
-    named: 'Decrease quota for user “{{name}}”',
+    label: 'Decrease user balance',
+    named: 'Decrease balance for user “{{name}}”',
   },
   'user.quota_override': {
-    label: 'Override user quota',
-    named: 'Override quota for user “{{name}}”',
+    label: 'Override user balance',
+    named: 'Override balance for user “{{name}}”',
   },
 }
 
@@ -50,7 +50,10 @@ export function buildQuotaAuditOperation(
 ) {
   const unknownMode = action === 'generic' && params.action === 'add_quota'
   const operation = unknownMode
-    ? { label: 'Adjust user quota', named: 'Adjust quota for user “{{name}}”' }
+    ? {
+        label: 'Adjust user balance',
+        named: 'Adjust balance for user “{{name}}”',
+      }
     : QUOTA_OPERATIONS[action]
   if (!operation) return null
   const name =
@@ -77,7 +80,7 @@ export function buildQuotaAuditOperation(
     requested = params.to
   }
   const amount = quotaText(requested, t)
-  let description = t('Requested quota: {{quota}}', { quota: amount })
+  let description = t('Requested amount: {{amount}}', { amount })
   const fields: { label: string; value: string; copyable?: boolean }[] = [
     { label: t('Target username'), value: name || t('Not recorded') },
     { label: t('User ID'), value: id || t('Not recorded'), copyable: !!id },
@@ -87,7 +90,7 @@ export function buildQuotaAuditOperation(
         ? String(params.mode || t('Not recorded'))
         : t(operation.label),
     },
-    { label: t('Requested quota'), value: amount },
+    { label: t('Requested amount'), value: amount },
   ]
   if (success) {
     const before = quotaText(params.from, t)
@@ -99,11 +102,11 @@ export function buildQuotaAuditOperation(
       params.from === params.to &&
       (typeof params.from === 'string' || typeof params.from === 'number')
     let change = `${before} → ${after}`
-    if (unchanged) change = `${t('Quota unchanged')} · ${change}`
+    if (unchanged) change = `${t('Balance unchanged')} · ${change}`
     description = `${description} · ${change}`
     fields.push(
-      { label: t('Quota before adjustment'), value: before },
-      { label: t('Quota after adjustment'), value: after }
+      { label: t('Balance before adjustment'), value: before },
+      { label: t('Balance after adjustment'), value: after }
     )
   } else {
     const reasons: Record<string, string> = {
@@ -111,7 +114,7 @@ export function buildQuotaAuditOperation(
       permission_denied: t('Insufficient permission to adjust this user'),
       target_not_found: t('Target user not found'),
       quota_limit_exceeded: t('Wallet quota limit exceeded'),
-      database_error: t('Quota update failed'),
+      database_error: t('Failed to update balance'),
     }
     const reason =
       typeof params.failure_reason === 'string'

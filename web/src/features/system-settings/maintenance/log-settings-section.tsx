@@ -142,7 +142,7 @@ export function LogSettingsSection(props: LogSettingsSectionProps) {
               render={({ field }) => (
                 <SettingsSwitchItem>
                   <SettingsSwitchContent>
-                    <FormLabel>{t('Record quota usage')}</FormLabel>
+                    <FormLabel>{t('Record request usage')}</FormLabel>
                     <FormDescription>
                       {t(
                         'Track per-request consumption to power usage analytics. Keeping this on increases database writes.'

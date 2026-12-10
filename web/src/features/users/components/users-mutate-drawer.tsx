@@ -423,11 +423,11 @@ export function UsersMutateDrawer({
                 />
               </SideDrawerSection>
 
-              {/* Group & Quota Settings (Update only) */}
+              {/* Group and balance (update only) */}
               {isUpdate && (
                 <SideDrawerSection>
                   <h3 className='text-ui font-semibold'>
-                    {t('Group & Quota')}
+                    {t('Group & Balance')}
                   </h3>
 
                   <FormField
@@ -459,7 +459,7 @@ export function UsersMutateDrawer({
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>
-                          {t('Remaining Quota ({{currency}})', {
+                          {t('Balance ({{currency}})', {
                             currency: currencyLabel,
                           })}
                         </FormLabel>
@@ -481,7 +481,7 @@ export function UsersMutateDrawer({
                             onClick={() => setQuotaDialogOpen(true)}
                           >
                             <PencilSimpleIcon className='mr-1 size-4' />
-                            {t('Adjust Quota')}
+                            {t('Adjust Balance')}
                           </Button>
                         </div>
                         <FormDescription>
@@ -607,7 +607,7 @@ export function UsersMutateDrawer({
         </SheetContent>
       </Sheet>
 
-      {/* Adjust Quota Dialog */}
+      {/* Adjust balance dialog */}
       {currentRow && (
         <UserQuotaDialog
           open={quotaDialogOpen}

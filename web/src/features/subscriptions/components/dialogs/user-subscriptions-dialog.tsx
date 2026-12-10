@@ -346,7 +346,7 @@ export function UserSubscriptionsDialog(props: Props) {
                 },
                 {
                   id: 'quota',
-                  header: t('Total Quota'),
+                  header: t('Plan allowance'),
                   cellClassName: 'max-md:col-span-2',
                   cell: (record) => {
                     const sub = record.subscription
@@ -354,7 +354,9 @@ export function UserSubscriptionsDialog(props: Props) {
                     const used = Number(sub.amount_used || 0)
                     return (
                       <div className='wrap-anywhere'>
-                        <span className='md:hidden'>{t('Total Quota')}: </span>
+                        <span className='md:hidden'>
+                          {t('Plan allowance')}:{' '}
+                        </span>
                         {total > 0
                           ? `${formatQuota(used)}/${formatQuota(total)}`
                           : t('Unlimited')}
@@ -389,7 +391,7 @@ export function UserSubscriptionsDialog(props: Props) {
                             })
                           }}
                         >
-                          {t('Reset quota')}
+                          {t('Reset allowance')}
                           <DropdownMenuShortcut>
                             <ArrowCounterClockwiseIcon size={16} />
                           </DropdownMenuShortcut>
@@ -460,11 +462,11 @@ export function UserSubscriptionsDialog(props: Props) {
         <ConfirmDialog
           open
           onOpenChange={(v) => !v && setResetAction(null)}
-          title={t('Reset subscription quota')}
+          title={t('Reset plan allowance')}
           desc={t('Reset active {{plan}} subscriptions for this user?', {
             plan: resetAction.planTitle,
           })}
-          confirmText={t('Reset quota')}
+          confirmText={t('Reset allowance')}
           handleConfirm={handleResetConfirm}
           isLoading={resetting}
         >

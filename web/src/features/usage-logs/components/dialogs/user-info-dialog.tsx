@@ -113,7 +113,7 @@ export function UserInfoDialog({
               value={formatQuota(userInfo.quota)}
             />
             <InfoItem
-              label={t('Used Quota')}
+              label={t('Total spend')}
               value={formatQuota(userInfo.used_quota)}
             />
           </div>
@@ -151,7 +151,7 @@ export function UserInfoDialog({
 
               {userInfo.aff_quota !== undefined && userInfo.aff_quota > 0 && (
                 <InfoItem
-                  label={t('Invitation Quota')}
+                  label={t('Referral rewards')}
                   value={formatQuota(userInfo.aff_quota)}
                 />
               )}
