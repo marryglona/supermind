@@ -15,11 +15,14 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { useState } from 'react'
+
 import { CommandMenu } from '@/components/command-menu'
 import { AnimatedOutlet } from '@/components/page-transition'
 import { SkipToMain } from '@/components/skip-to-main'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { SearchProvider } from '@/context/search-provider'
+import { useMediaQuery } from '@/hooks/use-media-query'
 import { getCookie } from '@/lib/cookies'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -28,19 +31,36 @@ import { AppSidebar } from './app-sidebar'
 import { SiteFooter } from './site-footer'
 import { StatusBar } from './status-bar'
 
+// From 768 px to 1279 px an expanded sidebar takes about a third of the
+// screen, so it starts as the icon rail there and expanded from 1280 px.
+const WIDE_SCREEN_QUERY = '(min-width: 1280px)'
+
+/** The open state the user last chose with the trigger or the shortcut. */
+function readChosenSidebarOpen(): boolean | undefined {
+  const stored = getCookie('sidebar_state')
+  if (stored === undefined) return undefined
+  return stored !== 'false'
+}
+
 type AuthenticatedLayoutProps = {
   children?: React.ReactNode
 }
 
 export function AuthenticatedLayout(props: AuthenticatedLayoutProps) {
-  const defaultOpen = getCookie('sidebar_state') !== 'false'
+  const wideScreen = useMediaQuery(WIDE_SCREEN_QUERY)
+  // A choice the user made wins at every width; until then the sidebar
+  // follows the screen width.
+  const [chosenOpen, setChosenOpen] = useState(readChosenSidebarOpen)
   const signedIn = useAuthStore((s) => !!s.auth.user)
   // Unmount pages on sign-out, otherwise their queries refetch and toast "Session expired!" / "invalid access token"
   if (!signedIn) return null
 
   return (
     <SearchProvider>
-      <SidebarProvider defaultOpen={defaultOpen}>
+      <SidebarProvider
+        open={chosenOpen ?? wideScreen}
+        onOpenChange={setChosenOpen}
+      >
         <SkipToMain />
         <AppSidebar />
         {/* The header stays outside the main region, so the skip link lands
