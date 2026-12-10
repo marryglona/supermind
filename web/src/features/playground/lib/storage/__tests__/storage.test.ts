@@ -121,3 +121,23 @@ test('long history keeps its most recent messages instead of being wiped on load
   expect(loaded?.length).toBeGreaterThan(0)
   expect(loaded?.at(-1)?.key).toBe('m-99')
 })
+
+test('keeps the usage and the charged amount of an answer across a reload', () => {
+  useAuthStore.getState().auth.setUser({ id: 1, username: 'A', role: 1 })
+  const answer: Message = {
+    key: 'answer',
+    from: 'assistant',
+    versions: [{ id: 'answer-version', content: 'Hi' }],
+    status: 'complete',
+    usage: { model: 'gpt-5-mini', promptTokens: 478, completionTokens: 160 },
+    requestId: 'req-1',
+    quota: 6390,
+  }
+  saveMessages([...messages, answer])
+
+  expect(loadMessages()?.at(-1)).toMatchObject({
+    usage: { model: 'gpt-5-mini', promptTokens: 478, completionTokens: 160 },
+    requestId: 'req-1',
+    quota: 6390,
+  })
+})

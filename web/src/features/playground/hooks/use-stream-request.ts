@@ -20,20 +20,34 @@ import { SSE } from 'sse.js'
 
 import { getFreshAuthHeaders } from '@/lib/api'
 
-import { API_ENDPOINTS, ERROR_MESSAGES } from '../constants'
+import {
+  API_ENDPOINTS,
+  ERROR_MESSAGES,
+  RELAY_REQUEST_ID_HEADER,
+} from '../constants'
 import {
   isStreamClosedReadyState,
   isStreamDoneMessage,
   parseStreamErrorDetails,
   parseStreamMessageUpdates,
 } from '../lib'
-import type { ChatCompletionRequest, MessageSource } from '../types'
+import type {
+  ChatCompletionRequest,
+  MessageSource,
+  MessageUsage,
+} from '../types'
 
 interface StreamEventSource {
   readyState?: number
   addEventListener: (
     type: string,
-    listener: (event: Event & { data?: string; readyState?: number }) => void
+    listener: (
+      event: Event & {
+        data?: string
+        readyState?: number
+        headers?: Record<string, string[]>
+      }
+    ) => void
   ) => void
   close: () => void
   stream: () => void
@@ -42,6 +56,8 @@ interface StreamEventSource {
 interface StreamRequestCallbacks {
   onUpdate: (type: 'reasoning' | 'content', chunk: string) => void
   onSources?: (sources: MessageSource[]) => void
+  onUsage?: (usage: MessageUsage) => void
+  onRequestId?: (requestId: string) => void
   onComplete: () => void
   onError: (error: string, errorCode?: string) => void
 }
@@ -110,6 +126,13 @@ export function createStreamRequestController(
       closeActiveSource(nextSource)
     }
 
+    nextSource.addEventListener('open', (event) => {
+      if (!isCurrent() || completed) return
+      // sse.js lowercases the header names.
+      const requestId = event.headers?.[RELAY_REQUEST_ID_HEADER]?.[0]
+      if (requestId) callbacks.onRequestId?.(requestId)
+    })
+
     nextSource.addEventListener('message', (event) => {
       if (!isCurrent() || completed) return
       const data = event.data ?? ''
@@ -131,6 +154,10 @@ export function createStreamRequestController(
           receivedUpdate = true
           if (update.type === 'sources') {
             callbacks.onSources?.(update.sources)
+            continue
+          }
+          if (update.type === 'usage') {
+            callbacks.onUsage?.(update.usage)
             continue
           }
           callbacks.onUpdate(update.type, update.chunk)
@@ -212,19 +239,8 @@ export function useStreamRequest() {
   }
 
   const sendStreamRequest = useCallback(
-    (
-      payload: ChatCompletionRequest,
-      onUpdate: (type: 'reasoning' | 'content', chunk: string) => void,
-      onSources: (sources: MessageSource[]) => void,
-      onComplete: () => void,
-      onError: (error: string, errorCode?: string) => void
-    ) =>
-      controllerRef.current?.send(payload, {
-        onUpdate,
-        onSources,
-        onComplete,
-        onError,
-      }),
+    (payload: ChatCompletionRequest, callbacks: StreamRequestCallbacks) =>
+      controllerRef.current?.send(payload, callbacks),
     []
   )
 

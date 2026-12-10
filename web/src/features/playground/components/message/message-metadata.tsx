@@ -16,9 +16,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import type { TFunction } from 'i18next'
+import { Fragment, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { toIntlLocale } from '@/i18n/languages'
+import { formatLogQuota, formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 import type { MessageAlignment } from '../../lib'
@@ -61,30 +63,58 @@ function formatDuration(
 
 export function MessageMetadata(props: MessageMetadataProps) {
   const { t, i18n } = useTranslation()
-  const messageTime = formatMessageTime(
-    toIntlLocale(i18n.resolvedLanguage || i18n.language),
-    props.message.createdAt
-  )
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
+  const messageTime = formatMessageTime(locale, props.message.createdAt)
   const duration = formatDuration(props.message.durationMs, t)
+  const { usage, quota } = props.message
+  // What the relay reported and the usage log charged for this answer.
+  const details: Array<{ key: string; node: ReactNode }> = []
+  if (usage?.model) {
+    details.push({
+      key: 'model',
+      node: <span className='font-mono'>{usage.model}</span>,
+    })
+  }
+  if (usage) {
+    details.push({
+      key: 'tokens',
+      node: t('Tokens: {{input}} in / {{output}} out', {
+        input: formatNumber(usage.promptTokens, locale),
+        output: formatNumber(usage.completionTokens, locale),
+      }),
+    })
+  }
+  if (quota !== undefined) {
+    details.push({
+      key: 'cost',
+      node: t('Cost: {{amount}}', { amount: formatLogQuota(quota) }),
+    })
+  }
+  if (duration) {
+    details.push({
+      key: 'duration',
+      node: t('Response time: {{duration}}', { duration }),
+    })
+  }
 
-  if (!messageTime && !duration) {
+  if (!messageTime && details.length === 0) {
     return null
   }
 
   return (
     <div
       className={cn(
-        'text-muted-foreground mt-1 flex min-h-4 items-center gap-1.5 text-2xs leading-none',
+        'text-muted-foreground mt-1 flex min-h-4 flex-wrap items-center gap-x-1.5 gap-y-1 text-2xs leading-none',
         props.alignment === 'right' && 'justify-end'
       )}
     >
       {messageTime && <time>{messageTime}</time>}
-      {duration && (
-        <>
-          {messageTime && <span aria-hidden='true'>·</span>}
-          <span>{t('Response time: {{duration}}', { duration })}</span>
-        </>
-      )}
+      {details.map((detail, index) => (
+        <Fragment key={detail.key}>
+          {(messageTime || index > 0) && <span aria-hidden='true'>·</span>}
+          <span>{detail.node}</span>
+        </Fragment>
+      ))}
     </div>
   )
 }

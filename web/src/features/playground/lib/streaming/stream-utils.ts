@@ -19,7 +19,9 @@ import { ERROR_MESSAGES } from '../../constants'
 import type {
   ChatCompletionAnnotation,
   ChatCompletionChunk,
+  ChatCompletionUsage,
   MessageSource,
+  MessageUsage,
 } from '../../types'
 
 const STREAM_DONE_MESSAGE = '[DONE]'
@@ -30,6 +32,7 @@ export type StreamUpdateType = 'reasoning' | 'content'
 export type StreamMessageUpdate =
   | { type: StreamUpdateType; chunk: string }
   | { type: 'sources'; sources: MessageSource[] }
+  | { type: 'usage'; usage: MessageUsage }
   | { type: 'error'; error: StreamErrorDetails }
 
 type StreamErrorPayload = {
@@ -85,6 +88,24 @@ export function parseAnnotationSources(
   return sources
 }
 
+/** Read the token counts of a chat completion, if the relay sent them. */
+export function toMessageUsage(
+  usage: ChatCompletionUsage | null | undefined,
+  model: string | undefined
+): MessageUsage | undefined {
+  if (
+    typeof usage?.prompt_tokens !== 'number' ||
+    typeof usage.completion_tokens !== 'number'
+  ) {
+    return undefined
+  }
+  return {
+    model: model || undefined,
+    promptTokens: usage.prompt_tokens,
+    completionTokens: usage.completion_tokens,
+  }
+}
+
 export function parseStreamMessageUpdates(data: string): StreamMessageUpdate[] {
   const chunk = JSON.parse(data) as ChatCompletionChunk & StreamErrorPayload
   // The relay reports failures after headers are sent as an in-band error chunk.
@@ -92,13 +113,17 @@ export function parseStreamMessageUpdates(data: string): StreamMessageUpdate[] {
     return [{ type: 'error', error: parseStreamErrorDetails(data) }]
   }
 
+  const updates: StreamMessageUpdate[] = []
+  const usage = toMessageUsage(chunk.usage, chunk.model)
+  if (usage) {
+    updates.push({ type: 'usage', usage })
+  }
+
   const delta = chunk.choices?.[0]?.delta
 
   if (!delta) {
-    return []
+    return updates
   }
-
-  const updates: StreamMessageUpdate[] = []
   const reasoning = delta.reasoning_content ?? delta.reasoning
 
   if (reasoning) {
