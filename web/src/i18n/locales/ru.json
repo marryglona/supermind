@@ -7474,6 +7474,8 @@
     "Search query to rank the documents against": "Запрос, по которому ранжируются документы",
     "Texts to rank by relevance to the query": "Тексты, которые ранжируются по релевантности запросу",
     "Number of top results to return": "Сколько лучших результатов вернуть",
-    "Include the document text in each result": "Добавлять текст документа в каждый результат"
+    "Include the document text in each result": "Добавлять текст документа в каждый результат",
+    "Tokens: {{input}} in / {{output}} out": "Токены: {{input}} на входе / {{output}} на выходе",
+    "Cost: {{amount}}": "Стоимость: {{amount}}"
   }
 }

@@ -18,7 +18,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { sendChatCompletion } from '../api'
+import { getRequestQuota, sendChatCompletion } from '../api'
 import { ERROR_MESSAGES } from '../constants'
 import {
   addMessageSources,
@@ -33,6 +33,8 @@ import {
   isAssistantMessageFinal,
   isAssistantMessagePending,
   interruptAssistantMessage,
+  toMessageUsage,
+  updateMessageByKey,
 } from '../lib'
 import type {
   Message,
@@ -50,6 +52,9 @@ interface UseChatHandlerOptions {
 
 const KNOWN_ERROR_MESSAGES = new Set<string>(Object.values(ERROR_MESSAGES))
 const STREAM_UPDATE_FLUSH_MS = 50
+// The relay writes the usage log after the last chunk, so the first lookup
+// can come too early; these are the waits before the later ones.
+const QUOTA_LOOKUP_RETRY_DELAYS_MS = [500, 1500]
 
 type PendingStreamChunks = {
   generation: number
@@ -76,6 +81,8 @@ export function useChatHandler({
     reasoning: '',
   })
   const streamFlushTimerRef = useRef<number | null>(null)
+  const quotaLookupTimersRef = useRef(new Set<number>())
+  const unmountedRef = useRef(false)
 
   const discardPendingStreamUpdates = useCallback((generation: number) => {
     if (streamFlushTimerRef.current !== null) {
@@ -150,16 +157,61 @@ export function useChatHandler({
     [flushStreamUpdates]
   )
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    unmountedRef.current = false
+    const quotaLookupTimers = quotaLookupTimersRef.current
+    return () => {
+      unmountedRef.current = true
       requestGenerationRef.current += 1
       if (streamFlushTimerRef.current !== null) {
         window.clearTimeout(streamFlushTimerRef.current)
       }
+      for (const timer of quotaLookupTimers) window.clearTimeout(timer)
+      quotaLookupTimers.clear()
       abortControllerRef.current?.abort()
       abortControllerRef.current = null
+    }
+  }, [])
+
+  const updateCurrentAnswer = useCallback(
+    (generation: number, updater: (message: Message) => Message) => {
+      if (generation !== requestGenerationRef.current) return
+      onMessageUpdate((prev) => {
+        if (generation !== requestGenerationRef.current) return prev
+        return updateLastAssistantMessage(prev, updater)
+      })
     },
-    []
+    [onMessageUpdate]
+  )
+
+  // Write the amount the usage log charged into the answer. The answer is
+  // found by its key, so a later request does not stop the lookup.
+  const loadAnswerQuota = useCallback(
+    (answerKey: string, requestId: string) => {
+      let retries = 0
+      const lookUp = async () => {
+        const quota = await getRequestQuota(requestId).catch(() => undefined)
+        if (unmountedRef.current) return
+        if (quota !== undefined) {
+          onMessageUpdate((prev) =>
+            updateMessageByKey(prev, answerKey, (message) =>
+              message.requestId === requestId ? { ...message, quota } : message
+            )
+          )
+          return
+        }
+        const delay = QUOTA_LOOKUP_RETRY_DELAYS_MS[retries]
+        if (delay === undefined) return
+        retries += 1
+        const timer = window.setTimeout(() => {
+          quotaLookupTimersRef.current.delete(timer)
+          void lookUp()
+        }, delay)
+        quotaLookupTimersRef.current.add(timer)
+      }
+      void lookUp()
+    },
+    [onMessageUpdate]
   )
 
   const getDisplayError = useCallback(
@@ -259,13 +311,33 @@ export function useChatHandler({
         config,
         parameterEnabled
       )
-      void sendStreamRequest(
-        payload,
-        (type, chunk) => handleStreamUpdate(generation, type, chunk),
-        (sources) => handleStreamSources(generation, sources),
-        () => handleStreamComplete(generation),
-        (error, errorCode) => handleStreamError(generation, error, errorCode)
-      )
+      const answerKey = messages.at(-1)?.key
+      let requestId: string | undefined
+      void sendStreamRequest(payload, {
+        onUpdate: (type, chunk) => handleStreamUpdate(generation, type, chunk),
+        onSources: (sources) => handleStreamSources(generation, sources),
+        onUsage: (usage) =>
+          updateCurrentAnswer(generation, (message) => ({
+            ...message,
+            usage,
+          })),
+        onRequestId: (id) => {
+          requestId = id
+          updateCurrentAnswer(generation, (message) => ({
+            ...message,
+            requestId: id,
+          }))
+        },
+        onComplete: () => {
+          const current = generation === requestGenerationRef.current
+          handleStreamComplete(generation)
+          if (current && answerKey && requestId) {
+            loadAnswerQuota(answerKey, requestId)
+          }
+        },
+        onError: (error, errorCode) =>
+          handleStreamError(generation, error, errorCode),
+      })
     },
     [
       config,
@@ -276,6 +348,8 @@ export function useChatHandler({
       handleStreamSources,
       handleStreamComplete,
       handleStreamError,
+      updateCurrentAnswer,
+      loadAnswerQuota,
     ]
   )
 
@@ -289,6 +363,7 @@ export function useChatHandler({
       )
       const generation = requestGenerationRef.current + 1
       const abortController = new AbortController()
+      const answerKey = messages.at(-1)?.key
 
       requestGenerationRef.current = generation
       stopStream()
@@ -298,7 +373,7 @@ export function useChatHandler({
 
       try {
         setIsRequesting(true)
-        const response = await sendChatCompletion(
+        const { completion: response, requestId } = await sendChatCompletion(
           payload,
           abortController.signal
         )
@@ -321,10 +396,18 @@ export function useChatHandler({
               message,
               response
             )
+            if (!updatedMessage) return message
 
-            return updatedMessage ?? message
+            return {
+              ...updatedMessage,
+              usage: toMessageUsage(response.usage, response.model),
+              requestId,
+            }
           })
         })
+        if (answerKey && requestId) {
+          loadAnswerQuota(answerKey, requestId)
+        }
       } catch (error: unknown) {
         if (
           abortController.signal.aborted ||
@@ -349,6 +432,7 @@ export function useChatHandler({
       discardPendingStreamUpdates,
       onMessageUpdate,
       handleStreamError,
+      loadAnswerQuota,
     ]
   )
 

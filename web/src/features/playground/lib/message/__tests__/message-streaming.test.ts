@@ -91,7 +91,7 @@ describe('chat completion reasoning', () => {
 
     for (const update of updates) {
       if (update.type === 'error') throw new Error(update.error.errorMessage)
-      if (update.type === 'sources') continue
+      if (update.type === 'sources' || update.type === 'usage') continue
       message = applyStreamingChunk(message, update.type, update.chunk)
     }
     const completed = completeAssistantMessage(message)

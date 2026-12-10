@@ -7474,6 +7474,8 @@
     "Search query to rank the documents against": "Search query to rank the documents against",
     "Texts to rank by relevance to the query": "Texts to rank by relevance to the query",
     "Number of top results to return": "Number of top results to return",
-    "Include the document text in each result": "Include the document text in each result"
+    "Include the document text in each result": "Include the document text in each result",
+    "Tokens: {{input}} in / {{output}} out": "Tokens: {{input}} in / {{output}} out",
+    "Cost: {{amount}}": "Cost: {{amount}}"
   }
 }

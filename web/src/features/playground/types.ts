@@ -33,6 +33,13 @@ export interface ChatCompletionAnnotation {
   url_citation?: { url?: string; title?: string }
 }
 
+/** What the relay reported for one answer. */
+export interface MessageUsage {
+  model?: string
+  promptTokens: number
+  completionTokens: number
+}
+
 export interface MessageVersion {
   id: string
   content: string
@@ -61,6 +68,11 @@ export interface Message {
   isContentComplete?: boolean
   status?: MessageStatus
   errorCode?: string | null
+  usage?: MessageUsage
+  // The relay's id for the request, which names the answer's usage log.
+  requestId?: string
+  // The amount the usage log charged, in quota units.
+  quota?: number
 }
 
 // API payload types
@@ -107,6 +119,8 @@ export interface ChatCompletionChunk {
     }
     finish_reason: string | null
   }>
+  // The relay sends the usage in a last chunk that has no choices.
+  usage?: ChatCompletionUsage | null
 }
 
 export interface ChatCompletionResponse {
@@ -125,11 +139,13 @@ export interface ChatCompletionResponse {
     }
     finish_reason: string
   }>
-  usage?: {
-    prompt_tokens: number
-    completion_tokens: number
-    total_tokens: number
-  }
+  usage?: ChatCompletionUsage
+}
+
+export interface ChatCompletionUsage {
+  prompt_tokens: number
+  completion_tokens: number
+  total_tokens: number
 }
 
 // Configuration types

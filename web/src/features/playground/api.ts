@@ -15,10 +15,11 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { LOG_TYPE_ENUM } from '@/features/usage-logs/constants'
 import { api } from '@/lib/api'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
-import { API_ENDPOINTS } from './constants'
+import { API_ENDPOINTS, RELAY_REQUEST_ID_HEADER } from './constants'
 import type {
   ChatCompletionRequest,
   ChatCompletionResponse,
@@ -32,12 +33,37 @@ import type {
 export async function sendChatCompletion(
   payload: ChatCompletionRequest,
   signal?: AbortSignal
-): Promise<ChatCompletionResponse> {
+): Promise<{ completion: ChatCompletionResponse; requestId?: string }> {
   const res = await api.post(API_ENDPOINTS.CHAT_COMPLETIONS, payload, {
     signal,
     skipErrorHandler: true,
   } as Record<string, unknown>)
-  return res.data
+  const requestId = res.headers?.[RELAY_REQUEST_ID_HEADER]
+  return {
+    completion: res.data,
+    requestId: typeof requestId === 'string' ? requestId : undefined,
+  }
+}
+
+/**
+ * Read the amount the usage log charged for one request, in quota units.
+ * Resolves undefined while the log is not written, or when the server
+ * keeps no usage logs.
+ */
+export async function getRequestQuota(
+  requestId: string
+): Promise<number | undefined> {
+  const res = await api.get(API_ENDPOINTS.SELF_LOGS, {
+    params: {
+      request_id: requestId,
+      type: LOG_TYPE_ENUM.CONSUME,
+      p: 1,
+      page_size: 1,
+    },
+    skipErrorHandler: true,
+  })
+  const quota: unknown = res.data?.data?.items?.[0]?.quota
+  return typeof quota === 'number' ? quota : undefined
 }
 
 /**

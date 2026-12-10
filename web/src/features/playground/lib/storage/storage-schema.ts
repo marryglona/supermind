@@ -70,6 +70,12 @@ const reasoningSchema = z.object({
   durationMs: z.number().optional(),
 })
 
+const usageSchema = z.object({
+  model: z.string().optional(),
+  promptTokens: z.number(),
+  completionTokens: z.number(),
+})
+
 const messageSchema = z.object({
   key: z.string(),
   from: messageRoleSchema,
@@ -85,6 +91,9 @@ const messageSchema = z.object({
   isContentComplete: z.boolean().optional(),
   status: messageStatusSchema.optional(),
   errorCode: z.string().nullable().optional(),
+  usage: usageSchema.optional(),
+  requestId: z.string().optional(),
+  quota: z.number().optional(),
 })
 
 export const messagesSchema = z.array(messageSchema)
