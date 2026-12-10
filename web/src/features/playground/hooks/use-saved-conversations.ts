@@ -82,9 +82,12 @@ export function useSavedConversations(options: UseSavedConversationsOptions) {
 
   const saverRef = useRef<ConversationSaver | null>(null)
   const loadRef = useRef(0)
-  // The messages while an answer arrives, and when they were last saved.
+  const issueRef = useRef<SaveIssue | null>(null)
+  // The messages while an answer arrives, when they were last saved, and the
+  // next save planned for them.
   const arrivingRef = useRef<Message[] | null>(null)
   const arrivingSavedAtRef = useRef<number | null>(null)
+  const arrivingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const replaceMessagesRef = useRef(options.replaceMessages)
   replaceMessagesRef.current = options.replaceMessages
 
@@ -117,6 +120,28 @@ export function useSavedConversations(options: UseSavedConversationsOptions) {
     [queryClient, listKey]
   )
 
+  const stopArriving = useCallback(() => {
+    if (arrivingTimerRef.current !== null) {
+      clearTimeout(arrivingTimerRef.current)
+      arrivingTimerRef.current = null
+    }
+    arrivingRef.current = null
+    arrivingSavedAtRef.current = null
+  }, [])
+
+  /** Saves the answer still arriving the way a reload would show it now. */
+  const saveArriving = useCallback(() => {
+    arrivingTimerRef.current = null
+    const messages = arrivingRef.current
+    const saver = saverRef.current
+    if (!messages || !saver) return
+    arrivingSavedAtRef.current = Date.now()
+    // Refused for lack of room: tried again once the answer ends.
+    if (issueRef.current?.kind === 'full') return
+    saver.schedule(settleArrivingMessages(messages))
+    void saver.flush()
+  }, [])
+
   /** Shows a conversation and saves its changes from now on. */
   const activate = useCallback(
     (activation: Activation) => {
@@ -137,21 +162,23 @@ export function useSavedConversations(options: UseSavedConversationsOptions) {
           }
         },
         onIssue: (next) => {
-          if (saverRef.current === saver) setIssue(next)
+          if (saverRef.current !== saver) return
+          issueRef.current = next
+          setIssue(next)
         },
       })
       saverRef.current = saver
-      arrivingRef.current = null
-      arrivingSavedAtRef.current = null
+      stopArriving()
       setActiveId(activation.id)
       if (activation.remember !== false) {
         saveActiveConversationId(activation.id)
       }
+      issueRef.current = null
       setIssue(null)
       replaceMessagesRef.current(activation.messages)
       return saver
     },
-    [keepInList]
+    [keepInList, stopArriving]
   )
 
   const showNewConversation = useCallback(() => {
@@ -259,6 +286,8 @@ export function useSavedConversations(options: UseSavedConversationsOptions) {
       window.clearTimeout(timer)
       const saver = saverRef.current
       saverRef.current = null
+      const arriving = arrivingRef.current
+      stopArriving()
       if (!saver) return
       if (useAuthStore.getState().auth.user?.id !== userId) {
         // Signed out or into another account: the requests would no longer
@@ -267,8 +296,8 @@ export function useSavedConversations(options: UseSavedConversationsOptions) {
         return
       }
       // Leaving the chat keeps an answer still arriving, as far as it came.
-      if (arrivingRef.current) {
-        saver.schedule(sanitizeMessagesOnLoad(arrivingRef.current))
+      if (arriving) {
+        saver.schedule(sanitizeMessagesOnLoad(arriving))
       }
       saver.dispose()
     }
@@ -279,27 +308,34 @@ export function useSavedConversations(options: UseSavedConversationsOptions) {
   /**
    * Saves the messages after a quiet period. While an answer arrives, the
    * question is saved as soon as the answer starts, then the answer as far as
-   * it came every few seconds, so closing the tab does not lose the exchange.
+   * it came at most every few seconds, and the whole answer as soon as it
+   * ends, so closing the tab does not lose the exchange.
    */
-  const scheduleSave = useCallback((messages: Message[]) => {
-    if (!messages.some(isAssistantMessagePending)) {
-      arrivingRef.current = null
-      arrivingSavedAtRef.current = null
-      saverRef.current?.schedule(messages)
-      return
-    }
-    arrivingRef.current = messages
-    const now = Date.now()
-    const savedAt = arrivingSavedAtRef.current
-    if (savedAt !== null && now - savedAt < ARRIVING_ANSWER_SAVE_INTERVAL_MS) {
-      return
-    }
-    arrivingSavedAtRef.current = now
-    const saver = saverRef.current
-    if (!saver) return
-    saver.schedule(settleArrivingMessages(messages))
-    void saver.flush()
-  }, [])
+  const scheduleSave = useCallback(
+    (messages: Message[]) => {
+      const saver = saverRef.current
+      if (!messages.some(isAssistantMessagePending)) {
+        const answerEnded = arrivingRef.current !== null
+        stopArriving()
+        saver?.schedule(messages)
+        if (answerEnded) void saver?.flush()
+        return
+      }
+      arrivingRef.current = messages
+      if (arrivingTimerRef.current !== null) return
+      const savedAt = arrivingSavedAtRef.current
+      const wait =
+        savedAt === null
+          ? 0
+          : savedAt + ARRIVING_ANSWER_SAVE_INTERVAL_MS - Date.now()
+      if (wait > 0) {
+        arrivingTimerRef.current = setTimeout(saveArriving, wait)
+      } else {
+        saveArriving()
+      }
+    },
+    [saveArriving, stopArriving]
+  )
 
   /**
    * Drops the open conversation's unsaved changes and shows its saved copy,

@@ -115,10 +115,12 @@ export function createConversationSaver(
     } catch (error) {
       if (discarded) return
       const issue = getSaveIssue(error)
+      // A change scheduled while this save was on its way is still sent.
+      const changedSince = unsaved !== null
       unsaved ??= messages
       if (issue.kind === 'stale' || issue.kind === 'missing') {
         waitForUser = true
-      } else {
+      } else if (!changedSince) {
         waitForChange = true
       }
       options.onIssue(issue)

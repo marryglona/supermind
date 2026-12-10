@@ -211,6 +211,28 @@ describe('createConversationSaver', () => {
     expect(issues.at(-1)).toBeNull()
   })
 
+  test('a change made while a save fails is still sent', async () => {
+    const { saver, update, issues } = setup(7, 3)
+    let failFirst: (error: unknown) => void = () => undefined
+    update
+      .mockImplementationOnce(
+        () => new Promise((_resolve, reject) => (failFirst = reject))
+      )
+      .mockResolvedValueOnce(saved(7, 4))
+
+    saver.schedule(messages('a'))
+    await vi.advanceTimersByTimeAsync(DELAY)
+    saver.schedule(messages('a', 'b'))
+    await vi.advanceTimersByTimeAsync(DELAY)
+    expect(update).toHaveBeenCalledTimes(1)
+    failFirst(new Error('Network Error'))
+    await vi.runAllTimersAsync()
+
+    expect(update).toHaveBeenCalledTimes(2)
+    expect(update.mock.calls[1][2].messages).toHaveLength(2)
+    expect(issues.map((issue) => issue?.kind ?? null)).toEqual(['failed', null])
+  })
+
   test('dispose sends a waiting change at once; discard drops it', async () => {
     const kept = setup(7, 1)
     kept.update.mockResolvedValue(saved(7, 2))
