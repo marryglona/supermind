@@ -26,8 +26,8 @@ import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
 type NoModelsNoticeProps = {
-  /** The account can use other groups, which may have models. */
-  hasOtherGroups: boolean
+  /** Another group the account can use has models. */
+  hasModelsInOtherGroups: boolean
 }
 
 /**
@@ -52,7 +52,7 @@ export function NoModelsNotice(props: NoModelsNoticeProps) {
             : t(
                 'The chosen group has no models yet. Ask your administrator to add one.'
               )}
-          {props.hasOtherGroups &&
+          {props.hasModelsInOtherGroups &&
             ` ${t('You can also choose another group in the model selector.')}`}
         </p>
         {isAdmin && (

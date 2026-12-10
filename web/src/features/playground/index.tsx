@@ -48,18 +48,19 @@ export function Playground() {
     conversations,
   } = usePlaygroundState()
 
-  const { isLoadingModels, areModelsUnavailable } = usePlaygroundOptions({
-    currentGroup: config.group,
-    currentModel: config.model,
-    setGroups,
-    setModels,
-    updateConfig,
-  })
+  const { isLoadingModels, areModelsUnavailable, hasModelsInOtherGroups } =
+    usePlaygroundOptions({
+      currentGroup: config.group,
+      currentModel: config.model,
+      setGroups,
+      setModels,
+      updateConfig,
+    })
   // The gateway refuses a request without a model of the chosen group, so the
   // chat sends nothing until one is chosen.
   const canSend = isModelAvailable(models, config.model, isLoadingModels)
   const noModelsNotice = areModelsUnavailable ? (
-    <NoModelsNotice hasOtherGroups={groups.length > 1} />
+    <NoModelsNotice hasModelsInOtherGroups={hasModelsInOtherGroups} />
   ) : null
 
   const { sendChat, stopGeneration, isGenerating } = useChatHandler({
