@@ -25,6 +25,11 @@ import { getSaveIssue, type SaveIssue } from './conversation-errors'
 import { getConversationTitle } from './saved-conversation-utils'
 
 export const CONVERSATION_SAVE_DELAY_MS = 500
+/**
+ * How often an answer still arriving is saved as far as it came. Closing the
+ * tab then loses at most the last few seconds of it, never the question.
+ */
+export const ARRIVING_ANSWER_SAVE_INTERVAL_MS = 3000
 
 export interface ConversationSaverOptions {
   /** The saved conversation, or null for one not saved yet. */

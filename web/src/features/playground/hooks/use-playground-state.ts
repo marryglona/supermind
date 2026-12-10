@@ -81,7 +81,7 @@ export function usePlaygroundState() {
     []
   )
 
-  // Update messages; the conversation is saved once no answer is arriving
+  // Update messages; the conversation saves them, see `scheduleSave`
   const updateMessages = useCallback(
     (updater: MessageStateUpdater) => {
       setMessages((prev) => {

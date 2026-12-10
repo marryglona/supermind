@@ -30,6 +30,8 @@ import {
   applyStreamingChunk,
   completeAssistantMessage,
   interruptAssistantMessage,
+  sanitizeMessagesOnLoad,
+  settleArrivingMessages,
 } from '../message-streaming-utils'
 import { updateAssistantMessageWithError } from '../message-update-utils'
 import {
@@ -225,6 +227,49 @@ describe('interruptAssistantMessage', () => {
 
     expect(stopped.status).toBe(MESSAGE_STATUS.COMPLETE)
     expect(stopped.versions[0].content).toBe('Hel')
+  })
+})
+
+describe('settleArrivingMessages', () => {
+  test('settles the answer like a reload, without an end time', () => {
+    const question = createUserMessage('Question')
+    const arriving = applyStreamingChunk(
+      createLoadingAssistantMessage(),
+      'content',
+      'Hel'
+    )
+
+    const settled = settleArrivingMessages([question, arriving])
+
+    expect(settled[0]).toBe(question)
+    expect(settled[1].status).toBe(MESSAGE_STATUS.COMPLETE)
+    expect(settled[1].versions[0].content).toBe('Hel')
+    expect(settled[1].startedAt).toBe(arriving.startedAt)
+    expect(settled[1].completedAt).toBeUndefined()
+    expect(settled[1].durationMs).toBeUndefined()
+    // A reload still records when the answer stopped.
+    expect(sanitizeMessagesOnLoad([question, arriving])[1].durationMs).toEqual(
+      expect.any(Number)
+    )
+  })
+
+  test('marks an answer with nothing yet as interrupted', () => {
+    const settled = settleArrivingMessages([
+      createUserMessage('Question'),
+      createLoadingAssistantMessage(),
+    ])
+
+    expect(settled[1].status).toBe(MESSAGE_STATUS.ERROR)
+    expect(settled[1].versions[0].content).toContain(
+      'Generation was interrupted'
+    )
+    expect(settled[1].durationMs).toBeUndefined()
+  })
+
+  test('returns messages with no answer arriving unchanged', () => {
+    const messages = [createUserMessage('Question')]
+
+    expect(settleArrivingMessages(messages)).toBe(messages)
   })
 })
 

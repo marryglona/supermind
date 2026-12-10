@@ -224,22 +224,34 @@ export function applyChatCompletionResponse(
  * Converts stuck loading/streaming messages to stable state.
  */
 export function sanitizeMessagesOnLoad(messages: Message[]): Message[] {
-  let targetIndex = -1
-
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const message = messages[i]
-
-    if (isPendingAssistantMessage(message)) {
-      targetIndex = i
-      break
-    }
-  }
-
+  const targetIndex = findLastPendingAssistantIndex(messages)
   if (targetIndex === -1) return messages
 
   const result = [...messages]
   result[targetIndex] = interruptAssistantMessage(messages[targetIndex])
   return result
+}
+
+/**
+ * Messages as a reload would show them if the tab closed now, for a save made
+ * while an answer still arrives. The answer has not ended, so it keeps no end
+ * time and shows no response time.
+ */
+export function settleArrivingMessages(messages: Message[]): Message[] {
+  const targetIndex = findLastPendingAssistantIndex(messages)
+  if (targetIndex === -1) return messages
+
+  const result = [...messages]
+  result[targetIndex] = {
+    ...interruptAssistantMessage(messages[targetIndex]),
+    completedAt: undefined,
+    durationMs: undefined,
+  }
+  return result
+}
+
+function findLastPendingAssistantIndex(messages: Message[]): number {
+  return messages.map(isPendingAssistantMessage).lastIndexOf(true)
 }
 
 /**

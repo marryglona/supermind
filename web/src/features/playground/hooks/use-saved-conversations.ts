@@ -30,6 +30,7 @@ import {
   updateSavedConversation,
 } from '../api'
 import {
+  ARRIVING_ANSWER_SAVE_INTERVAL_MS,
   createConversationSaver,
   isAssistantMessagePending,
   loadActiveConversationId,
@@ -38,6 +39,7 @@ import {
   sanitizeMessagesOnLoad,
   saveActiveConversationId,
   saveMessages,
+  settleArrivingMessages,
   takeLegacyMessages,
   upsertConversation,
   type ConversationSaver,
@@ -65,8 +67,9 @@ interface Activation {
 }
 
 /**
- * The chat's saved conversations: which one is open, saving its changes once
- * an answer is complete, opening another, starting a new one and deleting.
+ * The chat's saved conversations: which one is open, saving its changes (an
+ * answer as it arrives, see `scheduleSave`), opening another, starting a new
+ * one and deleting.
  */
 export function useSavedConversations(options: UseSavedConversationsOptions) {
   const queryClient = useQueryClient()
@@ -79,8 +82,9 @@ export function useSavedConversations(options: UseSavedConversationsOptions) {
 
   const saverRef = useRef<ConversationSaver | null>(null)
   const loadRef = useRef(0)
-  // The messages while an answer arrives: saved only if the chat closes first.
+  // The messages while an answer arrives, and when they were last saved.
   const arrivingRef = useRef<Message[] | null>(null)
+  const arrivingSavedAtRef = useRef<number | null>(null)
   const replaceMessagesRef = useRef(options.replaceMessages)
   replaceMessagesRef.current = options.replaceMessages
 
@@ -138,6 +142,7 @@ export function useSavedConversations(options: UseSavedConversationsOptions) {
       })
       saverRef.current = saver
       arrivingRef.current = null
+      arrivingSavedAtRef.current = null
       setActiveId(activation.id)
       if (activation.remember !== false) {
         saveActiveConversationId(activation.id)
@@ -271,14 +276,29 @@ export function useSavedConversations(options: UseSavedConversationsOptions) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId])
 
-  /** Saves the messages once no answer is still arriving. */
+  /**
+   * Saves the messages after a quiet period. While an answer arrives, the
+   * question is saved as soon as the answer starts, then the answer as far as
+   * it came every few seconds, so closing the tab does not lose the exchange.
+   */
   const scheduleSave = useCallback((messages: Message[]) => {
-    if (messages.some(isAssistantMessagePending)) {
-      arrivingRef.current = messages
+    if (!messages.some(isAssistantMessagePending)) {
+      arrivingRef.current = null
+      arrivingSavedAtRef.current = null
+      saverRef.current?.schedule(messages)
       return
     }
-    arrivingRef.current = null
-    saverRef.current?.schedule(messages)
+    arrivingRef.current = messages
+    const now = Date.now()
+    const savedAt = arrivingSavedAtRef.current
+    if (savedAt !== null && now - savedAt < ARRIVING_ANSWER_SAVE_INTERVAL_MS) {
+      return
+    }
+    arrivingSavedAtRef.current = now
+    const saver = saverRef.current
+    if (!saver) return
+    saver.schedule(settleArrivingMessages(messages))
+    void saver.flush()
   }, [])
 
   /**

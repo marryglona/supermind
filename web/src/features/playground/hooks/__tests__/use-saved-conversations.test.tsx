@@ -32,7 +32,10 @@ import {
   updateSavedConversation,
 } from '../../api'
 import { STORAGE_KEYS } from '../../constants'
-import { CONVERSATION_SAVE_DELAY_MS } from '../../lib'
+import {
+  ARRIVING_ANSWER_SAVE_INTERVAL_MS,
+  CONVERSATION_SAVE_DELAY_MS,
+} from '../../lib'
 import { STORAGE_VERSION } from '../../lib/storage/storage-schema'
 import type {
   Message,
@@ -236,9 +239,16 @@ describe('useSavedConversations', () => {
     expect(result.current.activeId).toBeNull()
   })
 
-  test('saves a complete answer, not one still arriving', async () => {
+  // Closing the tab runs no cleanup: the server must already hold the
+  // question and the answer as far as it came.
+  test('saves the question when its answer starts and the answer as it arrives', async () => {
     const created = summary({ id: 43, title: 'Question', revision: 1 })
     vi.mocked(createSavedConversation).mockResolvedValue(created)
+    vi.mocked(updateSavedConversation).mockImplementation(
+      async (id, revision, input) => ({
+        ...summary({ id, title: input.title, revision: revision + 1 }),
+      })
+    )
     const { result, client } = renderSavedConversations()
     await waitFor(() =>
       expect(result.current.isLoadingConversation).toBe(false)
@@ -250,27 +260,55 @@ describe('useSavedConversations', () => {
     )
 
     vi.useFakeTimers()
-    const arriving = messages('Question', 'Partial')
-    arriving[1] = { ...arriving[1], status: 'streaming' }
-    act(() => result.current.scheduleSave(arriving))
-    // Past the save delay, a partial answer has still not been sent.
-    await act(() => vi.advanceTimersByTimeAsync(CONVERSATION_SAVE_DELAY_MS * 2))
-    expect(createSavedConversation).not.toHaveBeenCalled()
+    const answer = (content: string, status: Message['status']) => {
+      const list = messages('Question', content)
+      list[1] = { ...list[1], status }
+      return list
+    }
+    act(() => result.current.scheduleSave(answer('', 'loading')))
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(createSavedConversation).toHaveBeenCalledTimes(1)
+    const question = vi.mocked(createSavedConversation).mock.calls[0][0]
+    expect(question.title).toBe('Question')
+    expect(question.messages[0].versions[0].content).toBe('Question')
+    // Nothing arrived yet: a reload shows the answer as interrupted, with no
+    // response time since it had not ended.
+    expect(question.messages[1].status).toBe('error')
+    expect(question.messages[1].durationMs).toBeUndefined()
+
+    // Chunks within the interval wait for the next save.
+    act(() => result.current.scheduleSave(answer('Par', 'streaming')))
+    await act(() =>
+      vi.advanceTimersByTimeAsync(ARRIVING_ANSWER_SAVE_INTERVAL_MS - 1)
+    )
+    expect(updateSavedConversation).not.toHaveBeenCalled()
+    await act(() => vi.advanceTimersByTimeAsync(1))
+    act(() => result.current.scheduleSave(answer('Partial', 'streaming')))
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(updateSavedConversation).toHaveBeenCalledTimes(1)
+    const [id, revision, partial] = vi.mocked(updateSavedConversation).mock
+      .calls[0]
+    expect([id, revision]).toEqual([created.id, created.revision])
+    expect(partial.messages[1].versions[0].content).toBe('Partial')
+    expect(partial.messages[1].status).toBe('complete')
+    expect(partial.messages[1].durationMs).toBeUndefined()
+
     const complete = messages('Question', 'Answer')
     act(() => result.current.scheduleSave(complete))
     await act(() => vi.advanceTimersByTimeAsync(CONVERSATION_SAVE_DELAY_MS))
     vi.useRealTimers()
 
-    await waitFor(() => expect(result.current.activeId).toBe(created.id))
-    expect(createSavedConversation).toHaveBeenCalledTimes(1)
-    expect(createSavedConversation).toHaveBeenCalledWith({
-      title: 'Question',
-      messages: complete,
-    })
-    expect(updateSavedConversation).not.toHaveBeenCalled()
-    expect(client.getQueryData(savedConversationsQueryKey(USER.id))).toEqual([
-      created,
+    expect(updateSavedConversation).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(updateSavedConversation).mock.calls[1]).toEqual([
+      created.id,
+      created.revision + 1,
+      { title: 'Question', messages: complete },
     ])
+    await waitFor(() => expect(result.current.activeId).toBe(created.id))
+    // Reopened after a reload, the chat shows this conversation.
+    expect(
+      JSON.parse(localStorage.getItem(ACTIVE_KEY) ?? 'null')
+    ).toMatchObject({ data: created.id })
   })
 
   test('lists a save that lands before the first list', async () => {
