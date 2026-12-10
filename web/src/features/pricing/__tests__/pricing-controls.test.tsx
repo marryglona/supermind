@@ -273,6 +273,9 @@ describe('pricing controls', () => {
       <PricingSidebar {...sidebarProps} models={models} />
     )
 
+    // The section is named once; only its first chip says "All Vendors".
+    expect(screen.getByRole('button', { name: 'Vendors' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'All Vendors' })).toBeNull()
     expect(
       screen.getByRole('button', { name: /^All Vendors\s*3$/ })
     ).toBeVisible()
