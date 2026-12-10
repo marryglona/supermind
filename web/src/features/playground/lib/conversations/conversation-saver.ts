@@ -25,6 +25,11 @@ import { getSaveIssue, type SaveIssue } from './conversation-errors'
 import { getConversationTitle } from './saved-conversation-utils'
 
 export const CONVERSATION_SAVE_DELAY_MS = 500
+/**
+ * How often an answer still arriving is saved as far as it came. Closing the
+ * tab then loses at most the last few seconds of it, never the question.
+ */
+export const ARRIVING_ANSWER_SAVE_INTERVAL_MS = 3000
 
 export interface ConversationSaverOptions {
   /** The saved conversation, or null for one not saved yet. */
@@ -110,10 +115,12 @@ export function createConversationSaver(
     } catch (error) {
       if (discarded) return
       const issue = getSaveIssue(error)
+      // A change scheduled while this save was on its way is still sent.
+      const changedSince = unsaved !== null
       unsaved ??= messages
       if (issue.kind === 'stale' || issue.kind === 'missing') {
         waitForUser = true
-      } else {
+      } else if (!changedSince) {
         waitForChange = true
       }
       options.onIssue(issue)
