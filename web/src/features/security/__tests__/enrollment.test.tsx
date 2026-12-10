@@ -76,6 +76,9 @@ it('blocks 2FA enrollment and explains missing Telegram configuration', async ()
     </QueryClientProvider>
   )
   const enable = await screen.findByRole('button', { name: 'Enable' })
+  // The card names the feature once; its row names the method.
+  expect(screen.getAllByText('Two-Factor Authentication')).toHaveLength(1)
+  expect(screen.getByText('Authenticator app')).toBeVisible()
   await waitFor(() => expect(enable).toBeEnabled())
   await user.click(enable)
   expect(await screen.findByText(reason)).toBeVisible()

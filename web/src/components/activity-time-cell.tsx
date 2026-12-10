@@ -23,7 +23,11 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { toIntlLocale } from '@/i18n/languages'
-import { formatTimestampRelative, formatTimestampToDate } from '@/lib/format'
+import {
+  formatTimestampRelative,
+  formatTimestampToDate,
+  isJustNow,
+} from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 interface TimestampCellProps {
@@ -54,8 +58,7 @@ export function TimestampCell(props: TimestampCellProps) {
   }
 
   const now = props.now ?? Date.now()
-  const isJustNow = timestampMs <= now && now - timestampMs < 60_000
-  const relativeTime = isJustNow
+  const relativeTime = isJustNow(timestampMs, now)
     ? props.justNowLabel
     : formatTimestampRelative(props.timestamp, 'seconds', props.locale)
   const [relativePrefix, relativeNumber, relativeSuffix] = relativeTime.split(

@@ -61,3 +61,33 @@ test('renders last-active relative time in ru and fr instead of English ago', as
   const french = screen.getByText(/heure/).textContent ?? ''
   expect(french).not.toMatch(/ago/i)
 })
+
+test.each([
+  ['active this second', 0],
+  // The server's clock can run a few seconds ahead of the browser's.
+  ['active "in 3 seconds" by the browser clock', -3],
+  ['active 59 seconds ago', 59],
+])('writes "just now" for a session %s', (_case, secondsAgo) => {
+  const now = Math.floor(Date.now() / 1000)
+  render(
+    <LoginSessionItem
+      session={{ ...session, last_active_at: now - secondsAgo }}
+      onRevoke={() => undefined}
+    />
+  )
+  expect(screen.getByText(/^Last active just now · Expires /)).toBeVisible()
+  expect(screen.queryByText(/seconds? ago|in \d+ seconds?/)).toBeNull()
+})
+
+test('writes how long ago a session was active once a minute has passed', () => {
+  const fiveMinutesAgo = Math.floor(Date.now() / 1000) - 5 * 60
+  render(
+    <LoginSessionItem
+      session={{ ...session, last_active_at: fiveMinutesAgo }}
+      onRevoke={() => undefined}
+    />
+  )
+  expect(
+    screen.getByText(/^Last active 5 minutes ago · Expires /)
+  ).toBeVisible()
+})
