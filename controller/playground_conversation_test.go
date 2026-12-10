@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/SuperMind/supermind/common"
+	"github.com/SuperMind/supermind/middleware"
 	"github.com/SuperMind/supermind/model"
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
@@ -130,6 +131,20 @@ func playgroundConversationErrorCode(t *testing.T, body []byte) string {
 	require.NoError(t, common.Unmarshal(body, &response))
 	assert.False(t, response.Success)
 	return response.Code
+}
+
+func TestPlaygroundConversationRoutesRejectAccessTokens(t *testing.T) {
+	for _, key := range []string{
+		"GET /api/playground/conversations",
+		"POST /api/playground/conversations",
+		"GET /api/playground/conversations/:id",
+		"PUT /api/playground/conversations/:id",
+		"DELETE /api/playground/conversations/:id",
+	} {
+		rule, ok := middleware.AccessTokenRouteRule(key)
+		require.True(t, ok, key)
+		assert.Equal(t, "session", rule.Kind(), key)
+	}
 }
 
 func TestPlaygroundConversations(t *testing.T) {
@@ -265,15 +280,23 @@ func TestPlaygroundConversations(t *testing.T) {
 					seeded[i] = model.PlaygroundConversation{UserId: alice.Id, Messages: "[]", Revision: 1, CreatedAt: 1, UpdatedAt: 1}
 				}
 				require.NoError(t, db.CreateInBatches(seeded, 100).Error)
-				status, data := callPlaygroundConversation(t, CreatePlaygroundConversation, http.MethodPost, 0, map[string]any{"messages": json.RawMessage(`[]`)}, alice.Id)
-				require.Equal(t, http.StatusOK, status, string(data))
+				// One place is left; two tabs take it at once.
+				statuses := make([]int, 2)
+				var wg sync.WaitGroup
+				for i := range statuses {
+					wg.Go(func() {
+						statuses[i] = servePlaygroundConversation(t, CreatePlaygroundConversation, http.MethodPost, 0, map[string]any{"messages": json.RawMessage(`[]`)}, alice.Id).Code
+					})
+				}
+				wg.Wait()
+				assert.ElementsMatch(t, []int{http.StatusOK, http.StatusConflict}, statuses)
 				status, body := callPlaygroundConversation(t, CreatePlaygroundConversation, http.MethodPost, 0, map[string]any{"messages": json.RawMessage(`[]`)}, alice.Id)
 				assert.Equal(t, http.StatusConflict, status)
 				assert.Equal(t, "PLAYGROUND_CONVERSATION_LIMIT", playgroundConversationErrorCode(t, body))
 				status, _ = callPlaygroundConversation(t, CreatePlaygroundConversation, http.MethodPost, 0, map[string]any{"messages": json.RawMessage(`[]`)}, bob.Id)
 				assert.Equal(t, http.StatusOK, status, "another user's limit is their own")
 
-				status, data = callPlaygroundConversation(t, ListPlaygroundConversations, http.MethodGet, 0, nil, alice.Id)
+				status, data := callPlaygroundConversation(t, ListPlaygroundConversations, http.MethodGet, 0, nil, alice.Id)
 				require.Equal(t, http.StatusOK, status)
 				var list struct {
 					Items []playgroundConversationResponse `json:"items"`
@@ -281,6 +304,33 @@ func TestPlaygroundConversations(t *testing.T) {
 				require.NoError(t, common.Unmarshal(data, &list))
 				require.Len(t, list.Items, playgroundConversationLimit)
 				assert.Equal(t, created.ID, list.Items[1].ID, "most recently saved first: the new one, then the one saved above")
+			})
+
+			t.Run("one user's conversations share a byte limit", func(t *testing.T) {
+				// sized returns a message list of exactly n bytes.
+				sized := func(n int) json.RawMessage { return json.RawMessage(`["` + strings.Repeat("a", n-4) + `"]`) }
+				dave := createPlaygroundConversationTestUser(t, db, "pg-dave")
+				status, data := callPlaygroundConversation(t, CreatePlaygroundConversation, http.MethodPost, 0, map[string]any{"messages": sized(20)}, dave.Id)
+				require.Equal(t, http.StatusOK, status, string(data))
+				var own playgroundConversationResponse
+				require.NoError(t, common.Unmarshal(data, &own))
+				// Another conversation leaves exactly 10 bytes free.
+				filler := model.PlaygroundConversation{UserId: dave.Id, Messages: "[]", Size: playgroundConversationLimits.Bytes - 30, Revision: 1, CreatedAt: 1, UpdatedAt: 1}
+				require.NoError(t, db.Create(&filler).Error)
+
+				status, body := callPlaygroundConversation(t, CreatePlaygroundConversation, http.MethodPost, 0, map[string]any{"messages": sized(11)}, dave.Id)
+				assert.Equal(t, http.StatusConflict, status)
+				assert.Equal(t, "PLAYGROUND_CONVERSATION_STORAGE_FULL", playgroundConversationErrorCode(t, body))
+				status, body = callPlaygroundConversation(t, UpdatePlaygroundConversation, http.MethodPut, own.ID, map[string]any{"messages": sized(31), "revision": own.Revision}, dave.Id)
+				assert.Equal(t, http.StatusConflict, status, "a save counts its new size, not its old one twice")
+				assert.Equal(t, "PLAYGROUND_CONVERSATION_STORAGE_FULL", playgroundConversationErrorCode(t, body))
+				status, data = callPlaygroundConversation(t, UpdatePlaygroundConversation, http.MethodPut, own.ID, map[string]any{"messages": sized(30), "revision": own.Revision}, dave.Id)
+				require.Equal(t, http.StatusOK, status, "a save that fills the limit exactly fits: %s", data)
+				require.NoError(t, common.Unmarshal(data, &own))
+				status, data = callPlaygroundConversation(t, UpdatePlaygroundConversation, http.MethodPut, own.ID, map[string]any{"messages": sized(10), "revision": own.Revision}, dave.Id)
+				require.Equal(t, http.StatusOK, status, string(data))
+				status, _ = callPlaygroundConversation(t, CreatePlaygroundConversation, http.MethodPost, 0, map[string]any{"messages": sized(20)}, dave.Id)
+				assert.Equal(t, http.StatusOK, status, "the freed bytes can be used again")
 			})
 
 			t.Run("deleting a conversation", func(t *testing.T) {
@@ -311,6 +361,11 @@ func TestPlaygroundConversations(t *testing.T) {
 				require.NoError(t, err)
 				assert.Zero(t, count(carol.Id), "hard delete")
 				assert.Equal(t, bobBefore, count(bob.Id), "other accounts keep theirs")
+
+				// A request already past authentication when the account went.
+				status, body := callPlaygroundConversation(t, CreatePlaygroundConversation, http.MethodPost, 0, map[string]any{"messages": json.RawMessage(`[]`)}, alice.Id)
+				assert.Equal(t, http.StatusNotFound, status)
+				assert.Equal(t, "PLAYGROUND_CONVERSATION_NOT_FOUND", playgroundConversationErrorCode(t, body))
 			})
 		})
 	}

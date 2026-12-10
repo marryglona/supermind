@@ -7479,6 +7479,7 @@
     "This conversation is too large to save.": "This conversation is too large to save.",
     "Conversation title must be at most {{max}} characters.": "Conversation title must be at most {{max}} characters.",
     "You can keep up to {{limit}} conversations. Delete old ones to start a new one.": "You can keep up to {{limit}} conversations. Delete old ones to start a new one.",
-    "This conversation was changed in another tab. Reload it to continue.": "This conversation was changed in another tab. Reload it to continue."
+    "This conversation was changed in another tab. Reload it to continue.": "This conversation was changed in another tab. Reload it to continue.",
+    "Your saved conversations have reached the {{size}} MB limit. Delete old ones to save more.": "Your saved conversations have reached the {{size}} MB limit. Delete old ones to save more."
   }
 }
