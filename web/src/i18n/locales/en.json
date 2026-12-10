@@ -7493,6 +7493,11 @@
     "Save as a new conversation": "Save as a new conversation",
     "Group: {{group}}": "Group: {{group}}",
     "Your balance, spend and top-ups are in the wallet.": "Your balance, spend and top-ups are in the wallet.",
-    "Missing metadata: {{count}}": "Missing metadata: {{count}}"
+    "Missing metadata: {{count}}": "Missing metadata: {{count}}",
+    "Choose a model to send a message": "Choose a model to send a message",
+    "No enabled channel offers a model to the chosen group. Add a channel or enable one to start chatting.": "No enabled channel offers a model to the chosen group. Add a channel or enable one to start chatting.",
+    "The chosen group has no models yet. Ask your administrator to add one.": "The chosen group has no models yet. Ask your administrator to add one.",
+    "You can also choose another group in the model selector.": "You can also choose another group in the model selector.",
+    "Open Channels": "Open Channels"
   }
 }

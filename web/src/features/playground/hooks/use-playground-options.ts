@@ -123,5 +123,8 @@ export function usePlaygroundOptions({
 
   return {
     isLoadingModels,
+    // The server answered with no group, or with no model for the chosen one.
+    // Undefined data (loading, failed) is not an empty answer.
+    areModelsUnavailable: groupsData?.length === 0 || modelsData?.length === 0,
   }
 }
