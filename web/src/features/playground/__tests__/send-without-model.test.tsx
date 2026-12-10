@@ -52,7 +52,12 @@ afterEach(() => {
   useAuthStore.getState().auth.reset()
 })
 
-async function renderChat(options: { role: number; models: string[] }) {
+async function renderChat(options: {
+  role: number
+  models: string[]
+  // Models of a second group the account can use; no second group if unset.
+  otherGroupModels?: string[]
+}) {
   // A fresh access token, so the chat request needs no refresh first.
   useAuthStore.setState((state) => ({
     auth: {
@@ -62,12 +67,25 @@ async function renderChat(options: { role: number; models: string[] }) {
       accessExpiresAt: Math.floor(Date.now() / 1000) + 600,
     },
   }))
-  vi.spyOn(api, 'get').mockImplementation(async (url) => {
+  vi.spyOn(api, 'get').mockImplementation(async (url, config) => {
     const answer = () => {
       if (url === '/api/user/self/groups') {
-        return { default: { desc: 'Default', ratio: 1 } }
+        return options.otherGroupModels
+          ? {
+              default: { desc: 'Default', ratio: 1 },
+              vip: { desc: 'VIP', ratio: 2 },
+            }
+          : { default: { desc: 'Default', ratio: 1 } }
       }
-      if (url === '/api/user/models') return options.models
+      if (url === '/api/user/models') {
+        const { group } = (config as { params: { group: string } }).params
+        if (group === 'vip') return options.otherGroupModels ?? []
+        // No group: the models of every group the account can use.
+        if (group === '') {
+          return [...options.models, ...(options.otherGroupModels ?? [])]
+        }
+        return options.models
+      }
       if (url === '/api/playground/conversations') return { items: [] }
       throw new Error(`unexpected read of ${url}`)
     }
@@ -129,6 +147,27 @@ test('an admin whose group has no model gets a link to the channels', async () =
   expect(
     within(notice).getByRole('link', { name: 'Open Channels' })
   ).toHaveAttribute('href', '/channels')
+})
+
+test('another group is suggested only when one of them has models', async () => {
+  await renderChat({ role: ROLE.USER, models: [], otherGroupModels: ['gpt-b'] })
+  const notice = await screen.findByRole('alert')
+  await vi.waitFor(() =>
+    expect(notice).toHaveTextContent(
+      'You can also choose another group in the model selector.'
+    )
+  )
+  cleanup()
+  vi.mocked(api.get).mockClear()
+
+  await renderChat({ role: ROLE.USER, models: [], otherGroupModels: [] })
+  const emptyNotice = await screen.findByRole('alert')
+  await vi.waitFor(() =>
+    expect(api.get).toHaveBeenCalledWith('/api/user/models', {
+      params: { group: '' },
+    })
+  )
+  expect(emptyNotice).not.toHaveTextContent('another group')
 })
 
 test('Enter sends nothing without a model and keeps the typed text', async () => {

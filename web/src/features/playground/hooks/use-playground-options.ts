@@ -70,6 +70,16 @@ export function usePlaygroundOptions({
     queryFn: getUserGroups,
   })
 
+  // Without a group, the server lists the models of every group the account
+  // can use. Asked only when the chosen group has none and there are others,
+  // so the chat suggests another group only when one has models.
+  const { data: anyGroupModelsData } = useQuery({
+    queryKey: ['playground-models', 'any-group'],
+    queryFn: () => getUserModels(''),
+    enabled: modelsData?.length === 0 && (groupsData?.length ?? 0) > 1,
+    meta: { errorToast: false },
+  })
+
   useEffect(() => {
     if (!isModelsError) return
 
@@ -126,5 +136,6 @@ export function usePlaygroundOptions({
     // The server answered with no group, or with no model for the chosen one.
     // Undefined data (loading, failed) is not an empty answer.
     areModelsUnavailable: groupsData?.length === 0 || modelsData?.length === 0,
+    hasModelsInOtherGroups: (anyGroupModelsData?.length ?? 0) > 0,
   }
 }
