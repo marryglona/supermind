@@ -318,7 +318,7 @@ export type DataTablePageProps<TData> = {
  *   isLoading={isLoading}
  *   isFetching={isFetching}
  *   emptyTitle={t('No X Found')}
- *   toolbarProps={{ searchPlaceholder: t('Filter...'), filters }}
+ *   toolbarProps={{ searchPlaceholder: t('Search'), filters }}
  *   bulkActions={<MyBulkActions table={table} />}
  * />
  * ```

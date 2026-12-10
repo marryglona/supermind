@@ -56,7 +56,9 @@ type DataTableFacetedFilterProps<TData, TValue> = {
   singleSelect?: boolean
 }
 
-function DataTableFacetedFilterInner<TData, TValue>({
+// Not memoized: the column object stays the same while the table's filter
+// state changes, so equal props do not mean an unchanged filter.
+export function DataTableFacetedFilter<TData, TValue>({
   column,
   title,
   options,
@@ -126,6 +128,9 @@ function DataTableFacetedFilterInner<TData, TValue>({
                 return (
                   <CommandItem
                     key={option.value}
+                    // aria-selected marks cmdk's highlighted item, so the
+                    // choice is announced as checked, like the box shows it.
+                    aria-checked={isSelected}
                     onSelect={() => handleOptionSelect(option.value)}
                   >
                     <div
@@ -186,10 +191,6 @@ function DataTableFacetedFilterInner<TData, TValue>({
     </Popover>
   )
 }
-
-export const DataTableFacetedFilter = React.memo(
-  DataTableFacetedFilterInner
-) as typeof DataTableFacetedFilterInner
 
 function getNextSelectedValues(
   selectedValues: Set<string>,

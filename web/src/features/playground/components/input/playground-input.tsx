@@ -29,7 +29,7 @@ import {
   type PromptInputMessage,
 } from '@/components/ai-elements/prompt-input'
 
-import { getSubmittableInputText } from '../../lib'
+import { getSubmittableInputText, isModelAvailable } from '../../lib'
 import type {
   ModelOption,
   GroupOption,
@@ -89,9 +89,11 @@ export function PlaygroundInput({
   const { t } = useTranslation()
   const [text, setText] = useState('')
   const textareaId = useId()
+  // Enter submits the form even while the Send button is disabled.
+  const hasModel = isModelAvailable(models, modelValue, isModelLoading)
 
   const handleSubmit = (message: PromptInputMessage) => {
-    const submittableText = getSubmittableInputText(message, disabled)
+    const submittableText = getSubmittableInputText(message, disabled, hasModel)
 
     // PromptInput clears attachments unless submit throws, so keep them for a retry
     if (!submittableText) throw new Error('Nothing to submit')
@@ -149,6 +151,7 @@ export function PlaygroundInput({
             disabled={disabled}
             groups={groups}
             groupValue={groupValue}
+            hasModel={hasModel}
             isGenerating={isGenerating}
             isModelLoading={isModelLoading}
             models={models}

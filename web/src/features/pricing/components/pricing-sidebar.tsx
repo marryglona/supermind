@@ -119,6 +119,15 @@ function FilterChip(props: {
 }
 
 function FilterSection(props: FilterSectionProps) {
+  // The first option is "All". An option no model has would only lead to an
+  // empty list, so it shows only while selected (an old link can name it), and
+  // a section left with "All" alone has nothing to filter by.
+  const options = props.options.filter(
+    (option, index) =>
+      index === 0 || option.count !== 0 || option.value === props.value
+  )
+  if (options.length < 2) return null
+
   return (
     <Collapsible defaultOpen className='border-b pb-3 last:border-b-0'>
       <CollapsibleTrigger className='group flex w-full items-center justify-between py-2.5 text-left'>
@@ -129,7 +138,7 @@ function FilterSection(props: FilterSectionProps) {
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className='flex flex-wrap gap-1.5'>
-          {props.options.map((option) => (
+          {options.map((option) => (
             <FilterChip
               key={option.value}
               option={option}
@@ -149,6 +158,7 @@ export const PricingSidebar = memo(function PricingSidebar(
   const { t } = useTranslation()
   const counts = useMemo(() => {
     const vendors = new Map<string, number>()
+    const groups = new Map<string, number>()
     const tags = new Map<string, number>()
     const endpoints = new Map<string, number>()
     const quotas = { token: 0, request: 0, task: 0 }
@@ -158,6 +168,9 @@ export const PricingSidebar = memo(function PricingSidebar(
           model.vendor_name,
           (vendors.get(model.vendor_name) ?? 0) + 1
         )
+      }
+      for (const group of new Set(model.enable_groups ?? [])) {
+        groups.set(group, (groups.get(group) ?? 0) + 1)
       }
       for (const tag of new Set(
         parseTags(model.tags).map((tag) => tag.toLowerCase())
@@ -170,7 +183,7 @@ export const PricingSidebar = memo(function PricingSidebar(
       const quotaType = getModelQuotaType(model)
       if (quotaType) quotas[quotaType]++
     }
-    return { vendors, tags, endpoints, quotas }
+    return { vendors, groups, tags, endpoints, quotas }
   }, [props.models])
   const quotaTypeLabels = getQuotaTypeLabels(t)
   const endpointTypeLabels = getEndpointTypeLabels(t)
@@ -181,14 +194,12 @@ export const PricingSidebar = memo(function PricingSidebar(
       label: t('All Vendors'),
       count: props.models.length,
     },
-    ...props.vendors
-      .map((vendor) => ({
-        value: vendor.name,
-        label: vendor.name,
-        count: counts.vendors.get(vendor.name) ?? 0,
-        icon: vendor.icon ? getLobeIcon(vendor.icon, 14) : undefined,
-      }))
-      .filter((vendor) => vendor.count > 0),
+    ...props.vendors.map((vendor) => ({
+      value: vendor.name,
+      label: vendor.name,
+      count: counts.vendors.get(vendor.name) ?? 0,
+      icon: vendor.icon ? getLobeIcon(vendor.icon, 14) : undefined,
+    })),
   ]
 
   const groupOptions: FilterOption[] = [
@@ -196,11 +207,18 @@ export const PricingSidebar = memo(function PricingSidebar(
       value: FILTER_ALL,
       label: t('All Groups'),
     },
-    ...props.groups.map((group) => ({
-      value: group,
-      label: group,
-      suffix: formatGroupRatio(props.groupRatios?.[group]),
-    })),
+    // A group chip shows its price ratio rather than a count, so groups no
+    // model is enabled in are left out here instead of by their count.
+    ...props.groups
+      .filter(
+        (group) =>
+          (counts.groups.get(group) ?? 0) > 0 || group === props.groupFilter
+      )
+      .map((group) => ({
+        value: group,
+        label: group,
+        suffix: formatGroupRatio(props.groupRatios?.[group]),
+      })),
   ]
 
   const quotaOptions: FilterOption[] = [

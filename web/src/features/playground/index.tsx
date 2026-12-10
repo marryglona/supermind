@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import { useTranslation } from 'react-i18next'
 
+import { NoModelsNotice } from './components/chat/no-models-notice'
 import { PlaygroundChat } from './components/chat/playground-chat'
 import { ConversationList } from './components/conversations/conversation-list'
 import { ConversationSaveAlert } from './components/conversations/conversation-save-alert'
@@ -28,6 +29,7 @@ import {
   usePlaygroundOptions,
   usePlaygroundState,
 } from './hooks'
+import { isModelAvailable } from './lib'
 
 export function Playground() {
   const { t } = useTranslation()
@@ -45,6 +47,21 @@ export function Playground() {
     updateParameterEnabled,
     conversations,
   } = usePlaygroundState()
+
+  const { isLoadingModels, areModelsUnavailable, hasModelsInOtherGroups } =
+    usePlaygroundOptions({
+      currentGroup: config.group,
+      currentModel: config.model,
+      setGroups,
+      setModels,
+      updateConfig,
+    })
+  // The gateway refuses a request without a model of the chosen group, so the
+  // chat sends nothing until one is chosen.
+  const canSend = isModelAvailable(models, config.model, isLoadingModels)
+  const noModelsNotice = areModelsUnavailable ? (
+    <NoModelsNotice hasModelsInOtherGroups={hasModelsInOtherGroups} />
+  ) : null
 
   const { sendChat, stopGeneration, isGenerating } = useChatHandler({
     config,
@@ -64,6 +81,7 @@ export function Playground() {
     messages,
     updateMessages,
     sendChat,
+    canSend,
   })
 
   const openConversation = (id: number) => {
@@ -91,14 +109,6 @@ export function Playground() {
     onDelete: (id: number) => void conversations.deleteConversation(id),
   }
 
-  const { isLoadingModels } = usePlaygroundOptions({
-    currentGroup: config.group,
-    currentModel: config.model,
-    setGroups,
-    setModels,
-    updateConfig,
-  })
-
   return (
     <div className='@container/playground flex size-full min-h-0 overflow-hidden'>
       <aside
@@ -117,6 +127,8 @@ export function Playground() {
             onEditMessage={handleEditMessage}
             onDeleteMessage={handleDeleteMessage}
             onSelectPrompt={handleSendMessage}
+            promptsDisabled={!canSend}
+            emptyNotice={noModelsNotice}
             isGenerating={isGenerating}
             editingKey={editingMessageKey}
             onCancelEdit={handleEditOpenChange}
@@ -127,6 +139,10 @@ export function Playground() {
 
         {/* Input area: center content and constrain to the same container width */}
         <div className='mx-auto w-full max-w-4xl'>
+          {/* An empty chat shows the notice in place of its prompts. */}
+          {noModelsNotice && messages.length > 0 && !isLoadingMessages && (
+            <div className='px-4 pb-2'>{noModelsNotice}</div>
+          )}
           {conversations.issue && (
             <div className='px-4 pb-2'>
               <ConversationSaveAlert

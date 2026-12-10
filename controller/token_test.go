@@ -35,6 +35,7 @@ type tokenAPIResponse struct {
 
 type tokenPageResponse struct {
 	Items []tokenResponseItem `json:"items"`
+	Total int                 `json:"total"`
 }
 
 type tokenResponseItem struct {
@@ -993,4 +994,110 @@ func verifyAPITokenAudit(t *testing.T) {
 		require.NoError(t, model.DB.Model(&model.Token{}).Where("name = ?", "audit-down").Count(&count).Error)
 		assert.EqualValues(t, 1, count)
 	})
+}
+
+// The status filter of the token list matches a token as the relay finds it
+// now: the stored status stays Enabled until a request meets an expired or
+// exhausted token, so the list must not page by the stored value alone.
+func TestTokenListFiltersByStatusAsTheRelayFindsIt(t *testing.T) {
+	for _, dialect := range []string{"sqlite", "mysql", "postgres"} {
+		t.Run(dialect, func(t *testing.T) {
+			var db *gorm.DB
+			switch dialect {
+			case "sqlite":
+				db = openTokenControllerTestDB(t)
+			case "mysql", "postgres":
+				dsn := os.Getenv(map[string]string{"mysql": "TEST_MYSQL_DSN", "postgres": "TEST_POSTGRES_DSN"}[dialect])
+				if dsn == "" {
+					t.Skipf("the %s DSN is not configured", dialect)
+				}
+				db = openTokenControllerExternalDB(t, dialect, dsn)
+			}
+			migrateTokenControllerTestDB(t, db)
+
+			now := time.Now().Unix()
+			seeds := []struct {
+				name      string
+				status    int
+				expiresAt int64
+				remain    int
+				unlimited bool
+			}{
+				{"enabled-unlimited", common.TokenStatusEnabled, -1, 0, true},
+				{"enabled-limited", common.TokenStatusEnabled, now + 3600, 10, false},
+				{"disabled", common.TokenStatusDisabled, now - 3600, 0, false},
+				{"expired-stored", common.TokenStatusExpired, now - 3600, 10, false},
+				{"expired-unseen", common.TokenStatusEnabled, now - 3600, 0, false},
+				{"exhausted-stored", common.TokenStatusExhausted, -1, 0, false},
+				{"exhausted-unseen", common.TokenStatusEnabled, now + 3600, 0, false},
+			}
+			for i, seed := range seeds {
+				token := seedToken(t, db, 1, seed.name, fmt.Sprintf("status-filter-key-%02d", i))
+				require.NoError(t, db.Model(token).Select("status", "expired_time", "remain_quota", "unlimited_quota").
+					Updates(map[string]any{"status": seed.status, "expired_time": seed.expiresAt,
+						"remain_quota": seed.remain, "unlimited_quota": seed.unlimited}).Error)
+			}
+			seedToken(t, db, 2, "other-user-expired", "status-filter-key-other")
+			require.NoError(t, db.Model(&model.Token{}).Where("user_id = ?", 2).Update("status", common.TokenStatusExpired).Error)
+
+			list := func(handler gin.HandlerFunc, target string) tokenPageResponse {
+				ctx, recorder := newAuthenticatedContext(t, http.MethodGet, target, nil, 1)
+				handler(ctx)
+				response := decodeAPIResponse(t, recorder)
+				require.True(t, response.Success, response.Message)
+				var page tokenPageResponse
+				require.NoError(t, common.Unmarshal(response.Data, &page))
+				return page
+			}
+			names := func(page tokenPageResponse) []string {
+				result := make([]string, 0, len(page.Items))
+				for _, item := range page.Items {
+					result = append(result, item.Name)
+				}
+				return result
+			}
+
+			for status, want := range map[int][]string{
+				common.TokenStatusEnabled:   {"enabled-limited", "enabled-unlimited"},
+				common.TokenStatusDisabled:  {"disabled"},
+				common.TokenStatusExpired:   {"expired-unseen", "expired-stored"},
+				common.TokenStatusExhausted: {"exhausted-unseen", "exhausted-stored"},
+			} {
+				page := list(GetAllTokens, fmt.Sprintf("/api/token/?p=1&size=10&status=%d", status))
+				assert.Equal(t, want, names(page), "status %d", status)
+				assert.Equal(t, len(want), page.Total, "status %d", status)
+			}
+
+			// Pages and totals count only the matching tokens.
+			page := list(GetAllTokens, fmt.Sprintf("/api/token/?p=2&size=1&status=%d", common.TokenStatusExpired))
+			assert.Equal(t, []string{"expired-stored"}, names(page))
+			assert.Equal(t, 2, page.Total)
+
+			page = list(GetAllTokens, "/api/token/?p=1&size=10")
+			assert.Len(t, page.Items, len(seeds))
+			assert.Equal(t, len(seeds), page.Total)
+
+			page = list(SearchTokens, fmt.Sprintf("/api/token/search?keyword=exhausted%%25&p=1&size=10&status=%d", common.TokenStatusExhausted))
+			assert.Equal(t, []string{"exhausted-unseen", "exhausted-stored"}, names(page))
+			assert.Equal(t, 2, page.Total)
+
+			page = list(SearchTokens, fmt.Sprintf("/api/token/search?keyword=exhausted%%25&p=1&size=10&status=%d", common.TokenStatusEnabled))
+			assert.Empty(t, page.Items)
+			assert.Equal(t, 0, page.Total)
+
+			for _, raw := range []string{"0", "5", "-1", "enabled"} {
+				for _, target := range []string{"/api/token/?status=" + raw, "/api/token/search?keyword=x&status=" + raw} {
+					ctx, recorder := newAuthenticatedContext(t, http.MethodGet, target, nil, 1)
+					if strings.Contains(target, "search") {
+						SearchTokens(ctx)
+					} else {
+						GetAllTokens(ctx)
+					}
+					response := decodeAPIResponse(t, recorder)
+					assert.False(t, response.Success, target)
+					assert.Equal(t, "Invalid parameters", response.Message, target)
+				}
+			}
+		})
+	}
 }

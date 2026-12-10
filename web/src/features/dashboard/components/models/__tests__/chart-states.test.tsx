@@ -38,10 +38,32 @@ it.each([ModelCharts, ConsumptionDistributionChart])(
   }
 )
 
-it('lets the distribution chart types wrap instead of overflowing a narrow panel', () => {
-  render(<ConsumptionDistributionChart data={[]} loading={false} />)
-  const tabs = screen.getByRole('tablist', { name: 'Spend by model' })
+it.each([
+  { Chart: ConsumptionDistributionChart, panel: 'Spend by model' },
+  { Chart: ModelCharts, panel: 'Model Call Analytics' },
+])(
+  'lets the $panel chart types wrap instead of overflowing a narrow panel',
+  ({ Chart, panel }) => {
+    render(<Chart data={[]} loading={false} />)
+    const tabs = screen.getByRole('tablist', { name: panel })
 
-  expect(tabs).toHaveClass('max-w-full', 'flex-wrap')
-  expect(tabs.closest('[data-slot="tabs"]')).toHaveClass('max-w-full')
+    expect(tabs).toHaveClass('max-w-full', 'flex-wrap')
+    expect(tabs.closest('[data-slot="tabs"]')).toHaveClass('max-w-full')
+  }
+)
+
+it('names the model call charts by their type with an icon, as the spend panel beside it does', () => {
+  render(<ModelCharts data={[]} loading={false} />)
+  const tabs = screen.getAllByRole('tab')
+
+  // The panel title already says "model calls"; a tab that repeats it does
+  // not fit beside the title in a half-width panel and drops under it.
+  expect(tabs.map((tab) => tab.textContent)).toEqual([
+    'Trend',
+    'Share',
+    'Ranking',
+  ])
+  for (const tab of tabs) {
+    expect(tab.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+  }
 })

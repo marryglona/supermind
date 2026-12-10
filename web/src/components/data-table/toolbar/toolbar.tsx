@@ -60,7 +60,7 @@ type SearchDraft = {
 export type DataTableToolbarProps<TData> = {
   table: Table<TData>
   /**
-   * Placeholder for the default search input. Defaults to `t('Filter...')`.
+   * Placeholder for the default search input. Defaults to `t('Search')`.
    */
   searchPlaceholder?: string
   /**
@@ -172,7 +172,7 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
     !!props.table.getState().globalFilter ||
     !!props.hasAdditionalFilters
 
-  const placeholder = props.searchPlaceholder ?? t('Filter...')
+  const placeholder = props.searchPlaceholder ?? t('Search')
   const currentSearchValue = props.searchKey
     ? ((props.table.getColumn(props.searchKey)?.getFilterValue() as string) ??
       '')
@@ -266,24 +266,21 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
     </InputGroup>
   )
 
-  const filterChips = React.useMemo(
-    () =>
-      filters.map((filter) => {
-        const column = props.table.getColumn(filter.columnId)
-        if (!column) return null
-        return (
-          <DataTableFacetedFilter
-            key={filter.columnId}
-            column={column}
-            title={filter.title}
-            options={filter.options}
-            singleSelect={filter.singleSelect}
-          />
-        )
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [props.filters, props.table]
-  )
+  // Built on each render: the table instance stays the same while its filter
+  // state changes, so a memo on it would show the previous selection.
+  const filterChips = filters.map((filter) => {
+    const column = props.table.getColumn(filter.columnId)
+    if (!column) return null
+    return (
+      <DataTableFacetedFilter
+        key={filter.columnId}
+        column={column}
+        title={filter.title}
+        options={filter.options}
+        singleSelect={filter.singleSelect}
+      />
+    )
+  })
 
   const handleReset = () => {
     setIsSearchComposing(false)

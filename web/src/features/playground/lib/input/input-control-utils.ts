@@ -15,15 +15,15 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import type { GroupOption, ModelOption } from '../../types'
+import type { GroupOption } from '../../types'
 
 type InputControlStateOptions = {
   disabled?: boolean
   groups: GroupOption[]
+  hasModel: boolean
   hasStopHandler: boolean
   isGenerating?: boolean
   isModelLoading?: boolean
-  models: ModelOption[]
   text: string
 }
 
@@ -39,9 +39,10 @@ type SubmittableInputMessage = {
 
 export function getSubmittableInputText(
   message: SubmittableInputMessage,
-  disabled?: boolean
+  disabled: boolean | undefined,
+  hasModel: boolean
 ): string | null {
-  if (disabled || !message.text?.trim()) {
+  if (disabled || !hasModel || !message.text?.trim()) {
     return null
   }
 
@@ -51,16 +52,14 @@ export function getSubmittableInputText(
 export function getInputControlState({
   disabled,
   groups,
+  hasModel,
   hasStopHandler,
   isGenerating,
   isModelLoading,
-  models,
   text,
 }: InputControlStateOptions): InputControlState {
-  const hasModels = models.length > 0
-
   return {
-    canSubmit: !disabled && hasModels && text.trim().length > 0,
+    canSubmit: !disabled && hasModel && text.trim().length > 0,
     isSelectorDisabled: disabled || isModelLoading || groups.length === 0,
     shouldShowStop: Boolean(isGenerating && hasStopHandler),
   }

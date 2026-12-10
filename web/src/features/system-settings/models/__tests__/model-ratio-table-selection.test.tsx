@@ -272,7 +272,7 @@ it('reviews the first affected model after clearing an unrelated search and mode
   const user = userEvent.setup()
   await renderEditor(pricingIssueFixture)
   await user.click(screen.getByRole('button', { name: 'Show all models' }))
-  await user.type(screen.getByPlaceholderText('Search models...'), 'gpt-4.1')
+  await user.type(screen.getByPlaceholderText('Search models'), 'gpt-4.1')
   await waitFor(() =>
     expect(
       screen.queryByRole('row', { name: /kling-v3/ })
@@ -288,7 +288,7 @@ it('reviews the first affected model after clearing an unrelated search and mode
 
   await user.click(screen.getByRole('button', { name: 'Review prices' }))
 
-  expect(screen.getByPlaceholderText('Search models...')).toHaveValue('')
+  expect(screen.getByPlaceholderText('Search models')).toHaveValue('')
   expect(screen.getByRole('row', { name: /issue-shared/ })).toBeVisible()
   expect(screen.getByRole('row', { name: /kling-v3/ })).toBeVisible()
   expect(

@@ -41,7 +41,7 @@ export function SearchBar(props: SearchBarProps) {
           if (event.key === 'Escape') event.currentTarget.blur()
         }}
         type='text'
-        placeholder={props.placeholder || t('Search models...')}
+        placeholder={props.placeholder || t('Search models')}
         value={props.value}
         onChange={(e) => props.onChange(e.target.value)}
         className='pr-9 pl-8'

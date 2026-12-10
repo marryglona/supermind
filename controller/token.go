@@ -131,13 +131,16 @@ func setTokenAutoGroups(c *gin.Context, token *model.Token, groups []string) boo
 
 func GetAllTokens(c *gin.Context) {
 	userId := c.GetInt("id")
+	status, ok := tokenStatusQuery(c)
+	if !ok {
+		return
+	}
 	pageInfo := common.GetPageQuery(c)
-	tokens, err := model.GetAllUserTokens(userId, pageInfo.GetStartIdx(), pageInfo.GetPageSize())
+	tokens, total, err := model.GetAllUserTokens(userId, status, pageInfo.GetStartIdx(), pageInfo.GetPageSize())
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	total, _ := model.CountUserTokens(userId)
 	pageInfo.SetTotal(int(total))
 	pageInfo.SetItems(buildMaskedTokenResponses(tokens))
 	common.ApiSuccess(c, pageInfo)
@@ -147,10 +150,14 @@ func SearchTokens(c *gin.Context) {
 	userId := c.GetInt("id")
 	keyword := c.Query("keyword")
 	token := c.Query("token")
+	status, ok := tokenStatusQuery(c)
+	if !ok {
+		return
+	}
 
 	pageInfo := common.GetPageQuery(c)
 
-	tokens, total, err := model.SearchUserTokens(userId, keyword, token, pageInfo.GetStartIdx(), pageInfo.GetPageSize())
+	tokens, total, err := model.SearchUserTokens(userId, keyword, token, status, pageInfo.GetStartIdx(), pageInfo.GetPageSize())
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -158,6 +165,22 @@ func SearchTokens(c *gin.Context) {
 	pageInfo.SetTotal(int(total))
 	pageInfo.SetItems(buildMaskedTokenResponses(tokens))
 	common.ApiSuccess(c, pageInfo)
+}
+
+// tokenStatusQuery reads the optional status filter of the token list: empty
+// for every token, or a token status, which the list matches as the relay
+// would find it now. It answers the request itself when the value is invalid.
+func tokenStatusQuery(c *gin.Context) (int, bool) {
+	raw := c.Query("status")
+	if raw == "" {
+		return 0, true
+	}
+	status, err := strconv.Atoi(raw)
+	if err != nil || !model.IsTokenStatus(status) {
+		common.ApiErrorT(c, "Invalid parameters")
+		return 0, false
+	}
+	return status, true
 }
 
 func GetToken(c *gin.Context) {

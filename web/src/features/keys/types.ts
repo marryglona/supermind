@@ -63,6 +63,8 @@ export interface ApiResponse<T = unknown> {
 export interface GetApiKeysParams {
   p?: number
   size?: number
+  /** A key status (API_KEY_STATUS); the server matches it as a request would find the key now. */
+  status?: number
 }
 
 export interface GetApiKeysResponse {
@@ -81,6 +83,7 @@ export interface SearchApiKeysParams {
   token?: string
   p?: number
   size?: number
+  status?: number
 }
 
 export interface ApiKeyFormData {

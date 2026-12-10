@@ -29,6 +29,8 @@ type PlaygroundInputControlsProps = {
   disabled?: boolean
   groups: GroupOption[]
   groupValue: string
+  /** The chosen model is in the loaded list of the chosen group. */
+  hasModel: boolean
   isGenerating?: boolean
   isModelLoading?: boolean
   models: ModelOption[]
@@ -44,6 +46,7 @@ export function PlaygroundInputControls({
   disabled,
   groups,
   groupValue,
+  hasModel,
   isGenerating,
   isModelLoading = false,
   models,
@@ -59,10 +62,10 @@ export function PlaygroundInputControls({
     getInputControlState({
       disabled,
       groups,
+      hasModel,
       hasStopHandler: Boolean(onStop),
       isGenerating,
       isModelLoading,
-      models,
       text,
     })
 

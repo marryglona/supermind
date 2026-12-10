@@ -332,7 +332,7 @@ export function UploadDialog(props: UploadDialogProps) {
             setSource(value)
             setResult(null)
           }}
-          placeholder={t('Paste JavaScript source here...')}
+          placeholder={t('Paste JavaScript source here')}
           rows={14}
           title={t('Plugin source')}
           value={source}

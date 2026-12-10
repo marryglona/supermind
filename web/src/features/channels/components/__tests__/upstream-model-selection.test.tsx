@@ -155,7 +155,7 @@ test('category headers keep a transparent background while expanding and collaps
 test('the matching-model action only appears for a nonblank search and disappears when cleared', async () => {
   const user = userEvent.setup()
   render(<InlineSelection />)
-  const search = screen.getByRole('textbox', { name: 'Search models...' })
+  const search = screen.getByRole('textbox', { name: 'Search models' })
   expect(
     screen.queryByRole('button', { name: 'Select all matching models' })
   ).not.toBeInTheDocument()
@@ -184,7 +184,7 @@ test('selecting search results adds only matching models and retains the manual 
   const user = userEvent.setup()
   render(<InlineSelection />)
   await user.type(
-    screen.getByRole('textbox', { name: 'Search models...' }),
+    screen.getByRole('textbox', { name: 'Search models' }),
     'gpt-'
   )
   await user.click(

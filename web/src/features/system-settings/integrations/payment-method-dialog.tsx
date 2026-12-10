@@ -230,7 +230,7 @@ export function PaymentMethodDialog({
                       }
                     }}
                     placeholder={t('Select or enter payment type key')}
-                    searchPlaceholder={t('Search payment type keys...')}
+                    searchPlaceholder={t('Search payment type keys')}
                     allowCustomValue
                   />
                 </FormControl>

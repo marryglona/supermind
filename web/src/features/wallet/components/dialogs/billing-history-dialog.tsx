@@ -115,7 +115,7 @@ export function BillingHistoryDialog({
             <div className='relative flex-1'>
               <MagnifyingGlassIcon className='text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2' />
               <Input
-                placeholder={t('Search by order number...')}
+                placeholder={t('Search by order number')}
                 value={keyword}
                 onChange={(e) => handleSearch(e.target.value)}
                 className='h-9 pl-10'

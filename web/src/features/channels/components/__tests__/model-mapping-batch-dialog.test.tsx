@@ -263,6 +263,6 @@ test('long translated source labels wrap inside their row without covering the m
     expect(tab).toHaveClass('whitespace-normal', 'h-auto')
   }
   expect(
-    screen.getByRole('textbox', { name: i18n.t('Search models...') })
+    screen.getByRole('textbox', { name: i18n.t('Search models') })
   ).toBeVisible()
 })

@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { useCallback, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 
 import {
   appendUserMessagePair,
@@ -31,35 +33,47 @@ type UsePlaygroundConversationOptions = {
     updater: Message[] | ((prev: Message[]) => Message[])
   ) => void
   sendChat: (messages: Message[]) => void
+  /** A model of the chosen group is chosen; without one the gateway refuses the request. */
+  canSend: boolean
 }
 
 export function usePlaygroundConversation({
   messages,
   updateMessages,
   sendChat,
+  canSend,
 }: UsePlaygroundConversationOptions) {
+  const { t } = useTranslation()
   const [editingMessageKey, setEditingMessageKey] = useState<string | null>(
     null
   )
 
   const handleSendMessage = useCallback(
     (text: string, images?: string[]) => {
+      if (!canSend) {
+        toast.error(t('Choose a model to send a message'))
+        return
+      }
       const nextMessages = appendUserMessagePair(messages, text, images)
       updateMessages(nextMessages)
       sendChat(nextMessages)
     },
-    [messages, updateMessages, sendChat]
+    [canSend, messages, updateMessages, sendChat, t]
   )
 
   const handleRegenerateMessage = useCallback(
     (message: Message) => {
+      if (!canSend) {
+        toast.error(t('Choose a model to send a message'))
+        return
+      }
       const nextMessages = createRegeneratedMessages(messages, message.key)
       if (!nextMessages) return
 
       updateMessages(nextMessages)
       sendChat(nextMessages)
     },
-    [messages, updateMessages, sendChat]
+    [canSend, messages, updateMessages, sendChat, t]
   )
 
   const handleEditMessage = useCallback((message: Message) => {
@@ -75,6 +89,12 @@ export function usePlaygroundConversation({
   const applyEdit = useCallback(
     (newContent: string, shouldSubmit: boolean) => {
       if (!editingMessageKey) return
+      // Keep the editor open with its text rather than save an edit that
+      // was meant to be sent.
+      if (shouldSubmit && !canSend) {
+        toast.error(t('Choose a model to send a message'))
+        return
+      }
 
       const editResult = applyMessageEdit(
         messages,
@@ -91,7 +111,7 @@ export function usePlaygroundConversation({
         sendChat(editResult.messages)
       }
     },
-    [editingMessageKey, messages, updateMessages, sendChat]
+    [canSend, editingMessageKey, messages, updateMessages, sendChat, t]
   )
 
   const handleDeleteMessage = useCallback(

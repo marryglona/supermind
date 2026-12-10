@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { DatabaseIcon } from '@phosphor-icons/react'
+import { DatabaseIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import {
@@ -41,7 +41,11 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
-import { Input } from '@/components/ui/input'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '@/components/ui/input-group'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useTableUrlState } from '@/hooks/use-table-url-state'
 import { createServerError } from '@/lib/server-error-message'
@@ -262,6 +266,14 @@ export function ApiKeysTable() {
     onColumnFiltersChange,
   })
   const shouldSearch = Boolean(globalFilter?.trim() || tokenFilter.trim())
+  // The server pages the keys, so it filters them by status too: filtering
+  // the loaded page would hide the matches on other pages.
+  const statusFilterValue = (
+    columnFilters.find((filter) => filter.id === 'status')?.value as
+      | string[]
+      | undefined
+  )?.[0]
+  const statusFilter = statusFilterValue ? Number(statusFilterValue) : undefined
 
   // Fetch data with React Query
   // eslint-disable-next-line @tanstack/query/exhaustive-deps
@@ -272,6 +284,7 @@ export function ApiKeysTable() {
       pagination.pageSize,
       globalFilter,
       tokenFilter,
+      statusFilter,
       refreshTrigger,
     ],
     queryFn: async () => {
@@ -279,10 +292,12 @@ export function ApiKeysTable() {
         ? await searchApiKeys({
             keyword: globalFilter,
             token: tokenFilter,
+            status: statusFilter,
             p: pagination.pageIndex + 1,
             size: pagination.pageSize,
           })
         : await getApiKeys({
+            status: statusFilter,
             p: pagination.pageIndex + 1,
             size: pagination.pageSize,
           })
@@ -313,7 +328,8 @@ export function ApiKeysTable() {
   const apiKeys = data?.items
   // A key's status follows the clock (see useApiKeysColumns), but the table
   // caches row values until its data changes; a new array on each tick keeps
-  // the badge, the filter and the dimmed rows on the current time.
+  // the badge and the dimmed rows on the current time. The status filter is
+  // the server's, so it follows the clock at the next fetch.
   const tableData = useMemo(
     () => (apiKeys ? [...apiKeys] : []),
     // `now` is the point: each tick must hand the table a new array.
@@ -324,6 +340,9 @@ export function ApiKeysTable() {
   const { table } = useDataTable({
     data: tableData,
     columns,
+    // The server answers each page and status with other keys, so a
+    // selection must follow the key, not its position in the list.
+    getRowId: (apiKey) => String(apiKey.id),
     enableRowSelection: true,
     columnFilters,
     columnVisibilityStorageKey: API_KEYS_COLUMN_VISIBILITY_STORAGE_KEY,
@@ -334,6 +353,7 @@ export function ApiKeysTable() {
     onGlobalFilterChange,
     onColumnFiltersChange,
     manualPagination: true,
+    manualFiltering: true,
     totalCount: data?.total || 0,
     ensurePageInRange,
   })
@@ -375,16 +395,20 @@ export function ApiKeysTable() {
       tableClassName='[&_[data-slot=status-badge]]:min-w-max'
       toolbarProps={{
         collapsibleOnMobile: true,
-        searchPlaceholder: t('Filter by name...'),
+        searchPlaceholder: t('Search by name'),
         searchDebounceMs: 500,
         additionalSearch: (
-          <Input
-            placeholder={t('Filter by API key...')}
-            aria-label={t('Filter by API key...')}
-            value={tokenFilterInput}
-            onChange={(e) => setTokenFilterInput(e.target.value)}
-            className='w-full sm:w-50 lg:w-60'
-          />
+          <InputGroup className='w-full sm:w-50 lg:w-60'>
+            <InputGroupAddon aria-hidden='true'>
+              <MagnifyingGlassIcon />
+            </InputGroupAddon>
+            <InputGroupInput
+              placeholder={t('Search by API key')}
+              aria-label={t('Search by API key')}
+              value={tokenFilterInput}
+              onChange={(e) => setTokenFilterInput(e.target.value)}
+            />
+          </InputGroup>
         ),
         filters: [
           {

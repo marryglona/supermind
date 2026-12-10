@@ -106,10 +106,51 @@ func (token *Token) GetIpLimits() []string {
 	return ipLimits
 }
 
-func GetAllUserTokens(userId int, startIdx int, num int) ([]*Token, error) {
+// GetAllUserTokens returns a page of the user's tokens, newest first, and the
+// number of tokens that match. A status of 0 keeps every token; another status
+// keeps the tokens that have it now (see whereTokenStatus).
+func GetAllUserTokens(userId int, status int, startIdx int, num int) ([]*Token, int64, error) {
+	query := whereTokenStatus(DB.Model(&Token{}).Where("user_id = ?", userId), status, common.GetTimestamp())
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
 	var tokens []*Token
-	var err = DB.Where("user_id = ?", userId).Order("id desc").Limit(num).Offset(startIdx).Find(&tokens).Error
-	return tokens, err
+	err := query.Order("id desc").Limit(num).Offset(startIdx).Find(&tokens).Error
+	return tokens, total, err
+}
+
+// IsTokenStatus reports whether status names a token status.
+func IsTokenStatus(status int) bool {
+	switch status {
+	case common.TokenStatusEnabled, common.TokenStatusDisabled, common.TokenStatusExpired, common.TokenStatusExhausted:
+		return true
+	}
+	return false
+}
+
+// whereTokenStatus keeps the tokens whose status at now (seconds) is status,
+// as ValidateUserToken finds it: the stored status says Enabled until a
+// request meets an expired or exhausted token, and never changes with Redis
+// on, so an enabled token past its expiry counts as Expired, and one with no
+// quota left as Exhausted. Expiry is checked first, as ValidateUserToken
+// does. A status of 0 keeps every token.
+func whereTokenStatus(query *gorm.DB, status int, now int64) *gorm.DB {
+	const notExpired = "(expired_time = -1 OR expired_time >= ?)"
+	const hasQuota = "(unlimited_quota = ? OR remain_quota > 0)"
+	switch status {
+	case common.TokenStatusEnabled:
+		return query.Where("status = ? AND "+notExpired+" AND "+hasQuota, common.TokenStatusEnabled, now, true)
+	case common.TokenStatusExpired:
+		return query.Where("(status = ? OR (status = ? AND expired_time <> -1 AND expired_time < ?))",
+			common.TokenStatusExpired, common.TokenStatusEnabled, now)
+	case common.TokenStatusExhausted:
+		return query.Where("(status = ? OR (status = ? AND "+notExpired+" AND unlimited_quota = ? AND remain_quota <= 0))",
+			common.TokenStatusExhausted, common.TokenStatusEnabled, now, false)
+	case 0:
+		return query
+	}
+	return query.Where("status = ?", status)
 }
 
 // sanitizeLikePattern validates and escapes a user-supplied LIKE search pattern.
@@ -158,7 +199,7 @@ func validateLikePattern(input string) error {
 
 const searchHardLimit = 100
 
-func SearchUserTokens(userId int, keyword string, token string, offset int, limit int) (tokens []*Token, total int64, err error) {
+func SearchUserTokens(userId int, keyword string, token string, status int, offset int, limit int) (tokens []*Token, total int64, err error) {
 	// Enforce the limit in the model layer.
 	if limit <= 0 || limit > searchHardLimit {
 		limit = searchHardLimit
@@ -185,7 +226,7 @@ func SearchUserTokens(userId int, keyword string, token string, offset int, limi
 		}
 	}
 
-	baseQuery := DB.Model(&Token{}).Where("user_id = ?", userId)
+	baseQuery := whereTokenStatus(DB.Model(&Token{}).Where("user_id = ?", userId), status, common.GetTimestamp())
 
 	// Add a LIKE condition only for nonempty fields.
 	if keyword != "" {
