@@ -18,6 +18,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import type { ColumnDef } from '@tanstack/react-table'
 import { useTranslation } from 'react-i18next'
 
+import { TimestampCell } from '@/components/activity-time-cell'
 import { MaskedValueDisplay } from '@/components/masked-value-display'
 import { StatusBadge } from '@/components/status-badge'
 import { TableId } from '@/components/table-id'
@@ -28,11 +29,14 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { formatQuota, formatTimestampToDate } from '@/lib/format'
+import { cn } from '@/lib/utils'
 
 import { REDEMPTION_FILTER_EXPIRED, REDEMPTION_STATUSES } from '../constants'
 import { isRedemptionExpired, isTimestampExpired } from '../lib'
 import type { Redemption } from '../types'
 import { DataTableRowActions } from './data-table-row-actions'
+
+const REDEMPTION_ACTIONS_WIDTH = 88
 
 export function useRedemptionsColumns(): ColumnDef<Redemption>[] {
   const { t } = useTranslation()
@@ -170,13 +174,13 @@ export function useRedemptionsColumns(): ColumnDef<Redemption>[] {
       accessorKey: 'created_time',
       header: t('Created'),
       meta: { mobileHidden: true },
-      cell: ({ row }) => {
-        return (
-          <div className='min-w-[160px] font-mono text-sm'>
-            {formatTimestampToDate(row.getValue('created_time'))}
-          </div>
-        )
-      },
+      cell: ({ row }) => (
+        <TimestampCell
+          timestamp={row.getValue('created_time')}
+          format='absolute'
+          justNowLabel={t('Just now')}
+        />
+      ),
       size: 180,
     },
     {
@@ -194,13 +198,15 @@ export function useRedemptionsColumns(): ColumnDef<Redemption>[] {
             />
           )
         }
-        const isExpired = isTimestampExpired(expiredTime)
         return (
-          <div
-            className={`min-w-[160px] font-mono text-sm ${isExpired ? 'text-destructive' : ''}`}
-          >
-            {formatTimestampToDate(expiredTime)}
-          </div>
+          <TimestampCell
+            timestamp={expiredTime}
+            format='absolute'
+            justNowLabel={t('Just now')}
+            className={cn(
+              isTimestampExpired(expiredTime) && 'text-destructive'
+            )}
+          />
         )
       },
       size: 180,
@@ -252,6 +258,9 @@ export function useRedemptionsColumns(): ColumnDef<Redemption>[] {
       header: () => t('Actions'),
       cell: ({ row }) => <DataTableRowActions row={row} />,
       meta: { pinned: 'right' as const },
+      // The column is drawn at its content width (two 28 px buttons); without
+      // a size the table's minimum width counts TanStack's 150 px default.
+      size: REDEMPTION_ACTIONS_WIDTH,
     },
   ]
 }

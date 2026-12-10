@@ -51,7 +51,11 @@ export function useUsersColumns(): ColumnDef<User>[] {
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const currencyConfig = useSystemConfigStore((state) => state.config.currency)
   const { meta: currency } = getCurrencyDisplay()
-  const quotaUnit = currency.kind === 'tokens' ? t('Tokens') : currency.symbol
+  // Amounts carry their currency sign; token counts name their unit here.
+  const balanceHeader =
+    currency.kind === 'tokens'
+      ? `${t('Available Balance')} (${t('Tokens')})`
+      : t('Available Balance')
   return useMemo<ColumnDef<User>[]>(
     () => [
       {
@@ -186,7 +190,7 @@ export function useUsersColumns(): ColumnDef<User>[] {
       {
         id: 'quota',
         accessorKey: 'quota',
-        header: `${t('Available Balance')} (${quotaUnit})`,
+        header: balanceHeader,
         cell: ({ row }) => {
           const user = row.original
           return <UserQuotaCell remaining={user.quota} used={user.used_quota} />
@@ -328,6 +332,6 @@ export function useUsersColumns(): ColumnDef<User>[] {
     ],
     // formatQuota reads the currency configuration from the store.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, locale, quotaUnit, currencyConfig]
+    [t, locale, balanceHeader, currencyConfig]
   )
 }
