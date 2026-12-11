@@ -129,7 +129,7 @@ function PlaygroundParameterContent({
                     className='text-2xs max-w-24 shrink-0 font-mono'
                     appearance='outline'
                   >
-                    {t(getParameterControlValueText(control.key, value))}
+                    {getParameterControlValueText(control.key, value, t)}
                   </Badge>
                 </div>
                 <p className='text-muted-foreground text-xs leading-4'>
