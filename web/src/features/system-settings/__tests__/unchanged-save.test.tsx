@@ -189,3 +189,20 @@ test('leaving with a staged FAQ entry asks before the edit is lost', async () =>
   expect(router.state.location.pathname).toBe('/')
   expect(put).not.toHaveBeenCalled()
 })
+
+test('a FAQ entry made only of spaces is refused in the dialog', async () => {
+  await renderSection(<FAQSection enabled data='[]' />)
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Add FAQ' }))
+  const dialog = await screen.findByRole('dialog')
+  fireEvent.change(within(dialog).getByRole('textbox', { name: 'Question' }), {
+    target: { value: '   ' },
+  })
+  fireEvent.change(within(dialog).getByRole('textbox', { name: 'Answer' }), {
+    target: { value: 'An answer' },
+  })
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Add' }))
+
+  expect(await within(dialog).findByText('Question is required')).toBeVisible()
+  expect(screen.getByRole('dialog')).toBeVisible()
+})

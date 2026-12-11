@@ -71,10 +71,12 @@ type FAQSectionProps = {
 const faqSchema = z.object({
   question: z
     .string()
+    .trim()
     .min(1, 'Question is required')
     .max(200, 'Question must be less than 200 characters'),
   answer: z
     .string()
+    .trim()
     .min(1, 'Answer is required')
     .max(1000, 'Answer must be less than 1000 characters'),
 })

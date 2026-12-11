@@ -83,8 +83,8 @@ type ApiInfoSectionProps = {
 const createApiInfoSchema = (t: (key: string) => string) =>
   z.object({
     url: z.string().url(t('Must be a valid URL')),
-    route: z.string().min(1, t('Route is required')),
-    description: z.string().min(1, t('Description is required')),
+    route: z.string().trim().min(1, t('Route is required')),
+    description: z.string().trim().min(1, t('Description is required')),
     color: z.string().min(1, t('Color is required')),
   })
 

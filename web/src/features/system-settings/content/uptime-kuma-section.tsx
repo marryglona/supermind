@@ -72,6 +72,7 @@ const createUptimeKumaSchema = (t: (key: string) => string) =>
   z.object({
     categoryName: z
       .string()
+      .trim()
       .min(1, { error: t('Category name is required') })
       .max(50, { error: t('Category name must be less than 50 characters') }),
     url: z.string().url({ error: t('Must be a valid URL') }),
