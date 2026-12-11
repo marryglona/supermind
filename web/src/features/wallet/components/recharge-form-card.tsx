@@ -477,7 +477,11 @@ export function RechargeFormCard({
               placeholder={t('Enter your redemption code')}
               className='min-w-0'
             />
-            <Button onClick={onRedeem} disabled={redeeming} variant='outline'>
+            <Button
+              onClick={onRedeem}
+              disabled={redeeming || redemptionCode.trim() === ''}
+              variant='outline'
+            >
               {redeeming && (
                 <CircleNotchIcon className='mr-2 size-4 animate-spin' />
               )}

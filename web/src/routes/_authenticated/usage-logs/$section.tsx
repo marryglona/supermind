@@ -24,7 +24,8 @@ import {
   USAGE_LOGS_DEFAULT_SECTION,
 } from '@/features/usage-logs/section-registry'
 
-const logTypeValues = ['0', '1', '2', '3', '4', '5', '6', '7'] as const
+// The values of LOG_TYPE_FILTERS; any other type in the address means all.
+const logTypeValues = ['0', '1', '2', '4', '5', '6'] as const
 const logTypeSearchSchema = z
   .preprocess(
     (value) => {

@@ -133,7 +133,7 @@ export function BillingHistoryDialog({
                 value !== null && handlePageSizeChange(Number.parseInt(value))
               }
             >
-              <SelectTrigger className='h-9 w-[92px] sm:w-32'>
+              <SelectTrigger className='h-9 shrink-0 tabular-nums'>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent alignItemWithTrigger={false}>
@@ -147,9 +147,14 @@ export function BillingHistoryDialog({
             </Select>
           </div>
 
-          {/* Records List */}
-          <div className='max-h-[min(54vh,520px)] overflow-y-auto pr-1'>
-            {loading && (
+          {/* Records List: the records shown stay until the next ones
+              arrive, so a page or page size change swaps them in place
+              instead of blinking through the skeleton. */}
+          <div
+            aria-busy={loading}
+            className='max-h-[min(54vh,520px)] overflow-y-auto pr-1'
+          >
+            {loading && records.length === 0 && (
               <div className='space-y-3'>
                 {['first', 'second', 'third', 'fourth', 'fifth'].map(
                   (placeholder) => (
@@ -186,7 +191,7 @@ export function BillingHistoryDialog({
                 </p>
               </div>
             )}
-            {!loading && records.length > 0 && (
+            {records.length > 0 && (
               <div className='space-y-3'>
                 {records.map((record) => {
                   const statusConfig = getStatusConfig(record.status)

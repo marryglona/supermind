@@ -85,6 +85,12 @@ func HasModelBillingConfig(modelName string) bool {
 	return ok && strings.TrimSpace(expr) != ""
 }
 
+// IsModelPriced reports whether a request for modelName can be priced: the
+// name ModelPriceHelper bills it under has a billing expression.
+func IsModelPriced(modelName string) bool {
+	return HasModelBillingConfig(resolveBillingModelName(modelName))
+}
+
 func resolveBillingModelName(origin string) string {
 	var candidates []string
 	if !reasoning.ParseModelModifiers(origin).HasModifiers() {

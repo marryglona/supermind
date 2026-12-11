@@ -4284,7 +4284,6 @@
     "Only the first part was checked": "Проверено только начало",
     "Only the last {{value}} log files will be retained; the rest will be deleted.": "Будут сохранены только последние файлы журналов ({{value}}); остальные будут удалены.",
     "Only the selected method sends email. The other method keeps its settings.": "Почта отправляется только выбранным способом. Настройки другого способа сохраняются.",
-    "Only used to find historical logs. New records are available in Audit Logs.": "Только для поиска старых журналов. Новые записи доступны в журнале аудита.",
     "Oops! Page Not Found!": "Ой! Страница не найдена!",
     "Oops! Something went wrong": "Ой! Что-то пошло не так",
     "Open": "Открыть",

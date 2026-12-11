@@ -204,3 +204,32 @@ it('keeps both page buttons out of the tab order when there is one page', async 
     expect(screen.getByRole('button', { name })).toBeDisabled()
   }
 })
+
+it('keeps the records on screen while another page size loads', async () => {
+  let resolveLargerPage: (value: ReturnType<typeof billingPage>) => void = () =>
+    undefined
+  vi.spyOn(api, 'get')
+    .mockResolvedValueOnce(billingPage(1))
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveLargerPage = resolve
+      })
+    )
+  const user = userEvent.setup()
+  renderDialog()
+  await screen.findByText('order-0')
+
+  await user.click(screen.getByRole('combobox'))
+  await user.click(screen.getByRole('option', { name: '20 / page' }))
+
+  expect(api.get).toHaveBeenCalledTimes(2)
+  const list = screen.getByText('order-0').closest('[aria-busy]')
+  expect(list).toHaveAttribute('aria-busy', 'true')
+  expect(
+    screen.getAllByRole('button', { name: /^Copy order number: / })
+  ).toHaveLength(PAGE_SIZE)
+
+  resolveLargerPage(billingPage(1))
+  await screen.findByText('order-0')
+  expect(list).toHaveAttribute('aria-busy', 'false')
+})

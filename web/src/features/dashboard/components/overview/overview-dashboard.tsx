@@ -226,7 +226,9 @@ export function OverviewDashboard() {
           </div>
           {lowerRevealed && (
             <FadeIn className='flex flex-col gap-4'>
-              <div className='grid items-start gap-4 xl:grid-cols-3'>
+              {/* The panels of this row stretch to the taller one, as the
+                  chart and the model share above do. */}
+              <div className='grid gap-4 xl:grid-cols-3'>
                 <RecentRequestsPanel
                   className={
                     showSetup || showGetStarted

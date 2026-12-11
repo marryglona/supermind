@@ -22,7 +22,6 @@ import type { Table } from '@tanstack/react-table'
 import { useState, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
 import {
@@ -287,14 +286,10 @@ export function CommonLogsFilterBar<TData>(
       LOG_TYPE_FILTERS.map((type) => ({
         value: type.value,
         label: t(type.label),
-        deprecated: type.deprecated,
       })),
     [t]
   )
   const selectedLogType = logTypeItems.find((type) => type.value === logType)
-  const deprecatedTypeDescription = t(
-    'Only used to find historical logs. New records are available in Audit Logs.'
-  )
 
   const statsBar = <CommonLogsStats />
   const sensitiveToggle = (
@@ -380,24 +375,11 @@ export function CommonLogsFilterBar<TData>(
           })
         }}
       >
-        <SelectTrigger
-          aria-label={t('Type')}
-          aria-description={
-            selectedLogType?.deprecated ? deprecatedTypeDescription : undefined
-          }
-        >
+        <SelectTrigger aria-label={t('Type')}>
           <SelectValue className='min-w-0'>
             <span className='truncate'>
               {selectedLogType?.label ?? t('All Types')}
             </span>
-            {selectedLogType?.deprecated && (
-              <Badge
-                className='text-2xs h-4 px-1.5 font-normal'
-                title={deprecatedTypeDescription}
-              >
-                {t('Deprecated')}
-              </Badge>
-            )}
           </SelectValue>
         </SelectTrigger>
         <SelectContent
@@ -405,24 +387,9 @@ export function CommonLogsFilterBar<TData>(
           className='max-w-[calc(100vw-2rem)] min-w-52'
         >
           <SelectGroup>
-            {LOG_TYPE_FILTERS.map((type) => (
-              <SelectItem
-                key={type.value}
-                value={type.value}
-                className='[&_[data-slot=select-item-text]]:items-center'
-                aria-description={
-                  type.deprecated ? deprecatedTypeDescription : undefined
-                }
-              >
-                {t(type.label)}
-                {type.deprecated && (
-                  <Badge
-                    className='text-2xs h-4 px-1.5 font-normal'
-                    title={deprecatedTypeDescription}
-                  >
-                    {t('Deprecated')}
-                  </Badge>
-                )}
+            {logTypeItems.map((type) => (
+              <SelectItem key={type.value} value={type.value}>
+                {type.label}
               </SelectItem>
             ))}
           </SelectGroup>

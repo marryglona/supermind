@@ -62,11 +62,9 @@ export const LOG_TYPE_ENUM = {
   UNKNOWN: 0,
   TOPUP: 1,
   CONSUME: 2,
-  MANAGE: 3,
   SYSTEM: 4,
   ERROR: 5,
   REFUND: 6,
-  LOGIN: 7,
 } as const
 
 /**
@@ -80,7 +78,9 @@ export const LOG_TYPE_ALL_VALUE = '0' as const
 // ============================================================================
 
 /**
- * Log types configuration for filtering and display
+ * Log types configuration for display. Manage (3) and Login (7) are no longer
+ * written to this log (they go to the audit logs), but rows recorded before
+ * that keep their type and still need a label.
  */
 export const LOG_TYPES = [
   { value: 0, label: 'Unknown', color: 'neutral' },
@@ -93,21 +93,24 @@ export const LOG_TYPES = [
   { value: 7, label: 'Login', color: 'teal' },
 ] as const
 
+const FILTERABLE_LOG_TYPES: ReadonlySet<number> = new Set([
+  LOG_TYPE_ENUM.TOPUP,
+  LOG_TYPE_ENUM.CONSUME,
+  LOG_TYPE_ENUM.SYSTEM,
+  LOG_TYPE_ENUM.ERROR,
+  LOG_TYPE_ENUM.REFUND,
+])
+
 /**
- * Log types for DataTableToolbar filters (single select mode)
+ * Log types for DataTableToolbar filters (single select mode).
  * Backend treats type=0 as "all logs" in list/stat endpoints, so the filter
- * must not expose the display-only "Unknown" label for that value.
+ * must not expose the display-only "Unknown" label for that value. Types the
+ * gateway no longer writes are not offered.
  */
 export const LOG_TYPE_FILTERS = [
-  { label: 'All Types', value: LOG_TYPE_ALL_VALUE, deprecated: false },
-  ...LOG_TYPES.filter((type) => type.value !== LOG_TYPE_ENUM.UNKNOWN).map(
-    (type) => ({
-      label: type.label,
-      value: String(type.value),
-      deprecated:
-        type.value === LOG_TYPE_ENUM.MANAGE ||
-        type.value === LOG_TYPE_ENUM.LOGIN,
-    })
+  { label: 'All Types', value: LOG_TYPE_ALL_VALUE },
+  ...LOG_TYPES.filter((type) => FILTERABLE_LOG_TYPES.has(type.value)).map(
+    (type) => ({ label: type.label, value: String(type.value) })
   ),
 ] as const
 
