@@ -129,10 +129,15 @@ function ModelList(props: {
                 </>
               )}
             </div>
-            <GrowthText
-              value={row.growth_pct}
-              className={compact ? 'text-2xs' : 'text-2xs'}
-            />
+            {/* A model without usage in the previous period has no growth to
+                compare; the server reports it as 100%, which reads as "doubled". */}
+            {row.previous_rank === undefined && row.growth_pct > 0 ? (
+              <span className='text-success text-2xs font-medium'>
+                {t('New')}
+              </span>
+            ) : (
+              <GrowthText value={row.growth_pct} className='text-2xs' />
+            )}
           </div>
         </li>
       ))}

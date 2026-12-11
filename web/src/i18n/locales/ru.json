@@ -7517,6 +7517,7 @@
     "Icon must be {{count}} characters or fewer": "Иконка должна содержать не более {{count}} символов",
     "Tags must be {{count}} characters or fewer in total": "Теги вместе должны содержать не более {{count}} символов",
     "A redemption code can only be enabled or disabled": "Код пополнения можно только включить или отключить",
-    "Add funds with a redemption code": "Пополнить баланс можно кодом пополнения"
+    "Add funds with a redemption code": "Пополнить баланс можно кодом пополнения",
+    "New": "Новая"
   }
 }
