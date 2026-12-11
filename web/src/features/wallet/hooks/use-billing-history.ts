@@ -54,6 +54,9 @@ export function useBillingHistory(options: UseBillingHistoryOptions = {}) {
   const debouncedKeyword = useDebounce(keyword)
   const requestIdRef = useRef(0)
   const [loading, setLoading] = useState(false)
+  // Whether any answer has arrived: until then the dialog shows the skeleton,
+  // afterwards it keeps the last answer on screen while the next one loads.
+  const [loaded, setLoaded] = useState(false)
   const [completing, setCompleting] = useState(false)
 
   /**
@@ -85,6 +88,7 @@ export function useBillingHistory(options: UseBillingHistoryOptions = {}) {
     } finally {
       if (requestId === requestIdRef.current) {
         setLoading(false)
+        setLoaded(true)
       }
     }
   }, [debouncedKeyword, isAdmin, page, pageSize])
@@ -159,6 +163,7 @@ export function useBillingHistory(options: UseBillingHistoryOptions = {}) {
     pageSize,
     keyword,
     loading,
+    loaded,
     completing,
     isAdmin,
     handlePageChange,

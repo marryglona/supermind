@@ -233,3 +233,34 @@ it('keeps the records on screen while another page size loads', async () => {
   await screen.findByText('order-0')
   expect(list).toHaveAttribute('aria-busy', 'false')
 })
+
+it('keeps the empty state instead of the skeleton while another page size loads', async () => {
+  const empty = billingPage(1)
+  empty.data.data.total = 0
+  empty.data.data.items = []
+  vi.spyOn(api, 'get')
+    .mockResolvedValueOnce(empty)
+    .mockReturnValueOnce(new Promise(() => undefined))
+  const user = userEvent.setup()
+  const { baseElement } = renderDialog()
+  await screen.findByText('No billing records found')
+
+  await user.click(screen.getByRole('combobox'))
+  await user.click(screen.getByRole('option', { name: '20 / page' }))
+
+  expect(api.get).toHaveBeenCalledTimes(2)
+  expect(screen.getByText('No billing records found')).toBeVisible()
+  expect(
+    baseElement.querySelector('[data-slot=skeleton]')
+  ).not.toBeInTheDocument()
+})
+
+it('shows no skeleton while the first page loads', () => {
+  vi.spyOn(api, 'get').mockReturnValue(new Promise(() => undefined))
+  const { baseElement } = renderDialog()
+
+  expect(screen.getByRole('dialog')).toBeVisible()
+  expect(
+    baseElement.querySelector('[data-slot=skeleton]')
+  ).not.toBeInTheDocument()
+})
