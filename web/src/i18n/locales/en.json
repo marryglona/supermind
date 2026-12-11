@@ -7516,6 +7516,7 @@
     "Tags must be 255 characters or fewer in total": "Tags must be 255 characters or fewer in total",
     "Icon must be {{count}} characters or fewer": "Icon must be {{count}} characters or fewer",
     "Tags must be {{count}} characters or fewer in total": "Tags must be {{count}} characters or fewer in total",
-    "A redemption code can only be enabled or disabled": "A redemption code can only be enabled or disabled"
+    "A redemption code can only be enabled or disabled": "A redemption code can only be enabled or disabled",
+    "Add funds with a redemption code": "Add funds with a redemption code"
   }
 }

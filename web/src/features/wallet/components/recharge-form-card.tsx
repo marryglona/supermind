@@ -159,7 +159,9 @@ export function RechargeFormCard({
           <h2>{t('Add Funds')}</h2>
         </CardTitle>
         <CardDescription>
-          {t('Choose an amount and payment method')}
+          {hasAnyTopup
+            ? t('Choose an amount and payment method')
+            : t('Add funds with a redemption code')}
         </CardDescription>
         {onOpenBilling ? (
           <CardAction>

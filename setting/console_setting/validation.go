@@ -116,19 +116,19 @@ func validateApiInfo(apiInfoStr string) error {
 
 	for i, apiInfo := range apiInfoList {
 		urlStr, ok := apiInfo["url"].(string)
-		if !ok || urlStr == "" {
+		if !ok || strings.TrimSpace(urlStr) == "" {
 			return common.NewMessage("API info #{{index}} is missing the URL field", map[string]any{"index": i + 1})
 		}
 		route, ok := apiInfo["route"].(string)
-		if !ok || route == "" {
+		if !ok || strings.TrimSpace(route) == "" {
 			return common.NewMessage("API info #{{index}} is missing the route description field", map[string]any{"index": i + 1})
 		}
 		description, ok := apiInfo["description"].(string)
-		if !ok || description == "" {
+		if !ok || strings.TrimSpace(description) == "" {
 			return common.NewMessage("API info #{{index}} is missing the description field", map[string]any{"index": i + 1})
 		}
 		color, ok := apiInfo["color"].(string)
-		if !ok || color == "" {
+		if !ok || strings.TrimSpace(color) == "" {
 			return common.NewMessage("API info #{{index}} is missing the color field", map[string]any{"index": i + 1})
 		}
 
@@ -177,7 +177,7 @@ func validateAnnouncements(announcementsStr string) error {
 	}
 	for i, ann := range list {
 		content, ok := ann["content"].(string)
-		if !ok || content == "" {
+		if !ok || strings.TrimSpace(content) == "" {
 			return common.NewMessage("Announcement #{{index}} is missing the content field", map[string]any{"index": i + 1})
 		}
 		publishDateAny, exists := ann["publishDate"]
@@ -185,7 +185,7 @@ func validateAnnouncements(announcementsStr string) error {
 			return common.NewMessage("Announcement #{{index}} is missing the publish date field", map[string]any{"index": i + 1})
 		}
 		publishDateStr, ok := publishDateAny.(string)
-		if !ok || publishDateStr == "" {
+		if !ok || strings.TrimSpace(publishDateStr) == "" {
 			return common.NewMessage("Announcement #{{index}} publish date cannot be empty", map[string]any{"index": i + 1})
 		}
 		if _, err := time.Parse(time.RFC3339, publishDateStr); err != nil {
@@ -220,11 +220,11 @@ func validateFAQ(faqStr string) error {
 	}
 	for i, faq := range list {
 		question, ok := faq["question"].(string)
-		if !ok || question == "" {
+		if !ok || strings.TrimSpace(question) == "" {
 			return common.NewMessage("FAQ #{{index}} is missing the question field", map[string]any{"index": i + 1})
 		}
 		answer, ok := faq["answer"].(string)
-		if !ok || answer == "" {
+		if !ok || strings.TrimSpace(answer) == "" {
 			return common.NewMessage("FAQ #{{index}} is missing the answer field", map[string]any{"index": i + 1})
 		}
 		if exceedsMaxCharacters(question, 200) {
@@ -274,7 +274,7 @@ func validateUptimeKumaGroups(groupsStr string) error {
 
 	for i, group := range groups {
 		categoryName, ok := group["categoryName"].(string)
-		if !ok || categoryName == "" {
+		if !ok || strings.TrimSpace(categoryName) == "" {
 			return common.NewMessage("Group #{{index}} is missing the category name field", map[string]any{"index": i + 1})
 		}
 		if nameSet[categoryName] {
@@ -282,11 +282,11 @@ func validateUptimeKumaGroups(groupsStr string) error {
 		}
 		nameSet[categoryName] = true
 		urlStr, ok := group["url"].(string)
-		if !ok || urlStr == "" {
+		if !ok || strings.TrimSpace(urlStr) == "" {
 			return common.NewMessage("Group #{{index}} is missing the URL field", map[string]any{"index": i + 1})
 		}
 		slug, ok := group["slug"].(string)
-		if !ok || slug == "" {
+		if !ok || strings.TrimSpace(slug) == "" {
 			return common.NewMessage("Group #{{index}} is missing the slug field", map[string]any{"index": i + 1})
 		}
 		description, ok := group["description"].(string)

@@ -82,3 +82,12 @@ it('enables Redeem once a code is entered', async () => {
   await userEvent.click(redeem)
   expect(onRedeem).toHaveBeenCalledOnce()
 })
+
+it('does not ask for an amount and payment method when only codes can add funds', () => {
+  renderCard('')
+
+  expect(screen.getByText('Add funds with a redemption code')).toBeVisible()
+  expect(
+    screen.queryByText('Choose an amount and payment method')
+  ).not.toBeInTheDocument()
+})

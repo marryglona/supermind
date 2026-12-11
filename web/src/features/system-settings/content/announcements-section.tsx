@@ -86,6 +86,7 @@ type AnnouncementsSectionProps = {
 const announcementSchema = z.object({
   content: z
     .string()
+    .trim()
     .min(1, 'Content is required')
     .max(500, 'Content must be less than 500 characters'),
   publishDate: z.string().min(1, 'Publish date is required'),
