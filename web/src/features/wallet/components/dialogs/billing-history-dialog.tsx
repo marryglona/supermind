@@ -47,7 +47,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Skeleton } from '@/components/ui/skeleton'
 import { formatCurrencyFromUSD } from '@/lib/currency'
 import { formatNumber } from '@/lib/format'
 
@@ -75,6 +74,7 @@ export function BillingHistoryDialog({
     pageSize,
     keyword,
     loading,
+    loaded,
     completing,
     isAdmin,
     handlePageChange,
@@ -147,39 +147,17 @@ export function BillingHistoryDialog({
             </Select>
           </div>
 
-          {/* Records List: the records shown stay until the next ones
-              arrive, so a page or page size change swaps them in place
-              instead of blinking through the skeleton. */}
+          {/* Records List: the records or the empty state stay until the
+              next answer arrives, so a page, page size or search change
+              swaps them in place. There is no skeleton. */}
           <div
             aria-busy={loading}
             className='max-h-[min(54vh,520px)] overflow-y-auto pr-1'
           >
-            {loading && records.length === 0 && (
-              <div className='space-y-3'>
-                {['first', 'second', 'third', 'fourth', 'fifth'].map(
-                  (placeholder) => (
-                    <div
-                      key={placeholder}
-                      className='rounded-lg border p-3 sm:p-4'
-                    >
-                      <div className='flex items-start justify-between'>
-                        <div className='flex-1 space-y-2'>
-                          <Skeleton className='h-4 w-48' />
-                          <Skeleton className='h-3 w-32' />
-                        </div>
-                        <Skeleton className='h-5 w-16' />
-                      </div>
-                      <div className='mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4'>
-                        <Skeleton className='h-3 w-full' />
-                        <Skeleton className='h-3 w-full' />
-                        <Skeleton className='h-3 w-full' />
-                      </div>
-                    </div>
-                  )
-                )}
-              </div>
-            )}
-            {!loading && records.length === 0 && (
+            {/* Until the first answer, a still box as tall as the empty
+                state: no skeleton pulse, and no jump when it arrives. */}
+            {!loaded && <div className='min-h-40' />}
+            {loaded && records.length === 0 && (
               <div className='text-muted-foreground flex min-h-40 flex-col items-center justify-center py-10 text-center'>
                 <p className='text-sm font-medium'>
                   {t('No billing records found')}
