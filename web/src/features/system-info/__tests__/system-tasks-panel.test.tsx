@@ -306,3 +306,17 @@ it('loads history once when the page opens', async () => {
   expect(historyRequests).toHaveLength(1)
   client.clear()
 })
+
+// jsdom has no layout, so this pins the classes that let the controls wrap below
+// the description instead of squeezing it to a narrow column on mid-size screens.
+it('lets the refresh controls wrap below the description', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: { success: true, data: [], total: 0 },
+  })
+  const client = renderPanel()
+  const heading = await screen.findByRole('heading', { name: 'System Tasks' })
+  const titleBlock = heading.parentElement
+  expect(titleBlock).toHaveClass('min-w-0', 'flex-1', 'basis-80')
+  expect(titleBlock?.parentElement).toHaveClass('flex-wrap')
+  client.clear()
+})
