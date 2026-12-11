@@ -975,6 +975,37 @@ func TestUpdateUserSettingRejectsNonHTTPWebhookURLs(t *testing.T) {
 	}
 }
 
+func TestUpdateUserSettingValidatesTheNotificationEmail(t *testing.T) {
+	db := setupManageUserTestDB(t)
+	user := model.User{Username: "email-owner", Role: common.RoleCommonUser, Status: common.UserStatusEnabled, AffCode: "email-owner-aff"}
+	require.NoError(t, db.Create(&user).Error)
+	for _, tc := range []struct{ email, stored string }{
+		{"a@", ""},
+		{"@example.com", ""},
+		{"two@@example.com", ""},
+		{"no spaces@example.com", ""},
+		{"  alerts@example.com ", "alerts@example.com"},
+	} {
+		body, err := common.Marshal(map[string]any{"notify_type": dto.NotifyTypeEmail, "notification_email": tc.email})
+		require.NoError(t, err)
+		recorder := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(recorder)
+		c.Request = httptest.NewRequest(http.MethodPut, "/api/user/setting", strings.NewReader(string(body)))
+		c.Request.Header.Set("Content-Type", "application/json")
+		c.Set("id", user.Id)
+
+		UpdateUserSetting(c)
+
+		if tc.stored == "" {
+			assert.Contains(t, recorder.Body.String(), `"message":"Invalid email address"`, tc.email)
+		} else {
+			assert.Contains(t, recorder.Body.String(), `"success":true`, tc.email)
+		}
+		require.NoError(t, db.First(&user, user.Id).Error)
+		assert.Equal(t, tc.stored, user.GetSetting().NotificationEmail, tc.email)
+	}
+}
+
 func TestUpdateUserSettingKeepsWhatTheRequestLeavesOut(t *testing.T) {
 	on, off := true, false
 	stored := dto.UserSetting{

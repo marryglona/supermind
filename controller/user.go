@@ -1355,9 +1355,11 @@ func UpdateUserSetting(c *gin.Context) {
 	}
 
 	// Validate the email address for email notifications.
+	req.NotificationEmail = strings.TrimSpace(req.NotificationEmail)
 	if req.QuotaWarningType == dto.NotifyTypeEmail && req.NotificationEmail != "" {
-		// Check the email address format.
-		if !strings.Contains(req.NotificationEmail, "@") {
+		// A malformed address is accepted by nothing that sends mail, so the
+		// reminders would be lost without a word.
+		if common.Validate.Var(req.NotificationEmail, "email") != nil {
 			common.ApiErrorT(c, "Invalid email address")
 			return
 		}
