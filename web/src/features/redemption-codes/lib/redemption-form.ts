@@ -33,10 +33,16 @@ import type { RedemptionFormData, Redemption } from '../types'
 export function getRedemptionFormSchema(t: TFunction) {
   const msg = getRedemptionFormErrorMessages(t)
   return z.object({
+    // The server trims the name and counts its characters, not UTF-16 units.
     name: z
       .string()
-      .min(REDEMPTION_VALIDATION.NAME_MIN_LENGTH, msg.NAME_LENGTH_INVALID)
-      .max(REDEMPTION_VALIDATION.NAME_MAX_LENGTH, msg.NAME_LENGTH_INVALID),
+      .trim()
+      .refine(
+        (name) =>
+          [...name].length >= REDEMPTION_VALIDATION.NAME_MIN_LENGTH &&
+          [...name].length <= REDEMPTION_VALIDATION.NAME_MAX_LENGTH,
+        msg.NAME_LENGTH_INVALID
+      ),
     quota_dollars: z.number().positive(t('Amount must be greater than 0')),
     expired_time: z.date().nullable(),
     count: z

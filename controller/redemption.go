@@ -3,6 +3,7 @@ package controller
 import (
 	"net/http"
 	"strconv"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/SuperMind/supermind/common"
@@ -63,10 +64,11 @@ func AddRedemption(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	if utf8.RuneCountInString(redemption.Name) == 0 || utf8.RuneCountInString(redemption.Name) > 20 {
-		common.ApiErrorT(c, "Redemption code name length must be between 1-20")
+	name, ok := redemptionName(c, redemption.Name)
+	if !ok {
 		return
 	}
+	redemption.Name = name
 	if redemption.Count <= 0 {
 		common.ApiErrorT(c, "Redemption code count must be greater than 0")
 		return
@@ -145,6 +147,11 @@ func UpdateRedemption(c *gin.Context) {
 		return
 	}
 	if statusOnly == "" {
+		name, ok := redemptionName(c, redemption.Name)
+		if !ok {
+			return
+		}
+		redemption.Name = name
 		if redemption.Quota <= 0 {
 			common.ApiErrorT(c, "Redemption quota must be positive")
 			return
@@ -157,19 +164,26 @@ func UpdateRedemption(c *gin.Context) {
 			common.ApiError(c, err)
 			return
 		}
-		// If you add more fields, please also update redemption.Update()
+		// If you add more fields, please also update redemption.UpdateDetails()
 		cleanRedemption.Name = redemption.Name
 		cleanRedemption.Quota = redemption.Quota
 		cleanRedemption.ExpiredTime = redemption.ExpiredTime
-	}
-	if statusOnly != "" {
+	} else {
+		if redemption.Status != common.RedemptionCodeStatusEnabled && redemption.Status != common.RedemptionCodeStatusDisabled {
+			common.ApiErrorT(c, "A redemption code can only be enabled or disabled")
+			return
+		}
 		cleanRedemption.Status = redemption.Status
 	}
 	// The operator who sets what a code is worth or whether it can be redeemed becomes its issuer,
 	// whose role decides which accounts may redeem it (see model.Redeem). Otherwise an
 	// administrator could re-enable or raise a code root issued and redeem it on their own account.
 	cleanRedemption.UserId = c.GetInt("id")
-	err = cleanRedemption.Update()
+	if statusOnly == "" {
+		err = cleanRedemption.UpdateDetails()
+	} else {
+		err = cleanRedemption.UpdateStatus()
+	}
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -192,6 +206,16 @@ func DeleteInvalidRedemption(c *gin.Context) {
 		"message": "",
 		"data":    rows,
 	})
+}
+
+// redemptionName trims a code's name and replies with an error unless 1 to 20 characters remain.
+func redemptionName(c *gin.Context, name string) (string, bool) {
+	name = strings.TrimSpace(name)
+	if length := utf8.RuneCountInString(name); length == 0 || length > 20 {
+		common.ApiErrorT(c, "Redemption code name length must be between 1-20")
+		return "", false
+	}
+	return name, true
 }
 
 func validateExpiredTime(expired int64) error {

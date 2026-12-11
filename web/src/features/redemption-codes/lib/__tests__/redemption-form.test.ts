@@ -50,3 +50,24 @@ describe('redemption code amount', () => {
     expect(parse(0.5).success).toBe(true)
   })
 })
+
+// The server trims the name and allows 1 to 20 characters.
+describe('redemption code name', () => {
+  const parseName = (name: string) =>
+    getRedemptionFormSchema(t).safeParse({
+      name,
+      quota_dollars: 1,
+      expired_time: null,
+      count: 1,
+    })
+
+  test('rejects a blank name', () => {
+    expect(parseName('   ').success).toBe(false)
+  })
+
+  test('trims the name and counts characters, not UTF-16 units', () => {
+    expect(parseName('  Promo  ').data?.name).toBe('Promo')
+    expect(parseName('🎁'.repeat(20)).success).toBe(true)
+    expect(parseName('я'.repeat(21)).success).toBe(false)
+  })
+})
