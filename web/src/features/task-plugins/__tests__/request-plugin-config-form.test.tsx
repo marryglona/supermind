@@ -430,3 +430,14 @@ test('a keyword list is edited like a multi-line text and saved as typed', async
 
   expect(onSave.mock.calls[0][0].config.blocked).toBe('spam\n\nscam')
 })
+
+// jsdom computes no layout, so this pins the class that produces it: a
+// fieldset defaults to its content's width, which pushed the rule table past
+// the edge of the card at 1280 px instead of letting it scroll.
+test('the rule table may shrink to its card and scroll inside it', async () => {
+  const { user, dialog } = await openEditor('Request filter')
+  await user.click(within(dialog).getByRole('button', { name: 'Add Rule' }))
+
+  const row = within(dialog).getByRole('group', { name: 'Rule 1' })
+  expect(row.closest('fieldset')).toHaveClass('min-w-0')
+})

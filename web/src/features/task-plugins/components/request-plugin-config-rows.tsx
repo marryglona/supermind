@@ -182,7 +182,9 @@ export function RequestPluginConfigRows(props: RequestPluginConfigRowsProps) {
   }
 
   return (
-    <FieldSet className={cn('gap-3', props.className)}>
+    // A fieldset is at least as wide as its content by default, which kept
+    // the rule table from scrolling and pushed it past the card's edge.
+    <FieldSet className={cn('min-w-0 gap-3', props.className)}>
       <div className='space-y-0.5'>
         <FieldLegend variant='label' className='mb-0'>
           {title}
