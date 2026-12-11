@@ -208,3 +208,17 @@ describe('API key user quota query form mapping', () => {
     }
   )
 })
+
+test('limits the key name to the 50 characters the server allows', () => {
+  const parse = (name: string) =>
+    getApiKeyFormSchema(t).safeParse({
+      ...getApiKeyFormDefaultValues(true),
+      name,
+    })
+
+  expect(parse('ж'.repeat(50)).success).toBe(true)
+  const tooLong = parse('ж'.repeat(51))
+  expect(tooLong.success).toBe(false)
+  if (tooLong.success) return
+  expect(tooLong.error.issues.map((issue) => issue.path[0])).toEqual(['name'])
+})

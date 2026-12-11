@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/constant"
@@ -298,6 +299,10 @@ func GetTokenUsage(c *gin.Context) {
 	})
 }
 
+// tokenNameMaxRunes counts characters, not bytes: a Cyrillic name is two
+// bytes a letter and was refused at 26 letters.
+const tokenNameMaxRunes = 50
+
 func AddToken(c *gin.Context) {
 	request := tokenRequest{}
 	err := c.ShouldBindJSON(&request)
@@ -306,7 +311,7 @@ func AddToken(c *gin.Context) {
 		return
 	}
 	token := request.Token
-	if len(token.Name) > 50 {
+	if utf8.RuneCountInString(token.Name) > tokenNameMaxRunes {
 		common.ApiErrorT(c, "Token name is too long")
 		return
 	}
@@ -415,7 +420,7 @@ func UpdateToken(c *gin.Context) {
 	if token.Id > 0 {
 		params["id"] = token.Id
 	}
-	if len(token.Name) > 50 {
+	if utf8.RuneCountInString(token.Name) > tokenNameMaxRunes {
 		common.ApiErrorT(c, "Token name is too long")
 		return
 	}

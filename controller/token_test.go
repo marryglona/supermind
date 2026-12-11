@@ -621,6 +621,40 @@ func TestTokenAllowUserQuotaQueryOnCreateAndUpdate(t *testing.T) {
 	}
 }
 
+func TestTokenNameLimitCountsCharacters(t *testing.T) {
+	for _, tc := range []struct {
+		name, tokenName string
+		ok              bool
+	}{
+		{"50 Cyrillic letters", strings.Repeat("ж", 50), true},
+		{"51 Cyrillic letters", strings.Repeat("ж", 51), false},
+		{"51 ASCII letters", strings.Repeat("k", 51), false},
+	} {
+		for _, update := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/update=%v", tc.name, update), func(t *testing.T) {
+				db := setupTokenControllerTestDB(t)
+				body := map[string]any{"name": tc.tokenName, "expired_time": -1, "unlimited_quota": true, "status": common.TokenStatusEnabled}
+				var recorder *httptest.ResponseRecorder
+				if update {
+					body["id"] = seedToken(t, db, 1, "original", "name-limit-key").Id
+					var ctx *gin.Context
+					ctx, recorder = newAuthenticatedContext(t, http.MethodPut, "/api/token/", body, 1)
+					UpdateToken(ctx)
+				} else {
+					var ctx *gin.Context
+					ctx, recorder = newAuthenticatedContext(t, http.MethodPost, "/api/token/", body, 1)
+					AddToken(ctx)
+				}
+				response := decodeAPIResponse(t, recorder)
+				assert.Equal(t, tc.ok, response.Success, response.Message)
+				var count int64
+				require.NoError(t, db.Model(&model.Token{}).Where("name = ?", tc.tokenName).Count(&count).Error)
+				assert.Equal(t, map[bool]int64{true: 1, false: 0}[tc.ok], count)
+			})
+		}
+	}
+}
+
 func TestGetTokenUsageFollowsTheUserQuotaSwitchAndIPWhitelist(t *testing.T) {
 	for _, tc := range []struct {
 		name          string
