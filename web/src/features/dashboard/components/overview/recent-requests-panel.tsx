@@ -67,12 +67,16 @@ export function RecentRequestsPanel(props: {
     )
   } else if (props.query.isError) {
     body = (
-      <div role='alert'>
+      <div role='alert' className='flex flex-1 flex-col justify-center'>
         <ErrorState className='min-h-36' title={t('Failed to load')} />
       </div>
     )
   } else if (logs.length === 0) {
-    body = <EmptyState compact title={t('No requests yet')} />
+    body = (
+      <div className='flex flex-1 flex-col justify-center'>
+        <EmptyState compact title={t('No requests yet')} />
+      </div>
+    )
   } else {
     body = (
       <ol className='divide-y'>
@@ -108,7 +112,7 @@ export function RecentRequestsPanel(props: {
     <section
       aria-labelledby={headingId}
       className={cn(
-        'bg-card min-w-0 overflow-hidden rounded-lg border',
+        'bg-card flex min-w-0 flex-col overflow-hidden rounded-lg border',
         props.className
       )}
     >
