@@ -1298,7 +1298,7 @@ func TopUp(c *gin.Context) {
 	quota, err := model.Redeem(req.Key, id)
 	if err != nil {
 		// Do not expose the reason for redemption failure: it could reveal the code's status.
-		common.ApiErrorT(c, "Redemption failed, please try again later")
+		common.ApiErrorT(c, "Redemption failed. Check the code and try again.")
 		// The code is a bearer credential worth its quota: log who tried, never the code.
 		logger.LogError(c, common.LogText("failed to redeem a code for user %d: %s", id, err.Error()))
 		return
