@@ -100,3 +100,36 @@ it('creating a user shows the password requirement before anything is typed', as
     expect.stringContaining('8–128 characters')
   )
 })
+
+it('creating a user reports the missing name and password on the first submit', async () => {
+  const post = vi.spyOn(api, 'post')
+  const user = userEvent.setup()
+  renderDrawer()
+  await user.click(screen.getByRole('button', { name: 'Create User' }))
+
+  expect(
+    await screen.findByText(
+      'Password must contain between 8 and 128 characters.'
+    )
+  ).toBeVisible()
+  expect(screen.getByLabelText('Username')).toHaveAttribute(
+    'aria-invalid',
+    'true'
+  )
+  expect(post).not.toHaveBeenCalled()
+})
+
+it('editing a user without a new password keeps the current one', async () => {
+  const put = vi.spyOn(api, 'put').mockResolvedValue({
+    data: { success: true, data: target },
+  })
+  const user = userEvent.setup()
+  renderDrawer(target)
+  await screen.findByDisplayValue('managed-user')
+  await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+  await vi.waitFor(() => expect(put).toHaveBeenCalled())
+  expect(
+    screen.queryByText('Password must contain between 8 and 128 characters.')
+  ).not.toBeInTheDocument()
+})

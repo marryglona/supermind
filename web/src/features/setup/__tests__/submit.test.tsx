@@ -73,3 +73,33 @@ it('sends one setup request when Initialize system is double-clicked', async () 
   await waitFor(() => expect(post).toHaveBeenCalled())
   expect(post).toHaveBeenCalledTimes(1)
 })
+
+it('the administrator step reports the username and the password together', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: {
+      success: true,
+      data: { status: false, root_init: false, database_type: 'sqlite' },
+    },
+  })
+  const router = createRouter({
+    routeTree: createRootRoute({ component: SetupWizard }),
+    history: createMemoryHistory({ initialEntries: ['/'] }),
+  })
+  const user = userEvent.setup()
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ThemeProvider>
+        <RouterProvider router={router} />
+      </ThemeProvider>
+    </QueryClientProvider>
+  )
+  await user.click(await screen.findByRole('button', { name: 'Next' }))
+  await user.click(screen.getByRole('button', { name: 'Next' }))
+
+  expect(
+    screen.getByRole('textbox', { name: 'Administrator username' })
+  ).toHaveAttribute('aria-invalid', 'true')
+  expect(
+    screen.getByText('Password must contain between 8 and 128 characters.')
+  ).toBeVisible()
+})

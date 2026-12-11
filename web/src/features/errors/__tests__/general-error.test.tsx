@@ -189,3 +189,24 @@ test('a chunk failure with blocked session storage shows the error without riski
   expect(screen.queryByText('500')).not.toBeInTheDocument()
   expect(reload).not.toHaveBeenCalled()
 })
+
+test.each([
+  { response: { status: 504 } },
+  Object.assign(new Error('Network Error'), {
+    isAxiosError: true,
+    code: 'ERR_NETWORK',
+  }),
+])(
+  'an unreachable server is named as such and offers a retry',
+  async (error) => {
+    const router = createTestRouter(error)
+    render(<RouterProvider router={router} />)
+    await screen.findByText('Current page')
+    await act(() => router.navigate({ to: '/wallet' }))
+
+    expect(await screen.findByText('Cannot reach the server')).toBeVisible()
+    expect(screen.queryByText(/Oops! Something went wrong/)).toBeNull()
+    screen.getByRole('button', { name: 'Retry' }).click()
+    expect(reload).toHaveBeenCalledTimes(1)
+  }
+)

@@ -205,7 +205,7 @@ test('successful batch creation opens export with returned codes and the configu
     target: { value: '2000' },
   })
   await user.click(
-    within(createDialog).getByRole('button', { name: 'Save changes' })
+    within(createDialog).getByRole('button', { name: 'Create Redemption Code' })
   )
   const exportDialog = await screen.findByRole('dialog', {
     name: 'Redemption codes created',
@@ -245,9 +245,13 @@ test('failed creation does not open a success export dialog', async () => {
   fireEvent.change(screen.getByLabelText('Name'), {
     target: { value: 'batch' },
   })
-  await user.click(screen.getByRole('button', { name: 'Save changes' }))
+  await user.click(
+    screen.getByRole('button', { name: 'Create Redemption Code' })
+  )
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled()
+    expect(
+      screen.getByRole('button', { name: 'Create Redemption Code' })
+    ).toBeEnabled()
   )
   expect(
     screen.queryByRole('dialog', { name: 'Redemption codes created' })

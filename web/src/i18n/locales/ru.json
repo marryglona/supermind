@@ -6737,7 +6737,7 @@
     "Until": "До",
     "Untitled": "Без названия",
     "Untrusted upstream data:": "Недоверенные вышестоящие данные:",
-    "Unused": "Неиспользованные",
+    "Unused": "Не использовано",
     "Up to 4 strings that stop generation": "До 4 строк, останавливающих генерацию",
     "Up to date": "Актуален",
     "Up to date on {{count}} nodes": "Актуально на узлах: {{count}}",
@@ -7499,6 +7499,8 @@
     "Channel test succeeded": "Тест канала пройден",
     "Channel test failed": "Тест канала не пройден",
     "Set a tag for the selected channels (selected: {{count}}). Leave empty to remove the tag.": "Задайте тег для выбранных каналов (выбрано: {{count}}). Оставьте поле пустым, чтобы удалить тег.",
-    "Delete the selected channels (selected: {{count}})? This action cannot be undone.": "Удалить выбранные каналы (выбрано: {{count}})? Это действие нельзя отменить."
+    "Delete the selected channels (selected: {{count}})? This action cannot be undone.": "Удалить выбранные каналы (выбрано: {{count}})? Это действие нельзя отменить.",
+    "Cannot reach the server": "Нет связи с сервером",
+    "The server is not responding. Check your connection and try again.": "Сервер не отвечает. Проверьте подключение и повторите попытку."
   }
 }
