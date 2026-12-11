@@ -18,7 +18,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { getSuccessRateLevel } from '@/features/performance-metrics/lib/format'
+import {
+  formatThroughput,
+  getSuccessRateLevel,
+} from '@/features/performance-metrics/lib/format'
+import { toIntlLocale } from '@/i18n/languages'
+import { formatDurationMs, formatNumber } from '@/lib/format'
 import { useThemeRadiusPx } from '@/lib/theme-radius'
 import { useChartTheme } from '@/lib/use-chart-theme'
 import { cn } from '@/lib/utils'
@@ -81,7 +86,8 @@ export function LatencyTrendChart(props: {
   series: LatencyTimePoint[]
   className?: string
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const { resolvedTheme, themeName, themeReady, colors } = useChartTheme()
 
   const spec = useMemo(() => {
@@ -112,7 +118,7 @@ export function LatencyTrendChart(props: {
           content: [
             {
               key: t('Average TTFT'),
-              value: (d: { ttft: number }) => `${Math.round(d.ttft)} ms`,
+              value: (d: { ttft: number }) => formatDurationMs(d.ttft, locale),
             },
           ],
         },
@@ -128,7 +134,8 @@ export function LatencyTrendChart(props: {
         {
           orient: 'left',
           label: {
-            formatMethod: (val: number | string) => `${val} ms`,
+            formatMethod: (val: number | string) =>
+              t('{{value}} ms', { value: formatNumber(Number(val), locale) }),
             style: { fontSize: 10 },
           },
           grid: {
@@ -138,7 +145,7 @@ export function LatencyTrendChart(props: {
         },
       ],
     }
-  }, [colors, props.series, t])
+  }, [colors, locale, props.series, t])
 
   if (props.series.length === 0) {
     return (
@@ -308,7 +315,8 @@ export function ThroughputBarChart(props: {
   rows: { group: string; throughput_tps: number }[]
   className?: string
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const { resolvedTheme, themeName, themeReady } = useChartTheme()
   const barRadius = useThemeRadiusPx('--radius-sm')
 
@@ -332,7 +340,7 @@ export function ThroughputBarChart(props: {
         visible: true,
         position: 'right',
         style: { fontSize: 11 },
-        formatMethod: (text: string) => `${text} t/s`,
+        formatMethod: (text: string) => formatThroughput(Number(text), locale),
       },
       axes: [
         {
@@ -356,13 +364,13 @@ export function ThroughputBarChart(props: {
             {
               key: t('Throughput'),
               value: (d: { throughput_tps: number }) =>
-                `${d.throughput_tps.toFixed(1)} t/s`,
+                formatThroughput(d.throughput_tps, locale),
             },
           ],
         },
       },
     }
-  }, [barRadius, filtered, t])
+  }, [barRadius, filtered, locale, t])
 
   if (filtered.length === 0) {
     return null

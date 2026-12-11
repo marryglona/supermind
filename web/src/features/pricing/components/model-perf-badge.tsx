@@ -24,6 +24,7 @@ import {
   getSuccessRateDotClass,
 } from '@/features/performance-metrics/lib/format'
 import type { SuccessRatePoint } from '@/features/performance-metrics/types'
+import { toIntlLocale } from '@/i18n/languages'
 import { cn } from '@/lib/utils'
 
 export type ModelPerfBadgeData = {
@@ -44,12 +45,10 @@ const STATUS_SAMPLE_LIMIT = 24
 export const ModelPerfBadge = memo(function ModelPerfBadge(
   props: ModelPerfBadgeProps
 ) {
-  const { t } = useTranslation()
-  const latencyText = formatLatency(props.perf?.avg_latency_ms ?? 0)
-  const throughputText = formatThroughput(props.perf?.avg_tps ?? 0).replace(
-    ' t/s',
-    't/s'
-  )
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
+  const latencyText = formatLatency(props.perf?.avg_latency_ms ?? 0, locale)
+  const throughputText = formatThroughput(props.perf?.avg_tps ?? 0, locale)
   const successRate = props.perf?.success_rate
   const hasSuccessRate =
     successRate != null &&

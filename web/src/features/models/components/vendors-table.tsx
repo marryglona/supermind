@@ -26,6 +26,7 @@ import {
   DataTablePage,
   DataTableBulkActions,
   useDataTable,
+  DataTableSelectAllCheckbox,
 } from '@/components/data-table'
 import { ErrorState } from '@/components/error-state'
 import { Button } from '@/components/ui/button'
@@ -102,16 +103,7 @@ export function VendorsTable() {
       enableHiding: false,
       enableSorting: false,
       size: 40,
-      header: ({ table }) => (
-        <Checkbox
-          checked={table.getIsAllPageRowsSelected()}
-          indeterminate={table.getIsSomePageRowsSelected()}
-          onCheckedChange={(checked) =>
-            table.toggleAllPageRowsSelected(Boolean(checked))
-          }
-          aria-label={t('Select all')}
-        />
-      ),
+      header: ({ table }) => <DataTableSelectAllCheckbox table={table} />,
       cell: ({ row }) => (
         <Checkbox
           checked={row.getIsSelected()}

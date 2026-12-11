@@ -20,7 +20,11 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
-import { BadgeListCell, TruncatedCell } from '@/components/data-table'
+import {
+  BadgeListCell,
+  TruncatedCell,
+  DataTableSelectAllCheckbox,
+} from '@/components/data-table'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -71,16 +75,7 @@ export function useModelsColumns(
     return [
       {
         id: 'select',
-        header: ({ table }) => (
-          <Checkbox
-            checked={table.getIsAllPageRowsSelected()}
-            indeterminate={table.getIsSomePageRowsSelected()}
-            onCheckedChange={(value) =>
-              table.toggleAllPageRowsSelected(Boolean(value))
-            }
-            aria-label={t('Select all')}
-          />
-        ),
+        header: ({ table }) => <DataTableSelectAllCheckbox table={table} />,
         cell: ({ row }) => (
           <Checkbox
             checked={row.getIsSelected()}

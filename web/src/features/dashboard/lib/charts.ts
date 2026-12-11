@@ -156,12 +156,12 @@ function periodInProgress(
 /**
  * Decimals for the ticks of a money axis whose largest value is `maxUsd`:
  * every tick takes the same count, enough to tell the smallest step apart
- * (two for cents, up to four for fractions of a cent, none past 100).
+ * (two for cents, up to six for fractions of a cent, none past 100).
  */
 export function moneyTickDecimals(maxUsd: number): number {
   if (!(maxUsd > 0)) return 2
   if (maxUsd >= 100) return 0
-  return Math.min(4, Math.max(2, Math.ceil(-Math.log10(maxUsd)) + 1))
+  return Math.min(6, Math.max(2, Math.ceil(-Math.log10(maxUsd)) + 1))
 }
 
 /**
@@ -185,8 +185,25 @@ function moneyAxes(maxUsd: number, quotaPerValue: number) {
 }
 
 /**
- * Quota as money with a fixed number of decimals (the smallest step when a
- * non-zero amount would round to zero), or as a plain count in token mode.
+ * The axes of a chart of request counts: whole-number ticks only, so a
+ * small count never repeats a rounded label such as "1, 1, 1, 0".
+ */
+function countChartAxes(formatInt: (value: number) => string) {
+  return [
+    { orient: 'bottom', type: 'band' },
+    {
+      orient: 'left',
+      type: 'linear',
+      tick: { noDecimals: true },
+      label: { formatMethod: (value: number) => formatInt(value) },
+    },
+  ]
+}
+
+/**
+ * Quota as money with a fixed number of decimals, or as a plain count in
+ * token mode. A non-zero amount that would round to zero reads as less than
+ * the smallest step ("<$0.01"), never as that step itself.
  */
 export function renderQuotaCompat(rawQuota: number, digits = 4): string {
   const { config, meta } = getCurrencyDisplay()
@@ -197,7 +214,7 @@ export function renderQuotaCompat(rawQuota: number, digits = 4): string {
   const value = usd * rate
   const fixed = value.toFixed(digits)
   if (Number.parseFloat(fixed) === 0 && rawQuota > 0 && value > 0) {
-    return symbol + Math.pow(10, -digits).toFixed(digits)
+    return `<${symbol}${Math.pow(10, -digits).toFixed(digits)}`
   }
   return symbol + fixed
 }
@@ -628,14 +645,7 @@ export function processChartData(
     maxOf(areaValues.map((row) => row.rawQuota)) / quotaPerUnit,
     quotaPerUnit
   )
-  const countAxes = [
-    { orient: 'bottom', type: 'band' },
-    {
-      orient: 'left',
-      type: 'linear',
-      label: { formatMethod: (value: number) => formatInt(value) },
-    },
-  ]
+  const countAxes = countChartAxes(formatInt)
 
   return {
     spec_pie: {
@@ -867,14 +877,7 @@ export function processChartData(
       legends: { visible: false },
       barMaxWidth: 48,
       color: modelColor,
-      axes: [
-        { orient: 'bottom', type: 'band' },
-        {
-          orient: 'left',
-          type: 'linear',
-          label: { formatMethod: (value: number) => formatInt(value) },
-        },
-      ],
+      axes: countChartAxes(formatInt),
       ...look.bandCrosshair,
       bar: {
         state: {

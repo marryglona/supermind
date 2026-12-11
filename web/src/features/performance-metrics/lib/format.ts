@@ -15,16 +15,29 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-export function formatThroughput(tps: number): string {
+import i18next from 'i18next'
+
+import { formatDurationMs } from '@/lib/format'
+
+/** Tokens per second, localized: "12.5 tokens/s", in Russian "12,5 токенов/с". */
+export function formatThroughput(
+  tps: number,
+  locales?: Intl.LocalesArgument
+): string {
   if (!Number.isFinite(tps) || tps <= 0) return '—'
-  if (tps >= 1_000) return `${(tps / 1_000).toFixed(1)}K t/s`
-  return `${tps.toFixed(tps < 10 ? 2 : 1)} t/s`
+  const fractionDigits = tps < 10 ? 2 : 1
+  const value = new Intl.NumberFormat(locales, {
+    notation: tps >= 1_000 ? 'compact' : 'standard',
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  }).format(tps)
+  return i18next.t('{{value}} tokens/s', { value })
 }
 
-export function formatLatency(ms: number): string {
+/** A latency in milliseconds, localized: "250ms", "1.25s"; "250 мс", "1,25 с". */
+export function formatLatency(ms: number, locales?: Intl.LocalesArgument) {
   if (!Number.isFinite(ms) || ms <= 0) return '—'
-  if (ms >= 1_000) return `${(ms / 1_000).toFixed(2)}s`
-  return `${Math.round(ms)}ms`
+  return formatDurationMs(ms, locales)
 }
 
 export function formatUptimePct(pct: number): string {

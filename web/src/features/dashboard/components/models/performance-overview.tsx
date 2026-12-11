@@ -32,6 +32,7 @@ import {
   getSuccessRateTextClass,
 } from '@/features/performance-metrics/lib/format'
 import type { PerfModelSummary } from '@/features/performance-metrics/types'
+import { toIntlLocale } from '@/i18n/languages'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 
@@ -39,7 +40,8 @@ const PERFORMANCE_WINDOW_HOURS = 24
 const TOP_MODEL_LIMIT = 6
 
 export function PerformanceOverview() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const metricsQuery = useQuery({
     queryKey: ['dashboard-perf-metrics-summary', PERFORMANCE_WINDOW_HOURS],
     queryFn: async () =>
@@ -124,13 +126,13 @@ export function PerformanceOverview() {
             <InlineMetric
               icon={TimerIcon}
               label={t('Average latency')}
-              value={formatLatency(summary?.avg_latency_ms ?? 0)}
+              value={formatLatency(summary?.avg_latency_ms ?? 0, locale)}
               tone='neutral'
             />
             <InlineMetric
               icon={GaugeIcon}
               label={t('Throughput')}
-              value={formatThroughput(summary?.avg_tps ?? 0)}
+              value={formatThroughput(summary?.avg_tps ?? 0, locale)}
               tone='neutral'
             />
           </div>

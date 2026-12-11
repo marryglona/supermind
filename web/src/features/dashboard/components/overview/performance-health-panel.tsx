@@ -31,12 +31,14 @@ import {
   getSuccessRateDotClass,
   getSuccessRateTextClass,
 } from '@/features/performance-metrics/lib/format'
+import { toIntlLocale } from '@/i18n/languages'
 import { cn } from '@/lib/utils'
 
 const TOP_MODEL_LIMIT = 6
 
 export function PerformanceHealthPanel() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const metricsQuery = useQuery(performanceSummaryQueryOptions)
 
   const models = useMemo(
@@ -89,14 +91,14 @@ export function PerformanceHealthPanel() {
             <MetricCell
               icon={TimerIcon}
               label={t('Average latency')}
-              value={formatLatency(summary?.avg_latency_ms ?? 0)}
+              value={formatLatency(summary?.avg_latency_ms ?? 0, locale)}
               loading={loading}
               tone='neutral'
             />
             <MetricCell
               icon={GaugeIcon}
               label={t('Throughput')}
-              value={formatThroughput(summary?.avg_tps ?? 0)}
+              value={formatThroughput(summary?.avg_tps ?? 0, locale)}
               loading={loading}
               tone='neutral'
             />

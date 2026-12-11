@@ -141,12 +141,15 @@ export function renderList(
 
 export function renderCodeBlock(node: CodeBlockNode, key: string): ReactNode {
   const language = node.language || 'plaintext'
-  const lineCount = node.code.split('\n').length
+  // The parser keeps the line break before the closing fence, which would
+  // show as an empty last line.
+  const code = node.code.replace(/\r?\n$/, '')
+  const lineCount = code.split('\n').length
 
   return (
     <CodeBlock
       collapsedLines={14}
-      code={node.code}
+      code={code}
       defaultCollapsed={lineCount > 14}
       key={key}
       language={language}

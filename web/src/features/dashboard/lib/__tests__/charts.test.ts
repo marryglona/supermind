@@ -24,6 +24,7 @@ import {
   moneyTickDecimals,
   processChartData,
   processUserChartData,
+  renderQuotaCompat,
 } from '../charts'
 
 const cases: Array<{
@@ -250,7 +251,9 @@ describe('dashboard chart colours', () => {
 
   test.each([
     [0, 2],
-    [0.0004, 4],
+    [0.00000144, 6],
+    [0.000144, 5],
+    [0.0004, 5],
     [0.004, 4],
     [0.03, 3],
     [0.85, 2],
@@ -260,6 +263,24 @@ describe('dashboard chart colours', () => {
     [2500, 0],
   ])('ticks a spend axis up to %s with %s decimals', (max, decimals) => {
     expect(moneyTickDecimals(max)).toBe(decimals)
+  })
+
+  test('shows an amount below the smallest step as less than it', () => {
+    // 72 quota is $0.000144 at the default 500,000 quota per dollar.
+    expect(renderQuotaCompat(72, 2)).toBe('<$0.01')
+    expect(renderQuotaCompat(72, 4)).toBe('$0.0001')
+    expect(renderQuotaCompat(0, 2)).toBe('$0.00')
+  })
+
+  test('ticks the request count axes in whole numbers', () => {
+    const result = processChartData(data, 'day', undefined, undefined, colors)
+
+    for (const spec of [result.spec_model_line, result.spec_rank_bar]) {
+      const left = (
+        spec.axes as Array<{ orient: string; tick?: { noDecimals?: boolean } }>
+      ).find((axis) => axis.orient === 'left')
+      expect(left?.tick?.noDecimals).toBe(true)
+    }
   })
 
   test('leaves the chart name to the panel, not the canvas', () => {

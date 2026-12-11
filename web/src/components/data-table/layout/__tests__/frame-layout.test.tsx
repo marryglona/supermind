@@ -32,7 +32,10 @@ const columns: ColumnDef<(typeof rows)[number]>[] = [
   { accessorKey: 'name', header: 'Name' },
 ]
 
-function Fixture(props: { toolbar?: React.ReactNode }) {
+function Fixture(props: {
+  toolbar?: React.ReactNode
+  viewMode?: 'table' | 'card'
+}) {
   const table = useReactTable({
     data: rows,
     columns,
@@ -45,6 +48,9 @@ function Fixture(props: { toolbar?: React.ReactNode }) {
       showPagination={false}
       toolbar={props.toolbar}
       toolbarProps={{ searchPlaceholder: 'Search by name' }}
+      enableCardView={props.viewMode !== undefined}
+      viewMode={props.viewMode}
+      renderCard={(row) => <div>{row.original.name}</div>}
     />
   )
 }
@@ -115,5 +121,14 @@ describe('data table frame', () => {
     expect(className).toContain('shadow-[inset_-1px_0_0_var(--border)]')
     expect(className).not.toContain('border-e')
     expect(className).not.toContain('hsl(')
+  })
+
+  test('the column picker shows for the table and not for cards', () => {
+    const { rerender } = render(<Fixture viewMode='table' />)
+    expect(screen.getByRole('button', { name: 'Columns' })).toBeInTheDocument()
+
+    // Cards render their own fields, so hiding columns would change nothing.
+    rerender(<Fixture viewMode='card' />)
+    expect(screen.queryByRole('button', { name: 'Columns' })).toBeNull()
   })
 })

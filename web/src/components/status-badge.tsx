@@ -18,6 +18,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 /* eslint-disable react-refresh/only-export-components */
 import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 import * as React from 'react'
+import { useTranslation } from 'react-i18next'
 
 import {
   badgeClassName,
@@ -170,6 +171,7 @@ export function StatusBadge({
   onClick,
   ...props
 }: StatusBadgeProps) {
+  const { t } = useTranslation()
   const { copyToClipboard } = useCopyToClipboard()
   const contextType = React.useContext(StatusBadgeTypeContext)
   const type = typeProp ?? contextType
@@ -203,7 +205,7 @@ export function StatusBadge({
     ) : null)
 
   const title = copyable
-    ? `Click to copy: ${copyText || label || ''}`
+    ? t('Click to copy: {{text}}', { text: copyText || label || '' })
     : label || undefined
 
   return (

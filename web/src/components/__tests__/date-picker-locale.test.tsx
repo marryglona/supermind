@@ -62,8 +62,8 @@ test('uses the Russian calendar locale in both date pickers', async () => {
   dateTimePicker.unmount()
 })
 
-test('keeps French on the French calendar locale', async () => {
+test('a language the interface does not offer uses the English calendar', async () => {
   await setInterfaceLanguage('fr')
   render(<DatePicker selected={selected} onSelect={() => undefined} />)
-  expect(await openCalendar()).toHaveTextContent('fr')
+  expect(await openCalendar()).toHaveTextContent('en-US')
 })

@@ -593,6 +593,23 @@ test('submitting a missing plugin address focuses its field without leaving crea
   )
 })
 
+test('the missing key error from model discovery clears once a key is entered', async () => {
+  const post = vi.spyOn(api, 'post')
+  const user = userEvent.setup()
+  render(<ConfigurationHarness />)
+  await user.click(screen.getByRole('option', { name: /^OpenAI / }))
+  await user.click(screen.getByRole('button', { name: 'Fetch from Upstream' }))
+  expect(await screen.findByText('API key is required')).toBeVisible()
+  expect(post).not.toHaveBeenCalled()
+
+  fireEvent.change(screen.getByLabelText('API Key *'), {
+    target: { value: 'sk-entered' },
+  })
+  await waitFor(() =>
+    expect(screen.queryByText('API key is required')).not.toBeInTheDocument()
+  )
+})
+
 test('a hidden creation drawer does not request plugin options', async () => {
   render(<ConfigurationHarness initialOpen={false} />)
   expect(api.get).not.toHaveBeenCalledWith('/api/task_plugin_options')

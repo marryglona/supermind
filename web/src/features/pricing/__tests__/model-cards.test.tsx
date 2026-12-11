@@ -453,7 +453,7 @@ describe('model cards', () => {
       expect(within(metrics).getAllByText(expected)[0]).toBeVisible()
       expect(within(metrics).getByText('Status')).toBeVisible()
       expect(within(metrics).getByText('1.20s')).toBeVisible()
-      expect(within(metrics).getByText('42.0t/s')).toBeVisible()
+      expect(within(metrics).getByText('42.0 tokens/s')).toBeVisible()
     }
   )
 

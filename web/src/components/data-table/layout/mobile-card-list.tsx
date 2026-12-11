@@ -48,6 +48,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 
+import { DataTableSelectAllCheckbox } from '../core/select-all-checkbox'
 import { tableHasCompactMeta } from './card-cell-utils'
 import { CardRowContent } from './card-row-content'
 
@@ -161,13 +162,7 @@ export function MobileCardList<TData>(props: MobileCardListProps<TData>) {
     <div className='divide-y overflow-hidden rounded-lg border'>
       {enableRowSelection && (
         <label className='flex items-center gap-2 px-3 py-2 text-xs'>
-          <Checkbox
-            checked={table.getIsAllPageRowsSelected()}
-            indeterminate={table.getIsSomePageRowsSelected()}
-            onCheckedChange={(value) =>
-              table.toggleAllPageRowsSelected(Boolean(value))
-            }
-          />
+          <DataTableSelectAllCheckbox table={table} />
           {t('Select all')}
         </label>
       )}

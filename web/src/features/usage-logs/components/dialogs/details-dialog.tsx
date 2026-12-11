@@ -419,7 +419,8 @@ interface DetailsDialogProps {
 }
 
 export function DetailsDialog(props: DetailsDialogProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const { copiedText, copyToClipboard } = useCopyToClipboard({ notify: false })
   const other = parseLogOther(props.log.other)
   const typeConfig = getLogTypeConfig(props.log.type)
@@ -633,7 +634,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
 
           {props.log.token_name && (
             <DetailRow
-              label={t('Token')}
+              label={t('API key')}
               value={logTokenName(props.log, t)}
               mono
             />
@@ -678,7 +679,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
                     )
                   )}
                 >
-                  {formatUseTime(props.log.use_time)}
+                  {formatUseTime(props.log.use_time, locale)}
                   {props.log.is_stream &&
                     other?.frt != null &&
                     other.frt > 0 && (
@@ -691,7 +692,8 @@ export function DetailsDialog(props: DetailsDialogProps) {
                         )}
                       >
                         {' '}
-                        (FRT: {formatUseTime(other.frt / 1000)})
+                        ({t('First token')}:{' '}
+                        {formatUseTime(other.frt / 1000, locale)})
                       </span>
                     )}
                 </span>

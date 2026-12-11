@@ -36,6 +36,7 @@ import type {
   PerformanceGroup,
   PerformanceSeriesPoint,
 } from '@/features/performance-metrics/types'
+import { toIntlLocale } from '@/i18n/languages'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 
@@ -119,7 +120,8 @@ function toGroupUptimeSeries(group: PerformanceGroup): UptimeDayPoint[] {
 }
 
 export function ModelDetailsPerformance(props: { model: PricingModel }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const metricsQuery = useQuery({
     queryKey: ['perf-metrics', props.model.model_name],
     queryFn: async () =>
@@ -175,13 +177,13 @@ export function ModelDetailsPerformance(props: { model: PricingModel }) {
         <StatCard
           icon={TimerIcon}
           label='TPS'
-          value={formatThroughput(avgTps)}
+          value={formatThroughput(avgTps, locale)}
           hint={t('Sustained tokens per second')}
         />
         <StatCard
           icon={TimerIcon}
           label={t('Average latency')}
-          value={formatLatency(avgLatency)}
+          value={formatLatency(avgLatency, locale)}
         />
         <StatCard
           icon={HeartbeatIcon}
@@ -223,21 +225,21 @@ export function ModelDetailsPerformance(props: { model: PricingModel }) {
               header: 'TPS',
               className: tableStyles.compactHeaderCellRight,
               cellClassName: tableStyles.compactNumericCell,
-              cell: (perf) => formatThroughput(perf.avg_tps),
+              cell: (perf) => formatThroughput(perf.avg_tps, locale),
             },
             {
               id: 'ttft',
               header: t('Average TTFT'),
               className: tableStyles.compactHeaderCellRight,
               cellClassName: tableStyles.compactNumericCell,
-              cell: (perf) => formatLatency(perf.avg_ttft_ms),
+              cell: (perf) => formatLatency(perf.avg_ttft_ms, locale),
             },
             {
               id: 'latency',
               header: t('Average latency'),
               className: tableStyles.compactHeaderCellRight,
               cellClassName: tableStyles.compactMutedNumericCell,
-              cell: (perf) => formatLatency(perf.avg_latency_ms),
+              cell: (perf) => formatLatency(perf.avg_latency_ms, locale),
             },
             {
               id: 'success',

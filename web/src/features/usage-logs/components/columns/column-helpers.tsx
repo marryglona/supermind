@@ -29,7 +29,12 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
-import { formatTimestampToDate, formatTokens } from '@/lib/format'
+import { toIntlLocale } from '@/i18n/languages'
+import {
+  formatTimestampToDate,
+  formatTokens,
+  formatUseTime,
+} from '@/lib/format'
 import { translateServerText } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 
@@ -138,26 +143,36 @@ export function createDurationColumn<T>(config: {
       const variant =
         duration.durationSec > warningThresholdSec ? 'danger' : 'success'
 
-      const durationBgMap: Record<string, string> = {
-        success: 'border border-success-border bg-success-subtle !text-success',
-        warning:
-          'border border-warning-border bg-warning-subtle !text-warning-text',
-        danger:
-          'border border-destructive-border bg-destructive-subtle !text-destructive',
-      }
-
-      return (
-        <StatusBadge
-          label={`${duration.durationSec.toFixed(1)}s`}
-          variant={variant}
-          size='sm'
-          copyable={false}
-          className={cn('rounded-md font-mono', durationBgMap[variant])}
-        />
-      )
+      return <DurationBadge seconds={duration.durationSec} variant={variant} />
     },
     meta: { label: headerLabel },
   }
+}
+
+const DURATION_BADGE_CLASS = {
+  success: 'border border-success-border bg-success-subtle !text-success',
+  danger:
+    'border border-destructive-border bg-destructive-subtle !text-destructive',
+} as const
+
+function DurationBadge(props: {
+  seconds: number
+  variant: keyof typeof DURATION_BADGE_CLASS
+}) {
+  const { i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
+  return (
+    <StatusBadge
+      label={formatUseTime(props.seconds, locale)}
+      variant={props.variant}
+      size='sm'
+      copyable={false}
+      className={cn(
+        'rounded-md font-mono',
+        DURATION_BADGE_CLASS[props.variant]
+      )}
+    />
+  )
 }
 
 /**

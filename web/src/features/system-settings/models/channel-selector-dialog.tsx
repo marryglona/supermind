@@ -28,6 +28,7 @@ import {
   DataTablePagination,
   DataTableView,
   useDataTable,
+  DataTableSelectAllCheckbox,
 } from '@/components/data-table'
 import { Dialog } from '@/components/dialog'
 import { StatusBadge } from '@/components/status-badge'
@@ -124,16 +125,7 @@ export function ChannelSelectorDialog({
         id: 'select',
         size: 44,
         minSize: 44,
-        header: ({ table }) => (
-          <Checkbox
-            checked={table.getIsAllPageRowsSelected()}
-            indeterminate={table.getIsSomePageRowsSelected()}
-            onCheckedChange={(value) =>
-              table.toggleAllPageRowsSelected(!!value)
-            }
-            aria-label={t('Select all')}
-          />
-        ),
+        header: ({ table }) => <DataTableSelectAllCheckbox table={table} />,
         cell: ({ row }) => (
           <Checkbox
             checked={row.getIsSelected()}

@@ -285,14 +285,58 @@ export function formatTokens(tokens: number): string {
   return `${(tokens / 1000000).toFixed(2)}M`
 }
 
+function formatTimeUnit(
+  value: number,
+  unit: 'millisecond' | 'second',
+  fractionDigits: number,
+  locales?: Intl.LocalesArgument
+): string {
+  return new Intl.NumberFormat(locales, {
+    style: 'unit',
+    unit,
+    unitDisplay: 'narrow',
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  }).format(value)
+}
+
 /**
- * Format use time in seconds with appropriate unit
+ * The time a request took, narrow and localized: one decimal below a minute
+ * ("1.5s", in Russian "1,5 с"), then minutes and seconds ("2m 5s").
+ *
+ * @param seconds - Elapsed seconds
+ * @param locales - Locale passed to Intl.NumberFormat
  */
-export function formatUseTime(seconds: number): string {
-  if (seconds < 60) return `${seconds.toFixed(1)}s`
-  const minutes = Math.floor(seconds / 60)
-  const remainingSeconds = seconds % 60
-  return `${minutes}m ${remainingSeconds.toFixed(0)}s`
+export function formatUseTime(
+  seconds: number,
+  locales?: Intl.LocalesArgument
+): string {
+  if (seconds < 60) return formatTimeUnit(seconds, 'second', 1, locales)
+  return formatUptime(seconds, locales, 'second')
+}
+
+/**
+ * A short duration given in milliseconds, narrow and localized: whole
+ * milliseconds below a second ("250ms", in Russian "250 мс"), then seconds
+ * with two decimals ("1.25s", "1,25 с"). A non-zero time under a millisecond
+ * reads as 1ms.
+ *
+ * @param ms - Duration in milliseconds
+ * @param locales - Locale passed to Intl.NumberFormat
+ */
+export function formatDurationMs(
+  ms: number,
+  locales?: Intl.LocalesArgument
+): string {
+  if (ms < 1000) {
+    return formatTimeUnit(
+      Math.max(1, Math.round(ms)),
+      'millisecond',
+      0,
+      locales
+    )
+  }
+  return formatTimeUnit(ms / 1000, 'second', 2, locales)
 }
 
 export type CountUnit =

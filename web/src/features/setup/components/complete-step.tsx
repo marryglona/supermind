@@ -20,6 +20,7 @@ import { useTranslation } from 'react-i18next'
 
 import { StatusBadge } from '@/components/status-badge'
 
+import { resolveDatabaseMeta } from '../lib/database-meta'
 import type { SetupFormValues, SetupStatus } from '../types'
 
 interface CompleteStepProps {
@@ -27,19 +28,9 @@ interface CompleteStepProps {
   values: SetupFormValues
 }
 
-const DATABASE_VARIANT: Record<
-  string,
-  'info' | 'success' | 'warning' | 'neutral'
-> = {
-  sqlite: 'warning',
-  mysql: 'success',
-  postgres: 'success',
-}
-
 export function CompleteStep({ status, values }: CompleteStepProps) {
   const { t } = useTranslation()
-  const dbType = status?.database_type ?? 'Unknown'
-  const databaseVariant = DATABASE_VARIANT[dbType.toLowerCase()] ?? 'neutral'
+  const database = resolveDatabaseMeta(status?.database_type)
 
   return (
     <div className='flex flex-col gap-5'>
@@ -61,10 +52,9 @@ export function CompleteStep({ status, values }: CompleteStepProps) {
             {t('Database')}
           </dt>
           <dd className='flex flex-wrap items-center gap-2'>
-            <span className='text-sm font-semibold'>{dbType}</span>
             <StatusBadge
-              label={dbType}
-              variant={databaseVariant}
+              label={database?.label ?? t('Unknown')}
+              variant={database?.variant ?? 'neutral'}
               copyable={false}
             />
           </dd>

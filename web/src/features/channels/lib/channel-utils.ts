@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { formatCurrencyFromUSD, formatQuotaWithCurrency } from '@/lib/currency'
-import { formatTimestampToDate } from '@/lib/format'
+import { formatDurationMs, formatTimestampToDate } from '@/lib/format'
 
 import {
   CHANNEL_STATUS_CONFIG,
@@ -359,23 +359,17 @@ export function getBalanceVariant(
 // Response Time Utilities
 // ============================================================================
 
-/** Optional i18n: (key, options) => string, e.g. useTranslation().t */
-type TFunction = (key: string, options?: { value?: number | string }) => string
-
 /**
- * Format response time in milliseconds to human-readable.
- * Pass `t` from useTranslation() for i18n (e.g. "Not tested", "{{value}}ms", "{{value}}s").
+ * Format a response time in milliseconds for display: "Not tested" for 0,
+ * otherwise a localized duration ("250 мс", "1,25 с").
  */
-export function formatResponseTime(timeMs: number, t?: TFunction): string {
-  if (timeMs === 0) {
-    return t ? t('Not tested') : 'Not tested'
-  }
-  if (timeMs < 1000) {
-    return t ? t('{{value}}ms', { value: timeMs }) : `${timeMs}ms`
-  }
-  return t
-    ? t('{{value}}s', { value: (timeMs / 1000).toFixed(2) })
-    : `${(timeMs / 1000).toFixed(2)}s`
+export function formatResponseTime(
+  timeMs: number,
+  t: (key: string) => string,
+  locales?: Intl.LocalesArgument
+): string {
+  if (timeMs === 0) return t('Not tested')
+  return formatDurationMs(timeMs, locales)
 }
 
 /**

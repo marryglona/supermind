@@ -54,6 +54,7 @@ import {
   getSuccessRateTextClass,
 } from '@/features/performance-metrics/lib/format'
 import { PluginIcon } from '@/features/task-plugins/components/plugin-icon'
+import { toIntlLocale } from '@/i18n/languages'
 import { getLobeIcon } from '@/lib/lobe-icon'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
@@ -264,7 +265,8 @@ function OverviewMetric(props: {
 }
 
 function OverviewSummaryGrid(props: { model: PricingModel }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const metricsQuery = useQuery({
     queryKey: ['perf-metrics', props.model.model_name],
     queryFn: async () =>
@@ -282,12 +284,12 @@ function OverviewSummaryGrid(props: { model: PricingModel }) {
       <OverviewMetric
         icon={TimerIcon}
         label='TPS'
-        value={formatThroughput(avgTps)}
+        value={formatThroughput(avgTps, locale)}
       />
       <OverviewMetric
         icon={TimerIcon}
         label={t('Average latency')}
-        value={formatLatency(avgLatency)}
+        value={formatLatency(avgLatency, locale)}
       />
       <OverviewMetric
         icon={HeartbeatIcon}

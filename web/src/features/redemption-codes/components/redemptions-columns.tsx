@@ -19,6 +19,7 @@ import type { ColumnDef } from '@tanstack/react-table'
 import { useTranslation } from 'react-i18next'
 
 import { TimestampCell } from '@/components/activity-time-cell'
+import { DataTableSelectAllCheckbox } from '@/components/data-table'
 import { MaskedValueDisplay } from '@/components/masked-value-display'
 import { StatusBadge } from '@/components/status-badge'
 import { TableId } from '@/components/table-id'
@@ -44,11 +45,8 @@ export function useRedemptionsColumns(): ColumnDef<Redemption>[] {
     {
       id: 'select',
       header: ({ table }) => (
-        <Checkbox
-          checked={table.getIsAllPageRowsSelected()}
-          indeterminate={table.getIsSomePageRowsSelected()}
-          onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-          aria-label={t('Select all')}
+        <DataTableSelectAllCheckbox
+          table={table}
           className='translate-y-[2px]'
         />
       ),
