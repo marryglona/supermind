@@ -7518,6 +7518,8 @@
     "Tags must be {{count}} characters or fewer in total": "Теги вместе должны содержать не более {{count}} символов",
     "A redemption code can only be enabled or disabled": "Код пополнения можно только включить или отключить",
     "Add funds with a redemption code": "Пополнить баланс можно кодом пополнения",
-    "New": "Новая"
+    "New": "Новая",
+    "Turn off the email domain restriction before removing every allowed domain": "Чтобы удалить все разрешённые домены, сначала отключите ограничение по домену почты",
+    "Enter at least one allowed domain": "Укажите хотя бы один разрешённый домен"
   }
 }

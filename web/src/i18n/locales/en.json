@@ -7518,6 +7518,8 @@
     "Tags must be {{count}} characters or fewer in total": "Tags must be {{count}} characters or fewer in total",
     "A redemption code can only be enabled or disabled": "A redemption code can only be enabled or disabled",
     "Add funds with a redemption code": "Add funds with a redemption code",
-    "New": "New"
+    "New": "New",
+    "Turn off the email domain restriction before removing every allowed domain": "Turn off the email domain restriction before removing every allowed domain",
+    "Enter at least one allowed domain": "Enter at least one allowed domain"
   }
 }

@@ -231,6 +231,19 @@ var (
 
 const systemNameMaxLength = 64
 
+// ParseEmailDomainWhitelist reads the comma-separated allowed domains. Emails are
+// compared in lower case, and "" must mean no domains rather than one empty domain,
+// or the restriction could be on with nothing that can ever match.
+func ParseEmailDomainWhitelist(value string) []string {
+	domains := make([]string, 0)
+	for _, domain := range strings.Split(value, ",") {
+		if domain = strings.ToLower(strings.TrimSpace(domain)); domain != "" {
+			domains = append(domains, domain)
+		}
+	}
+	return domains
+}
+
 func validateNumericOrAddressOption(key string, value string) error {
 	if key == "QuotaPerUnit" {
 		number, err := strconv.ParseFloat(value, 64)
@@ -556,7 +569,7 @@ func updateOptionMap(key string, value string) (err error) {
 	}
 	switch key {
 	case "EmailDomainWhitelist":
-		common.EmailDomainWhitelist = strings.Split(value, ",")
+		common.EmailDomainWhitelist = ParseEmailDomainWhitelist(value)
 	case "SMTPServer":
 		common.SMTPServer = value
 	case "SMTPPort":

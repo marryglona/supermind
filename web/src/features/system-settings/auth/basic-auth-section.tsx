@@ -44,15 +44,34 @@ import { SettingsSection } from '../components/settings-section'
 import { useResetForm } from '../hooks/use-reset-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 
-const basicAuthSchema = z.object({
-  PasswordLoginEnabled: z.boolean(),
-  PasswordRegisterEnabled: z.boolean(),
-  EmailVerificationEnabled: z.boolean(),
-  RegisterEnabled: z.boolean(),
-  EmailDomainRestrictionEnabled: z.boolean(),
-  EmailAliasRestrictionEnabled: z.boolean(),
-  EmailDomainWhitelist: z.string(),
-})
+function parseDomains(value: string): string {
+  return value
+    .split('\n')
+    .map((domain) => domain.trim())
+    .filter(Boolean)
+    .join(',')
+}
+
+const basicAuthSchema = z
+  .object({
+    PasswordLoginEnabled: z.boolean(),
+    PasswordRegisterEnabled: z.boolean(),
+    EmailVerificationEnabled: z.boolean(),
+    RegisterEnabled: z.boolean(),
+    EmailDomainRestrictionEnabled: z.boolean(),
+    EmailAliasRestrictionEnabled: z.boolean(),
+    EmailDomainWhitelist: z.string(),
+  })
+  .refine(
+    // With the restriction on and no domain, every email address is refused.
+    (values) =>
+      !values.EmailDomainRestrictionEnabled ||
+      parseDomains(values.EmailDomainWhitelist) !== '',
+    {
+      path: ['EmailDomainWhitelist'],
+      message: 'Enter at least one allowed domain',
+    }
+  )
 
 type BasicAuthFormValues = z.infer<typeof basicAuthSchema>
 
@@ -90,11 +109,7 @@ export function BasicAuthSection({ defaultValues }: BasicAuthSectionProps) {
     Object.entries(data).forEach(([key, value]) => {
       if (key === 'EmailDomainWhitelist') {
         if (typeof value !== 'string') return
-        const domains = value
-          .split('\n')
-          .map((domain) => domain.trim())
-          .filter(Boolean)
-          .join(',')
+        const domains = parseDomains(value)
         if (domains !== defaultValues.EmailDomainWhitelist) {
           updates.push({ key, value: domains })
         }
@@ -102,6 +117,17 @@ export function BasicAuthSection({ defaultValues }: BasicAuthSectionProps) {
         updates.push({ key, value })
       }
     })
+
+    // The server checks the restriction against the saved domains: turning it
+    // on must follow the new domains, turning it off must precede clearing them.
+    const restriction = updates.findIndex(
+      (update) => update.key === 'EmailDomainRestrictionEnabled'
+    )
+    if (restriction !== -1) {
+      const [update] = updates.splice(restriction, 1)
+      if (update.value === true) updates.push(update)
+      else updates.unshift(update)
+    }
 
     await updateOption.saveOptions(updates)
   }
