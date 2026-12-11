@@ -7509,6 +7509,8 @@
     "Custom duration must be greater than 0 seconds": "Пользовательский срок должен быть больше 0 секунд",
     "Invalid duration unit": "Недопустимая единица срока",
     "Charged from balance": "Спишется с баланса",
-    "This site cannot send email, so a password cannot be reset here. Ask the site administrator to reset it.": "Сайт не может отправлять письма, поэтому сбросить пароль здесь нельзя. Попросите администратора сайта сбросить его."
+    "This site cannot send email, so a password cannot be reset here. Ask the site administrator to reset it.": "Сайт не может отправлять письма, поэтому сбросить пароль здесь нельзя. Попросите администратора сайта сбросить его.",
+    "Display name must be 20 characters or fewer": "Отображаемое имя должно содержать не более 20 символов",
+    "Remark must be 255 characters or fewer": "Примечание должно содержать не более 255 символов"
   }
 }

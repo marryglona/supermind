@@ -7509,6 +7509,8 @@
     "Custom duration must be greater than 0 seconds": "Custom duration must be greater than 0 seconds",
     "Invalid duration unit": "Invalid duration unit",
     "Charged from balance": "Charged from balance",
-    "This site cannot send email, so a password cannot be reset here. Ask the site administrator to reset it.": "This site cannot send email, so a password cannot be reset here. Ask the site administrator to reset it."
+    "This site cannot send email, so a password cannot be reset here. Ask the site administrator to reset it.": "This site cannot send email, so a password cannot be reset here. Ask the site administrator to reset it.",
+    "Display name must be 20 characters or fewer": "Display name must be 20 characters or fewer",
+    "Remark must be 255 characters or fewer": "Remark must be 255 characters or fewer"
   }
 }
