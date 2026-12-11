@@ -50,6 +50,7 @@ import {
   useCallback,
   useRef,
 } from 'react'
+import { flushSync } from 'react-dom'
 import { type SubmitErrorHandler, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -516,6 +517,7 @@ export function ChannelMutateDrawer({
   const [providerTarget, setProviderTarget] =
     useState<ChannelProviderTarget | null>(null)
   const [choosingProvider, setChoosingProvider] = useState(true)
+  const providerSearchRef = useRef<HTMLInputElement>(null)
   const [configurationSection, setConfigurationSection] =
     useState<ChannelConfigurationSection>('connection')
   const [pendingErrorFocus, setPendingErrorFocus] = useState<string | null>(
@@ -4990,6 +4992,9 @@ export function ChannelMutateDrawer({
         <SheetContent
           side={drawerSide}
           className={sideDrawerContentClassName('sm:max-w-7xl')}
+          // Focus the picker's search through the sheet, not autoFocus: focus
+          // moved before the sheet records the opener sends it nowhere on close.
+          initialFocus={showProviderPicker ? providerSearchRef : true}
         >
           <SheetHeader className={sideDrawerHeaderClassName('pr-12 sm:pr-14')}>
             <div className='flex flex-col gap-2'>
@@ -5022,7 +5027,14 @@ export function ChannelMutateDrawer({
                           (!canEditSensitive ||
                             (isEditing && !channelData?.data)))
                       }
-                      onClick={() => setChoosingProvider(!showProviderPicker)}
+                      onClick={() => {
+                        if (showProviderPicker) {
+                          setChoosingProvider(false)
+                          return
+                        }
+                        flushSync(() => setChoosingProvider(true))
+                        providerSearchRef.current?.focus()
+                      }}
                     >
                       {showProviderPicker ? (
                         <>
@@ -5129,6 +5141,7 @@ export function ChannelMutateDrawer({
                 void taskPluginOptionsQuery.refetch()
               }}
               onSelect={selectProvider}
+              searchRef={providerSearchRef}
             />
           )}
 

@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { PuzzlePieceIcon } from '@phosphor-icons/react'
-import { useMemo, useState } from 'react'
+import { type Ref, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/empty-state'
@@ -61,6 +61,8 @@ type ChannelProviderPickerProps = {
   disabled: boolean
   onRetry: () => void
   onSelect: (target: ChannelProviderTarget) => void
+  /** The search field, for the drawer to focus when the picker appears. */
+  searchRef?: Ref<HTMLInputElement>
 }
 
 export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
@@ -241,7 +243,7 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
           className='min-h-0 flex-1 bg-transparent p-0'
         >
           <CommandInput
-            autoFocus
+            ref={props.searchRef}
             className='placeholder:text-muted-foreground'
             value={search}
             onValueChange={setSearch}
