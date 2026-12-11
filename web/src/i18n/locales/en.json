@@ -7506,6 +7506,8 @@
     "Usage thresholds must be between 0 and 100%": "Usage thresholds must be between 0 and 100%",
     "The page you're looking for doesn't exist or may have been removed.": "The page you're looking for doesn't exist or may have been removed.",
     "Please log in with the appropriate credentials to access this resource.": "Please log in with the appropriate credentials to access this resource.",
-    "You don't have permission to view this resource.": "You don't have permission to view this resource."
+    "You don't have permission to view this resource.": "You don't have permission to view this resource.",
+    "Custom duration must be greater than 0 seconds": "Custom duration must be greater than 0 seconds",
+    "Invalid duration unit": "Invalid duration unit"
   }
 }

@@ -23,37 +23,64 @@ import { parseQuotaFromDollars, quotaUnitsToDollars } from '@/lib/format'
 import type { SubscriptionPlan, PlanPayload } from '../types'
 
 export function getPlanFormSchema(t: TFunction) {
-  return z.object({
-    title: z
-      .string()
-      .trim()
-      .min(1, t('Please enter plan title'))
-      .max(128, t('Enter at most 128 characters')),
-    subtitle: z.string().optional(),
-    price_amount: z.coerce.number().min(0, t('Please enter amount')),
-    duration_unit: z.enum(['year', 'month', 'day', 'hour', 'custom']),
-    duration_value: z.coerce.number().int().min(1),
-    custom_seconds: z.coerce.number().int().min(0).optional(),
-    quota_reset_period: z.enum([
-      'never',
-      'daily',
-      'weekly',
-      'monthly',
-      'custom',
-    ]),
-    quota_reset_custom_seconds: z.coerce.number().int().min(0).optional(),
-    enabled: z.boolean(),
-    sort_order: z.coerce.number().int(),
-    allow_balance_pay: z.boolean(),
-    allow_wallet_overflow: z.boolean(),
-    max_purchase_per_user: z.coerce.number().int().min(0),
-    total_amount: z.coerce.number().min(0),
-    upgrade_group: z.string().optional(),
-    downgrade_group: z.string().optional(),
-    stripe_price_id: z.string().optional(),
-    creem_product_id: z.string().optional(),
-    waffo_pancake_product_id: z.string().optional(),
-  })
+  return (
+    z
+      .object({
+        title: z
+          .string()
+          .trim()
+          .min(1, t('Please enter plan title'))
+          .max(128, t('Enter at most 128 characters')),
+        subtitle: z.string().optional(),
+        price_amount: z.coerce.number().min(0).max(9999),
+        duration_unit: z.enum(['year', 'month', 'day', 'hour', 'custom']),
+        duration_value: z.coerce.number().int().min(1),
+        custom_seconds: z.coerce.number().int().min(0).optional(),
+        quota_reset_period: z.enum([
+          'never',
+          'daily',
+          'weekly',
+          'monthly',
+          'custom',
+        ]),
+        quota_reset_custom_seconds: z.coerce.number().int().min(0).optional(),
+        enabled: z.boolean(),
+        sort_order: z.coerce.number().int(),
+        allow_balance_pay: z.boolean(),
+        allow_wallet_overflow: z.boolean(),
+        max_purchase_per_user: z.coerce.number().int().min(0),
+        total_amount: z.coerce.number().min(0),
+        upgrade_group: z.string().optional(),
+        downgrade_group: z.string().optional(),
+        stripe_price_id: z.string().optional(),
+        creem_product_id: z.string().optional(),
+        waffo_pancake_product_id: z.string().optional(),
+      })
+      // The server refuses these too; a custom period of 0 seconds could
+      // never be bought or reset.
+      .superRefine((values, ctx) => {
+        if (
+          values.duration_unit === 'custom' &&
+          (values.custom_seconds ?? 0) <= 0
+        ) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['custom_seconds'],
+            message: t('Custom duration must be greater than 0 seconds'),
+          })
+        }
+        if (
+          values.quota_reset_period === 'custom' &&
+          (values.quota_reset_custom_seconds ?? 0) <= 0
+        ) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['quota_reset_custom_seconds'],
+            message: t('Custom reset cycle must be greater than 0 seconds'),
+          })
+        }
+      })
+  )
 }
 
 export type PlanFormValues = z.infer<ReturnType<typeof getPlanFormSchema>>

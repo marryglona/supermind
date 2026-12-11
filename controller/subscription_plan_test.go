@@ -272,3 +272,48 @@ func TestPurchaseSubscriptionWithBalanceLogsTheChargeAsMoney(t *testing.T) {
 	assert.Equal(t, map[string]any{"plan": "Monthly", "amount": "2.00", "charged": "＄2.000000"}, other.ContentParts[0].Params)
 	assert.Equal(t, map[string]int{"charged": 1000000}, other.ContentParts[0].Quotas)
 }
+
+func TestSaveSubscriptionPlanRejectsUnusableDuration(t *testing.T) {
+	db := setupManageUserTestDB(t)
+	require.NoError(t, db.AutoMigrate(&model.SubscriptionPlan{}, &model.SystemTask{}))
+	existing := model.SubscriptionPlan{Title: "Existing", DurationUnit: model.SubscriptionDurationMonth, DurationValue: 1}
+	require.NoError(t, db.Create(&existing).Error)
+	for _, tc := range []struct {
+		name, plan, message string
+	}{
+		{"custom without seconds", `{"title":"Custom","duration_unit":"custom","custom_seconds":0}`, "Custom duration must be greater than 0 seconds"},
+		{"unknown unit", `{"title":"Weekly","duration_unit":"week","duration_value":1}`, "Invalid duration unit"},
+		{"custom with seconds", `{"title":"Custom","duration_unit":"custom","custom_seconds":3600}`, ""},
+		{"month", `{"title":"Monthly","duration_unit":"month","duration_value":1}`, ""},
+	} {
+		for _, save := range []struct {
+			name    string
+			handler gin.HandlerFunc
+			params  gin.Params
+		}{
+			{"create", AdminCreateSubscriptionPlan, nil},
+			{"update", AdminUpdateSubscriptionPlan, gin.Params{{Key: "id", Value: strconv.Itoa(existing.Id)}}},
+		} {
+			t.Run(tc.name+"/"+save.name, func(t *testing.T) {
+				rec := httptest.NewRecorder()
+				ctx, _ := gin.CreateTestContext(rec)
+				ctx.Params = save.params
+				ctx.Request = httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"plan":`+tc.plan+`}`))
+				save.handler(ctx)
+				var result struct {
+					Success bool
+					Message string
+				}
+				require.NoError(t, common.Unmarshal(rec.Body.Bytes(), &result))
+				assert.Equal(t, tc.message == "", result.Success, rec.Body.String())
+				assert.Equal(t, tc.message, result.Message)
+			})
+		}
+	}
+	var stored model.SubscriptionPlan
+	require.NoError(t, db.First(&stored, existing.Id).Error)
+	assert.Equal(t, "Monthly", stored.Title)
+	var count int64
+	require.NoError(t, db.Model(&model.SubscriptionPlan{}).Where("duration_unit = ? OR custom_seconds = 0 AND duration_unit = ?", "week", "custom").Count(&count).Error)
+	assert.Zero(t, count)
+}

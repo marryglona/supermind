@@ -7506,6 +7506,8 @@
     "Usage thresholds must be between 0 and 100%": "Пороги нагрузки должны быть от 0 до 100%",
     "The page you're looking for doesn't exist or may have been removed.": "Похоже, такой страницы нет или она была удалена.",
     "Please log in with the appropriate credentials to access this resource.": "Войдите с подходящими учётными данными, чтобы получить доступ к этому ресурсу.",
-    "You don't have permission to view this resource.": "У вас нет прав на просмотр этого ресурса."
+    "You don't have permission to view this resource.": "У вас нет прав на просмотр этого ресурса.",
+    "Custom duration must be greater than 0 seconds": "Пользовательский срок должен быть больше 0 секунд",
+    "Invalid duration unit": "Недопустимая единица срока"
   }
 }

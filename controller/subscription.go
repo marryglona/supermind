@@ -135,6 +135,23 @@ type AdminUpsertSubscriptionPlanRequest struct {
 	Plan model.SubscriptionPlan `json:"plan"`
 }
 
+// subscriptionPlanDurationError checks the duration when a plan is saved. A
+// gateway charges the buyer before the subscription is created, so a duration
+// that no subscription can take would keep the payment and grant nothing.
+func subscriptionPlanDurationError(plan *model.SubscriptionPlan) string {
+	switch plan.DurationUnit {
+	case model.SubscriptionDurationYear, model.SubscriptionDurationMonth, model.SubscriptionDurationDay, model.SubscriptionDurationHour:
+		return ""
+	case model.SubscriptionDurationCustom:
+		if plan.CustomSeconds <= 0 {
+			return "Custom duration must be greater than 0 seconds"
+		}
+		return ""
+	default:
+		return "Invalid duration unit"
+	}
+}
+
 func AdminCreateSubscriptionPlan(c *gin.Context) {
 	var req AdminUpsertSubscriptionPlanRequest
 	req.Plan.Enabled = true
@@ -176,6 +193,10 @@ func AdminCreateSubscriptionPlan(c *gin.Context) {
 	}
 	if req.Plan.DurationValue <= 0 && req.Plan.DurationUnit != model.SubscriptionDurationCustom {
 		req.Plan.DurationValue = 1
+	}
+	if message := subscriptionPlanDurationError(&req.Plan); message != "" {
+		common.ApiErrorT(c, message)
+		return
 	}
 	if req.Plan.MaxPurchasePerUser < 0 {
 		common.ApiErrorT(c, "Purchase limit cannot be negative")
@@ -260,6 +281,10 @@ func AdminUpdateSubscriptionPlan(c *gin.Context) {
 	}
 	if req.Plan.DurationValue <= 0 && req.Plan.DurationUnit != model.SubscriptionDurationCustom {
 		req.Plan.DurationValue = 1
+	}
+	if message := subscriptionPlanDurationError(&req.Plan); message != "" {
+		common.ApiErrorT(c, message)
+		return
 	}
 	if req.Plan.MaxPurchasePerUser < 0 {
 		common.ApiErrorT(c, "Purchase limit cannot be negative")
