@@ -18,8 +18,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import i18n, { type BackendModule, type InitOptions } from 'i18next'
 import LanguageDetector from 'i18next-browser-languagedetector'
 import { initReactI18next } from 'react-i18next'
+import { z } from 'zod'
 
 import { type InterfaceLanguageCode, toIntlLocale } from './languages'
+import { zodLocaleError } from './zod-errors'
 
 type LocaleFile = { translation: Record<string, string> }
 
@@ -89,5 +91,8 @@ export const i18nReady = i18n
   .use(initReactI18next)
   .use(localeChunkBackend)
   .init(i18nOptions)
+
+// Rules without a message of their own speak the interface language.
+z.config({ localeError: zodLocaleError(i18n.t.bind(i18n)) })
 
 export default i18n

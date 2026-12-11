@@ -7501,6 +7501,13 @@
     "Delete the selected channels (selected: {{count}})? This action cannot be undone.": "Delete the selected channels (selected: {{count}})? This action cannot be undone.",
     "Cannot reach the server": "Cannot reach the server",
     "The server is not responding. Check your connection and try again.": "The server is not responding. Check your connection and try again.",
-    "Set up two-factor authentication on the Security page, then try again.": "Set up two-factor authentication on the Security page, then try again."
+    "Set up two-factor authentication on the Security page, then try again.": "Set up two-factor authentication on the Security page, then try again.",
+    "Must be at least {{min}}": "Must be at least {{min}}",
+    "Must be greater than {{min}}": "Must be greater than {{min}}",
+    "Must be at least {{min}} characters": "Must be at least {{min}} characters",
+    "Must be at most {{max}}": "Must be at most {{max}}",
+    "Must be less than {{max}}": "Must be less than {{max}}",
+    "Must be at most {{max}} characters": "Must be at most {{max}} characters",
+    "Usage thresholds must be between 0 and 100%": "Usage thresholds must be between 0 and 100%"
   }
 }

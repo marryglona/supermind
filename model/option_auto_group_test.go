@@ -27,6 +27,19 @@ func TestValidateOptionValueRejectsSystemTaskRetentionBelowOneDay(t *testing.T) 
 	require.NoError(t, validateOptionValue("system_task_setting.retention_days", "30"))
 }
 
+// Usage is a share of what is available, so a threshold above 100% would never trip.
+func TestValidateOptionValueBoundsMonitorThresholds(t *testing.T) {
+	for _, resource := range []string{"cpu", "memory", "disk"} {
+		key := "performance_setting.monitor_" + resource + "_threshold"
+		for _, value := range []string{"-1", "101", "150", "abc"} {
+			assert.Error(t, validateOptionValue(key, value), "%s=%s", key, value)
+		}
+		for _, value := range []string{"0", "90", "100"} {
+			assert.NoError(t, validateOptionValue(key, value), "%s=%s", key, value)
+		}
+	}
+}
+
 func TestValidateOptionValueRejectsUnusableNumbersAndAddresses(t *testing.T) {
 	for _, tc := range []struct{ key, value string }{
 		{"QuotaPerUnit", "0"},

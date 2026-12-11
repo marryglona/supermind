@@ -78,7 +78,7 @@ const perfSchema = z.object({
     disk_cache_max_size_mb: z.coerce.number().min(100),
     disk_cache_path: z.string(),
     monitor_enabled: z.boolean(),
-    monitor_cpu_threshold: z.coerce.number().min(0),
+    monitor_cpu_threshold: z.coerce.number().min(0).max(100),
     monitor_memory_threshold: z.coerce.number().min(0).max(100),
     monitor_disk_threshold: z.coerce.number().min(0).max(100),
   }),
@@ -510,6 +510,7 @@ export function PerformanceSection(props: Props) {
                     <Input
                       type='number'
                       min={0}
+                      max={100}
                       step={1}
                       {...safeNumberFieldProps(field)}
                       disabled={!monitorEnabled}
