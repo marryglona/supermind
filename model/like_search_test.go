@@ -124,5 +124,5 @@ func useLikeSearchTestDB(t *testing.T, dialect string) {
 		initCol()
 		assert.NoError(t, sqlDB.Close())
 	})
-	require.NoError(t, db.AutoMigrate(&User{}, &UserSubscription{}, &SubscriptionPlan{}, &Redemption{}, &Vendor{}, &Model{}, &Channel{}))
+	require.NoError(t, db.AutoMigrate(&User{}, &UserSubscription{}, &TwoFA{}, &SubscriptionPlan{}, &Redemption{}, &Vendor{}, &Model{}, &Channel{}))
 }

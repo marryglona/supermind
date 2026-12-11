@@ -508,7 +508,7 @@ func TestEmailLookupsIgnoreCaseDatabaseMatrix(t *testing.T) {
 		t.Run(dialect, func(t *testing.T) {
 			// The user search and the MySQL address lock name their tables in
 			// SQL, so these tables keep their own names.
-			db := useMatrixDatabase(t, dialect, "", &User{}, &UserSession{}, &UserAccessToken{}, &TopUp{}, &Log{}, &SubscriptionPlan{}, &UserSubscription{})
+			db := useMatrixDatabase(t, dialect, "", &User{}, &UserSession{}, &UserAccessToken{}, &TopUp{}, &Log{}, &SubscriptionPlan{}, &UserSubscription{}, &TwoFA{})
 			previousRedis, previousBatch, previousQuota := common.RedisEnabled, common.BatchUpdateEnabled, common.QuotaForNewUser
 			common.RedisEnabled, common.BatchUpdateEnabled, common.QuotaForNewUser = false, false, 0
 			t.Cleanup(func() {

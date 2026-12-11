@@ -106,3 +106,23 @@ func TestUserListActiveSubscriptions(t *testing.T) {
 		assert.Empty(t, user.ActiveSubscriptions)
 	}
 }
+
+func TestListUsersReportsWhichAccountsHaveTwoFactorEnabled(t *testing.T) {
+	truncateTables(t)
+	insertUsersForPaginationTest(t, 4)
+	require.NoError(t, DB.Create(&[]TwoFA{
+		{UserId: 2, Secret: "enabled", IsEnabled: true},
+		{UserId: 3, Secret: "pending", IsEnabled: false},
+		{UserId: 4, Secret: "removed", IsEnabled: true},
+	}).Error)
+	require.NoError(t, DB.Where("user_id = ?", 4).Delete(&TwoFA{}).Error)
+
+	users, total, err := ListUsers(UserListFilters{}, &common.PageInfo{Page: 1, PageSize: 10}, NewUserSortOptions("id", "asc"))
+	require.NoError(t, err)
+	assert.EqualValues(t, 4, total)
+	enabled := map[int]bool{}
+	for _, user := range users {
+		enabled[user.Id] = user.TwoFAEnabled
+	}
+	assert.Equal(t, map[int]bool{1: false, 2: true, 3: false, 4: false}, enabled)
+}

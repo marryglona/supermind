@@ -283,6 +283,8 @@ type UserListSubscription struct {
 type UserListItem struct {
 	User
 	ActiveSubscriptions []UserListSubscription `json:"active_subscriptions" gorm:"-"`
+	// TwoFAEnabled tells an administrator whether resetting the account's 2FA would do anything.
+	TwoFAEnabled bool `json:"twofa_enabled" gorm:"-"`
 }
 
 func ListUsers(filters UserListFilters, page *common.PageInfo, order UserSortOptions) ([]UserListItem, int64, error) {
@@ -354,6 +356,14 @@ func ListUsers(filters UserListFilters, page *common.PageInfo, order UserSortOpt
 		for _, sub := range subs {
 			user := byID[sub.UserId]
 			user.ActiveSubscriptions = append(user.ActiveSubscriptions, sub)
+		}
+		var twoFAUserIDs []int
+		if err := tx.Model(&TwoFA{}).Where("user_id IN ? AND is_enabled = ?", ids, true).
+			Pluck("user_id", &twoFAUserIDs).Error; err != nil {
+			return err
+		}
+		for _, id := range twoFAUserIDs {
+			byID[id].TwoFAEnabled = true
 		}
 		return nil
 	})
