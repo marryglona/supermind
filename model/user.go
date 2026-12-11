@@ -291,9 +291,9 @@ func ListUsers(filters UserListFilters, page *common.PageInfo, order UserSortOpt
 	err := DB.Transaction(func(tx *gorm.DB) error {
 		query := tx.Unscoped().Model(&User{})
 		if filters.Keyword != "" {
-			like := "%" + filters.Keyword + "%"
-			condition := "username LIKE ? OR LOWER(email) LIKE ? OR display_name LIKE ?"
-			args := []any{like, "%" + NormalizeEmail(filters.Keyword) + "%", like}
+			like := likeContains(filters.Keyword)
+			condition := "username LIKE ?" + likeEscape + " OR LOWER(email) LIKE ?" + likeEscape + " OR display_name LIKE ?" + likeEscape
+			args := []any{like, likeContains(NormalizeEmail(filters.Keyword)), like}
 			if id, err := strconv.Atoi(filters.Keyword); err == nil {
 				condition += " OR id = ?"
 				args = append(args, id)
