@@ -18,7 +18,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
-import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
 
 import {
   DEFAULT_DASHBOARD_CHART_PREFERENCES,
@@ -27,7 +27,9 @@ import {
 import type { DashboardFilters } from '../../../types'
 import { ModelsFilter } from '../models-filter-dialog'
 
-const DAY_MS = 86_400_000
+// A morning: the 30 days start at local midnight 29 days before today, so
+// the range is 29 days and 9 hours long, not 30 whole days.
+const NOW = new Date('2026-12-08T09:00:00')
 
 // jsdom has no Web Animations API; the dialog's scroll area asks for it.
 const originalGetAnimations = Object.getOwnPropertyDescriptor(
@@ -40,6 +42,10 @@ beforeAll(() => {
     configurable: true,
     value: () => [],
   })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 afterAll(() => {
@@ -74,6 +80,7 @@ function FilterHarness(props: {
 }
 
 it('counts the 30-day quick range by week and keeps it selected on reopen', async () => {
+  vi.useFakeTimers({ now: NOW, toFake: ['Date'] })
   const user = userEvent.setup()
   const onFilterChange = vi.fn()
   render(<FilterHarness onFilterChange={onFilterChange} />)
@@ -83,10 +90,9 @@ it('counts the 30-day quick range by week and keeps it selected on reopen', asyn
   await user.click(screen.getByRole('button', { name: 'Apply Filters' }))
 
   const applied = onFilterChange.mock.lastCall?.[0] as DashboardFilters
-  const start = applied.start_timestamp?.getTime() ?? Number.NaN
-  const end = applied.end_timestamp?.getTime() ?? Number.NaN
   expect(applied.time_granularity).toBe('week')
-  expect(Math.round((end - start) / DAY_MS)).toBe(30)
+  expect(applied.start_timestamp).toEqual(new Date('2026-11-09T00:00:00'))
+  expect(applied.end_timestamp).toEqual(NOW)
 
   await user.click(screen.getByRole('button', { name: 'Filter' }))
   expect(

@@ -51,7 +51,11 @@ import type {
   DashboardChartPreferences,
   DashboardFilters,
 } from '@/features/dashboard/types'
-import { getPeriodRange, type TimeGranularity } from '@/lib/time'
+import {
+  getPeriodRange,
+  getPeriodStart,
+  type TimeGranularity,
+} from '@/lib/time'
 import { useAuthStore } from '@/stores/auth-store'
 
 interface ModelsFilterProps {
@@ -74,16 +78,22 @@ function granularityForRangeDays(days: number): TimeGranularity {
   return 'day'
 }
 
-// Highlights the matching quick-range button when the applied range spans an
-// exact preset; custom ranges leave every quick button unselected.
+// Highlights the quick-range button whose period (`getPeriodRange`) the
+// applied range is; custom ranges leave every quick button unselected. A
+// period starts at a whole hour or local midnight, so its length depends on
+// the time of day and cannot name the preset.
 function detectQuickRangeDays(
   filters: DashboardFilters | undefined
 ): number | null {
   const start = filters?.start_timestamp
   const end = filters?.end_timestamp
   if (!start || !end) return null
-  const days = Math.round((end.getTime() - start.getTime()) / 86_400_000)
-  return TIME_RANGE_PRESETS.some((preset) => preset.days === days) ? days : null
+  const startSeconds = Math.floor(start.getTime() / 1000)
+  const endSeconds = Math.floor(end.getTime() / 1000)
+  const preset = TIME_RANGE_PRESETS.find(
+    (candidate) => getPeriodStart(candidate.days, endSeconds) === startSeconds
+  )
+  return preset?.days ?? null
 }
 
 /**
