@@ -36,8 +36,21 @@ export const modelFormSchema = z.object({
     .min(1, 'Model name is required')
     .max(128, 'Enter at most 128 characters'),
   description: z.string().default(''),
-  icon: z.string().default(''),
-  tags: z.array(z.string()).default([]),
+  // The icon and tags columns hold 128 and 255 characters; the server checks both.
+  icon: z
+    .string()
+    .refine(
+      (icon) => [...icon].length <= 128,
+      'Icon must be 128 characters or fewer'
+    )
+    .default(''),
+  tags: z
+    .array(z.string())
+    .refine(
+      (tags) => [...formatTagsArray(tags)].length <= 255,
+      'Tags must be 255 characters or fewer in total'
+    )
+    .default([]),
   vendor_id: z.number(),
   endpoints: z.string().default(''),
   name_rule: z.number().min(0).max(3).default(0),
@@ -70,9 +83,20 @@ export const MODEL_FORM_DEFAULT_VALUES: ModelFormValues = {
  */
 export const vendorFormSchema = z.object({
   id: z.number().optional(),
-  name: z.string().min(1, 'Vendor name is required'),
+  // The server trims the name and allows 128 characters in the name and the icon.
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Vendor name is required')
+    .refine((name) => [...name].length <= 128, 'Enter at most 128 characters'),
   description: z.string().default(''),
-  icon: z.string().default(''),
+  icon: z
+    .string()
+    .refine(
+      (icon) => [...icon].length <= 128,
+      'Icon must be 128 characters or fewer'
+    )
+    .default(''),
   status: z.number().default(1),
 })
 
