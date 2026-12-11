@@ -90,3 +90,32 @@ test('rejects blank and overlong plan titles before saving, as the server does',
   )
   expect(schema.safeParse(valid).success).toBe(true)
 })
+
+test('rejects a custom period of 0 seconds and a price over 9999, as the server does', async () => {
+  const { getPlanFormSchema } = await import('../lib/plan-form')
+  const schema = getPlanFormSchema(((key: string) => key) as never)
+  const valid = { ...PLAN_FORM_DEFAULTS, title: 'Pro', duration_value: 1 }
+  const issues = (values: object) => {
+    const result = schema.safeParse({ ...valid, ...values })
+    return result.success
+      ? []
+      : result.error.issues.map((issue) => [issue.path[0], issue.message])
+  }
+
+  expect(issues({ duration_unit: 'custom', custom_seconds: 0 })).toEqual([
+    ['custom_seconds', 'Custom duration must be greater than 0 seconds'],
+  ])
+  expect(issues({ duration_unit: 'custom', custom_seconds: 3600 })).toEqual([])
+  expect(
+    issues({ quota_reset_period: 'custom', quota_reset_custom_seconds: 0 })
+  ).toEqual([
+    [
+      'quota_reset_custom_seconds',
+      'Custom reset cycle must be greater than 0 seconds',
+    ],
+  ])
+  expect(issues({ price_amount: 10000 }).map(([path]) => path)).toEqual([
+    'price_amount',
+  ])
+  expect(issues({ price_amount: 9999 })).toEqual([])
+})
