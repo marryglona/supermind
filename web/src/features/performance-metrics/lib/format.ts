@@ -25,9 +25,11 @@ export function formatThroughput(
   locales?: Intl.LocalesArgument
 ): string {
   if (!Number.isFinite(tps) || tps <= 0) return '—'
+  const fractionDigits = tps < 10 ? 2 : 1
   const value = new Intl.NumberFormat(locales, {
     notation: tps >= 1_000 ? 'compact' : 'standard',
-    maximumFractionDigits: tps < 10 ? 2 : 1,
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
   }).format(tps)
   return i18next.t('{{value}} tokens/s', { value })
 }
