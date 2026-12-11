@@ -290,6 +290,34 @@ it('keeps the requested channel context fixed while verification is open', async
   )
 })
 
+it('tells a user without 2FA how to unlock an action that only 2FA verifies', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        scope: 'channel.key.read',
+        methods: [],
+        oauth_providers: [],
+        password_encryption_enabled: false,
+      },
+    },
+  })
+  const user = userEvent.setup()
+  render(
+    <Harness
+      onResult={vi.fn()}
+      operation={{ scope: 'channel.key.read', context: { channel_id: 7 } }}
+    />
+  )
+  await user.click(screen.getByText('Protected action'))
+  expect(
+    await screen.findByText(
+      'Set up two-factor authentication on the Security page, then try again.'
+    )
+  ).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Verify' })).toBeDisabled()
+})
+
 it('shows query errors and reloads requirements only when the user retries', async () => {
   const requests = vi
     .spyOn(api, 'get')

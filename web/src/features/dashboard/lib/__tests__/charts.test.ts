@@ -265,6 +265,27 @@ describe('dashboard chart colours', () => {
     expect(moneyTickDecimals(max)).toBe(decimals)
   })
 
+  test('draws spend at its exact height, however small', () => {
+    // 72 quota is $0.000144 and 20 quota $0.00004: a bar rounded to four
+    // decimals would stand at $0.0001 and the second at nothing.
+    const small = (model: string, quota: number): QuotaDataItem => ({
+      created_at: 1_700_000_000,
+      model_name: model,
+      quota,
+      count: 1,
+    })
+    const result = processChartData([small('a', 72), small('b', 20)], 'hour')
+
+    for (const key of ['spec_line', 'spec_area'] as const) {
+      const usage = Object.fromEntries(
+        (
+          result[key].data[0].values as Array<{ Model: string; Usage: number }>
+        ).map((row) => [row.Model, row.Usage])
+      )
+      expect(usage).toEqual({ a: 0.000144, b: 0.00004 })
+    }
+  })
+
   test('shows an amount below the smallest step as less than it', () => {
     // 72 quota is $0.000144 at the default 500,000 quota per dollar.
     expect(renderQuotaCompat(72, 2)).toBe('<$0.01')

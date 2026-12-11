@@ -7499,6 +7499,9 @@
     "Channel test succeeded": "Channel test succeeded",
     "Channel test failed": "Channel test failed",
     "Set a tag for the selected channels (selected: {{count}}). Leave empty to remove the tag.": "Set a tag for the selected channels (selected: {{count}}). Leave empty to remove the tag.",
-    "Delete the selected channels (selected: {{count}})? This action cannot be undone.": "Delete the selected channels (selected: {{count}})? This action cannot be undone."
+    "Delete the selected channels (selected: {{count}})? This action cannot be undone.": "Delete the selected channels (selected: {{count}})? This action cannot be undone.",
+    "Cannot reach the server": "Cannot reach the server",
+    "The server is not responding. Check your connection and try again.": "The server is not responding. Check your connection and try again.",
+    "Set up two-factor authentication on the Security page, then try again.": "Set up two-factor authentication on the Security page, then try again."
   }
 }

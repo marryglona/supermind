@@ -482,14 +482,14 @@ func SearchModels(keyword string, vendor string, status string, syncOfficial str
 	var models []*Model
 	db := DB.Model(&Model{})
 	if keyword != "" {
-		like := "%" + keyword + "%"
-		db = db.Where("model_name LIKE ? OR description LIKE ? OR tags LIKE ?", like, like, like)
+		like := likeContains(keyword)
+		db = db.Where("model_name LIKE ?"+likeEscape+" OR description LIKE ?"+likeEscape+" OR tags LIKE ?"+likeEscape, like, like, like)
 	}
 	if vendor != "" {
 		if vid, err := strconv.Atoi(vendor); err == nil {
 			db = db.Where("models.vendor_id = ?", vid)
 		} else {
-			db = db.Joins("JOIN vendors ON vendors.id = models.vendor_id").Where("vendors.name LIKE ?", "%"+vendor+"%")
+			db = db.Joins("JOIN vendors ON vendors.id = models.vendor_id").Where("vendors.name LIKE ?"+likeEscape, likeContains(vendor))
 		}
 	}
 	if statusValue, ok := parseModelStatusFilter(status); ok {

@@ -142,20 +142,21 @@ export function EmailBindDialog(props: EmailBindDialogProps) {
     if (expired) return
     const newCode = values.newCode.trim()
     const oldCode = values.oldCode.trim()
-    if (!/^\d{6}$/.test(newCode)) {
-      form.setError(
-        'newCode',
-        { message: 'Enter the 6-digit email verification code.' },
-        { shouldFocus: true }
-      )
-      return
+    // Mark both codes at once rather than one per submit.
+    const newCodeValid = /^\d{6}$/.test(newCode)
+    const oldCodeValid = !flow.old_email_required || /^\d{6}$/.test(oldCode)
+    if (!oldCodeValid) {
+      form.setError('oldCode', {
+        message: 'Enter the 6-digit email verification code.',
+      })
     }
-    if (flow.old_email_required && !/^\d{6}$/.test(oldCode)) {
-      form.setError(
-        'oldCode',
-        { message: 'Enter the 6-digit email verification code.' },
-        { shouldFocus: true }
-      )
+    if (!newCodeValid) {
+      form.setError('newCode', {
+        message: 'Enter the 6-digit email verification code.',
+      })
+    }
+    if (!newCodeValid || !oldCodeValid) {
+      form.setFocus(newCodeValid ? 'oldCode' : 'newCode')
       return
     }
     const result = await security.run((signal) =>

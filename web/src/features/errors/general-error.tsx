@@ -20,6 +20,7 @@ import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+import { isServerUnreachable } from '@/lib/server-error-message'
 
 import { ErrorPage } from './error-page'
 
@@ -27,6 +28,8 @@ type GeneralErrorProps = React.HTMLAttributes<HTMLDivElement> & {
   minimal?: boolean
   error?: unknown
 }
+
+const GATEWAY_STATUSES = new Set([502, 503, 504])
 
 function getHttpStatus(error: unknown): number | undefined {
   if (typeof error !== 'object' || error === null) return undefined
@@ -68,28 +71,44 @@ export function GeneralError({
 
   const status = getHttpStatus(error)
   const isRateLimited = status === 429
-  const title = isRateLimited
-    ? t('Too many requests')
-    : `${t('Oops! Something went wrong')} ${`:')`}`
-  const description = isRateLimited
-    ? t('Please wait a moment before trying again.')
-    : t('Please try again later.')
+  // A proxy in front of a stopped server answers 502–504; without a proxy the
+  // request fails with no response at all.
+  const isUnreachable =
+    (status !== undefined && GATEWAY_STATUSES.has(status)) ||
+    isServerUnreachable(error)
+  let title = `${t('Oops! Something went wrong')} ${`:')`}`
+  let description = `${t('We apologize for the inconvenience.')} ${t('Please try again later.')}`
+  if (isRateLimited) {
+    title = t('Too many requests')
+    description = `${t('We apologize for the inconvenience.')} ${t('Please wait a moment before trying again.')}`
+  } else if (isUnreachable) {
+    title = t('Cannot reach the server')
+    description = t(
+      'The server is not responding. Check your connection and try again.'
+    )
+  }
 
   return (
     <ErrorPage
       className={className}
       status={minimal ? undefined : status}
       title={title}
-      description={`${t('We apologize for the inconvenience.')} ${description}`}
+      description={description}
     >
       {!minimal && (
         <>
           <Button variant='outline' onClick={() => history.go(-1)}>
             {t('Go Back')}
           </Button>
-          <Button onClick={() => navigate({ to: '/' })}>
-            {t('Back to Home')}
-          </Button>
+          {isUnreachable ? (
+            <Button onClick={() => window.location.reload()}>
+              {t('Retry')}
+            </Button>
+          ) : (
+            <Button onClick={() => navigate({ to: '/' })}>
+              {t('Back to Home')}
+            </Button>
+          )}
         </>
       )}
     </ErrorPage>

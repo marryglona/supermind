@@ -44,17 +44,33 @@ import { accountPasswordSchema } from '@/lib/password-policy'
 
 import { useAccountSecurity } from '../../hooks/use-account-security'
 
-const passwordChangeSchema = z
-  .object({
-    originalPassword: z.string(),
-    newPassword: accountPasswordSchema,
-    confirmPassword: z.string(),
-  })
-  .refine((data) => data.newPassword === data.confirmPassword, {
-    message: 'Passwords do not match',
-    path: ['confirmPassword'],
-  })
-type PasswordChangeValues = z.infer<typeof passwordChangeSchema>
+/**
+ * Every rule of the form lives in the schema, so the first submit marks all
+ * invalid fields at once. Without a password yet, there is no current one to
+ * ask for.
+ */
+function passwordChangeSchema(hasPassword: boolean) {
+  return z
+    .object({
+      originalPassword: hasPassword
+        ? z.string().min(1, 'Please enter your current password')
+        : z.string(),
+      newPassword: accountPasswordSchema,
+      confirmPassword: z.string(),
+    })
+    .refine((data) => data.newPassword === data.confirmPassword, {
+      message: 'Passwords do not match',
+      path: ['confirmPassword'],
+    })
+    .refine(
+      (data) => !hasPassword || data.originalPassword !== data.newPassword,
+      {
+        message: 'New password must be different from current password',
+        path: ['newPassword'],
+      }
+    )
+}
+type PasswordChangeValues = z.infer<ReturnType<typeof passwordChangeSchema>>
 const emptyPasswordForm: PasswordChangeValues = {
   originalPassword: '',
   newPassword: '',
@@ -75,7 +91,7 @@ export function ChangePasswordDialog(props: ChangePasswordDialogProps) {
   const hasPassword = props.hasPassword !== false
   const [showPasswords, setShowPasswords] = useState(false)
   const form = useForm<PasswordChangeValues>({
-    resolver: zodResolver(passwordChangeSchema),
+    resolver: zodResolver(passwordChangeSchema(hasPassword)),
     defaultValues: emptyPasswordForm,
   })
   const newPasswordValue = useWatch({
@@ -107,22 +123,6 @@ export function ChangePasswordDialog(props: ChangePasswordDialogProps) {
     props.onOpenChange(open)
   }
   const submit = async (values: PasswordChangeValues) => {
-    if (hasPassword && !values.originalPassword) {
-      form.setError(
-        'originalPassword',
-        { message: 'Please enter your current password' },
-        { shouldFocus: true }
-      )
-      return
-    }
-    if (hasPassword && values.originalPassword === values.newPassword) {
-      form.setError(
-        'newPassword',
-        { message: 'New password must be different from current password' },
-        { shouldFocus: true }
-      )
-      return
-    }
     const result = await security.run(async (signal) => {
       const proof = await security.verify(
         {

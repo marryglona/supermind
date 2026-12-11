@@ -486,13 +486,13 @@ func SearchChannels(keyword string, group string, model string, idSort bool, mat
 // channelSearchCondition builds the keyword condition of a channel search: the id, a name or
 // base URL containing the keyword and, with matchKey, a key equal to it.
 func channelSearchCondition(keyword string, model string, baseURLCol string, modelsCol string, matchKey bool) (string, []any) {
-	condition := "id = ? OR name LIKE ? OR " + baseURLCol + " LIKE ?"
-	args := []any{common.String2Int(keyword), "%" + keyword + "%", "%" + keyword + "%"}
+	condition := "id = ? OR name LIKE ?" + likeEscape + " OR " + baseURLCol + " LIKE ?" + likeEscape
+	args := []any{common.String2Int(keyword), likeContains(keyword), likeContains(keyword)}
 	if matchKey {
 		condition += " OR " + commonKeyCol + " = ?"
 		args = append(args, keyword)
 	}
-	return "(" + condition + ") AND " + modelsCol + " LIKE ?", append(args, "%"+model+"%")
+	return "(" + condition + ") AND " + modelsCol + " LIKE ?" + likeEscape, append(args, likeContains(model))
 }
 
 // GetChannelById loads a channel directly from the database, bypassing the

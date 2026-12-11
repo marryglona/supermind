@@ -396,6 +396,26 @@ it('shows a password confirmation mismatch once after a failed submit', async ()
   expect(put).not.toHaveBeenCalled()
 })
 
+it('an empty change marks the current and the new password on the first submit', async () => {
+  const put = vi.spyOn(api, 'put')
+  const user = userEvent.setup()
+  render(<ChangePasswordDialog open username='user' onOpenChange={vi.fn()} />)
+
+  await user.click(screen.getByRole('button', { name: 'Change Password' }))
+
+  await waitFor(() =>
+    expect(screen.getByLabelText('Current Password')).toHaveAttribute(
+      'aria-invalid',
+      'true'
+    )
+  )
+  expect(screen.getByLabelText('New Password')).toHaveAttribute(
+    'aria-invalid',
+    'true'
+  )
+  expect(put).not.toHaveBeenCalled()
+})
+
 it.each(['button', 'escape'])(
   'cancels additional verification and restores focus using %s',
   async (method) => {

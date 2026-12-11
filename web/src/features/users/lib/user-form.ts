@@ -23,6 +23,7 @@ import {
   normalizeAdminPermissions,
 } from '@/lib/admin-permissions'
 import { quotaUnitsToDollars } from '@/lib/format'
+import { accountPasswordSchema } from '@/lib/password-policy'
 import { ROLE } from '@/lib/roles'
 import { usernameSchema } from '@/lib/username-policy'
 
@@ -45,6 +46,25 @@ export const userFormSchema = z.object({
     .record(z.string(), z.record(z.string(), z.boolean()))
     .optional(),
 })
+
+/**
+ * The form schema of the user drawer. A new user needs a valid password; an
+ * edit keeps the current one when the field is left empty. Checking it in the
+ * schema reports it together with the other fields on the first submit.
+ */
+export function getUserFormSchema(isUpdate: boolean) {
+  return userFormSchema.extend({
+    password: z
+      .string()
+      .optional()
+      .refine(
+        (password) =>
+          (isUpdate && !password) ||
+          accountPasswordSchema.safeParse(password ?? '').success,
+        'Password must contain between 8 and 128 characters.'
+      ),
+  })
+}
 
 export type UserFormValues = z.infer<typeof userFormSchema>
 

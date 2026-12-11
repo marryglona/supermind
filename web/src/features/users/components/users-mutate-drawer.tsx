@@ -75,7 +75,6 @@ import {
 import { getCurrencyDisplay, getCurrencyLabel } from '@/lib/currency'
 import { formatQuota, parseQuotaFromDollars } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
-import { accountPasswordSchema } from '@/lib/password-policy'
 import { ROLE } from '@/lib/roles'
 import { AuthOperationError } from '@/lib/secure-verification'
 import { requireServerSuccess } from '@/lib/server-error-message'
@@ -90,7 +89,7 @@ import {
 } from '../api'
 import { BINDING_FIELDS, ERROR_MESSAGES, SUCCESS_MESSAGES } from '../constants'
 import {
-  userFormSchema,
+  getUserFormSchema,
   type UserFormValues,
   USER_FORM_DEFAULT_VALUES,
   transformFormDataToPayload,
@@ -138,7 +137,7 @@ export function UsersMutateDrawer({
   })
 
   const form = useForm<UserFormValues>({
-    resolver: zodResolver(userFormSchema),
+    resolver: zodResolver(getUserFormSchema(isUpdate)),
     defaultValues: USER_FORM_DEFAULT_VALUES,
   })
 
@@ -172,16 +171,6 @@ export function UsersMutateDrawer({
   const targetIsAdmin = (selectedRole ?? currentRow?.role ?? 0) >= ROLE.ADMIN
 
   const onSubmit = async (data: UserFormValues) => {
-    if (!isUpdate || data.password) {
-      if (!accountPasswordSchema.safeParse(data.password ?? '').success) {
-        form.setError('password', {
-          type: 'manual',
-          message: t('Password must contain between 8 and 128 characters.'),
-        })
-        return
-      }
-    }
-
     setIsSubmitting(true)
     try {
       const payload = transformFormDataToPayload(
@@ -272,6 +261,10 @@ export function UsersMutateDrawer({
       handleServerError(error, t('Failed to load'))
     }
   }
+
+  const submitLabel = isUpdate
+    ? { idle: t('Save changes'), busy: t('Saving...') }
+    : { idle: t('Create User'), busy: t('Creating...') }
 
   return (
     <>
@@ -601,7 +594,7 @@ export function UsersMutateDrawer({
               {t('Close')}
             </SheetClose>
             <Button form='user-form' type='submit' disabled={isSubmitting}>
-              {isSubmitting ? t('Saving...') : t('Save changes')}
+              {isSubmitting ? submitLabel.busy : submitLabel.idle}
             </Button>
           </SheetFooter>
         </SheetContent>

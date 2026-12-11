@@ -617,6 +617,22 @@ test('a hidden creation drawer does not request plugin options', async () => {
   expect(await screen.findByRole('option', { name: /Video A/ })).toBeVisible()
 })
 
+test('closing a new channel returns focus to the button that opened it', async () => {
+  const user = userEvent.setup()
+  render(<ConfigurationHarness initialOpen={false} />)
+  const opener = screen.getByRole('button', { name: 'Open channel' })
+  opener.focus()
+  await user.keyboard('{Enter}')
+  const search = await screen.findByRole('combobox', {
+    name: 'Search providers, plugins, or type numbers',
+  })
+  await waitFor(() => expect(search).toHaveFocus())
+
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  await waitFor(() => expect(opener).toHaveFocus())
+})
+
 test('configuration navigation retains its height when the form content overflows', async () => {
   render(<ConfigurationHarness />)
   await userEvent.click(await screen.findByRole('option', { name: /Video A/ }))

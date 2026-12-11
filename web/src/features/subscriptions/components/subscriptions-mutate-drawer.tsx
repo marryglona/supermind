@@ -270,6 +270,10 @@ export function SubscriptionsMutateDrawer({
   const durationUnitOpts = getDurationUnitOptions(t)
   const resetPeriodOpts = getResetPeriodOptions(t)
 
+  const submitLabel = isEdit
+    ? { idle: t('Save changes'), busy: t('Saving...') }
+    : { idle: t('Create Plan'), busy: t('Creating...') }
+
   return (
     <Sheet
       open={open}
@@ -812,7 +816,7 @@ export function SubscriptionsMutateDrawer({
             type='submit'
             disabled={isSubmitting}
           >
-            {isSubmitting ? t('Saving...') : t('Save changes')}
+            {isSubmitting ? submitLabel.busy : submitLabel.idle}
           </Button>
         </SheetFooter>
       </SheetContent>

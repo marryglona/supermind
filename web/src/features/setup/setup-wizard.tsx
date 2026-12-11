@@ -189,12 +189,14 @@ export function SetupWizard() {
     const password = form.getValues('password')
     const confirmPassword = form.getValues('confirmPassword')
 
+    // Report every invalid field at once, not one per click.
+    let valid = true
     if (usernameValidation !== true) {
       form.setError('username', {
         type: 'manual',
         message: usernameValidation,
       })
-      return false
+      valid = false
     }
 
     if (!accountPasswordSchema.safeParse(password).success) {
@@ -202,20 +204,16 @@ export function SetupWizard() {
         type: 'manual',
         message: t('Password must contain between 8 and 128 characters.'),
       })
-      toast.error(t('Password must contain between 8 and 128 characters.'))
-      return false
-    }
-
-    if (password !== confirmPassword) {
+      valid = false
+    } else if (password !== confirmPassword) {
       form.setError('confirmPassword', {
         type: 'manual',
         message: t('Passwords do not match'),
       })
-      toast.error(t('Passwords do not match'))
-      return false
+      valid = false
     }
 
-    return true
+    return valid
   }
 
   const handleNextStep = () => {
