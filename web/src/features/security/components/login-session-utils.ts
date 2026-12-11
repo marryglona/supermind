@@ -40,7 +40,13 @@ export function sessionDevice(
   else if (userAgent.includes('Windows')) system = 'Windows'
   else if (userAgent.includes('Mac OS')) system = 'macOS'
   else if (userAgent.includes('Linux')) system = 'Linux'
-  return system ? `${browser} · ${system}` : browser
+  if (system) return `${browser} · ${system}`
+  if (browser !== browserLabel || userAgent.startsWith('Mozilla/')) {
+    return browser
+  }
+  // A sign-in from a script or an app (curl, an HTTP library) is not a
+  // browser: name the client its user agent names, as "curl" for "curl/8.5.0".
+  return /^([\w.-]{1,40})\//.exec(userAgent)?.[1] ?? unknownDevice
 }
 
 export function loginMethodLabel(method: string, t: TFunction): string {

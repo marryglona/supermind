@@ -221,3 +221,29 @@ func TestRedeemConcurrentSingleSuccess(t *testing.T) {
 	require.NoError(t, DB.First(&user, "id = ?", userId).Error)
 	assert.Equal(t, 300, user.Quota, "quota must be credited exactly once")
 }
+
+// An administrator's edit read the code before a user redeemed it. Saving the edit must
+// not write back the stale "enabled" status, or the code could be redeemed a second time.
+func TestEditingARedemptionCodeCannotUndoItsRedemption(t *testing.T) {
+	userId, key := setupRedeemFixture(t, 500)
+	var stale Redemption
+	require.NoError(t, DB.First(&stale, "name = ?", "redeem-test").Error)
+
+	_, err := Redeem(key, userId)
+	require.NoError(t, err)
+
+	stale.Name = "renamed"
+	stale.Quota = 600
+	require.NoError(t, stale.UpdateDetails())
+
+	var saved Redemption
+	require.NoError(t, DB.First(&saved, stale.Id).Error)
+	assert.Equal(t, common.RedemptionCodeStatusUsed, saved.Status)
+	assert.NotZero(t, saved.RedeemedTime)
+	assert.Equal(t, "renamed", saved.Name)
+	_, err = Redeem(key, userId)
+	require.Error(t, err)
+	var user User
+	require.NoError(t, DB.First(&user, userId).Error)
+	assert.Equal(t, 500, user.Quota)
+}

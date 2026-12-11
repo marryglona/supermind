@@ -225,15 +225,22 @@ func (redemption *Redemption) SelectUpdate() error {
 }
 
 // Update Make sure your token's fields is completed, because this will update non-zero values
-func (redemption *Redemption) Update() error {
+// UpdateDetails saves an edit of the issuer, name, value and expiry. It leaves the
+// status and redemption time alone: the edit was read before it was saved, and writing
+// back a status read before a redemption would make the used code redeemable again.
+func (redemption *Redemption) UpdateDetails() error {
 	if redemption.Quota <= 0 {
 		return errors.New("redemption quota must be positive")
 	}
 	if err := common.ValidateWalletQuota(redemption.Quota); err != nil {
 		return err
 	}
-	var err = DB.Model(redemption).Select("user_id", "name", "status", "quota", "redeemed_time", "expired_time").Updates(redemption).Error
-	return err
+	return DB.Model(redemption).Select("user_id", "name", "quota", "expired_time").Updates(redemption).Error
+}
+
+// UpdateStatus saves the issuer and status of a code an administrator enabled or disabled.
+func (redemption *Redemption) UpdateStatus() error {
+	return DB.Model(redemption).Select("user_id", "status").Updates(redemption).Error
 }
 
 func (redemption *Redemption) Delete() error {

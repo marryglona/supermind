@@ -267,3 +267,43 @@ func TestRedemptionCodesCannotCreditTheIssuerOrHigherRoles(t *testing.T) {
 	require.NoError(t, db.First(&credited, admin.Id).Error)
 	assert.Equal(t, 100, credited.Quota)
 }
+
+// A code's name is trimmed and must keep 1 to 20 characters on create and edit, and the
+// status switch accepts only enabled and disabled.
+func TestRedemptionNameAndStatusAreValidated(t *testing.T) {
+	db := setupManageUserTestDB(t)
+	require.NoError(t, db.AutoMigrate(&model.Redemption{}))
+	admin := model.User{Username: "redemption-validate", Password: "unused", Role: common.RoleRootUser, Status: common.UserStatusEnabled, Group: "default", AffCode: "redemption-validate"}
+	require.NoError(t, db.Create(&admin).Error)
+	call := func(handler gin.HandlerFunc, method, target, body string) string {
+		recorder := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(recorder)
+		ctx.Request = httptest.NewRequest(method, target, strings.NewReader(body))
+		ctx.Request.Header.Set("Content-Type", "application/json")
+		ctx.Set("id", admin.Id)
+		ctx.Set("role", common.RoleRootUser)
+		handler(ctx)
+		return recorder.Body.String()
+	}
+
+	assert.Contains(t, call(AddRedemption, http.MethodPost, "/api/redemption/", `{"name":"   ","count":1,"quota":100}`), `"success":false`)
+	require.Contains(t, call(AddRedemption, http.MethodPost, "/api/redemption/", `{"name":"  promo  ","count":1,"quota":100}`), `"success":true`)
+	var code model.Redemption
+	require.NoError(t, db.First(&code).Error)
+	assert.Equal(t, "promo", code.Name)
+
+	for _, body := range []string{
+		fmt.Sprintf(`{"id":%d,"name":"","quota":100}`, code.Id),
+		fmt.Sprintf(`{"id":%d,"name":"%s","quota":100}`, code.Id, strings.Repeat("я", 21)),
+	} {
+		assert.Contains(t, call(UpdateRedemption, http.MethodPut, "/api/redemption/", body), `"success":false`, body)
+	}
+	for _, status := range []int{0, common.RedemptionCodeStatusUsed, 77} {
+		body := fmt.Sprintf(`{"id":%d,"status":%d}`, code.Id, status)
+		assert.Contains(t, call(UpdateRedemption, http.MethodPut, "/api/redemption/?status_only=1", body), `"success":false`, body)
+	}
+	require.Contains(t, call(UpdateRedemption, http.MethodPut, "/api/redemption/?status_only=1", fmt.Sprintf(`{"id":%d,"status":%d}`, code.Id, common.RedemptionCodeStatusDisabled)), `"success":true`)
+	require.NoError(t, db.First(&code, code.Id).Error)
+	assert.Equal(t, "promo", code.Name)
+	assert.Equal(t, common.RedemptionCodeStatusDisabled, code.Status)
+}
