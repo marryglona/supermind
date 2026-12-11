@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createInstance } from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
@@ -390,6 +390,27 @@ describe('pricing controls', () => {
       screen.getByRole('button', { name: /^All Types\s*1$/ })
     )
     expect(props.onEndpointTypeChange).toHaveBeenCalledWith('all')
+  })
+
+  it('names a vendor option by its label, not its logo too', async () => {
+    const props = toolbarProps()
+    render(
+      <PricingSidebar
+        {...props}
+        groups={['default']}
+        vendors={[{ id: 1, name: 'OpenAI', icon: 'OpenAI' }]}
+        vendorFilter='OpenAI'
+        models={[
+          { id: 1, model_name: 'chat-model', enable_groups: ['default'] },
+        ]}
+      />
+    )
+
+    // The logo loads after the first render, with an SVG title of its own.
+    const vendor = () =>
+      screen.getByRole('button', { pressed: true, name: /OpenAI/ })
+    await waitFor(() => expect(vendor().querySelector('svg')).not.toBeNull())
+    expect(vendor()).toHaveAccessibleName(/^OpenAI\s*0$/)
   })
 
   it('changes the token unit and keeps the selected unit pressed when clicked again', async () => {

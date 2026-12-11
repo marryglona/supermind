@@ -99,7 +99,10 @@ function FilterChip(props: {
       title={props.option.label}
     >
       {props.option.icon && (
-        <span className='shrink-0'>{props.option.icon}</span>
+        // The label names the option; a logo's own SVG title would repeat it.
+        <span aria-hidden='true' className='shrink-0'>
+          {props.option.icon}
+        </span>
       )}
       <span className='truncate'>{props.option.label}</span>
       {(props.option.suffix || props.option.count != null) && (

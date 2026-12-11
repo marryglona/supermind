@@ -68,3 +68,12 @@ it('names the page size selector and identifies the active page after keyboard n
   await user.keyboard('{Enter}')
   expect(screen.getByRole('button', { current: 'page' })).toHaveTextContent('2')
 })
+it('names each page button once, not with its number repeated', () => {
+  render(<Fixture />)
+  expect(screen.getByRole('button', { current: 'page' })).toHaveAccessibleName(
+    'Go to page 1'
+  )
+  expect(
+    screen.getByRole('button', { name: 'Go to page 2' })
+  ).toHaveTextContent('2')
+})
