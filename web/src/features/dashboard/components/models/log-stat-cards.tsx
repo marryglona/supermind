@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { IconBadge } from '@/components/ui/icon-badge'
@@ -72,6 +72,7 @@ export function LogStatCards(props: LogStatCardsProps) {
   > | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
+  const loadedRef = useRef(false)
 
   const [timeRangeMinutes, setTimeRangeMinutes] = useState(0)
 
@@ -79,11 +80,14 @@ export function LogStatCards(props: LogStatCardsProps) {
 
   useEffect(() => {
     const abortController = new AbortController()
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLoading(true)
-
-    setError(false)
-    onDataUpdate?.([], true)
+    // Until the first answer the cards and charts show their loading state.
+    // After it, the previous figures stay until the new ones arrive, so
+    // changing the filters does not flash it.
+    if (!loadedRef.current) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setLoading(true)
+      onDataUpdate?.([], true)
+    }
 
     const timeRange = computeTimeRange(
       getDefaultDays(filters?.time_granularity),
@@ -91,12 +95,14 @@ export function LogStatCards(props: LogStatCardsProps) {
       filters?.end_timestamp
     )
     const timeDiff = (timeRange.end_timestamp - timeRange.start_timestamp) / 60
-    setTimeRangeMinutes(timeDiff)
 
     void getUserQuotaDates(buildQueryParams(timeRange, filters), isAdmin)
       .then((res) => {
         if (abortController.signal.aborted) return
         const data = requireServerSuccess(res).data ?? []
+        setError(false)
+        // The per-minute figures change with the range and the totals at once.
+        setTimeRangeMinutes(timeDiff)
         setStats(calculateDashboardStats(data))
         onDataUpdate?.(data, false)
       })
@@ -108,6 +114,7 @@ export function LogStatCards(props: LogStatCardsProps) {
       })
       .finally(() => {
         if (!abortController.signal.aborted) {
+          loadedRef.current = true
           setLoading(false)
         }
       })

@@ -59,11 +59,10 @@ export function overviewUsageQueryOptions(
         })
       ).data ?? [],
     staleTime: 60 * 1000,
-    // When the clock moves a period's window on, its rows stay until the
-    // moved window's arrive, so the page does not blink every hour. Another
-    // period waits for its own.
-    placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[3] === period ? previous : undefined,
+    // The previous rows stay until the next window's arrive, so neither the
+    // clock moving the window on nor switching the period flashes the
+    // loading state.
+    placeholderData: (previous) => previous,
     meta: { redirectOn500: false },
   })
 }

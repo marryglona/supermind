@@ -115,6 +115,9 @@ export function UserCharts(props: UserChartsProps) {
     isError,
   } = useQuery({
     queryKey: ['dashboard', 'user-quota', timeRange],
+    // The previous answer stays on screen until the next one arrives, so
+    // switching the time range does not flash the loading state.
+    placeholderData: (previousData) => previousData,
     queryFn: async () =>
       requireServerSuccess(await getUserQuotaDataByUsers(timeRange)),
     select: (res) => (res.success ? res.data : []),
