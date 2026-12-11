@@ -1182,3 +1182,49 @@ func TestSecretsCarried(t *testing.T) {
 		assert.Equal(t, tc.carried, secretsCarried(tc.entered, tc.stored, tc.storedOK, tc.next, tc.nextOK), tc.name)
 	}
 }
+
+func TestChannelTagsAreTrimmed(t *testing.T) {
+	setupTaskPluginBindChannelTest(t)
+	channel := model.Channel{Type: 1, Status: common.ChannelStatusEnabled, Name: "tagged", Models: "gpt-4o", Group: "default", Key: "sk-tag"}
+	require.NoError(t, channel.Insert())
+
+	call := func(handler gin.HandlerFunc, method, path, body string) {
+		recorder := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(recorder)
+		ctx.Set("id", 1)
+		ctx.Set("role", common.RoleRootUser)
+		ctx.Request = httptest.NewRequest(method, path, strings.NewReader(body))
+		ctx.Request.Header.Set("Content-Type", "application/json")
+		handler(ctx)
+		require.Contains(t, recorder.Body.String(), `"success":true`, recorder.Body.String())
+	}
+	storedTag := func() string {
+		stored, err := model.GetChannelById(channel.Id, true)
+		require.NoError(t, err)
+		return stored.GetTag()
+	}
+
+	call(BatchSetChannelTag, http.MethodPost, "/api/channel/batch/tag", fmt.Sprintf(`{"ids":[%d],"tag":"  team-a  "}`, channel.Id))
+	assert.Equal(t, "team-a", storedTag())
+
+	call(EditTagChannels, http.MethodPut, "/api/channel/tag", `{"tag":"team-a","new_tag":"  team-b "}`)
+	assert.Equal(t, "team-b", storedTag())
+
+	call(BatchSetChannelTag, http.MethodPost, "/api/channel/batch/tag", fmt.Sprintf(`{"ids":[%d],"tag":"   "}`, channel.Id))
+	assert.Equal(t, "", storedTag(), "a tag of spaces is no tag")
+
+	created := &model.Channel{Name: "tagged-new", Type: 1, Key: "sk-new", Models: "gpt-4o", Group: "default", Tag: common.GetPointer(" team-c ")}
+	request, err := common.Marshal(AddChannelRequest{Mode: "single", Channel: created})
+	require.NoError(t, err)
+	response := postAddChannel(t, 1, common.RoleRootUser, string(request))
+	require.Contains(t, response.Body.String(), `"success":true`, response.Body.String())
+	assert.Empty(t, mustChannelsByTag(t, " team-c "))
+	assert.Len(t, mustChannelsByTag(t, "team-c"), 1)
+}
+
+func mustChannelsByTag(t *testing.T, tag string) []*model.Channel {
+	t.Helper()
+	channels, err := model.GetChannelsByTag(tag, false, false)
+	require.NoError(t, err)
+	return channels
+}
