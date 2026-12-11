@@ -30,7 +30,9 @@ export function UnauthorisedError() {
     <ErrorPage
       status={401}
       title={t('Unauthorized Access')}
-      description={`${t('Please log in with the appropriate credentials')} ${t('to access this resource.')}`}
+      description={t(
+        'Please log in with the appropriate credentials to access this resource.'
+      )}
     >
       <Button variant='outline' onClick={() => history.go(-1)}>
         {t('Go Back')}

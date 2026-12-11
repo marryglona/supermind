@@ -30,7 +30,9 @@ export function NotFoundError() {
     <ErrorPage
       status={404}
       title={t('Oops! Page Not Found!')}
-      description={`${t("It seems like the page you're looking for")} ${t('does not exist or might have been removed.')}`}
+      description={t(
+        "The page you're looking for doesn't exist or may have been removed."
+      )}
     >
       <Button variant='outline' onClick={() => history.go(-1)}>
         {t('Go Back')}
