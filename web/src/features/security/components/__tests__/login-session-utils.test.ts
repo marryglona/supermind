@@ -94,6 +94,21 @@ describe('login session presentation', () => {
     )
   })
 
+  test('names a script or app client instead of calling it a browser', () => {
+    expect(sessionDevice('curl/8.5.0', 'Unknown device', 'Browser')).toBe(
+      'curl'
+    )
+    expect(
+      sessionDevice('python-requests/2.32.3', 'Unknown device', 'Browser')
+    ).toBe('python-requests')
+    expect(
+      sessionDevice('Mozilla/5.0 (X11)', 'Unknown device', 'Browser')
+    ).toBe('Browser')
+    expect(sessionDevice('???', 'Unknown device', 'Browser')).toBe(
+      'Unknown device'
+    )
+  })
+
   test('falls back to the unknown-device label for an empty user agent', () => {
     expect(sessionDevice('', 'Unknown device', 'Browser')).toBe(
       'Unknown device'
