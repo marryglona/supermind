@@ -151,6 +151,15 @@ export function SecureVerificationDialog(props: SecureVerificationDialogProps) {
           {!input ? (
             <div className='space-y-2 text-sm'>
               <p>{t('No verification method is available for this action.')}</p>
+              {/* Only an action that 2FA alone verifies lists no method:
+                  the user has not set 2FA up. */}
+              {ready.requirements.methods.length === 0 && (
+                <p className='text-muted-foreground'>
+                  {t(
+                    'Set up two-factor authentication on the Security page, then try again.'
+                  )}
+                </p>
+              )}
               {ready.requirements.methods.map(
                 (option) =>
                   option.reason && (

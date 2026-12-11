@@ -7501,6 +7501,7 @@
     "Set a tag for the selected channels (selected: {{count}}). Leave empty to remove the tag.": "Задайте тег для выбранных каналов (выбрано: {{count}}). Оставьте поле пустым, чтобы удалить тег.",
     "Delete the selected channels (selected: {{count}})? This action cannot be undone.": "Удалить выбранные каналы (выбрано: {{count}})? Это действие нельзя отменить.",
     "Cannot reach the server": "Нет связи с сервером",
-    "The server is not responding. Check your connection and try again.": "Сервер не отвечает. Проверьте подключение и повторите попытку."
+    "The server is not responding. Check your connection and try again.": "Сервер не отвечает. Проверьте подключение и повторите попытку.",
+    "Set up two-factor authentication on the Security page, then try again.": "Настройте двухфакторную аутентификацию на странице «Безопасность» и повторите попытку."
   }
 }
