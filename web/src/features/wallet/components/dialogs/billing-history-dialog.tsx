@@ -101,7 +101,7 @@ export function BillingHistoryDialog({
       <Dialog
         open={open}
         onOpenChange={onOpenChange}
-        title={t('Billing History')}
+        title={t('Order History')}
         description={t(
           'View your topup transaction records and payment history'
         )}
