@@ -431,6 +431,8 @@ export type PromptInputProps = Omit<
   multiple?: boolean
   // When true, accepts drops anywhere on document. Default false (opt-in).
   globalDrop?: boolean
+  // When true, dropped files are refused, like the disabled attach button.
+  dropDisabled?: boolean
   // Render a hidden input with given name and keep it in sync for native form posts. Default false.
   syncHiddenInput?: boolean
   // Minimal constraints
@@ -457,6 +459,7 @@ export const PromptInput = ({
   accept,
   multiple,
   globalDrop,
+  dropDisabled = false,
   syncHiddenInput,
   maxFiles,
   maxFileSize,
@@ -631,7 +634,11 @@ export const PromptInput = ({
       if (e.dataTransfer?.types?.includes('Files')) {
         e.preventDefault()
       }
-      if (e.dataTransfer?.files && e.dataTransfer.files.length > 0) {
+      if (
+        !dropDisabled &&
+        e.dataTransfer?.files &&
+        e.dataTransfer.files.length > 0
+      ) {
         add(e.dataTransfer.files)
       }
     }
@@ -641,7 +648,7 @@ export const PromptInput = ({
       form.removeEventListener('dragover', onDragOver)
       form.removeEventListener('drop', onDrop)
     }
-  }, [add])
+  }, [add, dropDisabled])
 
   useEffect(() => {
     if (!globalDrop) return
@@ -655,7 +662,11 @@ export const PromptInput = ({
       if (e.dataTransfer?.types?.includes('Files')) {
         e.preventDefault()
       }
-      if (e.dataTransfer?.files && e.dataTransfer.files.length > 0) {
+      if (
+        !dropDisabled &&
+        e.dataTransfer?.files &&
+        e.dataTransfer.files.length > 0
+      ) {
         add(e.dataTransfer.files)
       }
     }
@@ -665,7 +676,7 @@ export const PromptInput = ({
       document.removeEventListener('dragover', onDragOver)
       document.removeEventListener('drop', onDrop)
     }
-  }, [add, globalDrop])
+  }, [add, dropDisabled, globalDrop])
 
   useEffect(
     () => () => {

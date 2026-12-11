@@ -193,7 +193,7 @@ export function RequestPluginConfigRows(props: RequestPluginConfigRowsProps) {
         <p className='text-muted-foreground text-sm'>{t('None added yet')}</p>
       )}
       {table && props.rows.length > 0 && (
-        <div className='overflow-x-auto'>
+        <div className='visible-scrollbar overflow-x-auto'>
           <div
             className='grid min-w-max items-start gap-x-2 gap-y-2 sm:min-w-0'
             style={gridStyle}

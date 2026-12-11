@@ -170,30 +170,39 @@ test('another group is suggested only when one of them has models', async () => 
   expect(emptyNotice).not.toHaveTextContent('another group')
 })
 
-test('Enter sends nothing without a model and keeps the typed text', async () => {
-  const user = userEvent.setup()
+test('without a model the whole composer is locked, so nothing looks usable', async () => {
   const { post } = await renderChat({ role: ROLE.USER, models: [] })
+  await screen.findByRole('alert')
   const field = screen.getByRole('textbox', { name: 'Ask anything' })
-  // The field opens once the conversation list has loaded; the models of
-  // the group have been read by then too.
-  await vi.waitFor(() => {
-    expect(field).toBeEnabled()
-    expect(api.get).toHaveBeenCalledWith('/api/user/models', {
-      params: { group: 'default' },
-    })
-  })
-  await user.type(field, 'Code{Enter}')
+  await vi.waitFor(() => expect(field).toBeDisabled())
 
-  expect(SSE).not.toHaveBeenCalled()
-  expect(post).not.toHaveBeenCalled()
-  expect(field).toHaveValue('Code')
-  // The footer holds one Send button per layout, phone and desktop.
+  expect(screen.getByRole('button', { name: 'Attach images' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Web search' })).toBeDisabled()
+  expect(
+    screen.getByRole('button', { name: /^Parameters, \d+ enabled$/ })
+  ).toBeDisabled()
+  // The footer holds one Send button and one model selector per layout,
+  // phone and desktop.
   for (const send of screen.getAllByRole('button', { name: /Send/ })) {
     expect(send).toBeDisabled()
   }
-  expect(
-    screen.getByRole('region', { name: 'Start a new chat' })
-  ).toBeInTheDocument()
+  for (const selector of screen.getAllByRole('combobox')) {
+    expect(selector).toBeDisabled()
+  }
+  expect(SSE).not.toHaveBeenCalled()
+  expect(post).not.toHaveBeenCalled()
+})
+
+test('the model selector stays open when another group has models to switch to', async () => {
+  await renderChat({ role: ROLE.USER, models: [], otherGroupModels: ['gpt-b'] })
+  const notice = await screen.findByRole('alert')
+  await vi.waitFor(() =>
+    expect(notice).toHaveTextContent('choose another group')
+  )
+  expect(screen.getByRole('textbox', { name: 'Ask anything' })).toBeDisabled()
+  for (const selector of screen.getAllByRole('combobox')) {
+    expect(selector).toBeEnabled()
+  }
 })
 
 test('a starter prompt sends once the group has a model', async () => {

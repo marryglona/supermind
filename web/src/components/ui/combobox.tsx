@@ -232,7 +232,14 @@ function ComboboxInput({
   return (
     <InputGroup className={cn('w-auto', className)}>
       <ComboboxPrimitive.Input
-        render={<InputGroupInput disabled={disabled} />}
+        // A closed field shows a chosen value, not text being typed, so the
+        // caret shows only while the list is open.
+        render={
+          <InputGroupInput
+            disabled={disabled}
+            className='not-data-popup-open:caret-transparent'
+          />
+        }
         {...props}
       />
       <InputGroupAddon align='inline-end'>

@@ -170,6 +170,8 @@ export function Playground() {
             onStop={stopGeneration}
             onSubmit={handleSendMessage}
             parameterEnabled={parameterEnabled}
+            modelsUnavailable={areModelsUnavailable}
+            hasModelsInOtherGroups={hasModelsInOtherGroups}
             leadingTools={<ConversationTools {...conversationListProps} />}
           />
         </div>

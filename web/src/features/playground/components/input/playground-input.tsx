@@ -66,6 +66,13 @@ interface PlaygroundInputProps {
     value: boolean
   ) => void
   parameterEnabled: ParameterEnabled
+  /**
+   * The chosen group has no model (or there is no group). Nothing in the
+   * composer works then, so it is all disabled; the model selector stays
+   * open only when another group has models to switch to.
+   */
+  modelsUnavailable?: boolean
+  hasModelsInOtherGroups?: boolean
 }
 
 export function PlaygroundInput({
@@ -85,15 +92,24 @@ export function PlaygroundInput({
   onConfigChange,
   onParameterEnabledChange,
   parameterEnabled,
+  modelsUnavailable = false,
+  hasModelsInOtherGroups = false,
 }: PlaygroundInputProps) {
   const { t } = useTranslation()
+  const composerDisabled = disabled || modelsUnavailable
+  const selectorDisabled =
+    disabled || (modelsUnavailable && !hasModelsInOtherGroups)
   const [text, setText] = useState('')
   const textareaId = useId()
   // Enter submits the form even while the Send button is disabled.
   const hasModel = isModelAvailable(models, modelValue, isModelLoading)
 
   const handleSubmit = (message: PromptInputMessage) => {
-    const submittableText = getSubmittableInputText(message, disabled, hasModel)
+    const submittableText = getSubmittableInputText(
+      message,
+      composerDisabled,
+      hasModel
+    )
 
     // PromptInput clears attachments unless submit throws, so keep them for a retry
     if (!submittableText) throw new Error('Nothing to submit')
@@ -109,6 +125,7 @@ export function PlaygroundInput({
       <PromptInput
         accept='image/*'
         className='relative'
+        dropDisabled={composerDisabled}
         groupClassName='bg-card overflow-hidden rounded-lg'
         maxFileSize={MAX_IMAGE_BYTES}
         maxFiles={MAX_IMAGES}
@@ -139,7 +156,7 @@ export function PlaygroundInput({
             autoCapitalize='off'
             spellCheck={false}
             className='min-h-20 ps-2.5 pe-4 pt-3.5 pb-3 leading-6 md:min-h-24'
-            disabled={disabled}
+            disabled={composerDisabled}
             onChange={(event) => setText(event.target.value)}
             placeholder={t('Ask anything')}
             value={text}
@@ -148,7 +165,7 @@ export function PlaygroundInput({
 
         <PromptInputFooter className='border-t px-3 py-2'>
           <PlaygroundInputControls
-            disabled={disabled}
+            disabled={composerDisabled}
             groups={groups}
             groupValue={groupValue}
             hasModel={hasModel}
@@ -159,11 +176,12 @@ export function PlaygroundInput({
             onGroupChange={onGroupChange}
             onModelChange={onModelChange}
             onStop={onStop}
+            selectorDisabled={selectorDisabled}
             text={text}
             tools={
               <PlaygroundInputTools
                 config={config}
-                disabled={disabled}
+                disabled={composerDisabled}
                 leadingTools={leadingTools}
                 onConfigChange={onConfigChange}
                 onParameterEnabledChange={onParameterEnabledChange}

@@ -47,7 +47,6 @@ import {
   getParameterControlValueText,
   normalizeParameterNumberValue,
   PLAYGROUND_PARAMETER_CONTROLS,
-  PLAYGROUND_PARAMETER_PANEL_SCROLL_CLASS,
   type PlaygroundParameterKey,
 } from '../../lib/parameters/playground-parameters'
 import type { ParameterEnabled, PlaygroundConfig } from '../../types'
@@ -93,11 +92,14 @@ function PlaygroundParameterContent({
   }
 
   return (
+    // The popover lays the parameters out in two columns so they fit on
+    // screen without scrolling; the phone sheet keeps one column. Scrolling
+    // stays only for a viewport too short for either. The x axis is hidden:
+    // a slider thumb's hit area reaches past the edge and is not content.
     <div
       className={cn(
-        'grid divide-y',
-        PLAYGROUND_PARAMETER_PANEL_SCROLL_CLASS,
-        compact ? 'px-4 pb-4' : 'p-1'
+        'grid min-h-0 overflow-x-hidden overflow-y-auto',
+        compact ? 'divide-y px-4 pb-4' : 'grid-cols-2 gap-x-6 px-1.5'
       )}
     >
       {PLAYGROUND_PARAMETER_CONTROLS.map((control) => {
@@ -108,7 +110,8 @@ function PlaygroundParameterContent({
         return (
           <div
             className={cn(
-              'grid gap-2 py-3 transition-opacity first:pt-1 last:pb-1',
+              'grid gap-2 transition-opacity',
+              compact ? 'py-3 first:pt-1 last:pb-1' : 'content-start py-2',
               (!enabled || disabled) && 'opacity-55'
             )}
             key={control.key}
@@ -250,7 +253,7 @@ export function PlaygroundParameterPanel(props: PlaygroundParameterPanelProps) {
       </Tooltip>
       <PopoverContent
         align='start'
-        className='w-[22rem] max-w-[calc(100vw-2rem)] gap-3 p-3'
+        className='max-h-(--available-height) w-[40rem] max-w-[calc(100vw-2rem)] gap-3 p-3'
         collisionPadding={8}
         side='top'
         sideOffset={8}
