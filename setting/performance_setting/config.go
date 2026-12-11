@@ -3,6 +3,7 @@ package performance_setting
 import (
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/setting/config"
+	"strconv"
 )
 
 // PerformanceSetting configures caching and resource monitoring.
@@ -61,6 +62,24 @@ func syncToCommon() {
 		MemoryThreshold: performanceSetting.MonitorMemoryThreshold,
 		DiskThreshold:   performanceSetting.MonitorDiskThreshold,
 	})
+}
+
+// ValidateMonitorThresholdOption rejects a usage threshold outside 0–100%.
+// Usage is measured as a share of the available CPU, memory or disk, so a
+// higher threshold could never be exceeded; 0 turns that check off.
+func ValidateMonitorThresholdOption(key string, value string) error {
+	switch key {
+	case "performance_setting.monitor_cpu_threshold",
+		"performance_setting.monitor_memory_threshold",
+		"performance_setting.monitor_disk_threshold":
+	default:
+		return nil
+	}
+	threshold, err := strconv.Atoi(value)
+	if err != nil || threshold < 0 || threshold > 100 {
+		return common.NewMessage("Usage thresholds must be between 0 and 100%")
+	}
+	return nil
 }
 
 // UpdateAndSync updates the settings used by the common package.

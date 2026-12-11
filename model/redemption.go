@@ -3,6 +3,7 @@ package model
 import (
 	"errors"
 	"strconv"
+	"strings"
 
 	"github.com/SuperMind/supermind/common"
 	"github.com/SuperMind/supermind/logger"
@@ -133,6 +134,8 @@ func GetRedemptionById(id int) (*Redemption, error) {
 }
 
 func Redeem(key string, userId int) (quota int, err error) {
+	// Codes are generated without whitespace; a pasted code may carry some around it.
+	key = strings.TrimSpace(key)
 	if key == "" {
 		return 0, errors.New("redemption code not provided")
 	}

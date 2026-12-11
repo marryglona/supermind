@@ -148,6 +148,19 @@ func TestRedeemCreditsQuotaExactlyOnce(t *testing.T) {
 	assert.Equal(t, 500, user.Quota)
 }
 
+// A code pasted from an email or a spreadsheet often carries a space or a
+// line break; it is still the same code.
+func TestRedeemIgnoresSurroundingWhitespace(t *testing.T) {
+	userId, key := setupRedeemFixture(t, 500)
+
+	_, err := Redeem(" \t\n ", userId)
+	require.Error(t, err)
+
+	quota, err := Redeem(" "+key+"\n", userId)
+	require.NoError(t, err)
+	assert.Equal(t, 500, quota)
+}
+
 func TestRedeemRejectsWalletOverflow(t *testing.T) {
 	userId, key := setupRedeemFixture(t, 11)
 	require.NoError(t, DB.Model(&User{}).Where("id = ?", userId).Update("quota", common.MaxWalletQuota-10).Error)

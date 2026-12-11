@@ -906,7 +906,6 @@
     "Billing group = default (the token has a group, so use it)": "Тарифная группа = default (у токена есть группа, используем её)",
     "Billing group = premium (the token has a group, so use it)": "Тарифная группа = premium (у токена есть группа, используем её)",
     "Billing group = vip (the token has no group, so use the user group)": "Тарифная группа = vip (у токена нет группы, используем группу пользователя)",
-    "Billing History": "История биллинга",
     "Billing is set to subscription only and no subscription is active, so requests are rejected. Choose a wallet option to keep them running.": "Оплата настроена только через подписку, а активной подписки нет, поэтому запросы отклоняются. Выберите вариант с кошельком, чтобы запросы продолжали работать.",
     "Billing management": "Управление оплатой",
     "Billing Mode": "Режим биллинга",
@@ -3931,7 +3930,7 @@
     "No available models": "Нет доступных моделей",
     "No backup": "Нет резервной копии",
     "No billing parameters declared": "Параметры тарификации не объявлены",
-    "No billing records found": "Записи о выставлении счетов не найдены",
+    "No billing records found": "Заказов пока нет",
     "No capabilities reported for this model.": "Для этой модели не указаны возможности.",
     "No Change": "Без изменений",
     "No changelog for this version.": "Для этой версии нет истории изменений.",
@@ -5031,7 +5030,7 @@
     "Redemption codes created": "Коды активации созданы",
     "redemption codes.": "коды активации.",
     "Redemption failed": "Не удалось активировать код",
-    "Redemption failed, please try again later": "Не удалось активировать код, повторите попытку позже",
+    "Redemption failed. Check the code and try again.": "Не удалось активировать код. Проверьте его и попробуйте снова.",
     "Redemption quota must be positive": "Сумма кода активации должна быть больше 0",
     "Redemption successful! Added: {{quota}}": "Код активирован. Добавлено: {{quota}}",
     "Redirect {{model}}": "Перенаправить {{model}}",
@@ -7502,6 +7501,13 @@
     "Delete the selected channels (selected: {{count}})? This action cannot be undone.": "Удалить выбранные каналы (выбрано: {{count}})? Это действие нельзя отменить.",
     "Cannot reach the server": "Нет связи с сервером",
     "The server is not responding. Check your connection and try again.": "Сервер не отвечает. Проверьте подключение и повторите попытку.",
-    "Set up two-factor authentication on the Security page, then try again.": "Настройте двухфакторную аутентификацию на странице «Безопасность» и повторите попытку."
+    "Set up two-factor authentication on the Security page, then try again.": "Настройте двухфакторную аутентификацию на странице «Безопасность» и повторите попытку.",
+    "Must be at least {{min}}": "Не меньше {{min}}",
+    "Must be greater than {{min}}": "Больше {{min}}",
+    "Must be at least {{min}} characters": "Не короче {{min}} символов",
+    "Must be at most {{max}}": "Не больше {{max}}",
+    "Must be less than {{max}}": "Меньше {{max}}",
+    "Must be at most {{max}} characters": "Не длиннее {{max}} символов",
+    "Usage thresholds must be between 0 and 100%": "Пороги нагрузки должны быть от 0 до 100%"
   }
 }
