@@ -24,13 +24,7 @@ import {
   RouterProvider,
 } from '@tanstack/react-router'
 import { getCoreRowModel, useReactTable } from '@tanstack/react-table'
-import {
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 
@@ -52,7 +46,7 @@ function FilterFixture() {
   )
 }
 
-async function renderFilter() {
+async function renderFilter(entry = '/usage-logs/common') {
   vi.spyOn(api, 'get').mockImplementation(async (url) => ({
     data: {
       success: true,
@@ -69,7 +63,7 @@ async function renderFilter() {
   })
   const router = createRouter({
     routeTree: root.addChildren([auth.addChildren([logs])]),
-    history: createMemoryHistory({ initialEntries: ['/usage-logs/common'] }),
+    history: createMemoryHistory({ initialEntries: [entry] }),
   })
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -88,42 +82,38 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-it('marks only retired log types as deprecated while keeping historical filters selectable', async () => {
-  const router = await renderFilter()
+it('offers only the log types the gateway still writes', async () => {
+  await renderFilter()
   await userEvent.click(screen.getByRole('combobox', { name: 'Type' }))
-  for (const label of ['Manage', 'Login']) {
-    expect(
-      within(
-        screen.getByRole('option', { name: new RegExp(`^${label}`) })
-      ).getByText('Deprecated')
-    ).toBeVisible()
-  }
-  for (const label of [
+
+  const options = screen
+    .getAllByRole('option')
+    .map((option) => option.textContent)
+  expect(options).toEqual([
     'All Types',
     'Top-up',
     'Consume',
     'System',
     'Error',
     'Refund',
-  ]) {
-    expect(
-      within(screen.getByRole('option', { name: label })).queryByText(
-        'Deprecated'
-      )
-    ).not.toBeInTheDocument()
-  }
-  await userEvent.click(screen.getByRole('option', { name: /^Manage/ }))
-  expect(screen.getByRole('combobox', { name: 'Type' })).toHaveTextContent(
-    'Deprecated'
-  )
-  await userEvent.click(screen.getByRole('button', { name: 'Search' }))
-  await waitFor(() =>
-    expect(router.state.location.search).toMatchObject({ type: ['3'], page: 1 })
-  )
+  ])
+})
+
+it('applies a chosen log type to the address', async () => {
+  const router = await renderFilter()
   await userEvent.click(screen.getByRole('combobox', { name: 'Type' }))
-  await userEvent.click(screen.getByRole('option', { name: /^Login/ }))
+  await userEvent.click(screen.getByRole('option', { name: 'Refund' }))
   await userEvent.click(screen.getByRole('button', { name: 'Search' }))
+
   await waitFor(() =>
-    expect(router.state.location.search).toMatchObject({ type: ['7'], page: 1 })
+    expect(router.state.location.search).toMatchObject({ type: ['6'], page: 1 })
+  )
+})
+
+it('reads a retired log type in the address as all types', async () => {
+  await renderFilter('/usage-logs/common?type=3')
+
+  expect(screen.getByRole('combobox', { name: 'Type' })).toHaveTextContent(
+    'All Types'
   )
 })
