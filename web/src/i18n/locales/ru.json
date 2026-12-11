@@ -5246,7 +5246,6 @@
     "Require login to view rankings": "Требовать вход для просмотра рейтингов",
     "Require the original channel": "Использовать только исходный канал",
     "required": "обязателен",
-    "Required": "Обязательно",
     "Required events:": "Обязательные события:",
     "Required permission": "Требуемое право",
     "Required provider, authentication, model, and group settings": "Обязательные настройки провайдера, аутентификации, моделей и групп",
@@ -7508,6 +7507,7 @@
     "Please log in with the appropriate credentials to access this resource.": "Войдите с подходящими учётными данными, чтобы получить доступ к этому ресурсу.",
     "You don't have permission to view this resource.": "У вас нет прав на просмотр этого ресурса.",
     "Custom duration must be greater than 0 seconds": "Пользовательский срок должен быть больше 0 секунд",
-    "Invalid duration unit": "Недопустимая единица срока"
+    "Invalid duration unit": "Недопустимая единица срока",
+    "Charged from balance": "Спишется с баланса"
   }
 }

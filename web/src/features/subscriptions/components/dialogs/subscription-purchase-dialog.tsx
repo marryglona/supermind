@@ -308,7 +308,9 @@ export function SubscriptionPurchaseDialog(props: Props) {
 
         <div className='flex flex-col gap-2 rounded-md border p-3'>
           <div className='flex items-center justify-between gap-2 text-xs'>
-            <span className='text-muted-foreground'>{t('Required')}</span>
+            <span className='text-muted-foreground'>
+              {t('Charged from balance')}
+            </span>
             <span>{formatQuota(balanceCost)}</span>
           </div>
           <div className='flex items-center justify-between gap-2 text-xs'>
