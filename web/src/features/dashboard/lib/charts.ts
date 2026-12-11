@@ -511,14 +511,13 @@ export function processChartData(
     let timeData = sortedModels.map((model) => {
       const stats = timeModelMap.get(time)?.get(model)
       const rawQuota = Number(stats?.quota) || 0
-      const usd = rawQuota ? rawQuota / quotaPerUnit : 0
-      // Match legacy frontend getQuotaWithUnit(..., 4)
-      const usage = usd ? Number(usd.toFixed(4)) : 0
+      // Drawn exact: the axis and tooltip round for display, the bar must
+      // not, or a fraction of a cent would stand at zero.
       return {
         Time: time,
         Model: model,
         rawQuota,
-        Usage: usage,
+        Usage: rawQuota / quotaPerUnit,
         TimeSum: 0,
       }
     })
@@ -546,28 +545,22 @@ export function processChartData(
 
   const areaValues: typeof lineValues = []
   chartTimes.forEach((time) => {
-    const buckets = new Map<string, { rawQuota: number; usage: number }>()
+    const buckets = new Map<string, number>()
     const modelMap = timeModelMap.get(time)
     let timeSum = 0
     sortedModels.forEach((model) => {
       const stats = modelMap?.get(model)
       const rawQuota = Number(stats?.quota) || 0
-      const usd = rawQuota ? rawQuota / quotaPerUnit : 0
-      const usage = usd ? Number(usd.toFixed(4)) : 0
       timeSum += rawQuota
       const key = topAreaModels.has(model) ? model : otherLabel
-      const prev = buckets.get(key) || { rawQuota: 0, usage: 0 }
-      buckets.set(key, {
-        rawQuota: prev.rawQuota + rawQuota,
-        usage: Number((prev.usage + usage).toFixed(4)),
-      })
+      buckets.set(key, (buckets.get(key) ?? 0) + rawQuota)
     })
-    for (const [model, vals] of buckets) {
+    for (const [model, rawQuota] of buckets) {
       areaValues.push({
         Time: time,
         Model: model,
-        rawQuota: vals.rawQuota,
-        Usage: vals.usage,
+        rawQuota,
+        Usage: rawQuota / quotaPerUnit,
         TimeSum: timeSum,
       })
     }
@@ -958,7 +951,6 @@ export function processUserChartData(
   const rankValues = sorted.slice(0, limit).map(([username, quota]) => ({
     User: username,
     rawQuota: quota,
-    Usage: Number((quota / quotaPerUnit).toFixed(4)),
   }))
 
   // The user who spent the most leads in the accent; the rest step down
@@ -1004,7 +996,6 @@ export function processUserChartData(
     Time: string
     User: string
     rawQuota: number
-    Usage: number
   }> = []
 
   sortedTimePoints.forEach((time) => {
@@ -1014,7 +1005,6 @@ export function processUserChartData(
         Time: time,
         User: user,
         rawQuota: q,
-        Usage: Number((q / quotaPerUnit).toFixed(4)),
       })
     })
   })
@@ -1082,7 +1072,8 @@ export function processUserChartData(
       stack: false,
       legends: { visible: true, selectMode: 'single' },
       axes: moneyAxes(
-        trendValues.reduce((max, row) => Math.max(max, row.Usage), 0),
+        trendValues.reduce((max, row) => Math.max(max, row.rawQuota), 0) /
+          quotaPerUnit,
         1
       ),
       ...look.lineCrosshair,
