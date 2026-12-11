@@ -64,7 +64,7 @@ function Fixture() {
   })
   return (
     <UsageLogsProvider>
-      <CommonLogsFilterBar table={table} />
+      <CommonLogsFilterBar table={table} hasLogs />
     </UsageLogsProvider>
   )
 }

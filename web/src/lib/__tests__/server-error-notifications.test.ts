@@ -23,6 +23,7 @@ import {
   CanceledError,
   type AxiosAdapter,
 } from 'axios'
+import i18next from 'i18next'
 import { createElement, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -176,7 +177,9 @@ it('only reports a query failure after retries are exhausted and stays silent wh
       retryDelay: 0,
     })
     .catch(handleServerError)
-  expect(notify.mock.calls.map(([message]) => message)).toEqual(['Offline'])
+  expect(notify.mock.calls.map(([message]) => message)).toEqual([
+    'Cannot reach the server. Check your connection and try again.',
+  ])
   client.clear()
 })
 
@@ -273,7 +276,7 @@ it.each([
         )
       }
     )
-    expect(notify).toHaveBeenCalledExactlyOnceWith(message)
+    expect(notify).toHaveBeenCalledExactlyOnceWith(message, expect.anything())
   }
 )
 
@@ -476,4 +479,53 @@ it('rejects an unsuccessful setting update so callers cannot proceed as if it sa
   expect(success).not.toHaveBeenCalled()
   unmount()
   client.clear()
+})
+
+it('shows one toast, in the interface language, when the server cannot be reached', async () => {
+  const client = createAppQueryClient()
+  const notify = vi.spyOn(toast, 'error').mockReturnValue('error')
+  i18next.addResourceBundle('ru', 'translation', {
+    'Cannot reach the server. Check your connection and try again.':
+      'Нет связи с сервером. Проверьте подключение и повторите попытку.',
+  })
+  await i18next.changeLanguage('ru')
+  try {
+    // The browser answers a dead server with "Network Error" or, for a
+    // dropped connection, "Request aborted"; every open query fails at once.
+    let call = 0
+    api.defaults.adapter = async (config) => {
+      call++
+      throw call % 2
+        ? new AxiosError('Network Error', 'ERR_NETWORK', config)
+        : new AxiosError('Request aborted', 'ECONNABORTED', config)
+    }
+    await Promise.allSettled(
+      ['a', 'b', 'c', 'd'].map((name) =>
+        client.fetchQuery({
+          queryKey: ['offline', name],
+          queryFn: () => api.get(`/offline-${name}`),
+          retry: false,
+        })
+      )
+    )
+    const message =
+      'Нет связи с сервером. Проверьте подключение и повторите попытку.'
+    expect(notify.mock.calls.map(([text]) => text)).toEqual(
+      Array(4).fill(message)
+    )
+    // One toast id: sonner replaces the toast instead of stacking four.
+    const ids = new Set(notify.mock.calls.map(([, options]) => options?.id))
+    expect(ids.size).toBe(1)
+  } finally {
+    await i18next.changeLanguage('en')
+    client.clear()
+  }
+})
+
+it('gives different failures their own toasts', () => {
+  const notify = vi.spyOn(toast, 'error').mockReturnValue('error')
+  handleServerError(new Error('First failure'))
+  handleServerError(new Error('Second failure'))
+  const ids = notify.mock.calls.map(([, options]) => options?.id)
+  expect(new Set(ids).size).toBe(2)
 })
