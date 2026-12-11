@@ -32,46 +32,53 @@ import type {
 // ============================================================================
 
 /**
+ * A typed filter value without the spaces a pasted id often carries. The
+ * server matches ids exactly, so " abc" would find nothing.
+ */
+function filterText(value: string | undefined): string | undefined {
+  const trimmed = value?.trim()
+  return trimmed || undefined
+}
+
+/**
  * Build search params from filters based on log category
  */
 export function buildSearchParams(
   filters: LogFilters,
   logCategory: LogCategory
 ): Record<string, unknown> {
+  const channel = filterText(filters.channel)
   const baseParams: Record<string, unknown> = {
     ...(filters.startTime && { startTime: filters.startTime.getTime() }),
     ...(filters.endTime && { endTime: filters.endTime.getTime() }),
-    ...(filters.channel && { channel: filters.channel }),
+    ...(channel && { channel }),
   }
 
   switch (logCategory) {
     case 'common': {
       const commonFilters = filters as CommonLogFilters
+      const text = {
+        model: filterText(commonFilters.model),
+        token: filterText(commonFilters.token),
+        group: filterText(commonFilters.group),
+        username: filterText(commonFilters.username),
+        requestId: filterText(commonFilters.requestId),
+        upstreamRequestId: filterText(commonFilters.upstreamRequestId),
+      }
       return {
         ...baseParams,
-        ...(commonFilters.model && { model: commonFilters.model }),
-        ...(commonFilters.token && { token: commonFilters.token }),
-        ...(commonFilters.group && { group: commonFilters.group }),
-        ...(commonFilters.username && { username: commonFilters.username }),
-        ...(commonFilters.requestId && { requestId: commonFilters.requestId }),
-        ...(commonFilters.upstreamRequestId && {
-          upstreamRequestId: commonFilters.upstreamRequestId,
-        }),
+        ...Object.fromEntries(
+          Object.entries(text).filter(([, value]) => value !== undefined)
+        ),
       }
     }
     case 'drawing': {
-      const drawingFilters = filters as DrawingLogFilters
-      return {
-        ...baseParams,
-        ...(drawingFilters.mjId && { filter: drawingFilters.mjId }),
-      }
+      const mjId = filterText((filters as DrawingLogFilters).mjId)
+      return { ...baseParams, ...(mjId && { filter: mjId }) }
     }
     case 'task': {
-      const taskFilters = filters as TaskLogFilters
-      return {
-        ...baseParams,
-        ...(taskFilters.taskId && { filter: taskFilters.taskId }),
-      }
+      const taskId = filterText((filters as TaskLogFilters).taskId)
+      return { ...baseParams, ...(taskId && { filter: taskId }) }
     }
     default:
       return baseParams

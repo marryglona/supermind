@@ -51,7 +51,8 @@ export function buildChatCompletionPayload(
     payload.top_p = config.top_p
   }
 
-  if (parameterEnabled.max_tokens) {
+  // A limit of 0 saved before the field had a minimum would be refused upstream.
+  if (parameterEnabled.max_tokens && config.max_tokens >= 1) {
     payload.max_tokens = config.max_tokens
   }
 

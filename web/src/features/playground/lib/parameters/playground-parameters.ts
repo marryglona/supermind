@@ -73,7 +73,8 @@ export const PLAYGROUND_PARAMETER_CONTROLS = [
     labelKey: 'Max Tokens',
     descriptionKey: 'Caps the response length',
     valueType: 'number',
-    min: 0,
+    // Upstreams refuse a limit of 0 tokens.
+    min: 1,
     max: 200000,
     step: 1,
   },
@@ -92,15 +93,14 @@ export function normalizeParameterNumberValue(
   key: PlaygroundParameterKey,
   value: string | number
 ): number | null {
-  if (value === '') {
-    return key === 'seed' ? null : 0
-  }
-
   const control = PLAYGROUND_PARAMETER_CONTROLS.find((item) => item.key === key)
-  const parsed = typeof value === 'number' ? value : Number.parseFloat(value)
+  let parsed = Number.NaN
+  if (typeof value === 'number') parsed = value
+  else if (value !== '') parsed = Number.parseFloat(value)
 
   if (!control || Number.isNaN(parsed)) {
-    return key === 'seed' ? null : 0
+    if (key === 'seed') return null
+    return control ? Math.min(control.max, Math.max(control.min, 0)) : 0
   }
 
   const clamped = Math.min(control.max, Math.max(control.min, parsed))
@@ -115,10 +115,11 @@ export function normalizeParameterNumberValue(
 
 export function getParameterControlValueText(
   key: PlaygroundParameterKey,
-  value: ParameterValue
+  value: ParameterValue,
+  t: (key: string) => string
 ): string {
   if (key === 'seed' && value === null) {
-    return 'Not set'
+    return t('Not set')
   }
 
   return String(value)

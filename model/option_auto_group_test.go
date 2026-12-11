@@ -56,6 +56,8 @@ func TestValidateOptionValueRejectsUnusableNumbersAndAddresses(t *testing.T) {
 		{"ServerAddress", "javascript:alert(1)"},
 		{"TopUpLink", "javascript:alert(1)"},
 		{"PayAddress", "ftp://pay.example.com"},
+		{"general_setting.docs_link", "javascript:alert(1)"},
+		{"general_setting.docs_link", "docs.example.com"},
 	} {
 		assert.Error(t, validateOptionValue(tc.key, tc.value), "%s=%q", tc.key, tc.value)
 	}
@@ -69,6 +71,8 @@ func TestValidateOptionValueRejectsUnusableNumbersAndAddresses(t *testing.T) {
 		{"ServerAddress", ""},
 		{"ServerAddress", "https://gateway.example.com"},
 		{"TopUpLink", "http://shop.example.com/buy"},
+		{"general_setting.docs_link", ""},
+		{"general_setting.docs_link", "https://docs.example.com/start"},
 	} {
 		assert.NoError(t, validateOptionValue(tc.key, tc.value), "%s=%q", tc.key, tc.value)
 	}
@@ -77,6 +81,8 @@ func TestValidateOptionValueRejectsUnusableNumbersAndAddresses(t *testing.T) {
 func TestValidateOptionValueBoundsSystemName(t *testing.T) {
 	assert.Error(t, validateOptionValue("SystemName", strings.Repeat("Ж", 65)))
 	assert.Error(t, validateOptionValue("SystemName", "Super\nMind"))
+	assert.Error(t, validateOptionValue("SystemName", ""))
+	assert.Error(t, validateOptionValue("SystemName", "   "))
 	assert.NoError(t, validateOptionValue("SystemName", strings.Repeat("Ж", 64)))
 	assert.NoError(t, validateOptionValue("SystemName", "SuperMind"))
 }

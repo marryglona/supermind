@@ -590,6 +590,7 @@ func validateChannel(channel *model.Channel, isAdd bool) error {
 	if channel == nil {
 		return fmt.Errorf("channel cannot be empty")
 	}
+	channel.Tag = model.NormalizeChannelTag(channel.Tag)
 
 	// Validate the channel settings.
 	if err := channel.ValidateSettings(); err != nil {
@@ -1175,7 +1176,7 @@ func EditTagChannels(c *gin.Context) {
 			return nil
 		}
 	}
-	err = model.EditChannelByTag(channelTag.Tag, checkTagged, channelTag.NewTag, channelTag.ModelMapping, channelTag.Models, channelTag.Groups, channelTag.Priority, channelTag.Weight, channelTag.ParamOverride, channelTag.HeaderOverride)
+	err = model.EditChannelByTag(channelTag.Tag, checkTagged, model.NormalizeChannelTag(channelTag.NewTag), channelTag.ModelMapping, channelTag.Models, channelTag.Groups, channelTag.Priority, channelTag.Weight, channelTag.ParamOverride, channelTag.HeaderOverride)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -1864,7 +1865,7 @@ func BatchSetChannelTag(c *gin.Context) {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
-	err = model.BatchSetChannelTag(channelBatch.Ids, channelBatch.Tag)
+	err = model.BatchSetChannelTag(channelBatch.Ids, model.NormalizeChannelTag(channelBatch.Tag))
 	if err != nil {
 		common.ApiError(c, err)
 		return

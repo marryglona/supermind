@@ -22,6 +22,7 @@ import {
   DEFAULT_PARAMETER_ENABLED,
   MESSAGE_STATUS,
 } from '../../../constants'
+import { normalizeParameterNumberValue } from '../../parameters/playground-parameters'
 import { buildChatCompletionPayload } from '../../streaming/payload-builder'
 import { parseStreamMessageUpdates } from '../../streaming/stream-utils'
 import {
@@ -303,6 +304,28 @@ describe('buildChatCompletionPayload', () => {
     )
 
     expect(payload).not.toHaveProperty('web_search_options')
+  })
+
+  test('never asks the upstream for a limit of 0 tokens', () => {
+    const enabled = { ...DEFAULT_PARAMETER_ENABLED, max_tokens: true }
+    const user = [createUserMessage('Hi')]
+
+    expect(
+      buildChatCompletionPayload(
+        user,
+        { ...DEFAULT_CONFIG, max_tokens: 0 },
+        enabled
+      )
+    ).not.toHaveProperty('max_tokens')
+    expect(
+      buildChatCompletionPayload(
+        user,
+        { ...DEFAULT_CONFIG, max_tokens: 1 },
+        enabled
+      ).max_tokens
+    ).toBe(1)
+    expect(normalizeParameterNumberValue('max_tokens', '')).toBe(1)
+    expect(normalizeParameterNumberValue('max_tokens', 0)).toBe(1)
   })
 
   test('leaves failed assistant turns out of the history', () => {

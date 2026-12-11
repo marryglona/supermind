@@ -226,10 +226,23 @@ var (
 		"RetryTimes", "DataExportInterval",
 	}
 	// Addresses rendered as links or used as callback bases: only http(s).
-	httpAddressOptions = []string{"ServerAddress", "TopUpLink", "PayAddress", "CustomCallbackAddress", "WorkerUrl"}
+	httpAddressOptions = []string{"ServerAddress", "TopUpLink", "PayAddress", "CustomCallbackAddress", "WorkerUrl", "general_setting.docs_link"}
 )
 
 const systemNameMaxLength = 64
+
+// ParseEmailDomainWhitelist reads the comma-separated allowed domains. Emails are
+// compared in lower case, and "" must mean no domains rather than one empty domain,
+// or the restriction could be on with nothing that can ever match.
+func ParseEmailDomainWhitelist(value string) []string {
+	domains := make([]string, 0)
+	for _, domain := range strings.Split(value, ",") {
+		if domain = strings.ToLower(strings.TrimSpace(domain)); domain != "" {
+			domains = append(domains, domain)
+		}
+	}
+	return domains
+}
 
 func validateNumericOrAddressOption(key string, value string) error {
 	if key == "QuotaPerUnit" {
@@ -279,6 +292,9 @@ func validateOptionValue(key string, value string) error {
 	}
 	// The system name is shown in every page title, header and email subject.
 	if key == "SystemName" {
+		if strings.TrimSpace(value) == "" {
+			return common.NewMessage("System name is required")
+		}
 		if utf8.RuneCountInString(value) > systemNameMaxLength {
 			return common.NewMessage("Enter at most {{count}} characters", map[string]any{"count": systemNameMaxLength})
 		}
@@ -553,7 +569,7 @@ func updateOptionMap(key string, value string) (err error) {
 	}
 	switch key {
 	case "EmailDomainWhitelist":
-		common.EmailDomainWhitelist = strings.Split(value, ",")
+		common.EmailDomainWhitelist = ParseEmailDomainWhitelist(value)
 	case "SMTPServer":
 		common.SMTPServer = value
 	case "SMTPPort":

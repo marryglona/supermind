@@ -357,6 +357,16 @@ func (channel *Channel) SetTag(tag string) {
 	channel.Tag = &tag
 }
 
+// NormalizeChannelTag trims a tag an administrator entered. A tag made only of spaces
+// would group channels under a heading that looks empty, so it becomes no tag.
+func NormalizeChannelTag(tag *string) *string {
+	if tag == nil {
+		return nil
+	}
+	trimmed := strings.TrimSpace(*tag)
+	return &trimmed
+}
+
 func (channel *Channel) GetAutoBan() bool {
 	if channel.AutoBan == nil {
 		return false

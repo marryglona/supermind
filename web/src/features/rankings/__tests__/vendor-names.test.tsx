@@ -74,3 +74,13 @@ test('names a model the server cannot place in the reader’s language, without 
     'gpt-x',
   ])
 })
+
+test('marks a model with no usage in the previous period as new instead of +100%', async () => {
+  await renderLeaderboard([
+    { ...row(1, 'gpt-x', 'OpenAI'), previous_rank: undefined, growth_pct: 100 },
+    { ...row(2, 'gpt-y', 'OpenAI'), previous_rank: 2, growth_pct: 100 },
+  ])
+
+  expect(screen.getByText('New')).toBeVisible()
+  expect(screen.getAllByText('↑100%')).toHaveLength(1)
+})

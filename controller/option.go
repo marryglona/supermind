@@ -126,6 +126,12 @@ func UpdateOption(c *gin.Context) {
 			common.ApiErrorT(c, "Cannot enable the email domain restriction. Enter the allowed email domains first.")
 			return
 		}
+	case "EmailDomainWhitelist":
+		// With the restriction on, an empty list would refuse every email address.
+		if common.EmailDomainRestrictionEnabled && len(model.ParseEmailDomainWhitelist(option.Value.(string))) == 0 {
+			common.ApiErrorT(c, "Turn off the email domain restriction before removing every allowed domain")
+			return
+		}
 	case "TurnstileCheckEnabled":
 		if option.Value == "true" && common.TurnstileSiteKey == "" {
 			common.ApiErrorT(c, "Cannot enable Turnstile verification. Enter the Turnstile settings first.")

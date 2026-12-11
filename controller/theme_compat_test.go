@@ -107,3 +107,37 @@ func TestUpdateOptionKeepsPasswordLoginUntilOperatorHasAnotherSignIn(t *testing.
 	assert.Contains(t, response.Body.String(), `"success":true`)
 	assert.False(t, common.PasswordLoginEnabled)
 }
+
+func TestUpdateOptionKeepsTheEmailDomainRestrictionMatchable(t *testing.T) {
+	db := setupManageUserTestDB(t)
+	require.NoError(t, db.AutoMigrate(&model.Option{}))
+	previousMap := common.OptionMap
+	previousEnabled, previousDomains := common.EmailDomainRestrictionEnabled, common.EmailDomainWhitelist
+	common.OptionMap = map[string]string{}
+	t.Cleanup(func() {
+		common.OptionMap = previousMap
+		common.EmailDomainRestrictionEnabled, common.EmailDomainWhitelist = previousEnabled, previousDomains
+	})
+	update := func(body string) string {
+		response := httptest.NewRecorder()
+		context, _ := gin.CreateTestContext(response)
+		context.Request = httptest.NewRequest(http.MethodPut, "/api/option/", strings.NewReader(body))
+		UpdateOption(context)
+		return response.Body.String()
+	}
+
+	common.EmailDomainRestrictionEnabled = false
+	assert.Contains(t, update(`{"key":"EmailDomainWhitelist","value":" Example.com ,,"}`), `"success":true`)
+	assert.Equal(t, []string{"example.com"}, common.EmailDomainWhitelist, "emails are compared in lower case")
+
+	common.EmailDomainRestrictionEnabled = true
+	assert.Contains(t, update(`{"key":"EmailDomainWhitelist","value":" , "}`), `"success":false`)
+	assert.Equal(t, []string{"example.com"}, common.EmailDomainWhitelist)
+
+	common.EmailDomainRestrictionEnabled = false
+	assert.Contains(t, update(`{"key":"EmailDomainWhitelist","value":""}`), `"success":true`)
+	assert.Empty(t, common.EmailDomainWhitelist)
+	assert.Contains(t, update(`{"key":"EmailDomainRestrictionEnabled","value":"true"}`), `"success":false`,
+		"an emptied list must not count as one empty domain")
+	assert.False(t, common.EmailDomainRestrictionEnabled)
+}

@@ -31,6 +31,7 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { isHttpUrl } from '@/lib/content-format'
 
 import { FormDirtyIndicator } from '../components/form-dirty-indicator'
 import { FormNavigationGuard } from '../components/form-navigation-guard'
@@ -96,6 +97,7 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
   const systemInfoSchemaWithI18n = z.object({
     SystemName: z
       .string()
+      .trim()
       .min(1, {
         error: () => t('System name is required'),
       })
@@ -114,7 +116,12 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
     About: z.string().optional(),
     HomePageContent: z.string().optional(),
     general_setting: z.object({
-      docs_link: z.string(),
+      docs_link: z
+        .string()
+        .trim()
+        .refine((value) => value === '' || isHttpUrl(value), {
+          error: () => t('URL must start with http:// or https://'),
+        }),
     }),
     legal: z.object({
       user_agreement: z.string().optional(),
