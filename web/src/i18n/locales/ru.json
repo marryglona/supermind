@@ -2001,7 +2001,6 @@
     "Documentation Link": "Ссылка на документацию",
     "Documentation or external knowledge base.": "Документация или внешняя база знаний.",
     "Does not check healthy channels. It only rechecks auto-disabled channels and restores them after they recover.": "Рабочие каналы не проверяются. Повторно проверяются только автоматически отключённые каналы, которые включаются после восстановления.",
-    "does not exist or might have been removed.": "не существует или, возможно, был удалён.",
     "Domain": "Домен",
     "Domain Filter Mode": "Режим фильтра домена",
     "Don't have an account?": "У вас нет аккаунта?",
@@ -3278,7 +3277,6 @@
     "IP Whitelist (supports CIDR)": "Белый список IP (поддерживает CIDR)",
     "IP: {{ip}} · Method: {{method}}": "IP: {{ip}} · Способ: {{method}}",
     "is the default price; ": "— цена по умолчанию; ",
-    "It seems like the page you're looking for": "Похоже, страница, которую вы ищете",
     "Items": "Элементы",
     "Japanese": "Японский",
     "JavaScript file": "Файл JavaScript",
@@ -4667,7 +4665,6 @@
     "Please enter your verification code or backup code": "Пожалуйста, введите код подтверждения или резервный код",
     "Please fix JSON errors before saving": "Исправьте ошибки JSON перед сохранением",
     "Please fix the highlighted fields before saving": "Исправьте выделенные поля перед сохранением",
-    "Please log in with the appropriate credentials": "Пожалуйста, войдите с соответствующими учётными данными",
     "Please select a payment method": "Пожалуйста, выберите способ оплаты",
     "Please select a primary model": "Пожалуйста, выберите основную модель",
     "Please select a product": "Выберите продукт",
@@ -6484,7 +6481,6 @@
     "Timing": "Время ответа",
     "Tip": "Совет",
     "to": "до",
-    "to access this resource.": "для доступа к этому ресурсу.",
     "To Anthropic Messages": "В Anthropic Messages",
     "to confirm": "для подтверждения",
     "To Gemini Generate Content": "В Gemini Generate Content",
@@ -6496,7 +6492,6 @@
     "to the Models list so users can use them before the mapping sends traffic upstream.": "в список моделей, чтобы пользователи могли использовать их до того, как сопоставление отправит трафик выше по течению.",
     "To Upper": "В верхний регистр",
     "To Uppercase": "В верхний регистр",
-    "to view this resource.": "для просмотра этого ресурса.",
     "Today": "Сегодня",
     "Toggle columns": "Переключить столбцы",
     "Toggle navigation menu": "Переключить меню навигации",
@@ -7508,6 +7503,9 @@
     "Must be at most {{max}}": "Не больше {{max}}",
     "Must be less than {{max}}": "Меньше {{max}}",
     "Must be at most {{max}} characters": "Не длиннее {{max}} символов",
-    "Usage thresholds must be between 0 and 100%": "Пороги нагрузки должны быть от 0 до 100%"
+    "Usage thresholds must be between 0 and 100%": "Пороги нагрузки должны быть от 0 до 100%",
+    "The page you're looking for doesn't exist or may have been removed.": "Похоже, такой страницы нет или она была удалена.",
+    "Please log in with the appropriate credentials to access this resource.": "Войдите с подходящими учётными данными, чтобы получить доступ к этому ресурсу.",
+    "You don't have permission to view this resource.": "У вас нет прав на просмотр этого ресурса."
   }
 }

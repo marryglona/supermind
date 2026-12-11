@@ -131,6 +131,19 @@ type PendingVerification = PendingVerificationBase &
       }
   )
 
+// The password a form passes in is the account's current password, so a
+// failed check of it means that password is wrong, not that the user must
+// retry an unnamed verification step.
+function currentPasswordFailure(error: unknown) {
+  const failure = AuthOperationError.from(error)
+  if (failure.code !== 'SECURITY_VERIFICATION_FAILED') return failure
+  return new AuthOperationError(
+    'Current password is incorrect.',
+    'CURRENT_PASSWORD_INVALID',
+    { cause: error }
+  )
+}
+
 export function useSecureVerification() {
   const [state, dispatch] = useReducer(verificationReducer, { phase: 'idle' })
   const pending = useRef<PendingVerification | null>(null)
@@ -184,7 +197,7 @@ export function useSecureVerification() {
           if (pending.current !== current) return
           pending.current = null
           dispatch({ type: 'reset' })
-          current.reject(error)
+          current.reject(currentPasswordFailure(error))
         }
         return
       }

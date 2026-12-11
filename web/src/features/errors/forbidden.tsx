@@ -30,7 +30,7 @@ export function ForbiddenError() {
     <ErrorPage
       status={403}
       title={t('Access Forbidden')}
-      description={`${t("You don't have necessary permission")} ${t('to view this resource.')}`}
+      description={t("You don't have permission to view this resource.")}
     >
       <Button variant='outline' onClick={() => history.go(-1)}>
         {t('Go Back')}

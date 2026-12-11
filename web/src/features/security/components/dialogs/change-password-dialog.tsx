@@ -115,6 +115,16 @@ export function ChangePasswordDialog(props: ChangePasswordDialogProps) {
     }
   }, [props.open, cancel, reset])
 
+  const failure = security.error
+  useEffect(() => {
+    if (failure?.code !== 'CURRENT_PASSWORD_INVALID') return
+    form.setError(
+      'originalPassword',
+      { message: 'Current password is incorrect.' },
+      { shouldFocus: true }
+    )
+  }, [failure, form])
+
   const handleOpenChange = (open: boolean) => {
     if (!open) {
       security.cancel()

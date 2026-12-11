@@ -371,6 +371,49 @@ it('allows a common new password after verifying the current password once', asy
   )
 })
 
+it('a wrong current password marks that field and changes nothing', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        scope: 'account.password.change',
+        methods: [{ method: 'password', available: true }],
+        oauth_providers: [],
+        password_encryption_enabled: false,
+      },
+    },
+  })
+  vi.spyOn(api, 'post').mockResolvedValue({
+    data: {
+      success: false,
+      code: 'SECURITY_VERIFICATION_FAILED',
+      message: 'Verification failed. Please try again.',
+    },
+  })
+  const put = vi.spyOn(api, 'put')
+  const user = userEvent.setup()
+  const onOpenChange = vi.fn()
+  render(
+    <ChangePasswordDialog open username='user' onOpenChange={onOpenChange} />
+  )
+  await user.type(screen.getByLabelText('Current Password'), 'wrong-password')
+  await user.type(screen.getByLabelText('New Password'), 'account-password!42')
+  await user.type(
+    screen.getByLabelText('Confirm New Password'),
+    'account-password!42'
+  )
+  await user.click(screen.getByRole('button', { name: 'Change Password' }))
+
+  const current = screen.getByLabelText('Current Password')
+  await waitFor(() => expect(current).toHaveAttribute('aria-invalid', 'true'))
+  expect(current).toHaveAccessibleDescription(
+    /^\s*Current password is incorrect\.\s*$/
+  )
+  expect(current).toHaveFocus()
+  expect(put).not.toHaveBeenCalled()
+  expect(onOpenChange).not.toHaveBeenCalled()
+})
+
 it('shows a password confirmation mismatch once after a failed submit', async () => {
   const put = vi.spyOn(api, 'put')
   const user = userEvent.setup()

@@ -2001,7 +2001,6 @@
     "Documentation Link": "Documentation Link",
     "Documentation or external knowledge base.": "Documentation or external knowledge base.",
     "Does not check healthy channels. It only rechecks auto-disabled channels and restores them after they recover.": "Does not check healthy channels. It only rechecks auto-disabled channels and restores them after they recover.",
-    "does not exist or might have been removed.": "does not exist or might have been removed.",
     "Domain": "Domain",
     "Domain Filter Mode": "Domain Filter Mode",
     "Don't have an account?": "Don't have an account?",
@@ -3278,7 +3277,6 @@
     "IP Whitelist (supports CIDR)": "IP Whitelist (supports CIDR)",
     "IP: {{ip}} · Method: {{method}}": "IP: {{ip}} · Method: {{method}}",
     "is the default price; ": "is the default price; ",
-    "It seems like the page you're looking for": "It seems like the page you're looking for",
     "Items": "Items",
     "Japanese": "Japanese",
     "JavaScript file": "JavaScript file",
@@ -4667,7 +4665,6 @@
     "Please enter your verification code or backup code": "Please enter your verification code or backup code",
     "Please fix JSON errors before saving": "Please fix JSON errors before saving",
     "Please fix the highlighted fields before saving": "Please fix the highlighted fields before saving",
-    "Please log in with the appropriate credentials": "Please log in with the appropriate credentials",
     "Please select a payment method": "Please select a payment method",
     "Please select a primary model": "Please select a primary model",
     "Please select a product": "Please select a product",
@@ -6484,7 +6481,6 @@
     "Timing": "Timing",
     "Tip": "Tip",
     "to": "to",
-    "to access this resource.": "to access this resource.",
     "To Anthropic Messages": "To Anthropic Messages",
     "to confirm": "to confirm",
     "To Gemini Generate Content": "To Gemini Generate Content",
@@ -6496,7 +6492,6 @@
     "to the Models list so users can use them before the mapping sends traffic upstream.": "to the Models list so users can use them before the mapping sends traffic upstream.",
     "To Upper": "To Upper",
     "To Uppercase": "To Uppercase",
-    "to view this resource.": "to view this resource.",
     "Today": "Today",
     "Toggle columns": "Toggle columns",
     "Toggle navigation menu": "Toggle navigation menu",
@@ -7508,6 +7503,9 @@
     "Must be at most {{max}}": "Must be at most {{max}}",
     "Must be less than {{max}}": "Must be less than {{max}}",
     "Must be at most {{max}} characters": "Must be at most {{max}} characters",
-    "Usage thresholds must be between 0 and 100%": "Usage thresholds must be between 0 and 100%"
+    "Usage thresholds must be between 0 and 100%": "Usage thresholds must be between 0 and 100%",
+    "The page you're looking for doesn't exist or may have been removed.": "The page you're looking for doesn't exist or may have been removed.",
+    "Please log in with the appropriate credentials to access this resource.": "Please log in with the appropriate credentials to access this resource.",
+    "You don't have permission to view this resource.": "You don't have permission to view this resource."
   }
 }

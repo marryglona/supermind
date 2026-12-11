@@ -102,7 +102,9 @@ export function PermissionMatrix(props: PermissionMatrixProps) {
           <section key={group.key} aria-label={label}>
             <Collapsible defaultOpen>
               <div className='flex items-center gap-2 px-3 py-2'>
-                <CollapsibleTrigger className='group/trigger flex flex-1 items-center gap-2 text-left text-sm font-medium'>
+                {/* The count wraps under the label on a narrow screen; on one line
+                    the header was wider than a phone's dialog. */}
+                <CollapsibleTrigger className='group/trigger flex min-w-0 flex-1 flex-wrap items-center gap-2 text-left text-sm font-medium'>
                   <CaretDownIcon
                     className='text-muted-foreground size-4 -rotate-90 transition-transform group-data-[panel-open]/trigger:rotate-0'
                     aria-hidden='true'
