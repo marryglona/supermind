@@ -1,6 +1,7 @@
 package model
 
 import (
+	"github.com/SuperMind/supermind/common"
 	"strings"
 	"testing"
 
@@ -88,4 +89,28 @@ func TestValidateOptionValueRequiresApplicableAllowedPorts(t *testing.T) {
 	}
 	assert.NoError(t, validateOptionValue("fetch_setting.allowed_ports", `["80","443","8000-9000"]`))
 	assert.NoError(t, validateOptionValue("fetch_setting.allowed_ports", `[]`))
+}
+
+// A setting that cannot be saved must not take effect in memory and report success,
+// or it would be lost at the next restart while the console says it was saved.
+func TestUpdateOptionReportsAFailedSaveAndKeepsTheRunningValue(t *testing.T) {
+	db := useMatrixDatabase(t, "sqlite", "option_save_failure_", &User{})
+	require.False(t, db.Migrator().HasTable(&Option{}))
+	common.OptionMapRWMutex.Lock()
+	previousMap := common.OptionMap
+	common.OptionMap = map[string]string{"SystemName": "Before"}
+	common.OptionMapRWMutex.Unlock()
+	previousName := common.SystemName
+	t.Cleanup(func() {
+		common.OptionMapRWMutex.Lock()
+		common.OptionMap = previousMap
+		common.OptionMapRWMutex.Unlock()
+		common.SystemName = previousName
+	})
+
+	assert.Error(t, UpdateOption("SystemName", "After"))
+	common.OptionMapRWMutex.RLock()
+	defer common.OptionMapRWMutex.RUnlock()
+	assert.Equal(t, "Before", common.OptionMap["SystemName"])
+	assert.Equal(t, previousName, common.SystemName)
 }
