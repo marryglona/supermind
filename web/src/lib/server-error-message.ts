@@ -128,6 +128,38 @@ export function getServerErrorStatus(value: unknown): number | undefined {
   return undefined
 }
 
+// Axios codes for a request that got no answer: the server is down, the
+// network is gone, or the browser dropped the connection ("Request aborted").
+const unreachableServerCodes = new Set([
+  'ERR_NETWORK',
+  'ECONNABORTED',
+  'ETIMEDOUT',
+])
+// What `fetch` throws for the same failures in Chromium, Firefox and Safari.
+const failedFetchMessage =
+  /^(?:Failed to fetch|NetworkError when attempting to fetch resource\.?|Load failed|Network request failed)$/
+
+/**
+ * The request never got an answer from the server. Axios and `fetch` describe
+ * this in English only ("Network Error", "Request aborted", "Failed to
+ * fetch"), so the console shows its own translated message instead.
+ */
+export function isServerUnreachable(value: unknown): boolean {
+  if (isServerErrorCancelled(value)) return false
+  return getServerErrorSources(value).some((source) => {
+    if (source.isAxiosError) {
+      return (
+        !isRecord(source.response) &&
+        typeof source.code === 'string' &&
+        unreachableServerCodes.has(source.code)
+      )
+    }
+    return (
+      source instanceof TypeError && failedFetchMessage.test(source.message)
+    )
+  })
+}
+
 export function isServerErrorCancelled(value: unknown): boolean {
   return getServerErrorSources(value).some(
     (source) =>
@@ -222,6 +254,11 @@ export function getServerErrorMessage(
   }
   const key = getServerErrorMessageKey(value)
   if (key) return i18next.t(key)
+  if (isServerUnreachable(value)) {
+    return i18next.t(
+      'Cannot reach the server. Check your connection and try again.'
+    )
+  }
   for (const source of sources) {
     if (
       source instanceof Error ||

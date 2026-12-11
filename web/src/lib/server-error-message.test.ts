@@ -15,6 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
+import { AxiosError } from 'axios'
 import i18next from 'i18next'
 import { describe, expect, test } from 'vitest'
 
@@ -26,6 +27,7 @@ import {
 import {
   getServerErrorMessage,
   getServerErrorMessageKey,
+  isServerUnreachable,
   serverMessageParams,
   translateServerText,
 } from './server-error-message'
@@ -163,5 +165,51 @@ describe('server error message mapping', () => {
     } finally {
       await i18next.changeLanguage('en')
     }
+  })
+})
+
+describe('unreachable server', () => {
+  const unreachable =
+    'Cannot reach the server. Check your connection and try again.'
+
+  test.each([
+    ['Network Error', new AxiosError('Network Error', 'ERR_NETWORK')],
+    ['Request aborted', new AxiosError('Request aborted', 'ECONNABORTED')],
+    ['a timeout', new AxiosError('timeout of 1ms exceeded', 'ETIMEDOUT')],
+    ['a failed fetch', new TypeError('Failed to fetch')],
+    [
+      'a failed fetch in Firefox',
+      new TypeError('NetworkError when attempting to fetch resource.'),
+    ],
+    ['a failed fetch in Safari', new TypeError('Load failed')],
+    [
+      'a wrapped failure',
+      new Error('Failed to export logs', {
+        cause: new TypeError('Failed to fetch'),
+      }),
+    ],
+  ])('replaces %s with a translatable message', (_name, error) => {
+    expect(isServerUnreachable(error)).toBe(true)
+    expect(getServerErrorMessage(error, 'Failed to export logs')).toBe(
+      unreachable
+    )
+  })
+
+  test('keeps the server message when the server answered', () => {
+    const error = new AxiosError('Request failed', 'ERR_BAD_RESPONSE')
+    Object.assign(error, {
+      response: {
+        status: 502,
+        data: { success: false, message: 'Upstream down' },
+      },
+    })
+    expect(isServerUnreachable(error)).toBe(false)
+    expect(getServerErrorMessage(error)).toBe('Upstream down')
+  })
+
+  test('leaves other type errors alone', () => {
+    const error = new TypeError('x is not a function')
+    expect(isServerUnreachable(error)).toBe(false)
+    expect(getServerErrorMessage(error)).toBe('x is not a function')
   })
 })

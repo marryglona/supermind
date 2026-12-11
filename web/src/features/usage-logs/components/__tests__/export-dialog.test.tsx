@@ -67,6 +67,7 @@ function renderExport(options: {
   role: number
   status?: Record<string, unknown>
   search: Record<string, string | number>
+  disabled?: boolean
 }) {
   useAuthStore.setState((state) => ({
     auth: {
@@ -88,7 +89,7 @@ function renderExport(options: {
     component: () => (
       <UsageLogsProvider>
         <h1>Common Logs</h1>
-        <ExportLogsDialog />
+        <ExportLogsDialog disabled={options.disabled} />
       </UsageLogsProvider>
     ),
     validateSearch: (search: Record<string, unknown>) => search,
@@ -240,7 +241,8 @@ it('reports a server refusal and keeps the dialog open without a download', asyn
 
   await waitFor(() =>
     expect(error).toHaveBeenCalledWith(
-      'Another log export is running. Try again after it finishes.'
+      'Another log export is running. Try again after it finishes.',
+      expect.anything()
     )
   )
   expect(createObjectURL).not.toHaveBeenCalled()
@@ -270,7 +272,38 @@ it('treats a stream that ends without the success line as a failed export', asyn
   )
 
   await waitFor(() =>
-    expect(error).toHaveBeenCalledWith('Failed to export logs')
+    expect(error).toHaveBeenCalledWith(
+      'Failed to export logs',
+      expect.anything()
+    )
   )
   expect(createObjectURL).not.toHaveBeenCalled()
+})
+
+it('disables Export while the page lists no logs', async () => {
+  renderExport({ role: ROLE.ADMIN, search: recentRange(), disabled: true })
+
+  expect(await screen.findByRole('button', { name: 'Export' })).toBeDisabled()
+})
+
+it('downloads nothing when the chosen range has no logs', async () => {
+  mockExportResponse([{ success: true, message: '', data: { count: 0 } }])
+  const info = vi.spyOn(toast, 'info')
+  const success = vi.spyOn(toast, 'success')
+  const user = userEvent.setup()
+  renderExport({ role: ROLE.USER, search: recentRange() })
+
+  await user.click(await screen.findByRole('button', { name: 'Export' }))
+  await user.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Export' })
+  )
+
+  await waitFor(() =>
+    expect(info).toHaveBeenCalledWith(
+      'No logs in the chosen range, nothing to export'
+    )
+  )
+  expect(createObjectURL).not.toHaveBeenCalled()
+  expect(success).not.toHaveBeenCalled()
+  expect(screen.getByRole('dialog')).toBeVisible()
 })

@@ -52,9 +52,12 @@ export function handleServerError(
   if (reported) return
   const message =
     presentation?.title || getServerErrorMessage(error, fallbackMessage)
-  if (presentation?.description) {
-    toast.error(message, { description: presentation.description })
-  } else {
-    toast.error(message)
-  }
+  // Failures with the same text share one toast. When the server goes down,
+  // every open query and retry fails at once; stacking a toast for each
+  // repeats one fact many times. The toast id makes a repeat replace it.
+  const description = presentation?.description
+  toast.error(message, {
+    id: `server-error:${message}\u001f${description ?? ''}`,
+    description,
+  })
 }

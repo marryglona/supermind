@@ -113,7 +113,8 @@ test('names the server address when OAuth cannot return to this host', async () 
   expect(post.mock.calls.map(([url]) => url)).toEqual(['/api/oauth/state'])
   expect(open).not.toHaveBeenCalled()
   expect(error).toHaveBeenCalledWith(
-    'Telegram sign-in returns to http://localhost:3000. Open the site at that address and try again.'
+    'Telegram sign-in returns to http://localhost:3000. Open the site at that address and try again.',
+    expect.anything()
   )
 })
 

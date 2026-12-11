@@ -115,7 +115,9 @@ test('a sign-out the server rejects keeps the chat history', async () => {
 
   await user.click(screen.getByRole('button', { name: 'Sign out' }))
 
-  await waitFor(() => expect(error).toHaveBeenCalledWith('not signed out'))
+  await waitFor(() =>
+    expect(error).toHaveBeenCalledWith('not signed out', expect.anything())
+  )
   expect(useAuthStore.getState().auth.user?.id).toBe(bundle.user.id)
   expect(loadMessages()).toEqual(privateChat)
 })

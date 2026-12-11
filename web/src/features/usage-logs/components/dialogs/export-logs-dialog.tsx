@@ -46,8 +46,10 @@ const DEFAULT_MAX_RANGE_DAYS = 365
  * Export button for the common logs page. It asks for the time range, then
  * downloads the logs of the current view with the page's other filters as a
  * CSV file. Administrators in the all-users view export every user's logs.
+ * The button is disabled while the page lists no logs, and a range with no
+ * logs downloads nothing.
  */
-export function ExportLogsDialog() {
+export function ExportLogsDialog(props: { disabled?: boolean }) {
   const { t } = useTranslation()
   const searchParams = route.useSearch()
   const { canManageScope, isAdminView } = useLogsViewScope()
@@ -122,6 +124,10 @@ export function ExportLogsDialog() {
           },
         }
       )
+      if (count === 0) {
+        toast.info(t('No logs in the chosen range, nothing to export'))
+        return
+      }
       downloadCsv(
         `usage-logs-${dayjs(range.start).format('YYYYMMDD')}-${dayjs(range.end).format('YYYYMMDD')}.csv`,
         lines
@@ -141,7 +147,7 @@ export function ExportLogsDialog() {
       open={open}
       onOpenChange={handleOpenChange}
       trigger={
-        <Button type='button' variant='outline'>
+        <Button type='button' variant='outline' disabled={props.disabled}>
           {t('Export')}
         </Button>
       }

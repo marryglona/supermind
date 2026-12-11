@@ -277,7 +277,12 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
       }
       toolbar={
         isCommon ? (
-          <CommonLogsFilterBar table={table} />
+          <CommonLogsFilterBar
+            table={table}
+            // The list shows what the export dialog starts from; with nothing
+            // there, Export would only download an empty file.
+            hasLogs={(data?.total ?? 0) > 0}
+          />
         ) : (
           <TaskLogsFilterBar table={table} logCategory={logCategory} />
         )

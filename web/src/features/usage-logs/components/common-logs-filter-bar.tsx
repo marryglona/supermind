@@ -112,6 +112,8 @@ function buildSearchSourceKey(values: {
 
 interface CommonLogsFilterBarProps<TData> {
   table: Table<TData>
+  /** The current filters match at least one log. */
+  hasLogs: boolean
 }
 
 export function CommonLogsFilterBar<TData>(
@@ -454,7 +456,7 @@ export function CommonLogsFilterBar<TData>(
       compactMobile
       stats={statsBar}
       actionStart={sensitiveToggle}
-      actionEnd={<ExportLogsDialog />}
+      actionEnd={<ExportLogsDialog disabled={!props.hasLogs} />}
       primaryFilters={
         <>
           {dateRangeFilter}
