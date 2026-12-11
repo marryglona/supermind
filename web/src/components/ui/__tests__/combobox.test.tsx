@@ -96,6 +96,20 @@ describe('searchable single selection', () => {
     expect(input).toHaveValue('OpenAI')
   })
 
+  it('hides the text caret while closed, so a chosen value reads as static text', async () => {
+    render(<Fixture />)
+    const user = userEvent.setup()
+    const input = screen.getByRole('combobox', { name: 'Provider' })
+    // The caret is hidden by a rule that applies only without data-popup-open.
+    expect(input).toHaveClass('not-data-popup-open:caret-transparent')
+    expect(input).not.toHaveAttribute('data-popup-open')
+    await user.click(input)
+    expect(input).toHaveAttribute('data-popup-open')
+    await user.click(screen.getByRole('option', { name: 'Google' }))
+    await waitFor(() => expect(input).not.toHaveAttribute('data-popup-open'))
+    expect(input).toHaveFocus()
+  })
+
   it('opens and filters when typing into a focused, closed input', async () => {
     render(<Fixture />)
     const user = userEvent.setup()
@@ -280,5 +294,39 @@ describe('selected option icons', () => {
       />
     )
     expect(screen.queryByAltText('')).not.toBeInTheDocument()
+  })
+})
+
+describe('selection with custom values', () => {
+  function CustomFixture() {
+    const [value, setValue] = useState('default')
+    return (
+      <Combobox
+        options={[
+          { value: 'default', label: 'default' },
+          { value: 'vip', label: 'vip' },
+        ]}
+        allowCustomValue
+        value={value}
+        onValueChange={(next) => setValue(next ?? '')}
+        aria-label='Group'
+      />
+    )
+  }
+
+  it('shows the caret only while the list is open', async () => {
+    render(<CustomFixture />)
+    const user = userEvent.setup()
+    const input = screen.getByRole('combobox', { name: 'Group' })
+    expect(input).toHaveClass('caret-transparent')
+    await user.click(input)
+    expect(input).toHaveAttribute('aria-expanded', 'true')
+    expect(input).not.toHaveClass('caret-transparent')
+    await user.click(screen.getByRole('option', { name: 'vip' }))
+    expect(input).toHaveValue('vip')
+    expect(input).toHaveFocus()
+    expect(input).toHaveClass('caret-transparent')
+    await user.keyboard('x')
+    expect(input).not.toHaveClass('caret-transparent')
   })
 })

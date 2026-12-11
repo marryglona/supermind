@@ -38,6 +38,8 @@ type PlaygroundInputControlsProps = {
   onGroupChange: (value: string) => void
   onModelChange: (value: string) => void
   onStop?: () => void
+  /** Defaults to `disabled`. */
+  selectorDisabled?: boolean
   text: string
   tools: ReactNode
 }
@@ -54,6 +56,7 @@ export function PlaygroundInputControls({
   onGroupChange,
   onModelChange,
   onStop,
+  selectorDisabled,
   text,
   tools,
 }: PlaygroundInputControlsProps) {
@@ -66,6 +69,7 @@ export function PlaygroundInputControls({
       hasStopHandler: Boolean(onStop),
       isGenerating,
       isModelLoading,
+      selectorDisabled,
       text,
     })
 

@@ -290,6 +290,41 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
   display: none;
 }
 
+/* A scrollbar that stays on screen, for scroll areas the user may not know
+   scroll, such as a table wider than the page. macOS (and other overlay
+   scrollbar systems) hides standard scrollbars until a scroll gesture, so
+   the bar under a wide table seemed to come and go. Styling the WebKit
+   pseudo-elements gives Chromium and Safari a classic, always-visible bar;
+   Chromium ignores those pseudo-elements while scrollbar-width or
+   scrollbar-color is set (the base rule sets both), so both are reset to
+   auto here. Firefox has no such pseudo-elements and keeps the thin bar. */
+@utility visible-scrollbar {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+
+  &::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  &::-webkit-scrollbar-track,
+  &::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background-color: var(--scrollbar-thumb);
+    background-clip: padding-box;
+  }
+}
+
 @utility hover-scrollbar {
   /* Hide scrollbar by default */
   scrollbar-width: thin;

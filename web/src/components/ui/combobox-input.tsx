@@ -279,7 +279,9 @@ export function ComboboxInput({
           handleKeyDown(event)
           if (!event.defaultPrevented) onKeyDown?.(event)
         }}
-        className={cn('pr-9', className)}
+        // The caret shows only while the list is open, so a chosen value
+        // does not look like text still being typed.
+        className={cn('pr-9', !open && 'caret-transparent', className)}
       />
       <CaretUpDownIcon className='pointer-events-none absolute top-1/2 right-3 size-4 shrink-0 -translate-y-1/2 opacity-50' />
 

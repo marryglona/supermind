@@ -19,6 +19,8 @@ import type { GroupOption } from '../../types'
 
 type InputControlStateOptions = {
   disabled?: boolean
+  /** Defaults to `disabled`; set apart when the model selector stays the way out. */
+  selectorDisabled?: boolean
   groups: GroupOption[]
   hasModel: boolean
   hasStopHandler: boolean
@@ -56,11 +58,13 @@ export function getInputControlState({
   hasStopHandler,
   isGenerating,
   isModelLoading,
+  selectorDisabled = disabled,
   text,
 }: InputControlStateOptions): InputControlState {
   return {
     canSubmit: !disabled && hasModel && text.trim().length > 0,
-    isSelectorDisabled: disabled || isModelLoading || groups.length === 0,
+    isSelectorDisabled:
+      selectorDisabled || isModelLoading || groups.length === 0,
     shouldShowStop: Boolean(isGenerating && hasStopHandler),
   }
 }
