@@ -82,7 +82,7 @@ export function CommonLogsStats() {
   return (
     <dl className='flex min-w-0 flex-wrap gap-x-5 gap-y-2'>
       <UsageMetric
-        label={t('Usage')}
+        label={t('Spend')}
         value={sensitiveVisible ? formatLogQuota(stats?.quota || 0) : '••••'}
       />
       <UsageMetric label={t('RPM')} value={stats?.rpm || 0} />

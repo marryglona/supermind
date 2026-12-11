@@ -19,6 +19,8 @@ import type { QueryClient } from '@tanstack/react-query'
 import i18next from 'i18next'
 import { toast } from 'sonner'
 
+import { toIntlLocale } from '@/i18n/languages'
+import { formatDurationMs } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
 import { getServerMessage } from '@/lib/server-error-message'
 
@@ -82,37 +84,47 @@ function getChannelTestResponseTime(
 
 function formatChannelTestDuration(responseTime?: number): string | undefined {
   if (responseTime === undefined) return undefined
-
-  if (responseTime >= 1000) {
-    return `${(responseTime / 1000).toFixed(2)} s`
-  }
-
-  return `${Math.max(1, Math.round(responseTime))} ms`
+  return formatDurationMs(
+    responseTime,
+    toIntlLocale(i18next.resolvedLanguage || i18next.language)
+  )
 }
 
-function getChannelTestLabel(options?: {
-  channelName?: string
-  testModel?: string
-}): string {
-  const channelName = options?.channelName?.trim()
-  const testModel = options?.testModel?.trim()
+/**
+ * The title of a channel test toast, as one sentence per subject so that a
+ * language can inflect the channel or model name ("Тест канала …").
+ */
+function getChannelTestTitle(
+  succeeded: boolean,
+  options?: { channelName?: string; testModel?: string }
+): string {
+  const name = options?.channelName?.trim()
+  const model = options?.testModel?.trim()
 
-  if (channelName && testModel) {
-    return i18next.t('Channel {{name}} model {{model}}', {
-      name: channelName,
-      model: testModel,
-    })
+  if (name && model) {
+    return succeeded
+      ? i18next.t('Channel {{name}} model {{model}} test succeeded', {
+          name,
+          model,
+        })
+      : i18next.t('Channel {{name}} model {{model}} test failed', {
+          name,
+          model,
+        })
   }
-
-  if (channelName) {
-    return i18next.t('Channel {{name}}', { name: channelName })
+  if (name) {
+    return succeeded
+      ? i18next.t('Channel {{name}} test succeeded', { name })
+      : i18next.t('Channel {{name}} test failed', { name })
   }
-
-  if (testModel) {
-    return i18next.t('Model {{model}}', { model: testModel })
+  if (model) {
+    return succeeded
+      ? i18next.t('Model {{model}} test succeeded', { model })
+      : i18next.t('Model {{model}} test failed', { model })
   }
-
-  return i18next.t('Channel')
+  return succeeded
+    ? i18next.t('Channel test succeeded')
+    : i18next.t('Channel test failed')
 }
 
 // ============================================================================
@@ -304,11 +316,10 @@ export async function handleTestChannel(
     const response = await testChannel(id, payload)
     const responseTime = getChannelTestResponseTime(response)
     const duration = formatChannelTestDuration(responseTime)
-    const target = getChannelTestLabel(options)
     if (response.success) {
       if (!options?.silent) {
         toast.success(
-          i18next.t('{{target}} test succeeded', { target }),
+          getChannelTestTitle(true, options),
           duration
             ? {
                 description: i18next.t('Response time: {{duration}}', {
@@ -324,7 +335,7 @@ export async function handleTestChannel(
         getServerMessage(response) || i18next.t(ERROR_MESSAGES.TEST_FAILED)
       if (!options?.silent) {
         handleServerError(response, undefined, {
-          title: i18next.t('{{target}} test failed', { target }),
+          title: getChannelTestTitle(false, options),
           description: response.error_code
             ? `${errorMsg} (${response.error_code})`
             : errorMsg,
@@ -337,10 +348,9 @@ export async function handleTestChannel(
     const errorMsg =
       getServerMessage(err?.response?.data) ||
       i18next.t(ERROR_MESSAGES.TEST_FAILED)
-    const target = getChannelTestLabel(options)
     if (!options?.silent) {
       handleServerError(_error, undefined, {
-        title: i18next.t('{{target}} test failed', { target }),
+        title: getChannelTestTitle(false, options),
         description: errorMsg,
       })
     }

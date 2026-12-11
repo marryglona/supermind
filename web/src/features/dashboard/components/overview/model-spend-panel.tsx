@@ -84,7 +84,11 @@ export function ModelSpendPanel(props: {
 
   let body
   if (props.statsOff) {
-    body = <EmptyState compact title={t('Usage statistics are off')} />
+    body = (
+      <div className='flex flex-1 flex-col justify-center'>
+        <EmptyState compact title={t('Usage statistics are off')} />
+      </div>
+    )
   } else if (props.usage.isPending) {
     body = (
       <ul
@@ -102,12 +106,16 @@ export function ModelSpendPanel(props: {
     )
   } else if (props.usage.isError) {
     body = (
-      <div role='alert'>
+      <div role='alert' className='flex flex-1 flex-col justify-center'>
         <ErrorState className='min-h-36' title={t('Failed to load')} />
       </div>
     )
   } else if (entries.length === 0) {
-    body = <EmptyState compact title={t('No spend in this period')} />
+    body = (
+      <div className='flex flex-1 flex-col justify-center'>
+        <EmptyState compact title={t('No spend in this period')} />
+      </div>
+    )
   } else {
     body = (
       <ol className='flex flex-col gap-3'>
@@ -151,7 +159,7 @@ export function ModelSpendPanel(props: {
           {t('Share of spend')}
         </span>
       </header>
-      <div className='flex-1 p-4 sm:px-5'>{body}</div>
+      <div className='flex flex-1 flex-col p-4 sm:px-5'>{body}</div>
     </section>
   )
 }

@@ -348,7 +348,9 @@ export function DataTablePage<TData>(props: DataTablePageProps<TData>) {
     <DataTableViewModeToggle value={viewMode} onChange={setViewMode} />
   ) : undefined
 
-  const toolbarNode = renderToolbar(props, viewToggle)
+  // Cards render their own fields, so the column picker would do nothing.
+  const cardsShown = cardViewActive && viewMode === DATA_TABLE_VIEW_MODES.CARD
+  const toolbarNode = renderToolbar(props, viewToggle, cardsShown)
   const showError =
     props.isError &&
     !props.isLoading &&
@@ -397,7 +399,8 @@ export function DataTablePage<TData>(props: DataTablePageProps<TData>) {
 
 function renderToolbar<TData>(
   props: DataTablePageProps<TData>,
-  viewToggle: React.ReactNode
+  viewToggle: React.ReactNode,
+  cardsShown: boolean
 ): React.ReactNode {
   if (props.toolbar !== undefined) {
     // Fully custom toolbar: the consumer owns layout, including any toggle.
@@ -411,6 +414,7 @@ function renderToolbar<TData>(
       <DataTableToolbar
         table={props.table}
         {...props.toolbarProps}
+        hideViewOptions={props.toolbarProps.hideViewOptions || cardsShown}
         viewToggle={props.toolbarProps.viewToggle ?? viewToggle}
       />
     )

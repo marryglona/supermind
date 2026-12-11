@@ -654,6 +654,14 @@ export function ChannelMutateDrawer({
   const currentHeaderOverride = formValues.header_override
   const currentProxy = formValues.proxy
   const currentHttpProtocol = formValues.http_protocol
+  // "Key is required" is set by hand, so no resolver pass clears it before
+  // the first submit: drop it as soon as a key is entered.
+  const keyErrorType = form.formState.errors.key?.type
+  useEffect(() => {
+    if (keyErrorType === 'manual' && currentKey?.trim()) {
+      form.clearErrors('key')
+    }
+  }, [keyErrorType, currentKey, form])
   const {
     unlocked: doubaoApiEditUnlocked,
     handleClick: handleApiConfigSecretClick,
@@ -5064,8 +5072,8 @@ export function ChannelMutateDrawer({
                   </Button>
                 )}
               </div>
-              <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
-                <div className='flex min-w-0 flex-wrap items-center gap-2 sm:flex-1'>
+              <div className='flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between'>
+                <div className='flex min-w-0 flex-wrap items-center gap-2 sm:grow sm:basis-80'>
                   {isEditing && channelData?.data && (
                     <Badge className='shrink-0'>
                       {t(

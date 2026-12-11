@@ -36,7 +36,7 @@ export function getLogCsvHeader(isAdmin: boolean, t: Translate): string[] {
     t('Time'),
     t('Type'),
     ...(isAdmin ? [t('User')] : []),
-    t('Token'),
+    t('API key'),
     t('Group'),
     t('Model'),
     ...(isAdmin ? [t('Channel')] : []),

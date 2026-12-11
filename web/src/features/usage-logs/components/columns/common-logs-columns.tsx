@@ -717,7 +717,7 @@ export function useCommonLogsColumns(
 
     columns.push({
       accessorKey: 'token_name',
-      header: t('Token'),
+      header: t('API key'),
       cell: function TokenNameCell({ row }) {
         const { sensitiveVisible } = useUsageLogsContext()
         const log = row.original

@@ -31,7 +31,11 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
-import { BadgeListCell, TruncatedCell } from '@/components/data-table'
+import {
+  BadgeListCell,
+  TruncatedCell,
+  DataTableSelectAllCheckbox,
+} from '@/components/data-table'
 import { GroupBadge } from '@/components/group-badge'
 import { ProviderBadge } from '@/components/provider-badge'
 import { StatusBadge, type StatusBadgeProps } from '@/components/status-badge'
@@ -663,14 +667,7 @@ export function useChannelsColumns(
             {
               id: 'select',
               header: ({ table }) => (
-                <Checkbox
-                  checked={table.getIsAllPageRowsSelected()}
-                  indeterminate={table.getIsSomePageRowsSelected()}
-                  onCheckedChange={(value) =>
-                    table.toggleAllPageRowsSelected(!!value)
-                  }
-                  aria-label={t('Select all')}
-                />
+                <DataTableSelectAllCheckbox table={table} />
               ),
               cell: ({ row }) => {
                 const isTagRow = isTagAggregateRow(row.original)
@@ -1157,7 +1154,7 @@ export function useChannelsColumns(
 
           return (
             <StatusBadge
-              label={formatResponseTime(responseTime, t)}
+              label={formatResponseTime(responseTime, t, locale)}
               variant={config.variant}
               size='sm'
               copyable={false}

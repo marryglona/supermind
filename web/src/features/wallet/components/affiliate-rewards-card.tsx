@@ -96,7 +96,7 @@ export function AffiliateRewardsCard({
           <h2 className='text-title truncate font-medium'>
             {t('Referral Program')}
           </h2>
-          <p className='text-muted-foreground text-ui line-clamp-2 @3xl/referrals:line-clamp-1'>
+          <p className='text-muted-foreground text-ui'>
             {t(
               'Earn rewards when users join through your referral link. Transfer accumulated rewards to your balance anytime.'
             )}

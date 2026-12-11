@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
 import { CalendarBlankIcon as CalendarIcon } from '@phosphor-icons/react'
-import { enUS, fr, ja, ru, vi } from 'react-day-picker/locale'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -26,15 +25,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
+import { dayPickerLocale } from '@/lib/day-picker-locale'
 import dayjs from '@/lib/dayjs'
-
-const calendarLocales = {
-  en: enUS,
-  fr,
-  ru,
-  ja,
-  vi,
-} as const
 
 type DatePickerProps = {
   selected: Date | undefined
@@ -49,8 +41,7 @@ export function DatePicker({
 }: DatePickerProps) {
   const { t, i18n } = useTranslation()
   const placeholderText = placeholder ?? t('Pick a date')
-  const calendarLocale =
-    calendarLocales[i18n.language as keyof typeof calendarLocales] ?? enUS
+  const calendarLocale = dayPickerLocale(i18n.resolvedLanguage || i18n.language)
   return (
     <Popover>
       <PopoverTrigger

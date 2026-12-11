@@ -18,6 +18,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { ArrowUUpLeftIcon } from '@phosphor-icons/react'
 import type { ColumnDef } from '@tanstack/react-table'
 
+import { DataTableSelectAllCheckbox } from '@/components/data-table'
 import { DataTableColumnHeader } from '@/components/data-table/core/column-header'
 import { StaticRowActions } from '@/components/data-table/static/static-row-actions'
 import { StatusBadge } from '@/components/status-badge'
@@ -79,11 +80,8 @@ export function buildModelRatioColumns({
     {
       id: 'select',
       header: ({ table }) => (
-        <Checkbox
-          checked={table.getIsAllPageRowsSelected()}
-          indeterminate={table.getIsSomePageRowsSelected()}
-          onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-          aria-label={t('Select all')}
+        <DataTableSelectAllCheckbox
+          table={table}
           className='translate-y-[2px]'
         />
       ),

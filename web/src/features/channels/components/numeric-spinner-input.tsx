@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import { MinusIcon, PlusIcon } from '@phosphor-icons/react'
 import { useState, useEffect, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
@@ -44,6 +45,7 @@ export function NumericSpinnerInput({
   className,
   label,
 }: NumericSpinnerInputProps) {
+  const { t } = useTranslation()
   const [localValue, setLocalValue] = useState(String(value ?? 0))
   const [editing, setEditing] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -150,7 +152,7 @@ export function NumericSpinnerInput({
         <button
           type='button'
           tabIndex={-1}
-          aria-label='Decrement'
+          aria-label={t('Decrease')}
           onClick={handleDecrement}
           disabled={disabled || atMin}
           className={cn(
@@ -195,7 +197,7 @@ export function NumericSpinnerInput({
         <button
           type='button'
           tabIndex={-1}
-          aria-label='Increment'
+          aria-label={t('Increase')}
           onClick={handleIncrement}
           disabled={disabled || atMax}
           className={cn(

@@ -15,12 +15,11 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 */
-import type { TFunction } from 'i18next'
 import { Fragment, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { toIntlLocale } from '@/i18n/languages'
-import { formatLogQuota, formatNumber } from '@/lib/format'
+import { formatDurationMs, formatLogQuota, formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 import type { MessageAlignment } from '../../lib'
@@ -46,26 +45,15 @@ function formatMessageTime(
   }).format(new Date(timestamp))
 }
 
-function formatDuration(
-  durationMs: number | undefined,
-  t: TFunction
-): string | undefined {
-  if (typeof durationMs !== 'number' || !Number.isFinite(durationMs)) {
-    return undefined
-  }
-
-  if (durationMs < 1000) {
-    return t('{{value}}ms', { value: Math.max(1, Math.round(durationMs)) })
-  }
-
-  return t('{{value}}s', { value: (durationMs / 1000).toFixed(2) })
-}
-
 export function MessageMetadata(props: MessageMetadataProps) {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const messageTime = formatMessageTime(locale, props.message.createdAt)
-  const duration = formatDuration(props.message.durationMs, t)
+  const durationMs = props.message.durationMs
+  const duration =
+    typeof durationMs === 'number' && Number.isFinite(durationMs)
+      ? formatDurationMs(durationMs, locale)
+      : undefined
   const { usage, quota } = props.message
   // What the relay reported and the usage log charged for this answer.
   const details: Array<{ key: string; node: ReactNode }> = []

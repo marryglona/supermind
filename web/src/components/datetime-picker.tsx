@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import { CaretDownIcon } from '@phosphor-icons/react'
 import * as React from 'react'
-import { enUS, fr, ja, ru, vi } from 'react-day-picker/locale'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -28,16 +27,9 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
+import { dayPickerLocale } from '@/lib/day-picker-locale'
 import dayjs from '@/lib/dayjs'
 import { cn } from '@/lib/utils'
-
-const calendarLocales = {
-  en: enUS,
-  fr,
-  ru,
-  ja,
-  vi,
-} as const
 
 interface DateTimePickerProps {
   value?: Date
@@ -54,8 +46,7 @@ export function DateTimePicker({
 }: DateTimePickerProps) {
   const { t, i18n } = useTranslation()
   const placeholderText = placeholder ?? t('Select date')
-  const calendarLocale =
-    calendarLocales[i18n.language as keyof typeof calendarLocales] ?? enUS
+  const calendarLocale = dayPickerLocale(i18n.resolvedLanguage || i18n.language)
   const currentYear = new Date().getFullYear()
   const [open, setOpen] = React.useState(false)
   const [date, setDate] = React.useState<Date | undefined>(value)
@@ -157,7 +148,7 @@ export function DateTimePicker({
           size='icon'
           onClick={handleClear}
           className='shrink-0'
-          aria-label='Clear'
+          aria-label={t('Clear')}
         >
           <span aria-hidden='true'>✕</span>
         </Button>
