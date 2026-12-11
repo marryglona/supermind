@@ -85,6 +85,9 @@ export function VendorsTable() {
     retry: 1,
     meta: { redirectOn500: false },
     queryKey: vendorsQueryKeys.list(params),
+    // The previous answer stays on screen until the next one arrives, so
+    // switching a page, the page size or the search does not flash the loading state.
+    placeholderData: (previousData) => previousData,
     queryFn: async () => {
       const response = await searchVendors(params)
       if (!response.success) {

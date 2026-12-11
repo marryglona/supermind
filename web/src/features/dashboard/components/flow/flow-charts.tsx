@@ -336,6 +336,9 @@ export function FlowCharts(props: FlowChartsProps) {
     isLoading,
   } = useQuery({
     queryKey: ['dashboard', 'flow', flowQueryParams, flowRole],
+    // The previous answer stays on screen until the next one arrives, so
+    // switching a filter does not flash the loading state.
+    placeholderData: (previousData) => previousData,
     queryFn: async () =>
       requireServerSuccess(await getFlowQuotaDates(flowQueryParams, isAdmin)),
     select: (res) =>

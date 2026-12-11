@@ -753,3 +753,29 @@ test('an account cached before the first request does not show the first steps o
   ).toBeVisible()
   expect(screen.queryByText('Get started')).not.toBeInTheDocument()
 })
+
+test('switching the period keeps the figures on screen until the new ones arrive', async () => {
+  const user = userEvent.setup()
+  await renderOverview({ role: ROLE.USER })
+  expect(
+    await kpi('Spend').findByText(formatQuota(400_000))
+  ).toBeInTheDocument()
+  const answers = vi.mocked(api.get).getMockImplementation()
+  if (!answers) throw new Error('the reads are not mocked')
+  vi.mocked(api.get).mockImplementation(async (url, config) =>
+    url === '/api/data/self'
+      ? new Promise(() => undefined)
+      : answers(url, config)
+  )
+
+  await user.click(screen.getByRole('tab', { name: '7 days' }))
+
+  expect(screen.getByRole('tab', { name: '7 days' })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  )
+  expect(kpi('Spend').getByText(formatQuota(400_000))).toBeInTheDocument()
+  expect(
+    document.querySelector('dl [data-slot=skeleton]')
+  ).not.toBeInTheDocument()
+})

@@ -85,6 +85,9 @@ export function CheckinCalendarCard({
     refetch,
   } = useQuery({
     queryKey: ['checkin-status', currentMonthStr],
+    // The previous answer stays on screen until the next one arrives, so
+    // switching the month does not flash the loading state.
+    placeholderData: (previousData) => previousData,
     queryFn: async () => {
       const res = await getCheckinStatus(currentMonthStr)
       if (res.success && res.data) {

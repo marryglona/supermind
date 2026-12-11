@@ -25,6 +25,9 @@ import type { RankingPeriod } from '../types'
 export function useRankings(period: RankingPeriod) {
   return useQuery({
     queryKey: ['rankings', period],
+    // The previous answer stays on screen until the next one arrives, so
+    // switching the period does not flash the loading state.
+    placeholderData: (previousData) => previousData,
     queryFn: async () => requireServerSuccess(await getRankings(period)),
     staleTime: 5 * 60 * 1000,
   })

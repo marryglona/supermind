@@ -56,6 +56,9 @@ export function SystemTaskHistory(props: { activeRefreshAt: number }) {
   const [cleanupOpen, setCleanupOpen] = useState(false)
   const historyQuery = useQuery({
     queryKey: [...HISTORY_QUERY_KEY, filters, pagination],
+    // The previous answer stays on screen until the next one arrives, so
+    // switching a page or a filter does not flash the loading state.
+    placeholderData: (previousData) => previousData,
     queryFn: async () => {
       const res = await listSystemTasks(pagination.pageSize, {
         ...filters,

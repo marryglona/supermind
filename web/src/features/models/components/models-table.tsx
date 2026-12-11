@@ -131,6 +131,9 @@ export function ModelsTable() {
   // Fetch models data
   // eslint-disable-next-line @tanstack/query/exhaustive-deps
   const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
+    // The previous answer stays on screen until the next one arrives, so
+    // switching a page, the page size, the search or a filter does not flash the loading state.
+    placeholderData: (previousData) => previousData,
     queryKey: modelsQueryKeys.list({
       include_channel_models: true,
       keyword: globalFilter,
