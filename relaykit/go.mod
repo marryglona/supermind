@@ -2,7 +2,7 @@ module github.com/SuperMind/supermind/relaykit
 
 go 1.25.1
 
-toolchain go1.26.11
+toolchain go1.26.12
 
 require (
 	github.com/MoeForge/moego v0.1.0-alpha.5

@@ -2,7 +2,7 @@ module github.com/SuperMind/supermind/tokenkit
 
 go 1.26
 
-toolchain go1.26.11
+toolchain go1.26.12
 
 require (
 	github.com/stretchr/testify v1.11.1
