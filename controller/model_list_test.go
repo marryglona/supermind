@@ -252,7 +252,14 @@ func decodeUserModelsResponse(t *testing.T, recorder *httptest.ResponseRecorder)
 	return payload.Data
 }
 
-func TestGetUserModelsFiltersByRequestedGroup(t *testing.T) {
+func TestGetUserModelsFiltersByRequestedGroupAndPrice(t *testing.T) {
+	withTieredBillingConfig(t, map[string]string{
+		"zz-default-only-model": "tiered_expr",
+		"zz-disabled-model":     "tiered_expr",
+	}, map[string]string{
+		"zz-default-only-model": `tier("base", p * 1 + c * 2)`,
+		"zz-disabled-model":     `tier("base", p * 1 + c * 2)`,
+	})
 	db := setupModelListControllerTestDB(t)
 	require.NoError(t, db.Create(&model.User{
 		Id:       1002,
@@ -264,6 +271,8 @@ func TestGetUserModelsFiltersByRequestedGroup(t *testing.T) {
 	require.NoError(t, db.Create(&[]model.Ability{
 		{Group: "default", Model: "zz-default-only-model", ChannelId: 1, Enabled: true},
 		{Group: "default", Model: "zz-disabled-model", ChannelId: 1, Enabled: false},
+		// The relay refuses a model without a price, so the chat must not offer it.
+		{Group: "default", Model: "zz-unpriced-model", ChannelId: 1, Enabled: true},
 	}).Error)
 
 	defaultRecorder := httptest.NewRecorder()
@@ -311,6 +320,14 @@ func TestGetUserModelsExpandsAutoGroupsInConfiguredOrder(t *testing.T) {
 		"+:vip":         "VIP group",
 		"-:unavailable": "",
 	})
+
+	pricedModels := []string{"zz-vip-model", "zz-shared-model", "zz-default-model", "zz-unavailable-model"}
+	modes, exprs := map[string]string{}, map[string]string{}
+	for _, name := range pricedModels {
+		modes[name] = "tiered_expr"
+		exprs[name] = `tier("base", p * 1)`
+	}
+	withTieredBillingConfig(t, modes, exprs)
 
 	db := setupModelListControllerTestDB(t)
 	require.NoError(t, db.Create(&model.User{

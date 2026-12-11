@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -14,6 +15,7 @@ import (
 	"github.com/SuperMind/supermind/logger"
 	"github.com/SuperMind/supermind/middleware"
 	"github.com/SuperMind/supermind/model"
+	"github.com/SuperMind/supermind/relay/helper"
 	"github.com/SuperMind/supermind/relaykit/dto"
 	"github.com/SuperMind/supermind/service"
 	"github.com/SuperMind/supermind/service/authz"
@@ -616,10 +618,14 @@ func GetUserModels(c *gin.Context) {
 			groupsToQuery = []string{group}
 		}
 	}
+	// A model without a price is refused by the relay, so it is not offered.
+	models := slices.DeleteFunc(service.GetGroupsEnabledModels(groupsToQuery), func(name string) bool {
+		return !helper.IsModelPriced(name)
+	})
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
-		"data":    service.GetGroupsEnabledModels(groupsToQuery),
+		"data":    models,
 	})
 }
 
