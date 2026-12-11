@@ -1538,3 +1538,51 @@ func testCatalogNames(t *testing.T, database *gorm.DB) {
 	require.NoError(t, database.Where("model_name = ?", longest).First(&storedLongest).Error)
 	assert.Equal(t, longest, storedLongest.ModelName)
 }
+
+func TestModelIconAndTagsAreBoundedToTheirColumns(t *testing.T) {
+	for _, dialect := range []struct{ kind, env string }{{"sqlite", ""}, {"mysql", "TEST_MYSQL_DSN"}, {"postgres", "TEST_POSTGRES_DSN"}} {
+		t.Run(dialect.kind, func(t *testing.T) {
+			if dialect.env != "" && os.Getenv(dialect.env) == "" {
+				t.Skip("set " + dialect.env + " to run this database")
+			}
+			database := modelManagementDB(t, dialect.kind, os.Getenv(dialect.env))
+			type response struct {
+				Success    bool   `json:"success"`
+				Message    string `json:"message"`
+				MessageKey string `json:"message_key"`
+			}
+			for name, tc := range map[string]struct {
+				body map[string]any
+				key  string
+			}{
+				"icon": {map[string]any{"model_name": "long-icon", "icon": strings.Repeat("i", model.ModelIconMaxLength+1)}, "Icon must be {{count}} characters or fewer"},
+				"tags": {map[string]any{"model_name": "long-tags", "tags": strings.Repeat("t,", 128)}, "Tags must be {{count}} characters or fewer in total"},
+			} {
+				var result response
+				modelManagementRequest(t, CreateModelMeta, http.MethodPost, "/api/models/", tc.body, &result)
+				assert.False(t, result.Success, name)
+				assert.Equal(t, tc.key, result.MessageKey, name)
+			}
+			var count int64
+			require.NoError(t, database.Model(&model.Model{}).Count(&count).Error)
+			assert.Zero(t, count)
+
+			// The longest accepted values fit the columns on every database.
+			icon := strings.Repeat("ж", model.ModelIconMaxLength)
+			tags := strings.Repeat("ж", model.ModelTagsMaxLength)
+			var created response
+			modelManagementRequest(t, CreateModelMeta, http.MethodPost, "/api/models/", map[string]any{"model_name": "longest", "icon": icon, "tags": tags}, &created)
+			require.True(t, created.Success, created.Message)
+			var stored model.Model
+			require.NoError(t, database.Where("model_name = ?", "longest").First(&stored).Error)
+			assert.Equal(t, icon, stored.Icon)
+			assert.Equal(t, tags, stored.Tags)
+
+			var updated response
+			modelManagementRequest(t, UpdateModelMeta, http.MethodPut, "/api/models/", map[string]any{"id": stored.Id, "model_name": "longest", "tags": tags + "x"}, &updated)
+			assert.False(t, updated.Success)
+			require.NoError(t, database.First(&stored, stored.Id).Error)
+			assert.Equal(t, tags, stored.Tags)
+		})
+	}
+}

@@ -7508,6 +7508,13 @@
     "You don't have permission to view this resource.": "У вас нет прав на просмотр этого ресурса.",
     "Custom duration must be greater than 0 seconds": "Пользовательский срок должен быть больше 0 секунд",
     "Invalid duration unit": "Недопустимая единица срока",
-    "Charged from balance": "Спишется с баланса"
+    "Charged from balance": "Спишется с баланса",
+    "This site cannot send email, so a password cannot be reset here. Ask the site administrator to reset it.": "Сайт не может отправлять письма, поэтому сбросить пароль здесь нельзя. Попросите администратора сайта сбросить его.",
+    "Display name must be 20 characters or fewer": "Отображаемое имя должно содержать не более 20 символов",
+    "Remark must be 255 characters or fewer": "Примечание должно содержать не более 255 символов",
+    "Icon must be 128 characters or fewer": "Иконка должна содержать не более 128 символов",
+    "Tags must be 255 characters or fewer in total": "Теги вместе должны содержать не более 255 символов",
+    "Icon must be {{count}} characters or fewer": "Иконка должна содержать не более {{count}} символов",
+    "Tags must be {{count}} characters or fewer in total": "Теги вместе должны содержать не более {{count}} символов"
   }
 }

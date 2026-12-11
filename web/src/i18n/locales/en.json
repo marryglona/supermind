@@ -7508,6 +7508,13 @@
     "You don't have permission to view this resource.": "You don't have permission to view this resource.",
     "Custom duration must be greater than 0 seconds": "Custom duration must be greater than 0 seconds",
     "Invalid duration unit": "Invalid duration unit",
-    "Charged from balance": "Charged from balance"
+    "Charged from balance": "Charged from balance",
+    "This site cannot send email, so a password cannot be reset here. Ask the site administrator to reset it.": "This site cannot send email, so a password cannot be reset here. Ask the site administrator to reset it.",
+    "Display name must be 20 characters or fewer": "Display name must be 20 characters or fewer",
+    "Remark must be 255 characters or fewer": "Remark must be 255 characters or fewer",
+    "Icon must be 128 characters or fewer": "Icon must be 128 characters or fewer",
+    "Tags must be 255 characters or fewer in total": "Tags must be 255 characters or fewer in total",
+    "Icon must be {{count}} characters or fewer": "Icon must be {{count}} characters or fewer",
+    "Tags must be {{count}} characters or fewer in total": "Tags must be {{count}} characters or fewer in total"
   }
 }

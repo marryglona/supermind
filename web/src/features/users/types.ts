@@ -57,6 +57,7 @@ export const userSchema = z.object({
   active_subscriptions: z
     .array(z.object({ id: z.number(), plan_id: z.number(), title: z.string() }))
     .optional(),
+  twofa_enabled: z.boolean().optional(),
   admin_permissions: z
     .record(z.string(), z.record(z.string(), z.boolean()))
     .optional(),

@@ -36,12 +36,26 @@ import type { UserFormData, User } from '../types'
 
 export const userFormSchema = z.object({
   username: usernameSchema,
-  display_name: z.string().optional(),
+  // The server caps these as model.User does (display name 20, remark 255
+  // characters) and answers a longer one with a validator dump.
+  display_name: z
+    .string()
+    .refine(
+      (name) => [...name].length <= 20,
+      'Display name must be 20 characters or fewer'
+    )
+    .optional(),
   password: z.string().optional(),
   role: z.number().optional(),
   quota_dollars: z.number().min(0).optional(),
   group: z.string().optional(),
-  remark: z.string().optional(),
+  remark: z
+    .string()
+    .refine(
+      (remark) => [...remark].length <= 255,
+      'Remark must be 255 characters or fewer'
+    )
+    .optional(),
   admin_permissions: z
     .record(z.string(), z.record(z.string(), z.boolean()))
     .optional(),

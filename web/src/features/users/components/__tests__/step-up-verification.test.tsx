@@ -197,3 +197,25 @@ it('disabling a user from the row menu binds the proof to the user and action', 
     expect.anything()
   )
 })
+
+it('offers a 2FA reset only for an account that has 2FA enabled', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({ data: { success: true, data: [] } })
+  const { unmount } = renderInProvider(
+    <DataTableRowActions row={{ original: target } as Row<User>} />
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Open menu' }))
+  expect(
+    await screen.findByRole('menuitem', { name: 'Reset 2FA' })
+  ).toHaveAttribute('aria-disabled', 'true')
+  unmount()
+
+  renderInProvider(
+    <DataTableRowActions
+      row={{ original: { ...target, twofa_enabled: true } } as Row<User>}
+    />
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Open menu' }))
+  expect(
+    await screen.findByRole('menuitem', { name: 'Reset 2FA' })
+  ).not.toHaveAttribute('aria-disabled')
+})

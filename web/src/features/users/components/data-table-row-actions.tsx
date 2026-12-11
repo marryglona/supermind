@@ -255,7 +255,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
             event.preventDefault()
             setResetTwoFAOpen(true)
           }}
-          disabled={isRoot}
+          disabled={isRoot || !user.twofa_enabled}
         >
           {t('Reset 2FA')}
           <DropdownMenuShortcut>

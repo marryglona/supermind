@@ -705,3 +705,34 @@ it('rejects blank and overlong model names before saving, as the server does', a
     modelFormSchema.parse({ ...base, model_name: '  gpt  ' }).model_name
   ).toBe('gpt')
 })
+
+it('rejects a model icon or tags longer than the server stores', async () => {
+  const { modelFormSchema } = await import('../lib/model-form')
+  const base = modelFormSchema.parse({ model_name: 'gpt', vendor_id: 0 })
+
+  expect(
+    modelFormSchema.safeParse({ ...base, icon: 'ж'.repeat(128) }).success
+  ).toBe(true)
+  expect(
+    modelFormSchema.safeParse({ ...base, icon: 'i'.repeat(129) }).success
+  ).toBe(false)
+  // Tags are stored joined by commas, so the separators count too.
+  const tags = Array.from({ length: 128 }, () => 'ж')
+  expect(modelFormSchema.safeParse({ ...base, tags }).success).toBe(true)
+  expect(
+    modelFormSchema.safeParse({ ...base, tags: [...tags, 'x'] }).success
+  ).toBe(false)
+})
+
+it('rejects a blank or overlong vendor name and icon, as the server does', async () => {
+  const { vendorFormSchema } = await import('../lib/model-form')
+
+  expect(vendorFormSchema.safeParse({ name: '   ' }).success).toBe(false)
+  expect(vendorFormSchema.safeParse({ name: 'v'.repeat(129) }).success).toBe(
+    false
+  )
+  expect(
+    vendorFormSchema.safeParse({ name: 'Acme', icon: 'i'.repeat(129) }).success
+  ).toBe(false)
+  expect(vendorFormSchema.parse({ name: '  Acme  ' }).name).toBe('Acme')
+})

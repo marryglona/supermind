@@ -45,3 +45,27 @@ test.each([registerFormSchema, userFormSchema])(
     )
   }
 )
+
+test('the user form caps the display name and remark as the server does', () => {
+  const user = { username: 'member' }
+  expect(
+    userFormSchema.safeParse({ ...user, display_name: 'Д'.repeat(20) }).success
+  ).toBe(true)
+  expect(
+    userFormSchema.safeParse({ ...user, display_name: 'Д'.repeat(21) }).error
+      ?.issues[0]
+  ).toMatchObject({
+    path: ['display_name'],
+    message: 'Display name must be 20 characters or fewer',
+  })
+  expect(
+    userFormSchema.safeParse({ ...user, remark: 'r'.repeat(255) }).success
+  ).toBe(true)
+  expect(
+    userFormSchema.safeParse({ ...user, remark: 'r'.repeat(256) }).error
+      ?.issues[0]
+  ).toMatchObject({
+    path: ['remark'],
+    message: 'Remark must be 255 characters or fewer',
+  })
+})
