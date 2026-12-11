@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"github.com/SuperMind/supermind/common"
 	"gorm.io/gorm"
@@ -96,7 +97,19 @@ func GetMetadataSyncState(db *gorm.DB) (map[string]*Model, map[string]*Vendor, e
 	return modelMap, vendorMap, nil
 }
 
+// ModelIconMaxLength and ModelTagsMaxLength are the character limits of the icon and tags columns.
+const (
+	ModelIconMaxLength = 128
+	ModelTagsMaxLength = 255
+)
+
 func ValidateMetadataValues(values MetadataValues) error {
+	if utf8.RuneCountInString(values.Icon) > ModelIconMaxLength {
+		return common.NewMessage("Icon must be {{count}} characters or fewer", map[string]any{"count": ModelIconMaxLength})
+	}
+	if utf8.RuneCountInString(values.Tags) > ModelTagsMaxLength {
+		return common.NewMessage("Tags must be {{count}} characters or fewer in total", map[string]any{"count": ModelTagsMaxLength})
+	}
 	if values.NameRule < NameRuleExact || values.NameRule > NameRuleSuffix {
 		return errors.New("invalid metadata matching rule")
 	}

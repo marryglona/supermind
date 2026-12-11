@@ -133,7 +133,7 @@ func CreateModelMeta(c *gin.Context) {
 		return
 	}
 	m.ModelName = name
-	if err := model.ValidateMetadataValues(model.MetadataValues{Endpoints: m.Endpoints, Status: m.Status, NameRule: m.NameRule}); err != nil {
+	if err := model.ValidateMetadataValues(model.MetadataValues{Icon: m.Icon, Tags: m.Tags, Endpoints: m.Endpoints, Status: m.Status, NameRule: m.NameRule}); err != nil {
 		common.ApiError(c, err)
 		return
 	}
@@ -187,7 +187,7 @@ func UpdateModelMeta(c *gin.Context) {
 			return
 		}
 		m.ModelName = name
-		if err := model.ValidateMetadataValues(model.MetadataValues{Endpoints: m.Endpoints, Status: m.Status, NameRule: m.NameRule}); err != nil {
+		if err := model.ValidateMetadataValues(model.MetadataValues{Icon: m.Icon, Tags: m.Tags, Endpoints: m.Endpoints, Status: m.Status, NameRule: m.NameRule}); err != nil {
 			common.ApiError(c, err)
 			return
 		}
