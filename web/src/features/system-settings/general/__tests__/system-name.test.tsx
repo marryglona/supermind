@@ -56,14 +56,7 @@ function Fixture() {
   )
 }
 
-afterEach(() => {
-  vi.restoreAllMocks()
-})
-
-test('refuses a system name longer than the server limit without saving', async () => {
-  const put = vi
-    .spyOn(api, 'put')
-    .mockResolvedValue({ data: { success: true } })
+function renderFixture() {
   const router = createRouter({
     routeTree: createRootRoute({ component: Fixture }),
     history: createMemoryHistory({ initialEntries: ['/'] }),
@@ -73,11 +66,41 @@ test('refuses a system name longer than the server limit without saving', async 
       <RouterProvider router={router} />
     </QueryClientProvider>
   )
+}
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+test('refuses a system name longer than the server limit without saving', async () => {
+  const put = vi
+    .spyOn(api, 'put')
+    .mockResolvedValue({ data: { success: true } })
+  renderFixture()
   const name = await screen.findByRole('textbox', { name: 'System Name' })
 
   fireEvent.change(name, { target: { value: 'Ж'.repeat(65) } })
   await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
 
   expect(await screen.findByText('Enter at most 64 characters')).toBeVisible()
+  expect(put).not.toHaveBeenCalled()
+})
+
+test('refuses a system name of spaces and a docs link that is not a web address', async () => {
+  const put = vi
+    .spyOn(api, 'put')
+    .mockResolvedValue({ data: { success: true } })
+  renderFixture()
+  const name = await screen.findByRole('textbox', { name: 'System Name' })
+  const docs = screen.getByRole('textbox', { name: 'Documentation Link' })
+
+  fireEvent.change(name, { target: { value: '   ' } })
+  fireEvent.change(docs, { target: { value: 'docs.example.com' } })
+  await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+
+  expect(await screen.findByText('System name is required')).toBeVisible()
+  expect(
+    screen.getByText('URL must start with http:// or https://')
+  ).toBeVisible()
   expect(put).not.toHaveBeenCalled()
 })

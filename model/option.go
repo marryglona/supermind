@@ -226,7 +226,7 @@ var (
 		"RetryTimes", "DataExportInterval",
 	}
 	// Addresses rendered as links or used as callback bases: only http(s).
-	httpAddressOptions = []string{"ServerAddress", "TopUpLink", "PayAddress", "CustomCallbackAddress", "WorkerUrl"}
+	httpAddressOptions = []string{"ServerAddress", "TopUpLink", "PayAddress", "CustomCallbackAddress", "WorkerUrl", "general_setting.docs_link"}
 )
 
 const systemNameMaxLength = 64
@@ -279,6 +279,9 @@ func validateOptionValue(key string, value string) error {
 	}
 	// The system name is shown in every page title, header and email subject.
 	if key == "SystemName" {
+		if strings.TrimSpace(value) == "" {
+			return common.NewMessage("System name is required")
+		}
 		if utf8.RuneCountInString(value) > systemNameMaxLength {
 			return common.NewMessage("Enter at most {{count}} characters", map[string]any{"count": systemNameMaxLength})
 		}
