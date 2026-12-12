@@ -332,6 +332,9 @@ func getModelFromJSONBody(c *gin.Context) (*ModelRequest, error) {
 	if keys.count > 1 {
 		return nil, errors.New("model must be provided once")
 	}
+	if keys.variant {
+		return nil, errors.New(`model must be written as "model"`)
+	}
 	values, err := common.ReadBodyJSONFields(storage, "model", "group")
 	if err != nil {
 		return nil, err
@@ -356,8 +359,9 @@ func getModelFromJSONBody(c *gin.Context) (*ModelRequest, error) {
 	}, nil
 }
 
-// jsonModelKeyCounter counts top-level model keys while JSON validation reads
-// the body. An escaped spelling of "model" occupies at most 32 bytes with quotes.
+// jsonModelKeyCounter counts top-level model keys, in any letter case, while JSON
+// validation reads the body. An escaped spelling of "model" occupies at most 32
+// bytes with quotes.
 type jsonModelKeyCounter struct {
 	depth        int
 	rootObject   bool
@@ -368,6 +372,7 @@ type jsonModelKeyCounter struct {
 	key          [32]byte
 	keyLen       int
 	count        int
+	variant      bool
 }
 
 func (c *jsonModelKeyCounter) Write(data []byte) (int, error) {
@@ -393,8 +398,11 @@ func (c *jsonModelKeyCounter) Write(data []byte) (int, error) {
 			c.inString = false
 			if c.isKey {
 				var key string
-				if c.keyLen <= len(c.key) && common.Unmarshal(c.key[:c.keyLen], &key) == nil && key == "model" {
+				// The request decoder matches field names case-insensitively, so "MODEL" would
+				// replace the model the request was routed and priced by.
+				if c.keyLen <= len(c.key) && common.Unmarshal(c.key[:c.keyLen], &key) == nil && strings.EqualFold(key, "model") {
 					c.count++
+					c.variant = c.variant || key != "model"
 				}
 				c.expectingKey = false
 				c.isKey = false
