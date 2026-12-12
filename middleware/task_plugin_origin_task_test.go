@@ -29,7 +29,7 @@ func setupOriginTaskDB(t *testing.T) {
 	previousType := common.MainDatabaseType()
 	database, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
-	require.NoError(t, database.AutoMigrate(&model.Task{}, &model.Channel{}))
+	require.NoError(t, database.AutoMigrate(&model.Task{}, &model.Channel{}, &model.Ability{}))
 	model.DB = database
 	common.SetMainDatabaseType(common.DatabaseTypeSQLite)
 	t.Cleanup(func() {
@@ -68,6 +68,19 @@ func insertOriginOwnedTask(t *testing.T, taskID string, userID, channelID int, p
 	task.Data = data
 	require.NoError(t, model.DB.Create(task).Error)
 	return task
+}
+
+// offerOriginModel makes the channel offer the model in the group, as a
+// channel the request could have been routed to must, and loads the channel
+// cache that group checks read.
+func offerOriginModel(t *testing.T, group, modelName string, channelID int) {
+	t.Helper()
+	require.NoError(t, model.DB.Model(&model.Channel{}).Where("id = ?", channelID).Updates(map[string]any{"group": group, "models": modelName}).Error)
+	require.NoError(t, model.DB.Create(&model.Ability{Group: group, Model: modelName, ChannelId: channelID, Enabled: true}).Error)
+	previousCacheEnabled := common.MemoryCacheEnabled
+	common.MemoryCacheEnabled = true
+	model.InitChannelCache()
+	t.Cleanup(func() { common.MemoryCacheEnabled = previousCacheEnabled })
 }
 
 func originTaskTestContext(userID int) *gin.Context {
@@ -365,6 +378,8 @@ func TestDistributeHonorsOriginTaskChannelPin(t *testing.T) {
 	c.Request = httptest.NewRequest(http.MethodPost, "/vendor/jobs", strings.NewReader(`{}`))
 	c.Request.Header.Set("Content-Type", "application/json")
 	c.Set("resolved_task_model", "resolved-model")
+	common.SetContextKey(c, constant.ContextKeyUsingGroup, "default")
+	offerOriginModel(t, "default", "resolved-model", channel.Id)
 	service.GetChannelConstraints(c).AddPin(dto.ChannelPin{
 		ChannelId: channel.Id,
 		Source:    dto.PinSourceOriginTask,
@@ -380,6 +395,54 @@ func TestDistributeHonorsOriginTaskChannelPin(t *testing.T) {
 	}
 	assert.True(t, nextCalled)
 	assert.Equal(t, channel.Id, common.GetContextKeyInt(c, constant.ContextKeyChannelId))
+}
+
+// Continuing a task must not lift the token's model limit or the request's
+// group: the pin only chooses among channels the request could already use.
+func TestDistributeOriginTaskPinKeepsTokenModelLimitAndGroup(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		tokenModels map[string]bool
+		offerGroup  string
+		pinSource   dto.ChannelPinSource
+		wantStatus  int
+		wantBody    string
+	}{
+		{name: "model outside the token limit", tokenModels: map[string]bool{"other-model": true}, offerGroup: "default", pinSource: dto.PinSourceOriginTask, wantStatus: http.StatusForbidden, wantBody: "resolved-model"},
+		{name: "channel outside the request group", offerGroup: "vip", pinSource: dto.PinSourceOriginTask, wantStatus: http.StatusForbidden, wantBody: "origin_task_channel_not_in_group"},
+		{name: "model in the token limit and group", tokenModels: map[string]bool{"resolved-model": true}, offerGroup: "default", pinSource: dto.PinSourceOriginTask},
+		{name: "administrator token pin keeps its reach", tokenModels: map[string]bool{"other-model": true}, offerGroup: "vip", pinSource: dto.PinSourceToken},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			require.NoError(t, appI18n.Init())
+			setupOriginTaskDB(t)
+			channel := insertOriginTaskChannel(t, common.ChannelStatusEnabled)
+			offerOriginModel(t, tc.offerGroup, "resolved-model", channel.Id)
+
+			recorder := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(recorder)
+			c.Request = httptest.NewRequest(http.MethodPost, "/vendor/jobs", strings.NewReader(`{}`))
+			c.Request.Header.Set("Content-Type", "application/json")
+			c.Set("resolved_task_model", "resolved-model")
+			common.SetContextKey(c, constant.ContextKeyUsingGroup, "default")
+			if tc.tokenModels != nil {
+				common.SetContextKey(c, constant.ContextKeyTokenModelLimitEnabled, true)
+				common.SetContextKey(c, constant.ContextKeyTokenModelLimit, tc.tokenModels)
+			}
+			service.GetChannelConstraints(c).AddPin(dto.ChannelPin{ChannelId: channel.Id, Source: tc.pinSource, RetryMode: dto.PinRetrySameChannel})
+
+			Distribute()(c)
+
+			if tc.wantStatus != 0 {
+				assert.True(t, c.IsAborted())
+				assert.Equal(t, tc.wantStatus, recorder.Code)
+				assert.Contains(t, recorder.Body.String(), tc.wantBody)
+				return
+			}
+			assert.False(t, c.IsAborted())
+			assert.Equal(t, channel.Id, common.GetContextKeyInt(c, constant.ContextKeyChannelId))
+		})
+	}
 }
 
 func TestDistributeTokenPinBeatsOriginPin(t *testing.T) {

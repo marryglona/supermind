@@ -50,9 +50,11 @@ func Distribute() func(c *gin.Context) {
 			abortWithOpenAiMessage(c, invalidRequestStatus(err), i18n.T(c, i18n.MsgDistributorInvalidRequest, map[string]any{"Error": err.Error()}))
 			return
 		}
-		_, pinned, _ := constraints.ResolvedPin()
-		if !pinned {
-			// Select a channel for the user
+		pin, pinned, _ := constraints.ResolvedPin()
+		// An administrator's token may force a channel and any model on it. Every other request,
+		// including one pinned to the channel of the task it continues, may only use the models
+		// its token allows.
+		if !pinned || pin.Source != taskdto.PinSourceToken {
 			// check token model mapping
 			modelLimitEnable := common.GetContextKeyBool(c, constant.ContextKeyTokenModelLimitEnabled)
 			if modelLimitEnable {
@@ -72,7 +74,8 @@ func Distribute() func(c *gin.Context) {
 					return
 				}
 			}
-
+		}
+		if !pinned {
 			if shouldSelectChannel {
 				if modelRequest.Model == "" {
 					abortWithOpenAiMessage(c, http.StatusBadRequest, i18n.T(c, i18n.MsgDistributorModelNameRequired))
